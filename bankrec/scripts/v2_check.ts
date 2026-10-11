@@ -1,3 +1,4 @@
+import { P_OUT, P_SCRATCH, P_UPLOADS } from './paths.mjs';
 /* End-to-end check of the v2 features on the real Sep 2026 Emovis Tech rec workbook (no browser). */
 import fs from 'node:fs';
 import * as XLSX from 'xlsx';
@@ -11,15 +12,15 @@ import { buildRecWorkbook, xlsxBuffer } from '../src/exporters';
 import type { ImportResult, Store } from '../src/core/types';
 import { recMonth } from '../src/core/util';
 
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
-const OUT = process.argv[2] ?? '/tmp/v2';
+const U = P_UPLOADS;
+const OUT = process.argv[2] ?? P_OUT + 'v2/';
 fs.mkdirSync(OUT, { recursive: true });
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log(cond ? '  ✓' : '  ✗', msg); if (!cond) fails++; };
 
 /* 1. migration of the v1 data file delivered earlier */
 console.log('1. v1 → v2 migration');
-const v1raw = fs.readFileSync('/tmp/claude-0/-home-claude/ae339e25-6a25-5e64-a097-f3f06fb831f1/scratchpad/BankRec-data-v1.json', 'utf8');
+const v1raw = fs.readFileSync(P_SCRATCH + 'BankRec-data-v1.json', 'utf8');
 const v1 = JSON.parse(v1raw);
 const m = loadAny(v1raw);
 ok(v1.version === 1 && m.from === 1 && m.store.version === DATA_VERSION, `version ${m.from} → ${m.store.version}`);

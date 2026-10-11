@@ -1,4 +1,4 @@
-const j=require('/tmp/ri/node_modules/@iconify-json/solar/icons.json');
+const j=require('@iconify-json/solar/icons.json');
 const M={dash:'widget-5',list:'checklist-minimalistic',je:'document-text',pay:'card',clear:'transfer-horizontal',scale:'calculator-minimalistic',book:'notebook',rules:'magic-stick',gear:'settings',link:'link-round',more:'menu-dots',upload:'upload',save:'diskette',undo:'undo-left',sun:'sun',moon:'moon',down:'download',copy:'copy',check:'check',x:'close',spark:'stars',next:'arrow-right',ok:'check-circle',keyboard:'keyboard',redo:'undo-right',hist:'history'};
 const DUO={link:'link-circle'};
 const out={line:{},duo:{}};

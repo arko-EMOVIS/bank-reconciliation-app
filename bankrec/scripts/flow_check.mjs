@@ -1,11 +1,12 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: +(process.env.W || 1440), height: +(process.env.H || 900) }, acceptDownloads: true });
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-const D = '/home/claude/deliver/sample/'; const O = '/home/claude/deliver/screens/'; let fail = 0;
+const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
 await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 file/ }).click(); await p.waitForTimeout(2000);

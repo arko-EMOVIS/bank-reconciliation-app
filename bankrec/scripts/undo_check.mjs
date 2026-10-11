@@ -1,11 +1,12 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 // Undo / redo: every step goes back to where it was made (screen, row, panel tab), restores the values, and redo replays it.
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const b = await chromium.launch(launchOpts());
 const c = await b.newContext({ viewport: { width: 1920, height: 1080 } });
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-const D = '/home/claude/deliver/sample/'; let fail = 0;
+const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html');
+await p.goto(APP_URL);
 await p.getByRole('button', { name: 'Import files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
 await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2200);
@@ -69,7 +70,7 @@ await p.locator('.hist-menu .hm-list button:not(.hm-redo)').nth(1).click(); awai
 ok(/Undone: .* \+ 1 more/.test(await toastText()), 'picking the 2nd step undoes two steps: ' + (await toastText()).replace(/\n/g, ' '));
 await p.locator('.undobar .hist').click(); await p.waitForTimeout(200);
 ok(await p.locator('.hist-menu .hm-redo').count() === 2, 'the two undone steps show as redo-able');
-await p.screenshot({ path: '/home/claude/deliver/screens/v8-history-menu.png' });
+await p.screenshot({ path: ensure(P_SCREENS + 'v8-history-menu.png') });
 await p.keyboard.press('Escape');
 
 // 6) undo an accepted batch of matches
