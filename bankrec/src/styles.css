@@ -837,8 +837,11 @@ svg.ic { flex: none; }
 /* Gradient must paint under the transparent border, otherwise the gradient tiles into it (dark sliver left, pink sliver right) */
 .nav button.item.active { background-origin: border-box !important; }
 
-/* Active nav item: pure white label and icon on the pink gradient (dark-mode rules were leaving the text grey), icon sits in a soft glass chip, subtle top highlight */
-.nav button.item.active { color: #fff !important; text-shadow: 0 1px 1px rgba(80,0,40,.25); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.12), 0 10px 26px -12px rgba(217,0,91,.65) !important; }
-.nav button.item.active svg { color: #fff; opacity: 1; box-sizing: content-box; padding: 5px; margin: -5px 0 -5px -5px; border-radius: 10px; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); filter: drop-shadow(0 1px 1px rgba(80,0,40,.3)); }
+/* Active nav item: white label + icon on the pink gradient, no border/chip. Glow matches the primary (Import) button: soft backlight behind it in dark mode, soft drop glow in light mode. */
+.nav button.item.active { color: #fff !important; overflow: visible !important; position: relative; box-shadow: 0 8px 22px -14px rgba(206,0,87,.45) !important; }
+.nav button.item.active svg { color: #fff; opacity: 1; }
+.nav button.item.active svg [opacity] { opacity: .62; }
 .nav button.item.active .count { background: rgba(255,255,255,.28); color: #fff; }
-.nav button.item.active svg [opacity] { opacity: .85; }
+:root[data-theme="dark"] .nav button.item.active { box-shadow: none !important; }
+:root[data-theme="dark"] .nav button.item.active::before { display: block; content: ""; position: absolute; z-index: -1; inset: -46px -73px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,0,110,.13), rgba(255,0,110,0) 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nav button.item.active { box-shadow: none !important; } :root:not([data-theme="light"]) .nav button.item.active::before { display: block; content: ""; position: absolute; z-index: -1; inset: -46px -73px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,0,110,.13), rgba(255,0,110,0) 100%); } }
