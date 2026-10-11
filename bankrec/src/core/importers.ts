@@ -1,0 +1,347 @@
+import * as XLSX from 'xlsx';
+import type { ImportResult, RawSap, RawTxn } from './types';
+import { hash, parseCSV, parseMoney, parsePasted, toCents, toIsoDate } from './util';
+
+type Grid = unknown[][];
+
+const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
+const str = (s: unknown) => (s === null || s === undefined ? '' : String(s).trim());
+
+/** Read every sheet of a workbook file into 2D grids (dates stay as Excel serials). */
+export function workbookGrids(wb: XLSX.WorkBook): Record<string, Grid> {
+  const out: Record<string, Grid> = {};
+  for (const name of wb.SheetNames) {
+    out[name] = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false }) as Grid;
+  }
+  return out;
+}
+
+function findHeader(grid: Grid, mustHave: string[], maxRows = 20): number {
+  for (let i = 0; i < Math.min(grid.length, maxRows); i++) {
+    const cells = grid[i].map(norm);
+    if (mustHave.every(h => cells.includes(h))) return i;
+  }
+  return -1;
+}
+const colIndex = (hdr: unknown[], name: string) => hdr.map(norm).indexOf(name.toLowerCase());
+
+/* ------------------------------------------------------------------ */
+/* Bank exports                                                        */
+/* ------------------------------------------------------------------ */
+
+function parseSantander(grid: Grid, hi: number): ImportResult {
+  const h = grid[hi];
+  const iAcct = colIndex(h, 'AccountID'), iDate = colIndex(h, 'Date'), iTx = colIndex(h, 'Transaction'),
+    iDesc = colIndex(h, 'Description'), iAmt = colIndex(h, 'DebitCredit'), iBal = colIndex(h, 'Balance');
+  const txns: RawTxn[] = [];
+  const warnings: string[] = [];
+  let account = '';
+  let first: { bal: number; date: string } | undefined;
+  let last: { bal: number; amt: number } | undefined;
+  for (const r of grid.slice(hi + 1)) {
+    const date = toIsoDate(r[iDate]);
+    const amt = parseMoney(r[iAmt]);
+    if (!date || amt === null) continue;
+    account = account || str(r[iAcct]);
+    const type = str(r[iTx]);
+    let desc = str(r[iDesc]).replace(/\s+/g, ' ');
+    const bal = iBal >= 0 ? parseMoney(r[iBal]) : null;
+    if (!desc && /^check paid/i.test(type)) desc = type;
+    txns.push({ date, type, desc, cents: amt, balanceCents: bal ?? undefined, srcKey: `S||${date}|${amt}|${desc}|${type}` });
+    if (bal !== null) {
+      if (!first) first = { bal, date };
+      last = { bal, amt };
+    }
+  }
+  // duplicate keys inside one file (same date/amount/balance can't repeat legitimately, but be safe)
+  const seen = new Map<string, number>();
+  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); if (n > 1) t.srcKey += `#${n}`; }
+  const res: ImportResult = { kind: 'santander', account, txns, sap: [], warnings };
+  void first; void last;
+  const chain = reconstructChain(txns);
+  res.openingCents = chain.openingCents; res.closingCents = chain.closingCents; res.closingDate = chain.closingDate;
+  if (chain.breaks > 0) warnings.push(`Running balance does not tie on ${chain.breaks} of ${chain.checked} rows – the export may be missing transactions.`);
+  return res;
+}
+
+/**
+ * Bank exports carry a running balance per row, but rows that share a date are not always listed in the
+ * order they posted. Rebuild the posting order per day from the balances themselves. That gives a reliable
+ * opening / closing balance and proves the export is complete (every row chains to the next).
+ */
+export function reconstructChain(txns: RawTxn[]): { openingCents?: number; closingCents?: number; closingDate?: string; breaks: number; checked: number } {
+  const withBal = txns.filter(t => t.balanceCents !== undefined);
+  if (!withBal.length) return { breaks: 0, checked: 0 };
+  const days = [...new Set(withBal.map(t => t.date))].sort();
+  const byDay = new Map<string, RawTxn[]>();
+  for (const t of withBal) { (byDay.get(t.date) ?? byDay.set(t.date, []).get(t.date)!).push(t); }
+
+  const walk = (rows: RawTxn[], start: number): { end: number; used: number } => {
+    const left = rows.slice(); let cur = start; let used = 0;
+    for (;;) {
+      const i = left.findIndex(r => r.balanceCents === cur + r.cents);
+      if (i < 0) break;
+      cur = left[i].balanceCents!; left.splice(i, 1); used++;
+    }
+    return { end: cur, used };
+  };
+
+  // opening balance: try every first-day row as "first posted"
+  const first = byDay.get(days[0])!;
+  let best: { start: number; end: number; used: number } | undefined;
+  for (const cand of first) {
+    const start = cand.balanceCents! - cand.cents;
+    const w = walk(first, start);
+    if (!best || w.used > best.used) best = { start, ...w };
+    if (w.used === first.length) break;
+  }
+  const opening = best!.start;
+  let cur = best!.end, breaks = first.length - best!.used, checked = first.length;
+  for (const d of days.slice(1)) {
+    const rows = byDay.get(d)!;
+    const w = walk(rows, cur);
+    checked += rows.length; breaks += rows.length - w.used;
+    cur = w.used === rows.length ? w.end : Math.max(...rows.map(r => r.balanceCents!)) === w.end ? w.end : w.end;
+  }
+  return { openingCents: opening, closingCents: cur, closingDate: days[days.length - 1], breaks, checked };
+}
+
+function parseRbc(grid: Grid, hi: number): ImportResult {
+  const h = grid[hi];
+  const iPost = colIndex(h, 'Posted Date'), iAcct = colIndex(h, 'Account Number'), iW = colIndex(h, 'Withdrawals'),
+    iD = colIndex(h, 'Deposits'), iBal = colIndex(h, 'Balance'), iPayee = colIndex(h, 'Payee');
+  const d1 = colIndex(h, 'Description 1'), d2 = colIndex(h, 'Description 2'), d3 = colIndex(h, 'Description 3');
+  const txns: RawTxn[] = [];
+  let account = '', opening: number | undefined;
+  let closing: { c: number; d: string } | undefined;
+  for (const r of grid.slice(hi + 1)) {
+    const d1s = str(r[d1]);
+    if (/^opening balance/i.test(d1s)) { opening = parseMoney(r[iBal]) ?? undefined; account = account || str(r[iAcct]); continue; }
+    const date = toIsoDate(r[iPost]);
+    const w = parseMoney(r[iW]), dep = parseMoney(r[iD]);
+    if (!date || (w === null && dep === null)) continue;
+    account = account || str(r[iAcct]);
+    const cents = (dep ?? 0) - (w ?? 0);
+    // the user's rec sheet builds the description as  =TRIM(Desc1 & Desc2 & Desc3 & Payee)
+    const desc = [d1s, str(r[d2]), str(r[d3]), iPayee >= 0 ? str(r[iPayee]) : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    const bal = parseMoney(r[iBal]);
+    if (!closing && bal !== null) closing = { c: bal, d: date };
+    txns.push({ date, type: w !== null ? 'Withdrawal' : 'Deposit', desc, cents, balanceCents: bal ?? undefined, srcKey: `R||${date}|${cents}|${desc}` });
+  }
+  const seen = new Map<string, number>();
+  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); if (n > 1) t.srcKey += `#${n}`; }
+  const chain = reconstructChain(txns);
+  const warnings: string[] = [];
+  if (chain.breaks > 0) warnings.push(`Running balance does not tie on ${chain.breaks} of ${chain.checked} rows – the export may be missing transactions.`);
+  return { kind: 'rbc', account, txns, sap: [], warnings, openingCents: opening ?? chain.openingCents, closingCents: closing?.c ?? chain.closingCents, closingDate: closing?.d ?? chain.closingDate };
+}
+
+function parseBai(grid: Grid, hi: number): ImportResult {
+  const h = grid[hi];
+  const iAcct = colIndex(h, 'Account Number'), iDate = colIndex(h, 'Post Date'), iDesc = colIndex(h, 'BAI Description'),
+    iText = colIndex(h, 'Text'), iAmt = colIndex(h, 'Transaction Amount'), iSrc = colIndex(h, 'Data Source'),
+    iSum = colIndex(h, 'Summary');
+  const txns: RawTxn[] = [];
+  let account = '';
+  const closings: { d: string; c: number }[] = [];
+  let current: { d: string; c: number } | undefined;
+  for (const r of grid.slice(hi + 1)) {
+    const date = toIsoDate(r[iDate]);
+    if (!date) continue;
+    account = account || str(r[iAcct]);
+    const src = str(r[iSrc]);
+    const bai = str(r[iDesc]);
+    if (/summary/i.test(src)) {
+      if (iSum >= 0) {
+        const v = parseMoney(r[iSum]);
+        if (v !== null && /^closing ledger balance/i.test(bai) && v !== 0) closings.push({ d: date, c: v });
+        if (v !== null && /^current balance/i.test(bai) && v !== 0) current = { d: date, c: v };
+      }
+      continue;
+    }
+    const amt = parseMoney(r[iAmt]);
+    if (amt === null) continue;
+    const text = str(r[iText]).replace(/\s+/g, ' ');
+    txns.push({ date, type: bai, desc: text, cents: amt, srcKey: `B||${date}|${amt}|${text}` });
+  }
+  const seen = new Map<string, number>();
+  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); t.srcKey += `#${n}`; }
+  closings.sort((a, b) => a.d.localeCompare(b.d));
+  const lastClose = closings[closings.length - 1];
+  const res: ImportResult = { kind: 'bai', account, txns, sap: [], warnings: [] };
+  if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; }
+  if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${current.d} present – using last closing ledger balance instead.`);
+  return res;
+}
+
+/* ------------------------------------------------------------------ */
+/* SAP line item export                                                */
+/* ------------------------------------------------------------------ */
+
+export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; sapBookEndCents?: number; }
+
+export function parseSapGrid(grid: Grid, hi: number): SapParse {
+  const h = grid[hi];
+  const ix = (n: string) => colIndex(h, n);
+  const iSym = ix('Cleared/Open Items Symbol'), iGL = ix('G/L Account'), iDoc = ix('Document Number'),
+    iDate = ix('Posting Date'), iAmt = ix('Amount in Local Currency'), iText = ix('Text'), iRef = ix('Reference'),
+    iHdr = ix('Document Header Text'), iAsg = ix('Assignment'), iUser = ix('User Name');
+  const sap: RawSap[] = [];
+  const out: SapParse = { sap };
+  for (const r of grid.slice(hi + 1)) {
+    const docRaw = r[iDoc];
+    const docS = str(docRaw);
+    // summary block that lives under the table in the user's rec workbook
+    if (/bank beginning balance/i.test(docS)) { out.openingCents = parseMoney(r[iAmt]) ?? undefined; continue; }
+    if (/bank ending balance/i.test(docS)) { out.closingCents = parseMoney(r[iAmt]) ?? undefined; continue; }
+    if (/sap book ending balance/i.test(docS)) { out.sapBookEndCents = parseMoney(r[iAmt]) ?? undefined; continue; }
+    if (!/^\d{6,}$/.test(docS)) continue;
+    const date = toIsoDate(r[iDate]);
+    const cents = parseMoney(r[iAmt]);
+    if (!date || cents === null) continue;
+    sap.push({
+      doc: docS, date, cents, text: str(r[iText]), header: str(r[iHdr]), assignment: str(r[iAsg]), gl: str(r[iGL]),
+      ref: str(r[iRef]), user: str(r[iUser]), cleared: iSym >= 0 && str(r[iSym]) !== '',
+    });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Auto-detect                                                         */
+/* ------------------------------------------------------------------ */
+
+export function detectAndParse(grid: Grid): ImportResult {
+  let hi = findHeader(grid, ['accountid', 'debitcredit']);
+  if (hi >= 0) return parseSantander(grid, hi);
+  hi = findHeader(grid, ['posted date', 'withdrawals', 'deposits']);
+  if (hi >= 0) return parseRbc(grid, hi);
+  hi = findHeader(grid, ['post date', 'bai description', 'account number']);
+  if (hi >= 0) return parseBai(grid, hi);
+  hi = findHeader(grid, ['document number', 'amount in local currency']);
+  if (hi >= 0) {
+    const p = parseSapGrid(grid, hi);
+    return { kind: 'sap', txns: [], sap: p.sap, openingCents: p.openingCents, closingCents: p.closingCents, warnings: [] };
+  }
+  return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP line-item export.'] };
+}
+
+export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): ImportResult[] {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
+    const text = new TextDecoder('utf-8').decode(data instanceof Uint8Array ? data : new Uint8Array(data)).replace(/^﻿/, '');
+    const r = detectAndParse(parseCSV(text) as Grid);
+    return [r];
+  }
+  const wb = XLSX.read(data, { type: 'array', cellDates: false });
+  const grids = workbookGrids(wb);
+  const results: ImportResult[] = [];
+  for (const [sheet, g] of Object.entries(grids)) {
+    const r = detectAndParse(g);
+    if (r.kind !== 'unknown') results.push(r);
+    else if (wb.SheetNames.length === 1) results.push(r);
+    void sheet;
+  }
+  return results;
+}
+
+export function parsePastedText(text: string): ImportResult {
+  const grid = parsePasted(text) as Grid;
+  const r = detectAndParse(grid);
+  return r.kind === 'unknown' ? parseSimpleTable(grid) ?? r : r;
+}
+
+/** Rows pasted from any sheet with a Date column and either an Amount column or Withdrawal/Deposit (Debit/Credit)
+ *  columns – e.g. copied from the Bank tab of a rec workbook. Only used for pasted text. */
+function parseSimpleTable(grid: Grid): ImportResult | null {
+  let hi = -1;
+  for (let i = 0; i < Math.min(grid.length, 10); i++) {
+    const c = grid[i].map(norm);
+    if (c.includes('date') && (c.includes('amount') || (c.some(x => /^(withdrawals?|debits?)$/.test(x)) && c.some(x => /^(deposits?|credits?)$/.test(x))))) { hi = i; break; }
+  }
+  if (hi < 0) return null;
+  const h = grid[hi].map(norm);
+  const find = (...names: string[]) => h.findIndex(x => names.includes(x));
+  const iD = find('date', 'posting date', 'post date'), iA = find('amount'), iDesc = find('description', 'desc', 'details', 'memo'), iT = find('transaction', 'type', 'transaction type');
+  const iW = h.findIndex(x => /^(withdrawals?|debits?)$/.test(x)), iDep = h.findIndex(x => /^(deposits?|credits?)$/.test(x));
+  const txns: RawTxn[] = []; const warnings: string[] = [];
+  for (const r of grid.slice(hi + 1)) {
+    const date = toIsoDate(r[iD]);
+    let cents: number | null = null;
+    if (iA >= 0) cents = parseMoney(r[iA]);
+    else { const w = parseMoney(r[iW]), d = parseMoney(r[iDep]); cents = w !== null && w !== 0 ? -Math.abs(w) : d !== null ? Math.abs(d) : null; }
+    if (!date || cents === null) continue;
+    const desc = str(r[iDesc] ?? '').replace(/\s+/g, ' ').trim(), type = str(iT >= 0 ? r[iT] : '').trim();
+    txns.push({ date, type, desc, cents, srcKey: `T||${date}|${cents}|${desc}|${type}` });
+  }
+  if (!txns.length) return null;
+  warnings.push('Read as a plain bank table (Date / Description / Amount). Pick the company below.');
+  return { kind: 'table', txns, sap: [], warnings };
+}
+
+/* ------------------------------------------------------------------ */
+/* The user's completed rec workbook (Bank / SAP / Clearing / JE Tool) */
+/* ------------------------------------------------------------------ */
+
+export interface RecBankRow {
+  date: string; type: string; desc: string; cents: number; docs: string[]; override: boolean; note: string; responsible: string;
+}
+export interface RecJeLine { date?: string; gl: string; cents: number; assignment: string; text: string; company: string; costCenter: string; wbs: string; }
+export interface RecWorkbook {
+  company?: string;
+  bank: RecBankRow[];
+  sap: RawSap[];
+  je: RecJeLine[];
+  openingCents?: number; closingCents?: number; sapBookEndCents?: number;
+}
+
+export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
+  const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+  const g = workbookGrids(wb);
+  const out: RecWorkbook = { bank: [], sap: [], je: [] };
+  const clr = g['Clearing'];
+  if (clr && clr[0]) out.company = str(clr[0][2]);
+  const bankG = g['Bank'];
+  if (bankG) {
+    const hi = findHeader(bankG, ['date', 'amount', 'sap documents']);
+    if (hi >= 0) {
+      const h = bankG[hi];
+      const iD = colIndex(h, 'Date'), iT = colIndex(h, 'Transaction'), iDs = colIndex(h, 'Description'), iA = colIndex(h, 'Amount'),
+        iDocs = colIndex(h, 'SAP Documents'), iO = colIndex(h, 'Match Override'), iN = colIndex(h, 'Notes'), iR = colIndex(h, 'Responsible');
+      for (const r of bankG.slice(hi + 1)) {
+        const date = toIsoDate(r[iD]); const cents = parseMoney(r[iA]);
+        if (!date || cents === null) continue;
+        out.bank.push({
+          date, type: str(r[iT]), desc: str(r[iDs]).replace(/\s+/g, ' '), cents,
+          docs: str(r[iDocs]).split(/[,\s;]+/).map(x => x.replace(/\.0$/, '')).filter(x => /^\d{6,}$/.test(x)),
+          override: /^y/i.test(str(r[iO])), note: str(r[iN]), responsible: str(r[iR]),
+        });
+      }
+    }
+  }
+  const sapG = g['SAP'];
+  if (sapG) {
+    const hi = findHeader(sapG, ['document number', 'amount in local currency']);
+    if (hi >= 0) {
+      const p = parseSapGrid(sapG, hi);
+      out.sap = p.sap; out.openingCents = p.openingCents; out.closingCents = p.closingCents; out.sapBookEndCents = p.sapBookEndCents;
+    }
+  }
+  const je = g['JE Tool'];
+  if (je) {
+    let curDate: string | undefined;
+    for (const r of je.slice(1)) {
+      const d = toIsoDate(r[0]);
+      if (d) curDate = d;
+      const gl = str(r[1]);
+      if (!/^\d{5,}$/.test(gl)) continue;
+      const amtRaw = r[4];
+      const cents = typeof amtRaw === 'number' ? toCents(amtRaw) : NaN;
+      out.je.push({ date: d ?? undefined, gl, cents, assignment: str(r[9]), text: str(r[11]), company: str(r[13]), costCenter: str(r[18]), wbs: str(r[29]) });
+      void curDate;
+    }
+  }
+  return out;
+}
+
+export const _hash = hash;

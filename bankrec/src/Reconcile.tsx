@@ -1,0 +1,345 @@
+import { nav } from './history';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ATTENTION, STATUS_LABEL, isTheirs, meOf, type Row } from './core/derive';
+import type { EntityData } from './compute';
+import { store, useStore } from './store';
+import { Badge, Icon, Money, Select, useSort, DateCopy } from './ui';
+import { GlPane } from './GlPane';
+import { PayQuick, flagPayment } from './Payments';
+import { JeQuick } from './JeSection';
+import type { Store } from './core/types';
+import { noteKey, respKey } from './core/rules';
+import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm } from './core/util';
+
+function useWide(): boolean {
+  const q = '(min-width: 981px)';
+  const [w, setW] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => { const m = window.matchMedia(q); const f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return w;
+}
+
+type Main = 'all' | 'open' | 'done';
+type Sub = '' | 'todo' | 'je' | 'pay' | 'carried';
+const TODO: string[] = ['unsorted', 'suggested', 'near', 'diff', 'pay_suggested'];
+const isDone = (r: Row) => r.status === 'matched' || r.status === 'netzero' || r.status === 'ignored';
+const MAINS: { id: Main; label: string; hint: string; test: (r: Row) => boolean }[] = [
+  { id: 'all', label: 'All', hint: 'Every bank transaction this month', test: () => true },
+  { id: 'open', label: 'Still to match', hint: 'Not matched to the GL yet – includes entries and payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
+  { id: 'done', label: 'Matched', hint: 'Matched to the GL, netted to $0 or ignored', test: isDone },
+];
+const SUBS: { id: Sub; label: string; hint: string; test: (r: Row) => boolean }[] = [
+  { id: 'todo', label: 'To sort', hint: 'Not sorted yet, or a suggested match to confirm', test: r => TODO.includes(r.status) },
+  { id: 'je', label: 'Journal Entry', hint: 'Sorted as needing a journal entry – fill them in on the Journal Entries tab', test: r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(r.status) },
+  { id: 'pay', label: 'Payments', hint: 'Recorded (or likely) as a vendor or customer payment', test: r => ['pay_suggested', 'pay_ready', 'pay_posted'].includes(r.status) || !!r.txn.payment },
+  { id: 'carried', label: 'Next month', hint: 'On this statement but recorded next month (or carried in)', test: r => !!r.carried },
+];
+
+export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, toast, openUnmatched, openJe }: {
+  openJe: (id: string) => void; focusTick?: number;
+  entity: string; ym: string; data: EntityData; focusId?: string; setFocusId: (id?: string) => void; toast: (m: string) => void; openUnmatched: (person?: string) => void;
+}) {
+  const s = useStore();
+  const [main, setMain] = useState<Main>('open');
+  const [sub, setSub] = useState<Sub>('');
+  const [q, setQ] = useState('');
+  const [who, setWho] = useState<string>(''); // '' everyone · person · '-' unassigned
+  const [selId, setSelId] = useState<string | undefined>(focusId);
+    const listRef = useRef<HTMLDivElement>(null);
+  const wide = useWide();
+  const { rows, summary } = data;
+  const me = meOf(s);
+  /** owner remembered from last time for the same description – shown as a suggestion until confirmed */
+  const sugOwner = (r: Row) => (r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible);
+  const ownerSugs = rows.filter(r => r.carried !== 'out' && sugOwner(r) && s.people.includes(sugOwner(r)!));
+  const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
+  const assign = (r: Row, p: string) => store.setResponsible(r.txn.id, r.txn.responsible === p ? '' : p);
+  const sapById = useMemo(() => new Map(s.sap.map(x => [x.id, x])), [s.sap]);
+
+  // opened from elsewhere (or brought back by undo/redo): select the row, and only widen the filters if they would hide it
+  useEffect(() => {
+    if (!focusId) return;
+    setSelId(focusId);
+    const r = rows.find(x => x.txn.id === focusId);
+    const shownNow = r && MAINS.find(x => x.id === main)!.test(r) && (!sub || SUBS.find(x => x.id === sub)!.test(r)) && !q && (!who || (who === '-' ? !r.txn.responsible : r.txn.responsible === who));
+    if (!shownNow) { setMain('all'); setSub(''); setQ(''); setWho(''); }
+    setTimeout(() => document.getElementById('row-' + focusId)?.scrollIntoView({ block: 'center' }), 0);
+  }, [focusId, focusTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { nav.patch({ txnId: selId }); }, [selId]);
+
+  const mainTest = MAINS.find(x => x.id === main)!.test;
+  const mainCounts = useMemo(() => Object.fromEntries(MAINS.map(f => [f.id, rows.filter(r => f.test(r)).length])) as Record<Main, number>, [rows]);
+  const subCounts = useMemo(() => Object.fromEntries(SUBS.map(f => [f.id, rows.filter(r => mainTest(r) && f.test(r)).length])) as Record<Sub, number>, [rows, main]);
+  const visible = useMemo(() => {
+    const f = { test: (r: Row) => mainTest(r) && (!sub || SUBS.find(x => x.id === sub)!.test(r)) };
+    const needle = q.trim().toLowerCase();
+    return rows.filter(r => f.test(r) && (!who || (who === '-' ? !r.txn.responsible : r.txn.responsible === who)) && (!needle || `${r.txn.desc} ${r.txn.type} ${r.txn.note} ${r.txn.responsible} ${r.sapLines.map(l => l.doc + ' ' + l.text).join(' ')} ${fmtMoney(r.txn.cents)} ${r.txn.cents / 100}`.toLowerCase().includes(needle)));
+  }, [rows, main, sub, q, who]);
+  const { sorted: shown, th } = useSort(visible, {
+    date: r => r.txn.date, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), amt: r => r.txn.cents,
+    docs: r => r.sapLines[0]?.doc, status: r => STATUS_LABEL[r.status], note: r => r.txn.note?.toLowerCase(), owner: r => (r.txn.responsible || sugOwner(r) || '').toLowerCase(),
+  });
+  const sel = rows.find(r => r.txn.id === selId);
+
+  // when the filter changes and nothing valid is selected, pick the first row
+  useEffect(() => { if (!sel && visible.length && wide) setSelId(shown[0].txn.id); }, [visible, sel, wide]);
+
+  const highSugs = rows.filter(r => r.sug && r.sug.conf === 'high' && r.sug.kind !== 'near' && r.sug.kind !== 'net-zero' && r.status === 'suggested').map(r => r.sug!);
+  // closed early: unmatched activity after the last SAP posting of the month probably belongs to next month's books
+  const lastSap = useMemo(() => s.sap.filter(x => x.entity === entity && x.date <= monthEnd(ym) && monthOf(x.date) === ym).reduce((a, x) => (x.date > a ? x.date : a), ''), [s.sap, entity, ym]);
+  const lateRows = lastSap ? rows.filter(r => !r.carried && monthOf(r.txn.date) === ym && r.txn.date > lastSap && !r.sapLines.length && !r.txn.netZero && !r.txn.ignore && r.status !== 'je_posted') : [];
+  const nextM = nextYm(ym);
+
+  const move = (d: number) => {
+    const i = shown.findIndex(r => r.txn.id === selId);
+    const n = shown[Math.min(shown.length - 1, Math.max(0, i + d))];
+    if (n) { setSelId(n.txn.id); setTimeout(() => document.getElementById('row-' + n.txn.id)?.scrollIntoView({ block: 'nearest' }), 0); }
+  };
+  const nextAttention = () => {
+    const list = [...shown, ...rows.filter(r => !shown.includes(r))]; // follow the order on screen (incl. any column sort)
+    const i = list.findIndex(r => r.txn.id === selId);
+    const order = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+    const n = order.find(r => ATTENTION.includes(r.status));
+    if (n) { if (!visible.some(v => v.txn.id === n.txn.id)) { setMain('all'); setSub(''); } setSelId(n.txn.id); setTimeout(() => document.getElementById('row-' + n.txn.id)?.scrollIntoView({ block: 'nearest' }), 0); }
+    else toast('Nothing left that needs attention 🎉');
+  };
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (e.key === 'n') { e.preventDefault(); nextAttention(); }
+      else if (/^[1-9]$/.test(e.key) && sel && s.people[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = s.people[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
+      else if (e.key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); store.markForJe([sel.txn.id]); toast('Marked as needing a JE'); setTimeout(nextAttention, 0); }
+      else if (e.key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
+      else if (e.key === 'Enter' && sel?.sug && sel.sug.kind !== 'near' && !sel.txn.sapIds.length && !sel.txn.netZero) { e.preventDefault(); const pair = sel.sug.kind === 'net-zero' && sel.sug.pairId ? data.sugg.get(sel.sug.pairId) : undefined; store.acceptSuggestions(pair ? [sel.sug, pair] : [sel.sug]); toast('Match accepted'); setTimeout(nextAttention, 0); }
+    };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  });
+
+  if (!rows.length) return <div className="empty"><h2>No transactions for this month</h2><div>Import a bank export to get started.</div></div>;
+
+  return (
+    <div className="split">
+      <div className="left">
+        <div className="filters">
+          <span className="mainseg" role="group" aria-label="Show">{MAINS.map(f => <button key={f.id} title={f.hint} className={`fchip mainf ${main === f.id ? 'on' : ''}`} onClick={() => { setMain(f.id); setSub(''); }}>{f.label}<span className="n">{mainCounts[f.id]}</span></button>)}</span>
+          <span style={{ marginLeft: 'auto' }} /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose transactions">
+            <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
+          </Select>
+          <input type="search" placeholder="Search description, amount, doc…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 190 }} aria-label="Search" />
+          <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s open items` : 'Open items'}</button>
+        </div>
+        <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint" style={{ fontSize: 12 }}>Narrow to</span>
+          {SUBS.filter(f => subCounts[f.id] > 0 || sub === f.id).map(f => <button key={f.id} title={f.hint} className={`fchip ${sub === f.id ? 'on' : ''}`} aria-pressed={sub === f.id} onClick={() => setSub(sub === f.id ? '' : f.id)}>{f.label}<span className="n">{subCounts[f.id]}</span></button>)}
+        </div>
+        {(true) && (
+          <div className="quick">
+            <Icon name="spark" size={14} duo />
+            {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} suggested owner{ownerSugs.length === 1 ? '' : 's'}</button>}
+            {!ownerSugs.length && unassigned > 0 && <span className="faint" style={{ fontSize: 12.5 }}>{unassigned} unassigned</span>}
+            {highSugs.length > 0 && <button className="btn sm primary" onClick={() => { store.acceptSuggestions(highSugs); toast(`Matched ${highSugs.length} transactions`); }} title="Exact amount and date or a name you've matched before">Match {highSugs.length} sure thing{highSugs.length === 1 ? '' : 's'}</button>}
+            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
+            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>match</span><span className="kh"><kbd className="kbd">J</kbd>journal entry</span><span className="kh"><kbd className="kbd">P</kbd>payment</span><span className="kh"><kbd className="kbd">N</kbd>next</span></span>
+          </div>
+        )}
+        <div className="tbl-wrap" ref={listRef} style={{ flex: 1, minHeight: 0 }}>
+          <table className="t rec-tbl">
+            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP docs', 'hide-sm hide-md hide-lg')}</tr></thead>
+            <tbody>
+              {shown.map(r => <TxnRow key={r.txn.id} sugg={data.sugg} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
+              {!visible.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 40 }}>{main === 'open' && !sub && !q ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : 'No transactions match.'}</div></td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {sel ? <Panel key={sel.txn.id} row={sel} store={s} entity={entity} onNext={nextAttention} onClose={() => setSelId(undefined)} toast={toast} data={data} openJe={openJe} />
+        : <div className={`panel ${wide ? '' : 'hidden'}`}><div className="empty" style={{ padding: '40px 10px' }}><h2 style={{ fontSize: 16 }}>Pick a bank transaction</h2><div>Its matching GL entries show up here.</div></div></div>}
+    </div>
+  );
+}
+
+function TxnRow({ sugg, r, selected, onSelect, sapById, me, people, sugOwner, assign, toast }: { r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; sugg?: Map<string, import('./core/match').Suggestion>; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: (m: string) => void }) {
+  const t = r.txn;
+  const docs = [...new Set(r.sapLines.map(l => l.doc))];
+  const sugDocs = r.sug && !r.sapLines.length ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc ?? ''))] : [];
+  const sug = sugDocs.length;
+  const theirs = isTheirs(t, me);
+  return (
+    <tr id={'row-' + t.id} className={`r ${selected ? 'sel' : ''} st-${r.carried === 'out' ? 'carried' : r.status}`} onClick={onSelect}>
+      <td><DateCopy iso={t.date} short /></td>
+      <td><div className="desc" title={t.desc}>{t.desc || <span className="muted">{t.type}</span>}{t.desc && <small>{t.note ? `${t.type} · ${t.note}` : t.type}</small>}</div></td>
+      <td className="r"><Money c={t.cents} /></td>
+      <td className="own-col" onClick={e => e.stopPropagation()}>
+        {people.length <= 4 ? <span className="pp-row" role="group" aria-label="Owner">{people.map((p, i) => {
+          const on = t.responsible === p, hint = !t.responsible && sugOwner === p;
+          return <button key={p} type="button" className={`pp ${on ? 'on' : ''} ${hint ? 'hint' : ''}`} aria-pressed={on} title={on ? `${p} – click to unassign` : hint ? `${p} had this last time – click to confirm (key ${i + 1})` : `Assign to ${p} (key ${i + 1})`} onClick={() => assign(p)}>{p}</button>;
+        })}</span>
+          : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
+      </td>
+      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute" style={{ marginLeft: 6 }} title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}</td>
+      <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} sugg={sugg} onOpen={onSelect} /></td>
+      <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip" style={{ marginRight: 4 }}>{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
+        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip" style={{ borderStyle: 'dashed', color: 'var(--text2)' }} title="Suggested SAP entry">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
+        {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
+    </tr>
+  );
+}
+
+function togglePayment(t: Row['txn'], s: Store, toast: (m: string) => void) {
+  const on = !t.payment; flagPayment(t, s, on);
+  const rem = on ? s.vendor[noteKey(t)]?.payment : undefined;
+  toast(!on ? 'Not a payment' : rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment – add the name on the Payments tab');
+}
+
+/** One-click sorting from the list: accept the match, or flag it for the Journal Entries or Payments tab. */
+function QuickSort({ r, theirs, toast, sugg, onOpen }: { r: Row; theirs: boolean; toast: (m: string) => void; sugg?: Map<string, import('./core/match').Suggestion>; onOpen: () => void }) {
+  const t = r.txn;
+  const s = useStore();
+  if (r.carried === 'out' || ['matched', 'netzero', 'ignored', 'diff'].includes(r.status)) return null;
+  const isJe = t.route === 'je' || !!t.coding;
+  const isPay = !!t.payment;
+  const flagPay = () => togglePayment(t, s, toast);
+  return (
+    <span className="qs" role="group" aria-label="Sort this transaction">
+      <button type="button" className="qb" title={isJe || isPay ? 'Undo the flag and match it to the GL instead' : 'Accept the suggested match (Enter), or open it to pick GL lines'} onClick={() => {
+        if (isJe) store.markForJe([t.id], false);
+        if (isPay) flagPayment(t, s, false);
+        const sg = r.sug && r.sug.kind !== 'near' && r.sug.kind !== 'net-zero' ? r.sug : sugg?.get(t.id);
+        if (sg && sg.kind !== 'near' && sg.kind !== 'net-zero' && !t.sapIds.length) { store.acceptSuggestions([sg]); toast('Matched'); }
+        else { onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0); toast(isJe || isPay ? 'Flag removed – pick the GL entry to match' : 'Pick the GL entry to match'); }
+      }}>Match</button>
+      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a journal entry (J) – it is assigned to someone else' : 'Flag for a journal entry (J)'} onClick={() => { store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
+      <button type="button" className={`qb ${isPay ? 'on' : ''}`} aria-pressed={isPay} title={isPay ? 'Flagged as a payment – click to undo' : 'Flag as a payment (P)'} onClick={flagPay}>Pay</button>
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Review panel                                                        */
+/* ------------------------------------------------------------------ */
+
+type Mode = 'match' | 'je' | 'pay' | 'other';
+
+function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }: { row: Row; store: Store; entity: string; onNext: () => void; onClose: () => void; toast: (m: string) => void; data: EntityData; openJe: (id: string) => void }) {
+  const t = row.txn;
+  const ent = st.entities.find(e => e.code === entity)!;
+  const [note, setNote] = useState(t.note);
+  const done = ['matched', 'netzero', 'ignored'].includes(row.status);
+  const jeish = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(row.status);
+  const netSug = row.sug?.kind === 'net-zero' && !t.netZero ? row.sug : undefined;
+  const payish = !!t.payment || row.status === 'pay_suggested';
+  const [mode, setMode] = useState<Mode>(netSug ? 'other' : row.sug && row.status === 'suggested' ? 'match' : payish ? 'pay' : jeish ? 'je' : 'match');
+  void ent;
+  const sapSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
+  useEffect(() => { const h = (e: Event) => setMode((e as CustomEvent<Mode>).detail); window.addEventListener('br-mode', h); return () => window.removeEventListener('br-mode', h); }, []);
+  useEffect(() => { nav.patch({ mode }); }, [mode]);
+
+  return (
+    <div className="panel rside" aria-label="Review transaction">
+      <div className="ph">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div className="row"><Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? `Recorded in ${monthLabel(t.carryTo!)}` : undefined} /><span className="muted">{fmtDate(t.date)}</span></div>
+          <div className="row"><button className="btn sm" onClick={onNext} title="Next transaction that still needs something (N)">Next to do <Icon name="next" size={14} /></button><button onClick={onClose} aria-label="Close panel" className="btn subtle sm only-narrow"><Icon name="x" size={14} /></button></div>
+        </div>
+        <div className="bigamt num"><Money c={t.cents} plus /></div>
+        <div className="ph-desc">{t.desc || t.type}</div>
+        <div className="faint" style={{ fontSize: 12 }}>{t.desc ? t.type : ''}{t.balanceCents !== undefined && <>{t.desc ? ' · ' : ''}balance <Money c={t.balanceCents} /></>}</div>
+        <div className="grid ph-meta">
+          <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis Tech US" /></label>
+          <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{st.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
+        </div>
+      </div>
+
+      <div className="pbody">
+        {row.carried ? <CarrySection row={row} ym={data.ym} toast={toast} /> : null}
+        {row.carried === 'out' ? null : done ? (
+          <div className="sect done-box">
+            <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – no GL entry needed' : 'Ignored'}</h4>
+            {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
+            {row.status === 'matched' && t.jeDoc && <div className="faint" style={{ fontSize: 12 }}>Matched through the journal entry you posted (doc {t.jeDoc}).</div>}
+            <div><button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Undone'); }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
+          </div>
+        ) : row.status === 'diff' ? (<>
+          <div className="sect">
+            <h4 style={{ color: 'var(--bad)' }}>Matched, but the amount is off by <Money c={t.cents - sapSum} /></h4>
+            {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
+            <div className="faint" style={{ fontSize: 12.5 }}>Book the difference as a journal entry on the Journal Entries tab (it is already listed there), or unmatch and pick other lines.</div>
+            <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book it on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
+          </div>
+        </>) : (<>
+          <div className="ptabs" role="tablist" aria-label="How to resolve this transaction">
+            <button role="tab" title="Match it to GL lines (Enter accepts the suggestion)" aria-selected={mode === 'match'} className={mode === 'match' ? 'on' : ''} onClick={() => setMode('match')}><Icon name="link" size={22} duo /><span>Match</span></button>
+            <button role="tab" title="Needs a journal entry (shortcut J)" aria-selected={mode === 'je'} className={`${mode === 'je' ? 'on' : ''} ${jeish ? 'flag' : ''}`} onClick={() => setMode('je')}><Icon name="je" size={22} duo /><span>Journal Entry</span></button>
+            <button role="tab" title="A vendor or customer payment (shortcut P)" aria-selected={mode === 'pay'} className={`${mode === 'pay' ? 'on' : ''} ${t.payment ? 'flag' : ''}`} onClick={() => setMode('pay')}><Icon name="pay" size={22} duo /><span>Payment</span></button>
+            <button role="tab" title="Ignore, net to $0, carry to next month…" aria-selected={mode === 'other'} className={mode === 'other' ? 'on' : ''} onClick={() => setMode('other')}><Icon name="more" size={22} duo /><span>Other</span></button>
+          </div>
+          <div className="seg-help faint">{mode === 'match' ? 'It is already in SAP – tick the GL line(s) it belongs to.' : mode === 'je' ? 'Not in SAP yet – tick it now, make the entry later on the Journal Entries tab.' : mode === 'pay' ? 'A vendor or customer payment – tick it now, enter it later on the Payments tab.' : 'Nets to $0, belongs to next month, or should be left out.'}</div>
+          {mode === 'match' && <GlPane bare row={row} entity={entity} toast={toast} onNext={onNext} />}
+          {mode === 'je' && <JeQuick key={t.id} row={row} toast={toast} />}
+          {mode === 'pay' && <PayQuick key={t.id} row={row} s={st} toast={toast} />}
+          {mode === 'other' && <OtherOptions row={row} data={data} toast={toast} onNext={onNext} netSug={netSug} />}
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+function OtherOptions({ row, data, toast, onNext, netSug }: { row: Row; data: EntityData; toast: (m: string) => void; onNext: () => void; netSug?: Row['sug'] }) {
+  const t = row.txn; const nm = nextYm(data.ym);
+  const pair = netSug?.pairId ? data.rows.find(r => r.txn.id === netSug.pairId) : undefined;
+  const cur = t.netZero ? 'netzero' : t.ignore ? 'ignore' : '';
+  const choose = (v: string) => {
+    if (v === 'pair' && netSug) { store.acceptSuggestions([netSug, ...(netSug.pairId && data.sugg.get(netSug.pairId) ? [data.sugg.get(netSug.pairId)!] : [])]); toast('Both lines marked as netting to $0'); setTimeout(onNext, 0); }
+    else if (v === 'netzero') { store.patchTxn(t.id, { netZero: true, coding: undefined, jeState: undefined, route: undefined, payment: undefined }); toast('Marked as netting to $0'); }
+    else if (v === 'next') { store.carry([t.id], nm); toast(`Moved to ${monthLabel(nm)}`); }
+    else if (v === 'ignore') { store.patchTxn(t.id, { ignore: true, coding: undefined, jeState: undefined, route: undefined, payment: undefined }); toast('Ignored'); }
+    else if (v === '' && cur) { store.patchTxn(t.id, { netZero: false, ignore: false }); toast('Back to sorting'); }
+  };
+  const help: Record<string, string> = {
+    pair: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug?.reason ?? '',
+    netzero: 'A deposit and withdrawal that cancel out (e.g. a voided check). No GL entry needed.',
+    next: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.`,
+    ignore: 'Leave it out of the rec entirely. Use rarely.',
+  };
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <label className="f">What is it?
+        <Select value={cur} onChange={e => choose(e.target.value)} aria-label="Other">
+          <option value="">Choose…</option>
+          {netSug && <option value="pair">Nets to $0 with the other line</option>}
+          <option value="netzero">Nets to $0 – no GL entry needed</option>
+          {monthOf(t.date) === data.ym && <option value="next">Record it in {monthLabel(nm)}</option>}
+          <option value="ignore">Ignore – leave it out of the rec</option>
+        </Select></label>
+      <div className="faint" style={{ fontSize: 12.5 }}>{help[cur] || (netSug ? help.pair : 'Nets to $0 · Record it next month · Ignore')}</div>
+    </div>
+  );
+}
+
+function CarrySection({ row, ym, toast }: { row: Row; ym: string; toast: (m: string) => void }) {
+  const t = row.txn;
+  const own = monthOf(t.date);
+  if (row.carried === 'out') return (
+    <div className="sect carry">
+      <h4>Recorded in {monthLabel(t.carryTo!)}</h4>
+      <div className="muted" style={{ fontSize: 13 }}>On the {monthLabel(own)} bank statement, but the books were closed – it's worked on the {monthLabel(t.carryTo!)} rec and shows on this month's tie-out as “to be recorded in {monthLabel(t.carryTo!)}”.</div>
+      <div className="row"><button className="btn sm" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Keep it in {monthLabel(own)} instead</button></div>
+    </div>
+  );
+  if (row.carried === 'in') return (
+    <div className="row wrap carry-in"><span className="badge b-info">Carried over from {monthLabel(own)}</span>
+      <button className="btn sm subtle" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Move back to {monthLabel(own)}</button></div>
+  );
+  return null;
+}
+
+function SapLineView({ l }: { l: { doc: string; text: string; header: string; cents: number; date: string; gl: string } }) {
+  return (
+    <div className="sapline">
+      <div><span className="chip">{l.doc}</span> <span>{l.text || l.header}</span></div><Money c={l.cents} />
+      <div className="faint" style={{ fontSize: 12 }}>{fmtDate(l.date)} · GL {l.gl}</div><span />
+    </div>
+  );
+}
