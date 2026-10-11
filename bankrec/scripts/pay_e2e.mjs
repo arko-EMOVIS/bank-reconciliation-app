@@ -24,7 +24,7 @@ await idBox.fill('100245'); await idBox.press('Enter'); await p.waitForTimeout(3
 const fr = p.locator('.paytbl tr', { hasText: '793.44' });
 const texts = await fr.locator('.copycell').allInnerTexts();
 const tv = await fr.getByLabel('SAP text').inputValue(), iv = await fr.getByLabel('Vendor or customer ID').inputValue();
-ok(texts.includes('09/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
+ok(texts.includes('9/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
 // typing a custom text keeps it; the copy button next to it copies exactly that
 await fr.getByLabel('SAP text').fill('Payment to FedEx inv 4471'); await fr.getByLabel('SAP text').press('Enter'); await p.waitForTimeout(250);
 await p.locator('.paytbl tr', { hasText: '793.44' }).locator('.pay-text .copycell').click(); await p.waitForTimeout(150);

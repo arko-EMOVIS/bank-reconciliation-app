@@ -4,6 +4,8 @@ Nothing below has been confirmed by the user against real SAP. Each item says wh
 
 ## 1. Final SAP paste format for the JE copy box – NOT CONFIRMED
 
+Owner pastes the block straight into the SAP journal entry window as a table; the number of columns between values decides which field each value lands in. Plan: test live with an SAP window and Excel side by side, then fix the column layout. It may be company-specific (screen variant), so it can't be looked up.
+
 **What it does now (provisional).** "Copy JE" puts two tab-separated rows on the clipboard, one per JE line, each ending in CRLF and 30 columns wide (A–AD). The layout copies the **JE Tool** tab of the accountant's rec workbook:
 
 | Column | Field | Notes |
@@ -26,7 +28,11 @@ All other columns are empty tabs. No header row is copied.
 
 The **Clearing** copy block is a separate format and was built from the user's Clearing sheet: columns D..N = GL, blank, Debit/Credit, amount, six blanks, text (`clearingTsv()` in `src/core/clearing.ts`). It hasn't been tested against SAP either, but it does match the user's sheet.
 
-## 2. JE sign convention – INFERRED from 401k lines only
+## 2. JE sign convention – PARTLY CONFIRMED (2026-10-11)
+
+Owner: SAP accepts debit or credit on any row; owner prefers **debits first**, which is also the usual convention. Current behavior (debit row first) stays. Still unverified against real SAP: deposit and difference JEs.
+
+### Original notes
 
 **What it does now.** The pasted rows have no sign and no Dr/Cr marker. Both amounts are positive, and the **row order** is the only thing that says which side is which:
 - Withdrawal (bank amount < 0): row 1 = offset GL (debit), row 2 = posting GL (credit).
@@ -40,15 +46,9 @@ The **Clearing** copy block is a separate format and was built from the user's C
 
 **Still to answer:** does SAP take debit/credit from row order, or does it need posting keys (40/50), a Dr/Cr column, or signed amounts? Is the deposit order right? Confirm with the first real deposit JE and the first difference JE.
 
-## 3. Date formats – ASSUMED US, and not consistent
+## 3. Date formats – RESOLVED (2026-10-11)
 
-| Where | Format copied | Code |
-|---|---|---|
-| Payments tab date, all table date chips | `MM/DD/YYYY` with zero padding (09/03/2026) | `fmtSapDate()` / `DateCopy` in `src/ui.tsx` |
-| JE copy box (column A) | `M/D/YYYY` without padding (9/3/2026) | `fmt` inside `jeCopyText()` in `src/JeSection.tsx` |
-| Display-only dates | `M/D/YYYY` without padding | `fmtDate()` in `src/core/util.ts` |
-
-**Still to answer:** which format SAP expects in the payment and JE screens. It depends on the user's SAP date setting; `MM/DD/YYYY` is assumed, but `DD.MM.YYYY` is common in SAP. Then use one formatter for both copy paths.
+Owner confirmed SAP takes **M/D/YYYY with no leading zeros** (9/3/2026). Every copied date (Payments tab, table date chips, JE copy box column A) now uses this one format via `fmtSapDate()` in `src/ui.tsx`; display dates use `fmtDate()` in `src/core/util.ts` (same format).
 
 ## 4. Smaller open items carried from earlier versions
 

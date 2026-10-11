@@ -62,8 +62,8 @@ ok(await jr.locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '
 await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '…and stays pink after leaving the tab');
-await jr.locator('.copycell', { hasText: '09/23/2026' }).click(); await p.waitForTimeout(100);
-ok((await p.evaluate(() => navigator.clipboard.readText())) === '09/23/2026', 'date in the table copies as 09/23/2026');
+await jr.locator('.copycell', { hasText: '9/23/2026' }).click(); await p.waitForTimeout(100);
+ok((await p.evaluate(() => navigator.clipboard.readText())) === '9/23/2026', 'date in the table copies as 9/23/2026');
 const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('Posted SAP document number');
 await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(250);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP doc # in the row marks it posted');
