@@ -1,9 +1,0 @@
-Sample: Emovis Tech US (1279), September 2026
-1. Open BankRec.html
-2. Import > choose the two files in this folder (bank export + SAP GL line items). Company: 1279.
-3. Reconcile: matches appear; click any line to see the SAP lines, add a note/owner.
-4. Tie-out: Bank beginning 403,443.13 | Bank ending 137,547.87 | SAP bank balance = click "Use as SAP bank balance" | SAP cleared 124,100.11
-   (to see the 9/29-9/30 carry-over, select those 4 lines in Reconcile and carry them to October)
-5. Clearing: step through each day, copy the block, mark "JE entered".
-6. Export September rec / Back up.
-The bank account number in the bank file is masked (XXXXXXXXXX).

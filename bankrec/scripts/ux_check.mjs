@@ -1,11 +1,12 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-const D = '/home/claude/deliver/sample/'; const O = '/home/claude/deliver/screens/'; let fail = 0;
+const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
 await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2000);
@@ -61,8 +62,8 @@ ok(await jr.locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '
 await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '…and stays pink after leaving the tab');
-await jr.locator('.copycell', { hasText: '09/23/2026' }).click(); await p.waitForTimeout(100);
-ok((await p.evaluate(() => navigator.clipboard.readText())) === '09/23/2026', 'date in the table copies as 09/23/2026');
+await jr.locator('.copycell', { hasText: '9/23/2026' }).click(); await p.waitForTimeout(100);
+ok((await p.evaluate(() => navigator.clipboard.readText())) === '9/23/2026', 'date in the table copies as 9/23/2026');
 const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('Posted SAP document number');
 await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(250);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP doc # in the row marks it posted');

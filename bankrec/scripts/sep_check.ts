@@ -1,10 +1,11 @@
+import { P_DELIVER, P_UPLOADS } from './paths.mjs';
 import fs from 'node:fs';
 import { parseRecWorkbook } from '../src/core/importers';
 import { computeEntity } from '../src/compute';
 import type { Store } from '../src/core/types';
 
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
-const st = JSON.parse(fs.readFileSync('/home/claude/deliver/BankRec-data.json', 'utf8')) as Store;
+const U = P_UPLOADS;
+const st = JSON.parse(fs.readFileSync(P_DELIVER + 'BankRec-data.json', 'utf8')) as Store;
 const map: Record<string, string> = { US_Inc: '1391', Tech: '1279', Quebec: '1320' };
 const sapById = new Map(st.sap.map(s => [s.id, s]));
 let agree = 0, wrong = 0, none = 0, total = 0;

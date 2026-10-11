@@ -1,3 +1,4 @@
+import { P_SCRATCH, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 
@@ -11,18 +12,18 @@ async function pick(page, sel, value) {
   for (let i = 0; i < n; i++) { const t = (await opts.nth(i).innerText()).trim(); if (t === value || t.startsWith(value) || t.includes(value)) { await opts.nth(i).click(); return; } }
   throw new Error('no option ' + value);
 }
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
-const SP = '/tmp/claude-0/-home-claude/ae339e25-6a25-5e64-a097-f3f06fb831f1/scratchpad/';
+const U = P_UPLOADS;
+const SP = ensure(P_OUT + 'scratch/');
 const up = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f);
 const first = n => up(n)[0];
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: process.env.DARK ? 'dark' : 'light' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
 page.on('request', r => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push('NETWORK ' + r.url()); });
-await page.goto('file:///home/claude/bankrec/dist/index.html');
+await page.goto(APP_URL);
 await page.waitForSelector('text=Welcome to Bank Rec');
 await page.screenshot({ path: SP + 'shot-0-welcome.png' });
 
@@ -38,7 +39,7 @@ const files = [
   first('1391_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1391_Bank_Transactions_09.01.26_-09.28.26.xlsx'),
   first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'),
   first('1320_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1280_Bank_Transactions_09.01.26_-09.28.26_1.csv'), first('Bank_Transactions_09.23.2026.csv'),
-  SP + 'testdata/SAP_US_Inc_2026-09.xlsx', SP + 'testdata/SAP_Tech_2026-09.xlsx', SP + 'testdata/SAP_Quebec_2026-09.xlsx',
+  P_SCRATCH + 'testdata/SAP_US_Inc_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Tech_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Quebec_2026-09.xlsx',
 ];
 await page.setInputFiles('[data-testid=file-input]', files);
 await page.waitForSelector('table.t tbody tr >> nth=9');

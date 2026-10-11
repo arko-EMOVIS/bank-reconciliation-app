@@ -1,11 +1,12 @@
+import { P_SCREENS, APP_URL, P_SAMPLE, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
 import fs from 'fs';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'dark'; const W = +(process.argv[3] || 2560), H = +(process.argv[4] || 1440);
 const c = await b.newContext({ colorScheme: sc, viewport: { width: W, height: H } });
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-const D = '/home/claude/deliver/sample/'; const O = `/home/claude/deliver/screens/v7/${W}/`; fs.mkdirSync(O, { recursive: true });
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+const D = P_SAMPLE; const O = P_SCREENS + `v7/${W}/`; fs.mkdirSync(O, { recursive: true });
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.screenshot({ path: O + `welcome-${sc}.png` });
 await p.getByRole('button', { name: 'Import files' }).first().click();
 await p.waitForTimeout(300); await p.screenshot({ path: O + `import-${sc}.png` });

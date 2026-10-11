@@ -93,7 +93,7 @@ export function CopyCell({ value, label, onCopied, mono, stick, children, classN
   );
 }
 /** A date in a table: click to copy it as MM/DD/YYYY. */
-export const fmtSapDate = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+export const fmtSapDate = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}/${iso.slice(0, 4)}`;
 export function DateCopy({ iso, short, stick }: { iso: string; short?: boolean; stick?: string }) {
   const v = fmtSapDate(iso);
   return <CopyCell value={v} label="date" stick={stick} className="date-cc" title={`Copy ${v}`}>{short ? <span className="v">{`${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`}</span> : undefined}</CopyCell>;

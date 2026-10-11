@@ -1,3 +1,4 @@
+import { P_SCRATCH, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
 // Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -13,11 +14,11 @@ async function pick(page, sel, value) {
   for (let i = 0; i < n; i++) { const t = (await opts.nth(i).innerText()).trim(); if (t === value || t.startsWith(value) || t.includes(value)) { await opts.nth(i).click(); return; } }
   throw new Error('no option ' + value);
 }
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
-const SP = '/tmp/claude-0/-home-claude/ae339e25-6a25-5e64-a097-f3f06fb831f1/scratchpad/';
+const U = P_UPLOADS;
+const SP = ensure(P_OUT + 'scratch/');
 const OUT = SP + 'e2e2/'; fs.mkdirSync(OUT, { recursive: true });
 const first = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f)[0];
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
 const page = await ctx.newPage();
 const errors = [];
@@ -30,7 +31,7 @@ const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; }
 const shot = n => page.screenshot({ path: OUT + n + '.png' });
 const toast = async () => (await page.locator('.toast').innerText().catch(() => '')).trim();
 
-await page.goto('file:///home/claude/bankrec/dist/index.html');
+await page.goto(APP_URL);
 await page.waitForSelector('text=Welcome to Bank Rec');
 ok(await page.locator('.brand img.logo').count() === 1, 'emovis logo in the sidebar');
 ok((await page.title()) === 'Bank Reconciliation', 'page title');
@@ -38,9 +39,9 @@ await shot('01-welcome');
 
 console.log('Import Sep Tech exports + SAP + pasted 9/29–9/30 rows');
 await page.click('text=Import files');
-await page.setInputFiles('[data-testid=file-input]', [first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'), SP + 'testdata/SAP_Tech_2026-09_v2.xlsx']);
+await page.setInputFiles('[data-testid=file-input]', [first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'), P_SCRATCH + 'testdata/SAP_Tech_2026-09_v2.xlsx']);
 await page.waitForSelector('.modal table.t tbody tr >> nth=2');
-await page.fill('.modal textarea', fs.readFileSync(SP + 'testdata/late_rows.tsv', 'utf8'));
+await page.fill('.modal textarea', fs.readFileSync(P_SCRATCH + 'testdata/late_rows.tsv', 'utf8'));
 await page.click('text=Read pasted data');
 await page.waitForSelector('.modal table.t tbody tr >> nth=3');
 await pick(page, 'aria-label=Company', '1279');
@@ -196,7 +197,7 @@ ok(await page.locator('text=Welcome to Bank Rec').count() === 0, 'restored data 
 
 // restore the original v1 data file (made by the first version) – must load and migrate
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
-await page.setInputFiles('[data-testid=settings-restore]', SP + 'BankRec-data-v1.json');
+await page.setInputFiles('[data-testid=settings-restore]', P_SCRATCH + 'BankRec-data-v1.json');
 await page.waitForSelector('text=Replace my current data');
 const peek = await page.locator('.modal').innerText();
 ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'v1 backup recognised as older format');
