@@ -15,3 +15,8 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 ## Notes
 - `dist/` is not committed; rebuild it.
 - Develop on the branch assigned to the session; don't open PRs unless asked.
+
+## More context
+- `docs/HANDOFF.md` – full feature/workflow history from the original chat build (read this before changing behavior).
+- `bankrec/samples/` – sample bank + SAP GL exports for company 1279 (Sep 2026) and the expected rec workbook; see `TRY-ME.txt`.
+- `.github/workflows/pages.yml` – builds and publishes the app to GitHub Pages on push to `main`.
