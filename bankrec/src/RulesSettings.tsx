@@ -98,7 +98,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const [person, setPerson] = useState('');
   const hasFSA = typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
   return (
-    <div className="col" style={{ gap: 18, maxWidth: 1180 }}>
+    <div className="col" style={{ gap: 18, maxWidth: 1250 }}>
       <div className="card pad col">
         <h3>Companies & GL accounts</h3>
         <div className="muted" style={{ fontSize: 13 }}>Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
