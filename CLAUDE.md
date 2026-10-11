@@ -16,7 +16,7 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 ## Notes
 - `dist/` is not committed; rebuild it.
 - Develop on the branch assigned to the session. Open PRs when the owner asks.
-- Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands.
+- Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands. After every change that is merged, give them the live page link (https://4rk0s4h4.github.io/bank-reconciliation/) so they can review it quickly. Merge small verified changes to `main` yourself.
 
 ## More context
 - Read `bankrec/HANDOFF.md` before changing behavior.
