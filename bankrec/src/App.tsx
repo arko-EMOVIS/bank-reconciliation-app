@@ -151,7 +151,7 @@ export default function App() {
   const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
     <button className={`item ${view === v ? 'active' : ''}`} onClick={() => setView(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} duo /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
   );
-  const showExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes'].includes(view);
+  const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
   return (
     <div className="app">
@@ -187,7 +187,7 @@ export default function App() {
           <UndoBar toast={toast.show} />
           <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
-          {showExport && <button className="btn" aria-label="Export the rec to Excel" disabled={busy} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>}
+          <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>
           <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
         </div>
         <div key={epoch} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>

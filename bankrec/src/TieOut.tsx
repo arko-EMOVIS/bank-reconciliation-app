@@ -42,7 +42,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
   const toggle = (k: string) => setOpen(o => (o === k ? null : k));
 
   return (
-    <div className="col tie" style={{ gap: 16, maxWidth: 1100 }}>
+    <div className="col tie" style={{ gap: 16, maxWidth: 1250 }}>
       <div className="row wrap" style={{ justifyContent: 'space-between' }}>
         <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
         <span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{t.label}</span>

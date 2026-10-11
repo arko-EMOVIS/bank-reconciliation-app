@@ -183,7 +183,7 @@ label.f input, label.f select, label.f textarea { width: 100%; }
 .banner.backup svg { color: var(--accent); flex: none; }
 
 /* clearing */
-.clr { display: flex; flex-direction: column; gap: 14px; max-width: 1280px; }
+.clr { display: flex; flex-direction: column; gap: 14px; max-width: 1250px; }
 .clr .grow { flex: 1; }
 .clr-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
 .clr-grid > * { min-width: 0; }
@@ -838,10 +838,10 @@ svg.ic { flex: none; }
 .nav button.item.active { background-origin: border-box !important; }
 
 /* Active nav item: white label + icon on the pink gradient, no border/chip. Glow matches the primary (Import) button: soft backlight behind it in dark mode, soft drop glow in light mode. */
-.nav button.item.active { color: #fff !important; overflow: visible !important; position: relative; box-shadow: 0 8px 22px -14px rgba(206,0,87,.45) !important; }
+.nav button.item.active { color: #fff !important; box-shadow: 0 0 12px rgba(206,0,87,.30), 0 8px 20px -8px rgba(206,0,87,.5) !important; }
 .nav button.item.active svg { color: #fff; opacity: 1; }
 .nav button.item.active svg [opacity] { opacity: .62; }
 .nav button.item.active .count { background: rgba(255,255,255,.28); color: #fff; }
-:root[data-theme="dark"] .nav button.item.active { box-shadow: none !important; }
-:root[data-theme="dark"] .nav button.item.active::before { display: block; content: ""; position: absolute; z-index: -1; inset: -46px -73px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,0,110,.13), rgba(255,0,110,0) 100%); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nav button.item.active { box-shadow: none !important; } :root:not([data-theme="light"]) .nav button.item.active::before { display: block; content: ""; position: absolute; z-index: -1; inset: -46px -73px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255,0,110,.13), rgba(255,0,110,0) 100%); } }
+/* The nav is a scroll container, so a backlight outside the item gets clipped: use a tight box-shadow glow that fits the nav's padding instead */
+:root[data-theme="dark"] .nav button.item.active { box-shadow: 0 0 14px rgba(255,0,110,.42), 0 8px 22px -8px rgba(255,0,110,.5) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nav button.item.active { box-shadow: 0 0 14px rgba(255,0,110,.42), 0 8px 22px -8px rgba(255,0,110,.5) !important; } }
