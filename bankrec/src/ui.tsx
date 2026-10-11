@@ -1,0 +1,217 @@
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { STATUS_LABEL, type Status } from './core/derive';
+import { fmtMoney } from './core/util';
+import { SOLAR } from './icons';
+
+/** Solar icons: 'line' (Linear) for everyday buttons, `duo` (Bold Duotone) where the icon carries the page – nav, panel tabs, hero actions. */
+export const Icon = ({ name, size = 18, duo }: { name: string; size?: number; duo?: boolean }) => {
+  const body = (duo ? SOLAR.duo[name] : undefined) ?? SOLAR.line[name] ?? '';
+  return <svg className={`ic${duo ? ' duo' : ''}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
+};
+
+export const Badge = ({ status, label }: { status: Status | string; label?: string }) => (
+  <span className={`badge b-${status}`}>{label ?? STATUS_LABEL[status as Status] ?? status}</span>
+);
+
+/** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
+export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {
+  const [done, setDone] = useState(false);
+  const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
+  const text = fmtMoney(c, { plus });
+  if (!copy || c === undefined) return <span className={cls} style={bold ? { fontWeight: 600 } : undefined}>{text}</span>;
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1200); } }); };
+  // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
+  const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (
+    // a span (not a <button>) so it can sit inside rows, labels and buttons; it copies and does nothing else
+    <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''}`} style={bold ? { fontWeight: 600 } : undefined} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
+      onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
+      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[done ? 'check' : 'copy'] }} />
+      <span className="v">{text}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
+    </span>
+  );
+}
+
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
+  return (
+    <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" role="dialog" aria-label={title} style={wide ? { width: 'min(1000px,100%)' } : undefined}>
+        <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
+        <div className="body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+export function useToast() {
+  const [msg, setMsg] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+  const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const show = (text: string, action?: { label: string; run: () => void }) => { setMsg({ text, action }); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), action ? 6500 : 3800); };
+  const node = msg ? <div className={`toast ${msg.action ? 'has-act' : ''}`} role="status"><span>{msg.text}</span>{msg.action && <button className="toast-act" onClick={() => { const a = msg.action!; setMsg(null); a.run(); }}>{msg.action.label}</button>}</div> : null;
+  return { show, node };
+}
+
+export function StackBar({ parts }: { parts: { n: number; cls: string; title: string }[] }) {
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return <div className="bar" role="img" aria-label={parts.map(p => `${p.title}: ${p.n}`).join(', ')}>{parts.filter(p => p.n > 0).map((p, i) => <i key={i} className={p.cls} style={{ width: `${(p.n / total) * 100}%` }} title={`${p.title}: ${p.n}`} />)}</div>;
+}
+
+/** Copy text to the clipboard (works from a file:// page too). */
+export async function copyText(text: string): Promise<boolean> {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch { /* fall back */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove(); return ok;
+}
+
+/* ---------- copy boxes ----------
+ * `stick`: a key (e.g. txn id + field). Once copied, the box stays pink for that exact value – across tabs, until the app is reloaded
+ * (kept in sessionStorage) – so you can see at a glance what you've already pasted into SAP. */
+const COPIED = (() => { try { return new Set<string>(JSON.parse(sessionStorage.getItem('br-copied') || '[]')); } catch { return new Set<string>(); } })();
+const remember = (k: string) => { COPIED.add(k); try { sessionStorage.setItem('br-copied', JSON.stringify([...COPIED].slice(-3000))); } catch { /* private mode */ } };
+export const wasCopied = (stick: string, value: string) => COPIED.has(stick + '\u0001' + value);
+export function CopyCell({ value, label, onCopied, mono, stick, children, className = '', title, iconOnly, block }: { value: string; label: string; onCopied?: () => void; mono?: boolean; stick?: string; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean }) {
+  const key = stick ? stick + '\u0001' + value : '';
+  const [flash, setFlash] = useState(false);
+  const [, force] = useState(0);
+  const stuck = !!key && COPIED.has(key);
+  if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault(); e.stopPropagation();
+    void copyText(value).then(ok => { if (!ok) return; if (key) { remember(key); force(n => n + 1); } else { setFlash(true); setTimeout(() => setFlash(false), 1400); } onCopied?.(); });
+  };
+  return (
+    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${stuck ? 'copied' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (stuck ? `Copied – click to copy ${label} again` : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}${stuck ? ' (copied)' : ''}`}
+      onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
+      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={stuck || flash ? 'check' : 'copy'} size={13} />
+    </span>
+  );
+}
+/** A date in a table: click to copy it as MM/DD/YYYY. */
+export const fmtSapDate = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+export function DateCopy({ iso, short, stick }: { iso: string; short?: boolean; stick?: string }) {
+  const v = fmtSapDate(iso);
+  return <CopyCell value={v} label="date" stick={stick} className="date-cc" title={`Copy ${v}`}>{short ? <span className="v">{`${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`}</span> : undefined}</CopyCell>;
+}
+
+/* ---------- themed dropdown ----------
+ * Drop-in for <select> with <option> children. Desktop: a custom, fully keyboard-accessible listbox that matches the app theme.
+ * Touch devices (coarse pointer): the native <select>, because the phone's own picker is the better experience there. */
+interface SelectProps { value: string | number; onChange: (e: { target: { value: string } }) => void; children?: ReactNode; 'aria-label'?: string; className?: string; disabled?: boolean }
+const useCoarse = () => {
+  const q = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
+  const [c, setC] = useState(!!q?.matches);
+  useEffect(() => { if (!q) return; const f = () => setC(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f); }, [q]);
+  return c;
+};
+export function Select(props: SelectProps) {
+  const coarse = useCoarse();
+  const opts = Children.toArray(props.children).filter((c): c is ReactElement<{ value?: string; children?: ReactNode }> => isValidElement(c)).map(c => {
+    const label = Children.toArray(c.props.children).join('');
+    return { value: c.props.value !== undefined ? String(c.props.value) : label, label };
+  });
+  if (coarse) return <select className={props.className} value={props.value} disabled={props.disabled} aria-label={props['aria-label']} onChange={props.onChange as never}>{props.children}</select>;
+  return <ThemedSelect {...props} opts={opts} />;
+}
+function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: { value: string; label: string }[] }) {
+  const id = useId();
+  const btn = useRef<HTMLButtonElement>(null); const list = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false); const [act, setAct] = useState(0); const [pos, setPos] = useState({ left: 0, top: 0, width: 0, maxH: 300, up: false });
+  const type = useRef({ s: '', t: 0 });
+  const cur = Math.max(0, opts.findIndex(o => o.value === String(value)));
+  const show = () => { setAct(cur); setOpen(true); };
+  const pick = (i: number) => { setOpen(false); btn.current?.focus(); if (opts[i] && opts[i].value !== String(value)) onChange({ target: { value: opts[i].value } }); };
+  useLayoutEffect(() => {
+    if (!open || !btn.current) return;
+    const r = btn.current.getBoundingClientRect(); const below = innerHeight - r.bottom - 12; const above = r.top - 12; const up = below < 180 && above > below;
+    setPos({ left: r.left, top: up ? r.top : r.bottom, width: Math.max(r.width, 160), maxH: Math.min(320, up ? above : below), up });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!btn.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false); };
+    const close = () => setOpen(false);
+    document.addEventListener('mousedown', away); addEventListener('resize', close); addEventListener('blur', close);
+    return () => { document.removeEventListener('mousedown', away); removeEventListener('resize', close); removeEventListener('blur', close); };
+  }, [open]);
+  useEffect(() => { if (open) list.current?.children[act]?.scrollIntoView({ block: 'nearest' }); }, [act, open, pos]);
+  const key = (e: React.KeyboardEvent) => {
+    const n = opts.length; if (!n) return;
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) {
+      if (e.key === 'Tab') { setOpen(false); return; }
+      e.preventDefault();
+    } else return;
+    if (!open) { if (e.key === 'Escape') return; if (e.key.length === 1 && e.key !== ' ') { /* typeahead below */ } else { show(); return; } }
+    if (e.key === 'Escape') { setOpen(false); return; }
+    if (e.key === 'ArrowDown') setAct(a => Math.min(n - 1, a + 1));
+    else if (e.key === 'ArrowUp') setAct(a => Math.max(0, a - 1));
+    else if (e.key === 'Home') setAct(0); else if (e.key === 'End') setAct(n - 1);
+    else if (e.key === 'Enter' || e.key === ' ') pick(act);
+    else {
+      const now = Date.now(); type.current.s = (now - type.current.t > 700 ? '' : type.current.s) + e.key.toLowerCase(); type.current.t = now;
+      const from = open ? act : cur; const hit = [...opts.keys()].map(k => (k + from + (type.current.s.length === 1 ? 1 : 0)) % n).find(k => opts[k].label.toLowerCase().startsWith(type.current.s));
+      if (hit !== undefined) { if (open) setAct(hit); else if (opts[hit].value !== String(value)) onChange({ target: { value: opts[hit].value } }); }
+    }
+  };
+  return (
+    <>
+      <button ref={btn} type="button" className={`sel ${rest.className ?? ''}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={rest['aria-label']}
+        aria-activedescendant={open ? `${id}-${act}` : undefined} disabled={rest.disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
+        <span className="sel-v">{opts[cur]?.label ?? ''}</span>
+        <svg className="sel-c" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && createPortal(
+        <ul ref={list} id={id} role="listbox" aria-label={rest['aria-label']} className="sel-list" style={{ left: pos.left, minWidth: pos.width, maxHeight: pos.maxH, ...(pos.up ? { bottom: innerHeight - pos.top + 4 } : { top: pos.top + 4 }) }}>
+          {opts.map((o, i) => (
+            <li key={o.value + i} id={`${id}-${i}`} role="option" aria-selected={o.value === String(value)} className={`${i === act ? 'act' : ''} ${o.value === String(value) ? 'on' : ''}`}
+              onMouseMove={() => setAct(i)} onMouseDown={e => e.preventDefault()} onClick={() => pick(i)}>{o.label}{o.value === String(value) && <Icon name="check" size={14} />}</li>
+          ))}
+        </ul>, document.body)}
+    </>
+  );
+}
+
+/* ---------- sortable tables ---------- */
+type SortVal = string | number | undefined | null;
+const cmpVal = (a: SortVal, b: SortVal) => {
+  const ea = a === undefined || a === null || a === '', eb = b === undefined || b === null || b === '';
+  if (ea || eb) return ea && eb ? 0 : ea ? 1 : -1; // blanks always last
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+};
+/** Click-to-sort column headers for any table. Keys are getters; click a header to sort ascending, again for descending, a third time to go back to the default order. */
+export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, initial?: { k: string; dir: 1 | -1 }) {
+  const [s, setS] = useState<{ k: string; dir: 1 | -1 } | undefined>(initial);
+  let sorted = items;
+  if (s && keys[s.k]) {
+    const f = keys[s.k];
+    sorted = items.map((x, i) => ({ x, i, v: f(x) })).sort((a, b) => {
+      const ea = a.v === undefined || a.v === null || a.v === '', eb = b.v === undefined || b.v === null || b.v === '';
+      if (ea || eb) return ea && eb ? a.i - b.i : ea ? 1 : -1;
+      return cmpVal(a.v, b.v) * s.dir || a.i - b.i;
+    }).map(p => p.x);
+  }
+  const click = (k: string) => setS(o => {
+    if (!o || o.k !== k) return { k, dir: initial?.k === k ? initial.dir : 1 };
+    if (initial?.k === k || o.dir !== (initial?.k === k ? initial.dir : 1)) return initial?.k === k ? { k, dir: (o.dir * -1) as 1 | -1 } : initial; // third click: back to the default order
+    return { k, dir: (o.dir * -1) as 1 | -1 };
+  });
+  const th = (k: string, label: ReactNode, className = '', extra?: { title?: string }) => {
+    const on = s?.k === k;
+    return (
+      <th key={k} className={`${className} sortable ${on ? 'sorted' : ''}`} aria-sort={on ? (s!.dir === 1 ? 'ascending' : 'descending') : 'none'} title={extra?.title}>
+        <button type="button" className="th-sort" onClick={() => click(k)}>
+          <span>{label}</span>
+          <svg className="sort-ic" viewBox="0 0 24 24" aria-hidden="true">{on
+            ? <path d={s!.dir === 1 ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            : <path d="M8 10l4-4 4 4M8 14l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />}</svg>
+        </button>
+      </th>
+    );
+  };
+  return { sorted, th, sort: s };
+}

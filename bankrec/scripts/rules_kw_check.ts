@@ -1,0 +1,15 @@
+import { ruleFor } from '../src/core/rules';
+import type { BankTxn, Rule } from '../src/core/types';
+let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
+const tx = (entity: string, desc: string, cents: number): BankTxn => ({ id: desc, entity, date: '2026-09-10', type: 'Pre-authorized ACH Debit', desc, cents, srcKey: '', source: '', sapIds: [], note: '', responsible: '' });
+const rule = (o: Partial<Rule>): Rule => ({ id: String(Math.random()), pattern: '', coding: { gl: '1', text: 't' }, uses: 0, ...o });
+const spec = rule({ keywords: ['SPECTRUM', 'CHARTER'], coding: { gl: '62270000', text: 'Internet' } });
+ok(ruleFor(tx('1279', 'CHARTER COMM 8123 SEP', -9000), [spec])?.coding.gl === '62270000', 'any-of keyword (second word) matches');
+ok(!ruleFor(tx('1279', 'ADT SECURITY', -9000), [spec]), 'unrelated description does not match');
+const all = rule({ keywords: ['AMAZON', 'AWS'], match: 'all' });
+ok(!ruleFor(tx('1279', 'AMAZON MKTP', -5), [all]) && !!ruleFor(tx('1279', 'AMAZON WEB SERVICES AWS', -5), [all]), 'all-of needs every word');
+const co = rule({ keywords: ['SPECTRUM'], entity: '1320', coding: { gl: '99', text: 'x' } });
+ok(ruleFor(tx('1279', 'SPECTRUM', -1), [co]) === undefined && ruleFor(tx('1320', 'spectrum', -1), [co])?.coding.gl === '99', 'company-scoped rule only fires for that company, case-insensitive');
+ok(ruleFor(tx('1320', 'SPECTRUM', -1), [spec, co])?.coding.gl === '99', 'company rule beats the all-companies rule');
+ok(!ruleFor(tx('1279', 'SPECTRUM', 100), [rule({ keywords: ['SPECTRUM'], sign: 'debit' })]), 'direction respected');
+process.exit(fails ? 1 : 0);

@@ -1,0 +1,17 @@
+import { chromium } from 'playwright-core';
+const SP = '/tmp/claude-0/-home-claude/ae339e25-6a25-5e64-a097-f3f06fb831f1/scratchpad/';
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+const page = await ctx.newPage();
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+await page.goto('file:///home/claude/deliver/BankRec.html');
+await page.click('nav >> text=Settings');
+await page.setInputFiles('input[type=file][accept=".json"]', '/home/claude/deliver/BankRec-data.json');
+await page.waitForTimeout(700);
+console.log('toast:', await page.locator('.toast').innerText().catch(() => '-'));
+await page.click('nav >> text=Dashboard'); await page.waitForTimeout(500);
+await page.screenshot({ path: SP + 'final-dash-dark.png' });
+await page.click('nav >> text=Reconcile'); await page.waitForTimeout(400);
+await page.screenshot({ path: SP + 'final-rec-dark.png' });
+console.log('errors', errors);
+await browser.close();

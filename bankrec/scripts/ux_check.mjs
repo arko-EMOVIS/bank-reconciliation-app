@@ -1,0 +1,104 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const sc = process.argv[2] || 'light';
+const c = await b.newContext({ colorScheme: sc, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
+const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const D = '/home/claude/deliver/sample/'; const O = '/home/claude/deliver/screens/'; let fail = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
+await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.getByRole('button', { name: 'Import files' }).first().click();
+await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
+await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2000);
+// nav label
+ok(await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).count() === 1, 'nav says "Journal Entries"');
+// backup menu
+await p.getByRole('button', { name: /^Backup/ }).click(); await p.waitForTimeout(150);
+const items = await p.getByRole('menuitem').allInnerTexts();
+ok(items.length === 2 && /Save a backup/.test(items[0]) && /Restore from a backup/.test(items[1]), 'Backup menu has Save + Restore');
+await p.screenshot({ path: O + `m-backup-menu-${sc}.png`, clip: { x: 700, y: 0, width: 740, height: 260 } });
+const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a backup/ }).click()]);
+const path = O + '../_bk.json'; await dl.saveAs(path);
+ok(/\.json$/.test(dl.suggestedFilename()), 'Save a backup downloads ' + dl.suggestedFilename());
+await p.getByRole('button', { name: /^Backup/ }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+ok(await p.getByRole('menu').count() === 0, 'Escape closes the menu');
+await p.setInputFiles('[data-testid=topbar-restore]', path); await p.waitForTimeout(300);
+ok(await p.getByRole('heading', { name: 'Restore backup' }).count() === 1 || await p.getByText('Replace my current data').count() === 1, 'Restore from a backup opens the restore preview');
+await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(150);
+// sorting the reconcile list by amount
+const amts = async () => (await p.locator('tbody tr.r td:nth-child(3) .amt .v').allInnerTexts()).map(t => { const n = parseFloat(t.replace(/[(),+]/g, '')); return t.includes('(') ? -n : n; });
+await p.locator('th .th-sort', { hasText: 'Amount' }).first().click(); await p.waitForTimeout(150);
+let a = await amts(); ok(a.every((v, i) => i === 0 || a[i - 1] <= v), `Amount ascending (${a[0]} … ${a[a.length - 1]})`);
+await p.locator('th .th-sort', { hasText: 'Amount' }).first().click(); await p.waitForTimeout(150);
+a = await amts(); ok(a.every((v, i) => i === 0 || a[i - 1] >= v), `Amount descending (${a[0]} … ${a[a.length - 1]})`);
+ok(await p.locator('th[aria-sort=descending]').count() === 1, 'header shows aria-sort=descending');
+await p.locator('th .th-sort', { hasText: 'Description' }).first().click(); await p.waitForTimeout(150);
+const d = (await p.locator('tbody tr.r td:nth-child(2) .desc').allInnerTexts()).map(t => t.split('\n')[0].toLowerCase());
+ok(d.every((v, i) => i === 0 || d[i - 1].localeCompare(v, undefined, { numeric: true, sensitivity: 'base' }) <= 0), 'Description A→Z');
+await p.screenshot({ path: O + `m-reconcile-sorted-${sc}.png` });
+await p.locator('th .th-sort', { hasText: 'Date' }).first().click(); await p.locator('th .th-sort', { hasText: 'Date' }).first().click(); await p.waitForTimeout(100);
+// make a variance: attach the wrong GL line to the check
+await p.locator('tr.r', { hasText: 'Check Paid' }).first().locator('.desc').click(); await p.waitForTimeout(150);
+await p.getByRole('tab', { name: /^Match/ }).click(); await p.waitForTimeout(150);
+await p.locator('.panel label:has(input[type=checkbox])').nth(1).locator('input[type=checkbox]').check();
+await p.getByRole('button', { name: /^Attach/ }).click(); await p.waitForTimeout(250);
+const panel = p.locator('.panel');
+ok(await panel.getByText(/Matched, but the amount is off by/).count() === 1, 'variance shows on Reconcile');
+ok(await panel.getByLabel(/Offset GL account/).count() === 0 && await panel.locator('input[type=text]').filter({ hasNot: p.locator('[placeholder*=ADT]') }).count() <= 1, 'no JE fields to type in on Reconcile');
+await p.screenshot({ path: O + `m-variance-${sc}.png` });
+await panel.getByRole('button', { name: /Book it on Journal Entries/ }).click(); await p.waitForTimeout(300);
+ok(await p.locator('h1', { hasText: 'Journal Entries' }).count() === 1, 'button jumps to the Journal Entries tab');
+ok(await p.getByText(/Books the difference of/).count() === 1 && await p.getByLabel(/Offset GL account/).count() === 1, 'that variance is open there, ready to fill in');
+await p.getByLabel(/Offset GL account/).fill('62270000'); await p.getByLabel(/^Text/).fill('Check variance {MON} {YY}');
+await p.screenshot({ path: O + `m-je-variance-${sc}.png` });
+await p.getByLabel(/Remember this/).check(); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(250);
+await p.screenshot({ path: O + `m-je-made-${sc}.png` });
+// batch work from the table: copy the JE, it stays pink, then type the doc # right in the row
+const jr = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' });
+await jr.locator('.copycell', { hasText: 'Copy JE' }).click(); await p.waitForTimeout(150);
+const clipJe = await p.evaluate(() => navigator.clipboard.readText());
+ok(clipJe.split('\r\n').filter(Boolean).length === 2 && clipJe.includes('62270000'), 'Copy JE in the table copies both JE lines');
+ok(await jr.locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, 'the Copy JE box turns pink');
+await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
+await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
+ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '…and stays pink after leaving the tab');
+await jr.locator('.copycell', { hasText: '09/23/2026' }).click(); await p.waitForTimeout(100);
+ok((await p.evaluate(() => navigator.clipboard.readText())) === '09/23/2026', 'date in the table copies as 09/23/2026');
+const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('Posted SAP document number');
+await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(250);
+ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP doc # in the row marks it posted');
+await p.screenshot({ path: O + `m-je-table-${sc}.png` });
+// Reconcile JE checkbox + optional details saved as you go (partial details are fine)
+await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.desc').click(); await p.getByRole('tab', { name: /^Journal Entry/ }).click(); await p.waitForTimeout(100);
+await p.locator('.panel').getByLabel(/Offset GL account/).fill('6100abc0012'); await p.locator('.panel').getByLabel(/Cost center/).click(); await p.waitForTimeout(200);
+const glv = await p.locator('.panel').getByLabel(/Offset GL account/).inputValue(); ok(glv === '61000012', 'GL box keeps digits only, max 8: ' + glv);
+ok(await p.locator('.panel').getByRole('checkbox', { name: /Needs a journal entry/ }).isChecked(), 'typing a detail ticks "Needs a journal entry" and saves it');
+ok(await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.badge', { hasText: 'Journal entry' }).count() === 1, 'with no text yet it is still a JE to fill in (not "ready")');
+// sorting on other tabs (first sort two lines as payments so the tab has a table)
+await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+for (const [row, name] of [['FEDERAL EXPRESS', 'FedEx'], ['AMERIFLEX', 'Ameriflex']]) { await p.locator('tr.r', { hasText: row }).first().locator('.desc').click(); await p.getByRole('tab', { name: /^Payment/ }).click(); await p.waitForTimeout(120); await p.locator('.panel').getByRole('checkbox', { name: /Payment/ }).check(); await p.getByLabel(/Vendor \/ customer name/).fill(name); await p.getByLabel(/Vendor \/ customer name/).press('Enter'); await p.waitForTimeout(200); }
+for (const [nav, col] of [['Payments', 'Text'], ['GL', 'Text'], ['Tie-out', null], ['Coding Rules', 'Offset GL'], ['Settings', 'Name']]) {
+  await p.locator('nav').getByRole('button', { name: new RegExp('^' + nav) }).click(); await p.waitForTimeout(250);
+  if (nav === 'Tie-out') { const hs = p.locator('.tie-head'); for (let i = 0; i < await hs.count() && !(await p.locator('th.sortable').count()); i++) { await hs.nth(i).click(); await p.waitForTimeout(150); } }
+  const n = await p.locator('th.sortable').count(); ok(n > 0, `${nav}: ${n} sortable headers`);
+  if (col) { await p.locator('th .th-sort', { hasText: col }).first().click(); await p.waitForTimeout(100); ok(await p.locator('th.sorted').count() >= 1, `${nav}: sorted by ${col}`); }
+}
+// amount chip look
+await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+const chip = p.locator('tbody tr.r .amt').first(); await chip.hover(); await p.waitForTimeout(150);
+ok((await chip.evaluate(el => getComputedStyle(el).cursor)) === 'pointer', 'chip cursor is a normal pointer');
+const box = await p.locator('tbody tr.r').first().boundingBox();
+await p.screenshot({ path: O + `m-chip-hover-${sc}.png`, clip: { x: 220, y: box.y - 40, width: 650, height: 200 } });
+// right edges of digits line up in the amount column
+const rights = await p.locator('tbody tr.r td:nth-child(3) .amt .v').evaluateAll(els => els.slice(0, 15).map(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { t: e.textContent, r: b.right }; }));
+const digitR = rights.map(x => x.t.includes(')') ? x.r - 0 : x.r);
+// positives reserve a hidden ")": compare the ".xx" end positions
+const ends = await p.locator('tbody tr.r td:nth-child(3) .amt').evaluateAll(els => els.slice(0, 15).map(e => { const v = e.querySelector('.v'); const r = document.createRange(); const t = v.firstChild; const i = t.textContent.search(/\d(?=\)?$)/); r.setStart(t, i); r.setEnd(t, i + 1); return Math.round(r.getBoundingClientRect().right * 10) / 10; }));
+ok(Math.max(...ends) - Math.min(...ends) < 0.6, `last digit of every amount lines up (spread ${(Math.max(...ends) - Math.min(...ends)).toFixed(2)}px)`);
+// buttons: no inset highlight, consistent heights
+const bs = await p.evaluate(() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { h: e.getBoundingClientRect().height, sh: c.boxShadow, bc: c.borderTopColor }; }; return { imp: g('.topbar .btn.primary'), bk: g('.topbar .btn:not(.primary):not(.subtle)') }; });
+ok(!/inset/.test(bs.imp.sh), 'Import: no inset glass edge (backlight is a pseudo-element now)');
+ok(Math.abs(bs.imp.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.imp.h} / ${bs.bk.h})`);
+await p.screenshot({ path: O + `m-topbar-${sc}.png`, clip: { x: 640, y: 0, width: 800, height: 72 } });
+ok(!errs.length, 'no page errors ' + errs.join(' | '));
+console.log(fail ? `${fail} FAILED` : 'all UX checks passed'); await b.close();
