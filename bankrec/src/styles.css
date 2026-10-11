@@ -833,3 +833,6 @@ svg.ic { flex: none; }
 @keyframes undoflash { 0%, 35% { background-color: color-mix(in srgb, var(--btn) 22%, transparent); } 100% { background-color: transparent; } }
 .undo-flash > td, div.undo-flash { animation: undoflash 1.9s ease-out; }
 .hist-menu small.hm-where { color: var(--text3); opacity: .85; font-size: 11.5px; }
+
+/* Gradient must paint under the transparent border, otherwise the gradient tiles into it (dark sliver left, pink sliver right) */
+.nav button.item.active { background-origin: border-box !important; }
