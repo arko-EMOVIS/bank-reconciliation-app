@@ -14,7 +14,8 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 
 ## Notes
 - `dist/` is not committed; rebuild it.
-- Develop on the branch assigned to the session; don't open PRs unless asked.
+- Develop on the branch assigned to the session. Open PRs when the owner asks.
+- Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands.
 
 ## More context
 - `docs/HANDOFF.md` – full feature/workflow history from the original chat build (read this before changing behavior).
