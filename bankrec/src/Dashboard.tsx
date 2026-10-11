@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Entity, Store } from './core/types';
 import { computeEntity, type EntityData } from './compute';
 import { periodKey, recTxns } from './core/derive';
@@ -58,31 +58,49 @@ const STATE: Record<Co['state'], { label: string; cls: string }> = {
 };
 
 function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: string) => void }) {
+  const [more, setMore] = useState(false);
   const st = STATE[c.state];
-  const { e } = c;
+  const { e, t } = c;
   const todo: [string, number, string][] = [['to sort', c.open.sort, 'reconcile'], ['journal entr' + (c.open.je === 1 ? 'y' : 'ies'), c.open.je, 'jes'], ['payment' + (c.open.pay === 1 ? '' : 's'), c.open.pay, 'payments'], ...(e.clears ? [['clearing date' + (c.open.clear === 1 ? '' : 's'), c.open.clear, 'clearing'] as [string, number, string]] : [])];
   const done = c.d ? c.d.summary.byStatus.matched + c.d.summary.byStatus.netzero + c.d.summary.byStatus.ignored : 0;
+  const total = c.d?.summary.total ?? 0;
+  const none = c.state === 'none';
+  const id = `co-${e.code}`;
   return (
-    <div className={`card co-card st-${c.state}`}>
+    <div className={`card co-card st-${c.state}${more ? ' more' : ''}`}>
       <div className="co-top">
-        <div><div className="co-name">{e.name}</div><div className="faint" style={{ fontSize: 12 }}>{e.code} · {e.currency}{e.clears ? ` · GL ${e.outstandingGL} → ${e.bankGL}` : ` · GL ${e.bankGL}`}</div></div>
+        <div><div className="co-name">{e.name}</div><div className="faint co-code">{e.code} · {e.currency}</div></div>
         <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {st.label}</span>
       </div>
-      {c.state === 'none' ? <div className="muted" style={{ fontSize: 13 }}>No bank transactions imported for {monthLabel(ym)}.</div> : (<>
+      {none ? <div className="muted" style={{ fontSize: 13 }}>No bank transactions imported for {monthLabel(ym)}.</div> : (<>
+        <div className="co-hero">
+          <span className="k">Difference</span>
+          {c.diff !== undefined ? <span className={`co-diff ${c.diff === 0 ? 'ok-t' : 'bad-t'}`}>{c.diff === 0 ? '0.00 ✓' : <Money c={c.diff} />}</span> : <span className="co-diff faint">—</span>}
+          <span className="sub">{c.diff === undefined ? 'needs both balances' : c.diff === 0 ? 'bank and SAP agree' : 'bank and SAP differ'}</span>
+        </div>
         <div className="co-figs">
           <div><span className="k">Bank balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="faint">—</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Tie-out'}</span></div>
           <div><span className="k">{e.clears ? 'SAP cleared balance' : 'SAP balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="faint">—</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Tie-out'}</span></div>
-          <div><span className="k">Difference</span>{c.diff !== undefined ? <span className={c.diff === 0 ? 'ok-t' : 'bad-t'}>{c.diff === 0 ? '0.00 ✓' : <Money c={c.diff} />}</span> : <span className="faint">—</span>}<span className="sub">{c.diff === undefined ? 'needs both balances' : c.diff === 0 ? 'ties out' : 'see Tie-out'}</span></div>
         </div>
         <div className="co-prog">
-          <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: (c.d?.summary.total ?? 0) - done, cls: 'seg-mute', title: 'Open' }]} />
-          <span className="faint" style={{ fontSize: 12 }}>{done} of {c.d?.summary.total ?? 0} transactions matched{c.exported ? ` · rec exported ${fmtDate(c.exported.slice(0, 10))}` : ''}</span>
+          <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: total - done, cls: 'seg-mute', title: 'Open' }]} />
+          <span className="faint" style={{ fontSize: 12 }}>{done} of {total} transactions matched</span>
         </div>
         <div className="co-todo">
           {todo.map(([label, n, v]) => <button key={v} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
-          <span className="grow" />
-          <button className="btn sm" onClick={() => open(e.code, 'tieout')}>Tie-out <Icon name="next" size={14} /></button>
         </div>
+        <button className="co-toggle" aria-expanded={more} aria-controls={id} onClick={() => setMore(m => !m)}>{more ? 'Hide details' : 'Show details'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
+        {more && <div className="co-more" id={id}>
+          <div className="co-row"><span>Accounts</span><span>{e.clears ? `${e.outstandingGL} → ${e.bankGL}` : e.bankGL}</span></div>
+          {t && <>
+            <div className="co-row"><span>Bank statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Tie-out' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
+            <div className="co-row"><span>Recorded next month ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
+            <div className="co-row"><span>Bank items not in SAP yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
+            <div className="co-row"><span>SAP items not on the bank yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
+          </>}
+          <div className="co-row"><span>Rec exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
+          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Reconcile <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Tie-out <Icon name="next" size={14} /></button></div>
+        </div>}
       </>)}
     </div>
   );
