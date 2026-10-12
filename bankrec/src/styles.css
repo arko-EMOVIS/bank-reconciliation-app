@@ -183,10 +183,6 @@ label.f input, label.f select, label.f textarea { width: 100%; }
 
 /* backups */
 .btn .pill { font-size: 11px; font-weight: 700; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--mute-bg); color: var(--text2); text-align: center; }
-.btn.due { border-color: var(--btn); color: var(--accent); font-weight: 600; animation: duepulse 2.4s ease-in-out infinite; }
-.btn.due .pill { background: var(--btn); color: var(--btn-fg); }
-@keyframes duepulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(206, 0, 87, 0); } 50% { box-shadow: 0 0 0 4px rgba(206, 0, 87, .22); } }
-@media (prefers-reduced-motion: reduce) { .btn.due { animation: none; } }
 .banner.backup { background: var(--accent-soft); color: var(--text); border-bottom: 1px solid var(--border); }
 .banner.backup svg { color: var(--accent); flex: none; }
 
@@ -674,7 +670,7 @@ td.row-acts { white-space: nowrap; text-align: right; }
 :root:not([data-theme="light"]) .co-card, :root:not([data-theme="light"]) .card { box-shadow: 0 6px 28px rgba(0,0,0,.28); }
 }
 @keyframes backlight { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .btn.due::before { animation: none !important; } }
+
 
 :root[data-theme="dark"] .btn, :root[data-theme="dark"] .btn.primary, :root[data-theme="dark"] .btn.xl, :root[data-theme="dark"] .qb.on, :root[data-theme="dark"] .badge, :root[data-theme="dark"] .mainseg .fchip.on, :root[data-theme="dark"] .fchip[aria-pressed="true"] { box-shadow: none; }
 :root[data-theme="dark"] .btn, :root[data-theme="dark"] .badge, :root[data-theme="dark"] .qb, :root[data-theme="dark"] .fchip { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -684,8 +680,6 @@ td.row-acts { white-space: nowrap; text-align: right; }
 :root[data-theme="dark"] .btn.subtle::before, :root[data-theme="dark"] .btn:disabled::before { display: none; }
 :root[data-theme="dark"] .btn.primary { --gc: 255,0,110; --ga: .62; --gs: 22px; }
 :root[data-theme="dark"] .btn.xl { --gc: 40,190,110; --ga: .16; --gs: 16px; }
-:root[data-theme="dark"] .btn.due { --gc: 255,0,110; --ga: .35; --gs: 20px; animation: none; border-color: #ff3d8b; }
-:root[data-theme="dark"] .btn.due::before { animation: backlight 3.2s ease-in-out infinite; }
 :root[data-theme="dark"] .mainseg .fchip.on, :root[data-theme="dark"] .fchip[aria-pressed="true"] { --gc: 255,0,110; --ga: .40; --gs: 16px; }
 :root[data-theme="dark"] .qb.on { --gc: 227,155,215; --ga: .26; --gs: 12px; }
 :root[data-theme="dark"] .badge { --ga: 0; }
@@ -700,8 +694,6 @@ td.row-acts { white-space: nowrap; text-align: right; }
 :root:not([data-theme="light"]) .btn.subtle::before, :root:not([data-theme="light"]) .btn:disabled::before { display: none; }
 :root:not([data-theme="light"]) .btn.primary { --gc: 255,0,110; --ga: .62; --gs: 22px; }
 :root:not([data-theme="light"]) .btn.xl { --gc: 40,190,110; --ga: .16; --gs: 16px; }
-:root:not([data-theme="light"]) .btn.due { --gc: 255,0,110; --ga: .35; --gs: 20px; animation: none; border-color: #ff3d8b; }
-:root:not([data-theme="light"]) .btn.due::before { animation: backlight 3.2s ease-in-out infinite; }
 :root:not([data-theme="light"]) .mainseg .fchip.on, :root:not([data-theme="light"]) .fchip[aria-pressed="true"] { --gc: 255,0,110; --ga: .40; --gs: 16px; }
 :root:not([data-theme="light"]) .qb.on { --gc: 227,155,215; --ga: .26; --gs: 12px; }
 :root:not([data-theme="light"]) .badge { --ga: 0; }
@@ -710,7 +702,6 @@ td.row-acts { white-space: nowrap; text-align: right; }
 
 :root[data-theme="dark"] .btn, :root[data-theme="dark"] .btn.xl, :root[data-theme="dark"] .badge, :root[data-theme="dark"] .qb.on, :root[data-theme="dark"] [class^="b-"], :root[data-theme="dark"] .badge[class*="b-"] { --ga: 0 !important; }
 :root[data-theme="dark"] .btn.primary { --gc: 255,0,110; --ga: .26 !important; --gs: 34px; }
-:root[data-theme="dark"] .btn.due { --gc: 255,0,110; --ga: .22 !important; --gs: 30px; }
 :root[data-theme="dark"] .mainseg .fchip.on, :root[data-theme="dark"] .fchip[aria-pressed="true"] { --ga: .16 !important; --gs: 26px; }
 :root[data-theme="dark"] .btn.xl { border-color: rgba(255,255,255,.14); }
 :root[data-theme="dark"] tr.sel td { background: rgba(255,92,157,.09); }
@@ -718,18 +709,17 @@ td.row-acts { white-space: nowrap; text-align: right; }
 
 :root:not([data-theme="light"]) .btn, :root:not([data-theme="light"]) .btn.xl, :root:not([data-theme="light"]) .badge, :root:not([data-theme="light"]) .qb.on, :root:not([data-theme="light"]) [class^="b-"], :root:not([data-theme="light"]) .badge[class*="b-"] { --ga: 0 !important; }
 :root:not([data-theme="light"]) .btn.primary { --gc: 255,0,110; --ga: .26 !important; --gs: 34px; }
-:root:not([data-theme="light"]) .btn.due { --gc: 255,0,110; --ga: .22 !important; --gs: 30px; }
 :root:not([data-theme="light"]) .mainseg .fchip.on, :root:not([data-theme="light"]) .fchip[aria-pressed="true"] { --ga: .16 !important; --gs: 26px; }
 :root:not([data-theme="light"]) .btn.xl { border-color: rgba(255,255,255,.14); }
 :root:not([data-theme="light"]) tr.sel td { background: rgba(255,92,157,.09); }
 }
 
 :root[data-theme="dark"] .btn::before, :root[data-theme="dark"] .badge::before, :root[data-theme="dark"] .qb.on::before { display: none; }
-:root[data-theme="dark"] .btn.primary::before, :root[data-theme="dark"] .btn.due::before { display: block; }
+:root[data-theme="dark"] .btn.primary::before { display: block; }
 @media (prefers-color-scheme: dark) {
 
 :root:not([data-theme="light"]) .btn::before, :root:not([data-theme="light"]) .badge::before, :root:not([data-theme="light"]) .qb.on::before { display: none; }
-:root:not([data-theme="light"]) .btn.primary::before, :root:not([data-theme="light"]) .btn.due::before { display: block; }
+:root:not([data-theme="light"]) .btn.primary::before { display: block; }
 }
 /* backlight glows must never create scrollbars */
 .main, .topbar, .filters, .panel, .card, .modal { overflow-x: clip; }
@@ -888,3 +878,20 @@ svg.ic { flex: none; }
 .co-figs > div { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 2px; }
 .co-figs > div .sub { flex-basis: 100%; margin-top: -2px; }
 .co-hero { gap: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border); width: 100%; }
+
+/* Backup due: blink between the normal look and the Import (primary) look. 2 s cycle; text colour switches (not blends) at ~35% / ~85% so the label stays readable. */
+.btn.due { --n-bg: #fcfbfb; --n-bd: #dccdd5; --n-fg: #24141c; --n-sh: 0 3px 12px rgba(206,0,87,0); --p-bg: #ce0057; --p-bd: #a8004a; --p-fg: #fff; --p-sh: 0 3px 12px rgba(206,0,87,.30);
+  font-weight: 600; animation: duebtn 2s ease-in-out infinite; }
+.btn.due .pill { background: #ce0057; color: #fff; animation: duepill 2s ease-in-out infinite; }
+:root[data-theme="dark"] .btn.due { --n-bg: rgba(255,255,255,.06); --n-bd: rgba(255,255,255,.14); --n-fg: #f2f2f2; --n-sh: 0 4px 24px rgba(255,0,110,0); --p-bd: #ff3d8b; --p-sh: 0 4px 24px rgba(255,0,110,.42); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.due { --n-bg: rgba(255,255,255,.06); --n-bd: rgba(255,255,255,.14); --n-fg: #f2f2f2; --n-sh: 0 4px 24px rgba(255,0,110,0); --p-bd: #ff3d8b; --p-sh: 0 4px 24px rgba(255,0,110,.42); } }
+.btn.due::before { display: none !important; }
+@keyframes duebtn {
+  0%, 20% { background: var(--n-bg); border-color: var(--n-bd); color: var(--n-fg); box-shadow: var(--n-sh); }
+  34% { color: var(--n-fg); } 36% { color: var(--p-fg); }
+  50%, 70% { background: var(--p-bg); border-color: var(--p-bd); color: var(--p-fg); box-shadow: var(--p-sh); }
+  84% { color: var(--p-fg); } 86% { color: var(--n-fg); }
+  100% { background: var(--n-bg); border-color: var(--n-bd); color: var(--n-fg); box-shadow: var(--n-sh); }
+}
+@keyframes duepill { 0%, 20% { background: #ce0057; color: #fff; } 34% { color: #fff; } 36% { color: #ce0057; } 50%, 70% { background: #fff; color: #ce0057; } 84% { color: #ce0057; } 86% { color: #fff; } 100% { background: #ce0057; color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .btn.due, .btn.due .pill { animation: none; } .btn.due { border-color: var(--p-bd); } }
