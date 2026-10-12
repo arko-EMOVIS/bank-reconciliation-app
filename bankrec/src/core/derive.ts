@@ -70,13 +70,13 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       const shared = t.sapIds.every(id => store.bank.filter(b => b.sapIds.includes(id)).length > 1);
       if (sapSum === t.cents) { status = 'matched'; groupTie = true; }
       else if (shared && sapSum === (bankSumBySap.get(t.sapIds[0]) ?? NaN)) { status = 'matched'; groupTie = true; }
-      else if (codingComplete(t.coding)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
+      else if (codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       else status = 'diff';
     } else if (t.payment) {
       status = t.jeState === 'posted' ? 'pay_posted' : 'pay_ready';
       const s = sugg.get(t.id);
       if (s && t.jeState === 'posted' && (s.kind === 'one-to-one' || s.kind === 'batch') && s.conf !== 'low') { sug = s; status = 'suggested'; }
-    } else if (t.coding && (codingComplete(t.coding) || t.jeState === 'posted')) {
+    } else if (t.coding && (codingComplete(t.coding, t.cents) || t.jeState === 'posted')) {
       status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       // the JE we exported/posted has shown up in a newer SAP export
       const s = sugg.get(t.id);

@@ -4,15 +4,13 @@ import type { Row } from './core/derive';
 import { store } from './store';
 import { CopyCell, Icon, Select, Money, fmtSapDate } from './ui';
 import { codingFromRule, expandTemplate, ruleFor } from './core/rules';
-import { buildJe, codingComplete, glProblem, jeToSheetRow, postingGL } from './core/je';
+import { buildJe, codingComplete, codingProblems, glProblem, isTaxGL, jeCopyRows, needsCostObject, TAX_JURISDICTION, postingGL } from './core/je';
 import { descKey } from './core/normalize';
 import { fmtMoney } from './core/util';
 
-/** Tab-separated JE lines, ready to paste. PROVISIONAL layout: the JE Tool columns A–AD – swap when the final SAP paste format is set. */
+/** Tab-separated JE lines, ready to paste into SAP FB50: 29 columns, no header, no date (see `jeCopyRows`). */
 export function jeCopyText(t: BankTxn, ent: Entity): string {
-  const je = buildJe(t, ent); if (!je) return '';
-  const fmt = (v: unknown, i: number) => (v instanceof Date ? `${v.getMonth() + 1}/${v.getDate()}/${v.getFullYear()}` : i === 4 && typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v == null ? '' : String(v));
-  return je.map(l => jeToSheetRow(l).map(fmt).join('\t') + '\r\n').join('');
+  const je = buildJe(t, ent); return je ? jeCopyRows(je) : '';
 }
 
 const Step = ({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) => (
@@ -46,13 +44,16 @@ const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.
 function JeFields({ c, set, t, showErrors, onBlur }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void }) {
   const gp = c.gl ? glProblem(c.gl) : showErrors ? 'Required' : '';
   const tp = !c.text?.trim() && showErrors ? 'Required' : '';
+  const need = needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
+  const ap = showErrors ? pr.assignment : '', op = pr.costObject && (showErrors || (c.costCenter?.trim() && c.wbs?.trim())) ? pr.costObject : '';
+  const opt = (req: boolean) => <span className="faint">{req ? 'one of cost center / WBS *' : 'optional'}</span>;
   return (<>
     <div className="je-grid">
       <label className="f">Offset GL account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="8 digits, e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Spectrum {MON} {YY}" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
-      <label className="f"><span>Cost center <span className="faint">optional</span></span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', e.target.value)} onBlur={onBlur} /></label>
-      <label className="f"><span>WBS Element/Project # <span className="faint">optional</span></span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', e.target.value)} onBlur={onBlur} placeholder="e.g. E279050004" /></label>
-      <label className="f span2"><span>Assignment <span className="faint">optional</span></span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} /></label>
+      <label className="f"><span>Cost center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', e.target.value)} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
+      <label className="f"><span>WBS Element/Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', e.target.value)} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <label className="f span2"><span>Assignment {need ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
     </div>
     {c.text.includes('{') && <div className="faint" style={{ fontSize: 12 }}>Text will read: {expandTemplate(c.text, t)} <span>· {'{MON} {YY} {MM/YY}'} roll forward each month</span></div>}
   </>);
@@ -94,14 +95,15 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
   const [useAmt, setUseAmt] = useState(!t.desc);
   const set = (k: keyof Coding, v: string) => setC(x => ({ ...x, [k]: v }));
   const missingGL = !postingGL(ent);
-  const ready = codingComplete(t.coding);
+  const ready = codingComplete(t.coding, t.cents);
   const norm = (x?: Coding) => JSON.stringify({ gl: x?.gl ?? '', text: x?.text ?? '', costCenter: x?.costCenter ?? '', wbs: x?.wbs ?? '', assignment: x?.assignment ?? '' });
   const dirty = norm(t.coding) !== norm(c);
   const posted = t.jeState === 'posted';
 
   function save() {
     setTried(true);
-    if (glProblem(c.gl) || !c.text.trim()) { toast(glProblem(c.gl) ? `Offset GL: ${glProblem(c.gl)}` : 'Enter the text for the entry'); return; }
+    const pr = codingProblems({ ...c, diffCents: diff ?? c.diffCents }, t.cents);
+    if (glProblem(c.gl) || !c.text.trim() || pr.assignment || pr.costObject) { toast(glProblem(c.gl) ? `Offset GL: ${glProblem(c.gl)}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
     const coding: Coding = { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents };
     store.setCoding(t.id, coding, remember ? { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt } : undefined);
     setRemember(false);
@@ -112,6 +114,7 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
     <div className="sect je-flow">
       <h4>Journal entry {ready && <span className="badge b-je_ready">{posted ? 'posted' : t.jeState === 'exported' ? 'copied' : 'ready to copy'}</span>}</h4>
       {diff !== undefined && <div className="muted" style={{ fontSize: 13 }}>Books the difference of <Money c={diff} /> (bank vs. matched SAP lines).</div>}
+      {t.coding && isTaxGL(t.coding.gl) && !TAX_JURISDICTION[ent.code] && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>No tax jurisdiction is set for company {ent.code}; it will paste blank.</div>}
       {missingGL && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>Set the {ent.clears ? 'outstanding-bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
 
       <Step n={1} title="Fill in the entry" done={ready && !dirty}>
@@ -137,7 +140,7 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
         <Step n={2} title="Copy it into SAP" done={t.jeState === 'exported' || posted}>
           {dirty && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>You changed the details – press “Update entry” first.</div>}
           {!dirty && <JeCopyBoxes t={t} ent={ent} />}
-          <span className="faint" style={{ fontSize: 12 }}>The SAP entry copies as the JE Tool columns A–AD for now (the final paste format is still to come). SAP takes Dr/Cr by hand: pick Debit for the first line and Credit for the second. Boxes stay pink once copied.</span>
+          <span className="faint" style={{ fontSize: 12 }}>The SAP entry copies as 29 columns (GL, amount, tax jurisdiction, assignment, text, company code, cost center, WBS – no date, no header). SAP takes Dr/Cr by hand: pick Debit for the first line and Credit for the second. Boxes stay pink once copied.</span>
         </Step>
       )}
 
@@ -171,7 +174,7 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
       <div className={`je-opt ${any ? 'has' : ''}`}>
         <div className="faint" style={{ fontSize: 12 }}>Details – optional, fill in now or later</div>
         <JeFields c={c} set={set} t={t} onBlur={persist} />
-        {codingComplete(t.coding) && <span className="badge b-je_ready" style={{ alignSelf: 'flex-start' }}>Ready to copy on Journal Entries</span>}
+        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready" style={{ alignSelf: 'flex-start' }}>Ready to copy on Journal Entries</span>}
       </div>
     </div>
   );

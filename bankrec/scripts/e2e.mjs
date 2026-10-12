@@ -77,7 +77,7 @@ await page.locator('.panel').getByRole('checkbox', { name: /Needs a journal entr
 await page.click('nav >> text=Journal Entries'); await page.waitForTimeout(300);
 await page.screenshot({ path: SP + 'shot-4-je-needs.png' });
 await page.fill('input[placeholder="8 digits, e.g. 62270000"]', '62270000');
-await page.fill('input[placeholder="e.g. E279050004"]', 'E279050004');
+await page.fill('input[placeholder="e.g. 1391-182472-992"]', 'E279050004');
 await page.fill('input[placeholder="e.g. Spectrum {MON} {YY}"]', 'Ameriflex funding Sep 26');
 await page.check('text=Remember this');
 await page.screenshot({ path: SP + 'shot-5-je-form.png' });

@@ -62,11 +62,11 @@ const amt = (c: number) => (c / 100).toLocaleString('en-US', { minimumFractionDi
 
 /**
  * Tab-separated block for columns D..N of the Clearing sheet – exactly what gets copied into SAP:
- *   D GL | E (blank) | F Debit/Credit | G Amount | H–M (6 blank fields) | N Text
+ *   D GL | E (blank) | F Debit/Credit (left blank – SAP takes Dr/Cr by hand) | G Amount | H–M (6 blank fields) | N Text
  * The blank columns are the gaps between those fields on the SAP entry screen, so they must stay.
  */
 export function clearingTsv(lines: ClearingLine[]): string {
   // same shape Excel puts on the clipboard: rows end in CRLF, including the last one
-  return lines.map(l => [l.gl, '', l.dc, amt(l.cents), '', '', '', '', '', '', l.text].join('\t') + '\r\n').join('');
+  return lines.map(l => [l.gl, '', '', amt(l.cents), '', '', '', '', '', '', l.text].join('\t') + '\r\n').join('');
 }
 export const CLEARING_COLS = ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'];

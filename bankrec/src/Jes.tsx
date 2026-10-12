@@ -26,7 +26,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
   useEffect(() => { nav.patch({ txnId: selId }); }, [selId]);
   useEffect(() => { if (!sel && list.length) setSelId((list.find(r => r.status === 'needs_coding' || r.status === 'coding_suggested') ?? list[0]).txn.id); }, [sel, list]);
   const codable = rows.filter(r => r.status === 'coding_suggested');
-  const ready = rows.filter(r => codingComplete(r.txn.coding) && r.txn.jeState !== 'posted');
+  const ready = rows.filter(r => codingComplete(r.txn.coding, r.txn.cents) && r.txn.jeState !== 'posted');
   const next = () => {
     const i = list.findIndex(r => r.txn.id === selId);
     const n = [...list.slice(i + 1), ...list.slice(0, i)].find(r => r.status === 'needs_coding' || r.status === 'coding_suggested' || r.status === 'je_ready');
@@ -51,7 +51,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('gl', 'GL')}{th('text', 'Text')}<th>SAP entry</th>{th('doc', 'SAP doc #')}{th('status', 'Status')}</tr></thead>
             <tbody>{shown.map(r => {
               const t = r.txn;
-              const je = codingComplete(t.coding) ? buildJe(t, ent) : null;
+              const je = codingComplete(t.coding, t.cents) ? buildJe(t, ent) : null;
               return (
                 <tr key={t.id} data-txn={t.id} className={`r st-${r.status} ${t.id === selId ? 'sel' : ''}`} onClick={() => setSelId(t.id)}>
                   <td><DateCopy iso={t.date} stick={t.id + ':date'} /></td>
