@@ -63,8 +63,8 @@ export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const je = buildJe(t, ent); if (!je) return null;
   const has = (k: 'costCenter' | 'wbs' | 'assignment') => je.some(l => l[k]);
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th /><th>GL</th><th className="r">Amount</th><th>Text</th>{has('costCenter') && <th>Cost ctr</th>}{has('wbs') && <th>WBS</th>}{has('assignment') && <th>Assignment</th>}</tr></thead>
-      <tbody>{je.map((l, i) => <tr key={i}><td>{l.side}</td><td className="mono">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td><td>{l.text}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono">{l.wbs}</td>}{has('assignment') && <td>{l.assignment}</td>}</tr>)}</tbody></table></div>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th>Dr / Cr</th><th>GL</th><th className="r">Amount</th><th>Text</th>{has('costCenter') && <th>Cost ctr</th>}{has('wbs') && <th>WBS</th>}{has('assignment') && <th>Assignment</th>}</tr></thead>
+      <tbody>{je.map((l, i) => <tr key={i}><td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td><td>{l.text}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono">{l.wbs}</td>}{has('assignment') && <td>{l.assignment}</td>}</tr>)}</tbody></table></div>
   );
 }
 
@@ -137,7 +137,7 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
         <Step n={2} title="Copy it into SAP" done={t.jeState === 'exported' || posted}>
           {dirty && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>You changed the details – press “Update entry” first.</div>}
           {!dirty && <JeCopyBoxes t={t} ent={ent} />}
-          <span className="faint" style={{ fontSize: 12 }}>The SAP entry copies as the JE Tool columns A–AD for now (the final paste format is still to come). Boxes stay pink once copied.</span>
+          <span className="faint" style={{ fontSize: 12 }}>The SAP entry copies as the JE Tool columns A–AD for now (the final paste format is still to come). SAP takes Dr/Cr by hand: pick Debit for the first line and Credit for the second. Boxes stay pink once copied.</span>
         </Step>
       )}
 

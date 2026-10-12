@@ -122,8 +122,9 @@ function PaySection({ kind, list, ent, ym, parties, toast, openTxn }: { kind: 'o
     const open = list.filter(r => r.status === 'pay_ready');
     return (
       <div className="card">
-        <div className="pad row" style={{ justifyContent: 'space-between', paddingBottom: 6 }}>
-          <h3>{kind === 'out' ? 'Outgoing payments' : 'Incoming payments'} <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{open.length} to enter · <Money c={open.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /></span></h3>
+        <div className="pad sec-head">
+          <h3>{kind === 'out' ? 'Outgoing payments' : 'Incoming payments'}</h3>
+          <div className="sec-sub">{open.length} to enter · <Money c={open.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /></div>
         </div>
         {list.length ? <div className="tbl-wrap"><table className="t paytbl">
           <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / customer ID')}{th('desc', 'Bank description')}{th('doc', 'SAP doc #')}<th /></tr></thead>
@@ -132,7 +133,7 @@ function PaySection({ kind, list, ent, ym, parties, toast, openTxn }: { kind: 'o
             const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); };
             return <PayRow key={t.id} r={r} ent={ent} mark={mark} parties={parties} toast={toast} openTxn={openTxn} />;
           })}</tbody></table></div>
-          : <div className="muted pad" style={{ paddingTop: 0 }}>{kind === 'out' ? 'No outgoing payments' : 'No incoming payments'} to enter for {monthLabel(ym)}.</div>}
+          : <div className="muted pad sec-empty">{kind === 'out' ? 'No outgoing payments' : 'No incoming payments'} to enter for {monthLabel(ym)}.</div>}
       </div>
     );
 }
@@ -142,9 +143,9 @@ function BatchSection({ list, ent, toast, openTxn }: { list: Row[]; ent: Entity;
         if (!list.length) return null;
         return (
           <div className="card">
-            <div className="pad row" style={{ justifyContent: 'space-between', paddingBottom: 6 }}>
-              <h3>Batch payments <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /></span></h3>
-              <span className="faint" style={{ fontSize: 12.5 }}>Importing the batch file (one line per vendor) is coming next.</span>
+            <div className="pad sec-head">
+              <h3>Batch payments</h3>
+              <div className="sec-sub">{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /> · Importing the batch file (one line per vendor) is coming next.</div>
             </div>
             <div className="tbl-wrap"><table className="t paytbl">
               <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP doc #')}<th /></tr></thead>

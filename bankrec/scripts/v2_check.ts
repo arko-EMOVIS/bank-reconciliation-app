@@ -93,7 +93,7 @@ ok(d901.rolledIn.length === 1 && d901.rolledIn[0].date === '2026-08-31', '8/31 U
 const ent = st.entities.find(e => e.code === '1279')!;
 const tsv = clearingTsv(clearingLines(days.find(d => d.date === '2026-09-23')!.lines, ent));
 fs.writeFileSync(`${OUT}/clearing_0923.tsv`, tsv);
-ok(tsv === '51193301\t\tCredit\t300,000.00\t\t\t\t\t\t\tBank Transaction Not Uploaded\r\n51293301\t\tDebit\t300,000.00\t\t\t\t\t\t\tBank Transaction Not Uploaded\r\n', '9/23 copy block = your screenshot (D, blank E, F, G, 6 blanks, N)');
+ok(tsv === '51293301\t\tDebit\t300,000.00\t\t\t\t\t\t\tBank Transaction Not Uploaded\r\n51193301\t\tCredit\t300,000.00\t\t\t\t\t\t\tBank Transaction Not Uploaded\r\n', '9/23 copy block = your screenshot, debit line first (D, blank E, F, G, 6 blanks, N)');
 ok(tsv.split('\r\n')[0].split('\t').length === 11, 'copy block is 11 columns D..N');
 
 // tie-out before and after entering the clearing JEs

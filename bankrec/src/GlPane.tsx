@@ -72,7 +72,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
       </div>}
 
       <div className={bare ? 'gl-list-box col' : 'sect gl-list-box'}>
-        {!bare && <h4>GL entries <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{free} open, not matched to another transaction</span></h4>}
+        {!bare && <><h4>GL entries</h4><div className="sec-sub" style={{ marginTop: -6 }}>{free} open, not matched to another transaction</div></>}
         <div className="row wrap">
           <input type="search" placeholder="Search doc #, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search GL" style={{ flex: 1, minWidth: 140 }} />
           <label className="chk" style={{ fontSize: 12.5 }}><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> show lines matched elsewhere</label>
