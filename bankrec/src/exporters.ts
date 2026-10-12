@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import type { Store } from './core/types';
 import type { Row } from './core/derive';
 import { STATUS_LABEL } from './core/derive';
+import { saveFile } from './saveFile';
 import { buildJe, JE_HEADER, jeToSheetRow } from './core/je';
 import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
@@ -25,18 +26,18 @@ export function jeRowsFor(store: Store, entity: string, rows: Row[]) {
   return lines;
 }
 
-/** JE upload sheet in the same A..AD layout as the "JE Tool" tab, plus a readable review sheet. */
+/** JE upload sheet in the same A..AC layout (no date column) as the "JE Tool" tab, plus a readable review sheet. */
 export async function exportJe(store: Store, entity: string, ym: string, rows: Row[], onlyIds?: string[]): Promise<number> {
   const pick = onlyIds ? rows.filter(r => onlyIds.includes(r.txn.id)) : rows;
   const lines = jeRowsFor(store, entity, pick);
   const wb = new ExcelJS.Workbook(); wb.creator = 'Bank Reconciliation';
   const ws = wb.addWorksheet('JE Tool', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.addRow(JE_HEADER);
-  const widths = [12, 10, 4, 4, 12, 4, 4, 15, 4, 24, 4, 28, 4, 13, 4, 4, 4, 4, 12, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 14];
+  const widths = [10, 4, 4, 12, 4, 4, 15, 4, 24, 4, 28, 4, 13, 4, 4, 4, 4, 12, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 14];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   for (const l of lines) {
-    const r = ws.addRow(jeToSheetRow(l).map(v => (v instanceof Date ? utc(`${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`) : v)));
-    r.getCell(1).numFmt = 'mm-dd-yy'; r.getCell(5).numFmt = '#,##0.00';
+    const r = ws.addRow(jeToSheetRow(l));
+    r.getCell(4).numFmt = '#,##0.00';
   }
   header(ws, 1, JE_HEADER as string[]);
   const ws2 = wb.addWorksheet('JE Review', { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -47,7 +48,7 @@ export async function exportJe(store: Store, entity: string, ym: string, rows: R
     r.getCell(2).numFmt = DATE; r.getCell(4).numFmt = MONEY;
   }
   applyFont(wb);
-  download(await xlsxBuffer(wb), `${fileBase(store, entity, ym)}_JEs.xlsx`);
+  await download(await xlsxBuffer(wb), `${fileBase(store, entity, ym)}_JEs.xlsx`);
   return lines.length / 2;
 }
 
@@ -98,10 +99,9 @@ export async function xlsxBuffer(wb: ExcelJS.Workbook): Promise<Uint8Array> {
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
-function download(buf: Uint8Array, name: string) {
+async function download(buf: Uint8Array, name: string) {
   const blob = new Blob([buf as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  await saveFile(name, blob);
 }
 
 export function buildRecWorkbook(store: Store, entity: string, ym: string, rows: Row[]): ExcelJS.Workbook {
@@ -259,7 +259,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
 export async function exportRec(store: Store, entity: string, ym: string, rows: Row[]): Promise<string> {
   const wb = buildRecWorkbook(store, entity, ym, rows);
   const name = `${fileBase(store, entity, ym)}_-_Bank_Reconciliation.xlsx`;
-  download(await xlsxBuffer(wb), name);
+  await download(await xlsxBuffer(wb), name);
   return name;
 }
 
@@ -319,6 +319,6 @@ export async function exportUnmatched(store: Store, ym: string, entities: string
   const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
   const co = entities.length === 1 ? `_${(store.entities.find(e => e.code === entities[0])?.name ?? entities[0]).replace(/[^A-Za-z0-9]+/g, '_')}` : '';
   const name = `${ym.slice(5, 7)}_${ym.slice(0, 4)}${co}_Unmatched_-_${(person ?? 'Everyone').replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`;
-  download(await xlsxBuffer(wb), name);
+  await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }

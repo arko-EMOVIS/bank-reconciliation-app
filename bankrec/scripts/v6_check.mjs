@@ -28,7 +28,7 @@ ok(await n(done) + await n(open) <= all && await n(open) > 0, `All ${all} ≥ Ma
 // copy JE doesn't make row vanish
 await p.locator('#' + id + ' .qb', { hasText: 'JE' }).click();
 await p.getByRole('button', { name: /^Journal Entries/ }).first().click(); await p.waitForTimeout(300);
-await p.getByLabel(/Offset GL/).fill('62270000'); await p.getByLabel(/^Text/).fill('Test text'); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(300);
+await p.getByLabel(/Offset GL/).fill('52270000'); await p.getByLabel(/^Text/).fill('Test text'); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(300);
 const before = await p.locator('table.je-tbl tbody tr').count();
 await p.locator('table.je-tbl .copycell', { hasText: 'Copy JE' }).first().click(); await p.waitForTimeout(300);
 ok(before > 0 && await p.locator('table.je-tbl tbody tr').count() === before, 'row stays in the JE list after Copy JE (' + before + ')');
