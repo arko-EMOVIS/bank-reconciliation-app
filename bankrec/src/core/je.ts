@@ -32,6 +32,9 @@ export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
     : [{ ...out, side: 'Dr', date: t.date }, { ...offset, side: 'Cr' }];
 }
 
+/** True when no credit line comes before a debit line – the order the owner picks Dr/Cr in SAP (the paste carries no Dr/Cr). */
+export const debitsFirst = (sides: readonly string[]) => { let seenCr = false; for (const x of sides) { const cr = /^c/i.test(x); if (!cr && seenCr) return false; if (cr) seenCr = true; } return true; };
+
 /** Same header layout as the "JE Tool" tab (A..AD). Only known columns are filled. */
 export const JE_HEADER: (string | null)[] = (() => {
   const h: (string | null)[] = new Array(30).fill(null);

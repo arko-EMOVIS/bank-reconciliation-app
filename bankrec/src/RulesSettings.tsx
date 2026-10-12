@@ -26,12 +26,12 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
       </div>
       {groups.filter(g => g.list.length || (!needle && (g.code === '' || s.bank.some(b => b.entity === g.code)))).map(g => (
         <div className="card" key={g.code || 'all'}>
-          <div className="row pad" style={{ justifyContent: 'space-between', paddingBottom: 6 }}>
-            <h3>{g.title} <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{g.list.length} rule{g.list.length === 1 ? '' : 's'}</span></h3>
+          <div className="row pad sec-head" style={{ justifyContent: 'space-between' }}>
+            <div><h3>{g.title}</h3><div className="sec-sub">{g.list.length} rule{g.list.length === 1 ? '' : 's'}</div></div>
             <button className="btn sm" onClick={() => setEdit(blank(g.code || undefined))}>Add rule{g.code ? ` for ${g.code}` : ''}</button>
           </div>
           {g.list.length ? <RuleTable list={g.list} onEdit={setEdit} toast={toast} />
-            : <div className="muted pad" style={{ paddingTop: 0 }}>No rules for this company yet.</div>}
+            : <div className="muted pad sec-empty">No rules for this company yet.</div>}
         </div>
       ))}
       {!rules.length && <div className="empty" style={{ padding: 30 }}>{needle ? 'No rules match.' : 'No rules yet. Tick “Remember this” when you make a journal entry, or add one here.'}</div>}
