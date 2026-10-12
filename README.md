@@ -17,7 +17,7 @@ Also: coding rules that remember how you coded things, undo/redo history, light 
 
 ## Using it
 
-Open the link above. To try it with sample data, use the sample files described in `bankrec/testdata/deliver/sample/TRY-ME.txt` if you have them (test data is not stored in this repo).
+Open the link above. To try it with sample data, use the sample files described in `bankrec/testdata/deliver/sample/TRY-ME.txt` (masked test data lives in `bankrec/testdata/`; keep this repo private).
 
 ## Development
 
