@@ -82,3 +82,14 @@ See `OPEN-ITEMS.md` (JE paste format, JE sign convention, date formats, not-yet-
   - **SAP Document inputs** (Payments, Journal Entries, Clearing): what's in the box is what's saved – Enter or leaving the box saves, emptying it removes it, Escape restores. Clearing: the SAP Document of an entered day can be edited afterwards (`store.setClearingDoc`).
   - Tie-out balance inputs line up (label / hint / input rows via CSS subgrid). GL tab chips = Reconcile style (All first, default). Settings "Backups & your data" card regrouped (Backup · Reminders · Data file, Theme + Delete at the bottom).
   - **Terminology** (#38): SAP Document(s), Bank Transaction(s), Journal Entry, Vendor / Customer, Cost Center, WBS Element / Project # ("WBS" in tight table headers), Posting Date; "JE" only in chips/short names. Excel sheets that mirror SAP's own export keep SAP's headers (Document Number, Posting Date…).
+
+- v9.1 (2026-10-13, issues #67–#75):
+  - **Match never auto-accepts** (#71): the Sort-column Match button and the panel's Match tab only open the Match tab. If the row has a Journal Entry / Payment flag (not yet posted), it comes off in one undo step with a toast ("Unflagged Payment … Undo"), and the suggestion card is back. Accepting stays explicit (Accept / Enter). A Payment flag also clears Ignore, so a transaction never holds two routes at once.
+  - **No bulk accept** (#70): "Match N sure things" is gone. "Review N suggestions" re-sorts the list (open suggestions first, high → medium → low confidence, ties in date order), selects the first row, and never changes data; click "Back to date order" to undo it. `useSort` returns `reset`.
+  - **Journal Entries**: the "Excel (JE Tool)" download and `exportJe` / `JE_HEADER` are removed (#73). The past-rec importer still reads JE Tool tabs.
+  - **Clearing** (#72): full width; each posting date in the day list has a "Copy JE" box (same lines as Copy for SAP; doesn't mark the day entered) in place of its total.
+  - **Copy boxes** (#67): one `useCopied` clock in `ui.tsx` drives the green look and the ✓; the copied look wins over hover in every box (CSS block at the end of `styles.css`).
+  - **Table inputs** (#68): normal inner padding in table inputs (was `padding: inherit` → 0), wider SAP Document / ID boxes, clearer copy icons.
+  - **Count chips** (#69): text nudged 1px down; `scripts/chip_check.mjs` (in `check:ui`) measures digit centre vs pill centre (±0.5px).
+  - **Segmented filters** (#74): 4px gap; text colour switches mid-slide (fixes the light-mode flash).
+  - **Checkboxes** (#75, option A): custom 18px rounded square, solid pink with a rounded tick; the global input focus fill excludes checkboxes.

@@ -14,20 +14,31 @@ export const Badge = ({ status, label }: { status: Status | string; label?: stri
   <span className={`badge b-${status}`}>{label ?? STATUS_LABEL[status as Status] ?? status}</span>
 );
 
+/** One clock for a copy box's "copied" look and its ✓: green with ✓ for 1.2 s, then the green fades out and the ✓ stays until the fade ends,
+ *  so the colour and the icon go back together. Returns [copied look on, show the ✓, start]. */
+const COPIED_MS = 1200, FADE_MS = 160;
+function useCopied(): [boolean, boolean, () => void] {
+  const [phase, setPhase] = useState<'' | 'on' | 'out'>('');
+  const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const start = () => { clearTimeout(t.current); setPhase('on'); t.current = setTimeout(() => { setPhase('out'); t.current = setTimeout(() => setPhase(''), FADE_MS); }, COPIED_MS); };
+  return [phase === 'on', phase !== '', start];
+}
+
 /** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
 export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {
-  const [done, setDone] = useState(false);
+  const [done, tick, flash] = useCopied();
   const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
   if (!copy || c === undefined) return <span className={cls} style={bold ? { fontWeight: 600 } : undefined}>{text}</span>;
-  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1200); } }); };
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); }); };
   // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
   const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     // a span (not a <button>) so it can sit inside rows, labels and buttons; it copies and does nothing else
     <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''}`} style={bold ? { fontWeight: 600 } : undefined} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[done ? 'check' : 'copy'] }} />
+      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[tick ? 'check' : 'copy'] }} />
       <span className="v">{text}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
     </span>
   );
@@ -73,18 +84,16 @@ export async function copyText(text: string): Promise<boolean> {
  * One look for every copyable value: in tables it reads as plain text and shows its box and copy icon on hover;
  * elsewhere (JE copy step, panels) the box is always shown. A copy flashes green briefly, then the box goes back to normal. */
 export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean }) {
-  const [flash, setFlash] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [flash, tick, start] = useCopied();
   if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
     e.preventDefault(); e.stopPropagation();
-    void copyText(value).then(ok => { if (!ok) return; setFlash(true); clearTimeout(timer.current); timer.current = setTimeout(() => setFlash(false), 1200); onCopied?.(); });
+    void copyText(value).then(ok => { if (!ok) return; start(); onCopied?.(); });
   };
   return (
     <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={flash ? 'check' : 'copy'} size={13} />
+      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={tick ? 'check' : 'copy'} size={13} />
     </span>
   );
 }
@@ -209,7 +218,7 @@ export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, 
       </th>
     );
   };
-  return { sorted, th, sort: s };
+  return { sorted, th, sort: s, reset: () => setS(initial) };
 }
 
 /** Sliding selection pill: measures the active child of `ref` and publishes its box as --sx/--sy/--sw/--sh, so CSS can slide one indicator between options.

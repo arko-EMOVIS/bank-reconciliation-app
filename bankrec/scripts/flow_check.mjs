@@ -45,9 +45,22 @@ await p.screenshot({ path: O + `n-reconcile-sorting-${sc}.png` });
 await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']); await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 file/ }).click(); await p.waitForTimeout(2000);
 
 const sugRow = p.locator('tr.r.st-suggested').first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];
-await sugRow.locator('.qb', { hasText: 'Match' }).click(); await p.waitForTimeout(150);
+const matched0 = await p.locator('tr.r.st-matched').count();
+await sugRow.locator('.qb', { hasText: 'Match' }).click(); await p.waitForTimeout(200);
+ok(await p.locator('tr.r.st-matched').count() === matched0 && await p.locator('.panel .ptab.on', { hasText: 'Match' }).count() === 1, `Match button opens the Match tab without matching (${sugText.slice(0, 30)})`);
+await p.locator('tr.r.sel .desc').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
-ok(await p.locator('tr.r.st-matched').count() >= 1, `Match button accepts the suggestion (${sugText.slice(0, 30)})`);
+ok(await p.locator('tr.r.st-matched').count() >= 1, 'Enter accepts the suggestion');
+// #70 – "Review N suggestions" sorts surest first and selects the first row; clicking again goes back
+await p.locator('button.mainf', { hasText: /^Still to match/ }).click(); await p.waitForTimeout(150);
+const rev = p.locator('button', { hasText: /^Review \d+ suggestions?$/ });
+ok(await rev.count() === 1, 'Review suggestions button: ' + (await rev.innerText().catch(() => '—')));
+const order0 = await p.locator('tbody tr.r').evaluateAll(rs => rs.map(r => r.id).join());
+await rev.click(); await p.waitForTimeout(250);
+const firstRow = p.locator('tbody tr.r').first();
+ok(await firstRow.evaluate(r => r.classList.contains('st-suggested') && r.classList.contains('sel')), 'first row is a suggestion and is selected');
+await p.locator('button', { hasText: 'Back to date order' }).click(); await p.waitForTimeout(200);
+ok(await p.locator('tbody tr.r').evaluateAll(rs => rs.map(r => r.id).join()) === order0, 'clicking again restores the normal order');
 await p.locator('button.mainf', { hasText: /^Still to match/ }).click(); await p.waitForTimeout(150);
 // flagged items arrive on their tabs
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
