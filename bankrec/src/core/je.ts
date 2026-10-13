@@ -59,13 +59,6 @@ export const debitsFirst = (sides: readonly string[]) => { let seenCr = false; f
 /** SAP FB50 paste layout = the owner's JE Tool sheet: 29 columns A–AC, no date column, no header row, no Dr/Cr. */
 export const JE_COLS = 29;
 export const JE_COL = { gl: 0, amount: 3, tax: 6, assignment: 8, text: 10, company: 12, costCenter: 17, wbs: 28 } as const;
-export const JE_HEADER: (string | null)[] = (() => {
-  const h: (string | null)[] = new Array(JE_COLS).fill(null);
-  h[JE_COL.gl] = 'GL'; h[JE_COL.amount] = 'Amount'; h[JE_COL.tax] = 'Tax Jurisdiction'; h[JE_COL.assignment] = 'Assignment'; h[JE_COL.text] = 'Text';
-  h[JE_COL.company] = 'Company Code'; h[JE_COL.costCenter] = 'Cost Center'; h[JE_COL.wbs] = 'WBS Element';
-  return h;
-})();
-
 export function jeToSheetRow(l: JeLine): (string | number | null)[] {
   const r: (string | number | null)[] = new Array(JE_COLS).fill(null);
   r[JE_COL.gl] = /^\d+$/.test(l.gl) ? Number(l.gl) : l.gl;

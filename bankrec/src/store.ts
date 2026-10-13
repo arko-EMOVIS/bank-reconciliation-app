@@ -352,7 +352,7 @@ class AppStore {
     const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
     if (payment && remember) { const k = noteKey(t); vendor[k] = { ...vendor[k], payment }; }
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment ? [] : b.sapIds, netZero: false } : b)) });
+    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
   }
   /** Sort a line as "needs a JE" (or undo that). */
   markForJe(ids: string[], on = true) {

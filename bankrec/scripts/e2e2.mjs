@@ -74,13 +74,9 @@ let eb = 0, es = 0; ew.getWorksheet('Unmatched bank').eachRow((r, n) => { if (n 
 ok(`${eb} bank · ${es} SAP` === everyonePill, `everyone's file: ${eb} bank, ${es} SAP (dialog said ${everyonePill})`);
 void firstDesc;
 
-const sure = page.locator('button', { hasText: /Match \d+ sure thing/ });
-if (await sure.count()) await sure.first().click();
-await page.waitForTimeout(300);
-// confirm the remaining suggestions one by one (click the row, press Enter)
-// confirm the remaining suggestions one by one, oldest first (click the row, press Enter)
+// no bulk accept (#70): confirm the suggestions one by one, oldest first (click the row, press Enter)
 const seen = new Set();
-for (let i = 0; i < 40; i++) {
+for (let i = 0; i < 150; i++) {
   const rows = page.locator('table.t tbody tr.st-suggested'); const n = await rows.count();
   let row = null, txt = '';
   for (let k = n - 1; k >= 0; k--) { const t = await rows.nth(k).innerText(); if (!seen.has(t)) { row = rows.nth(k); txt = t; break; } }

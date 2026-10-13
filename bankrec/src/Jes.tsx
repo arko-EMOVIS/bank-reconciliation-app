@@ -6,7 +6,6 @@ import { store } from './store';
 import { Badge, CopyCell, DateCopy, Icon, Money, useSort } from './ui';
 import { STATUS_LABEL } from './core/derive';
 import { buildJe, codingComplete, glProblem, postingGL } from './core/je';
-import { exportJe } from './exporters';
 import { fmtDate } from './core/util';
 import { JeSection, PostedDoc, jeCopyText } from './JeSection';
 
@@ -40,8 +39,6 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
         {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from coding rules</button>}
         <span style={{ marginLeft: 'auto' }} />
         <label className="chk"><input type="checkbox" checked={showPosted} onChange={e => setShowPosted(e.target.checked)} /> show posted</label>
-        <button className="btn sm" disabled={!ready.length || !postingGL(ent)} title="All filled-in JEs as an Excel file in your JE Tool layout"
-          onClick={async () => { const n = await exportJe(s, entity, ym, data.rows, ready.map(r => r.txn.id)); toast(`Downloaded ${n} journal entr${n === 1 ? 'y' : 'ies'}`); }}><Icon name="down" size={14} /> Excel (JE Tool)</button>
       </div>
       {!postingGL(ent) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
       {!list.length ? <div className="card empty" style={{ padding: 40 }}><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (

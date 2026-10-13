@@ -87,8 +87,6 @@ console.log('TOAST2:', await page.locator('.toast').innerText().catch(() => '(no
 await page.click('nav >> text=Journal Entries');
 await page.waitForTimeout(300);
 await page.screenshot({ path: SP + 'shot-6-jes.png' });
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Excel (JE Tool)")')]);
-await dl.saveAs(SP + 'je-export.xlsx'); console.log('DOWNLOAD', dl.suggestedFilename());
 const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]);
 await dl2.saveAs(SP + 'rec-export.xlsx'); console.log('DOWNLOAD', dl2.suggestedFilename());
 await page.click('nav >> text=Coding Rules');
