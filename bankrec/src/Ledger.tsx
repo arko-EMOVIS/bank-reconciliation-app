@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Store } from './core/types';
-import { Icon, Money, useSort, DateCopy } from './ui';
+import { Icon, Money, useSort, DateCopy, useSlider } from './ui';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
 
 type F = 'open' | 'matched' | 'cleared' | 'all';
@@ -9,6 +9,8 @@ type Kind = 'open' | 'matched' | 'cleared';
 /** The GL (SAP Documents) for one company: what's on the books, and whether the bank has it yet. */
 export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
   const [f, setF] = useState<F>('all');
+  const mainRef = useRef<HTMLSpanElement>(null);
+  useSlider(mainRef, '.fchip.on', f);
   const [q, setQ] = useState('');
   const end = monthEnd(ym);
   const ent = s.entities.find(e => e.code === entity);
@@ -51,7 +53,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
       </div>
       <div className="card" style={{ overflow: 'clip' }}>
         <div className="filters" style={{ borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit' }}>
-          <span className="mainseg" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
+          <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
           <input type="search" placeholder="Search SAP Document, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 240 }} aria-label="Search GL" />
           <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
         </div>

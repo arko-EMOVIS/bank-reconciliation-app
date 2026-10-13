@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { STATUS_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
@@ -210,4 +210,25 @@ export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, 
     );
   };
   return { sorted, th, sort: s };
+}
+
+/** Sliding selection pill: measures the active child of `ref` and publishes its box as --sx/--sy/--sw/--sh, so CSS can slide one indicator between options.
+ *  `slide-ready` is added only after the first measurement, so nothing animates in from 0 on load. */
+export function useSlider(ref: RefObject<HTMLElement | null>, activeSel: string, key: unknown) {
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const place = () => {
+      const a = el.querySelector<HTMLElement>(activeSel);
+      if (!a) { el.classList.remove('has-slide'); return; }
+      const r = a.getBoundingClientRect(), b = el.getBoundingClientRect();
+      el.style.setProperty('--sx', r.left - b.left - el.clientLeft + el.scrollLeft + 'px'); el.style.setProperty('--sy', r.top - b.top - el.clientTop + el.scrollTop + 'px');
+      el.style.setProperty('--sw', r.width + 'px'); el.style.setProperty('--sh', r.height + 'px');
+      el.classList.add('has-slide');
+    };
+    place();
+    const raf = requestAnimationFrame(() => el.classList.add('slide-ready'));
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null; ro?.observe(el);
+    window.addEventListener('resize', place);
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('resize', place); };
+  }, [ref, activeSel, key]);
 }
