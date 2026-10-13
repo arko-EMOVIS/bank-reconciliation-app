@@ -9,6 +9,8 @@ export interface Entity {
   clears: boolean;
   outstandingGL: string;   // 5119xxxx – bank clearing (outstanding) account
   bankGL: string;          // 5129xxxx – cleared bank account (or the only bank GL when clears = false)
+  /** tax jurisdiction code pasted on JE lines whose GL is 60000000–69999999; blank = none (the JE screen warns) */
+  taxJurisdiction: string;
 }
 // Bank account numbers are deliberately NOT stored anywhere in the app's data.
 
@@ -20,7 +22,7 @@ export interface Coding {
   assignment?: string;
   taxJurisdiction?: string;
   ruleId?: string;         // rule this was suggested from
-  diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP lines (signed like the bank amount)
+  diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP Documents (signed like the bank amount)
 }
 
 export interface BankTxn {
@@ -35,7 +37,7 @@ export interface BankTxn {
   source: string;          // file it came from
   asOf?: string;           // last date covered by the export this row came from (newer exports win when the bank re-words a transaction)
   // --- user work ---
-  sapIds: string[];        // confirmed SAP line items
+  sapIds: string[];        // confirmed SAP Documents
   matchedBy?: 'auto' | 'user';
   note: string;
   responsible: string;
@@ -45,9 +47,9 @@ export interface BankTxn {
   jeState?: 'draft' | 'exported' | 'posted';
   /** Recorded as a vendor payment (out) or customer payment (in) instead of a JE */
   payment?: Payment;
-  /** sorted on Reconcile as needing a journal entry (details are filled in on the Journal Entries tab) */
+  /** sorted on Reconcile as needing a Journal Entry (details are filled in on the Journal Entries tab) */
   route?: 'je';
-  /** SAP document number of the posted JE – matched automatically when that document shows up in a GL import */
+  /** SAP Document of the posted JE – matched automatically when that document shows up in a GL import */
   jeDoc?: string;
   reviewed?: boolean;
   /** Worked in a later month's rec (books closed early – e.g. 9/29–9/30 activity recorded in October). 'yyyy-mm' */
@@ -99,15 +101,13 @@ export interface PeriodMeta {
   sapClearedCents?: number;  // SAP cleared bank balance (5129…) – the month-end tie-out number
   /** when the rec workbook for this month was last exported */
   exportedAt?: string;
-  /** @deprecated v1 name for the cleared balance – migrated to sapClearedCents */
-  sapBookEndCents?: number;
 }
 
 export interface Prefs {
   theme?: 'auto' | 'light' | 'dark';
   backupEvery?: number;      // remind to download a backup after this many changes
   backupRequired?: number;   // after this many changes the app stops until you save a backup (a forced checkpoint)
-  clearingText?: string;     // column N text on clearing lines
+  clearingText?: string;     // text on clearing lines
   sapUserOwner?: Record<string, string>;   // SAP user name -> person (overrides what's learned from past matches)
   me?: string;               // which person in the people list is using this copy of the app (default: the first one)
 }

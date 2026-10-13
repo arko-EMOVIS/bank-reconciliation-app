@@ -41,7 +41,7 @@ export async function exportJe(store: Store, entity: string, ym: string, rows: R
   }
   header(ws, 1, JE_HEADER as string[]);
   const ws2 = wb.addWorksheet('JE Review', { views: [{ state: 'frozen', ySplit: 1 }] });
-  header(ws2, 1, ['Debit / Credit', 'Posting Date', 'GL', 'Amount', 'Assignment', 'Text', 'Company Code', 'Cost Center', 'WBS Element', 'Bank transaction'], [12, 12, 10, 12, 24, 28, 12, 12, 14, 60]);
+  header(ws2, 1, ['Debit / Credit', 'Posting Date', 'GL', 'Amount', 'Assignment', 'Text', 'Company Code', 'Cost Center', 'WBS Element', 'Bank Transaction'], [12, 12, 10, 12, 24, 28, 12, 12, 14, 60]);
   for (const l of lines) {
     const t = store.bank.find(b => b.id === l.txnId);
     const r = ws2.addRow([l.side, l.date ? utc(l.date) : '', num(l.gl), l.cents / 100, l.assignment, l.text, Number(l.company), l.costCenter, l.wbs, t ? `${t.date}  ${t.desc || t.type}` : '']);
@@ -111,7 +111,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wb.creator = 'Bank Reconciliation'; wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
 
-  /* ---------- SAP lines on this rec: matched to its bank lines + still open at month end ---------- */
+  /* ---------- SAP Documents on this rec: matched to its Bank Transactions + still open at month end ---------- */
   const ordered = [...rows].sort((a, b) => (a.txn.date === b.txn.date ? b.txn.cents - a.txn.cents : a.txn.date < b.txn.date ? 1 : -1));
   const ref = new Map(ordered.map((r, i) => [r.txn.id, `B${String(i + 1).padStart(3, '0')}`]));
   const refsBySap = new Map<string, string[]>();
@@ -165,7 +165,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const st = refs.length ? (l.clearedInApp || l.cleared ? 'On bank – cleared' : 'On bank – not cleared yet') : 'Not on the bank yet (outstanding)';
     wsS.getRow(i + 2).values = [num(l.gl), num(l.doc), utc(l.date), l.cents / 100, l.text, l.ref, l.header, l.assignment, l.user, refs.join(', '),
       bankDate.has(l.id) ? utc(bankDate.get(l.id)!) : null, st,
-      l.clearedInApp ? `Entered ${fmtDate(l.clearedInApp.at.slice(0, 10))}${l.clearedInApp.doc ? ` · doc ${l.clearedInApp.doc}` : ''}` : l.cleared ? 'Cleared in SAP' : ''];
+      l.clearedInApp ? `Entered ${fmtDate(l.clearedInApp.at.slice(0, 10))}${l.clearedInApp.doc ? ` · SAP Document ${l.clearedInApp.doc}` : ''}` : l.cleared ? 'Cleared in SAP' : ''];
   });
   const lastS = sapLines.length + 1;
   const totS = wsS.getRow(lastS + 1);
@@ -183,10 +183,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   // reconciling item lists go below the summary; lay them out first so the summary can point at their totals
   const lists: { key: string; title: string; items: TieItem[] }[] = [
     { key: 'out', title: `To be recorded in ${monthLabel(t.carriedOutTo)} (on this statement, books already closed)`, items: t.carriedOut },
-    { key: 'unrec', title: 'Bank transactions not in SAP yet', items: t.unrecorded },
-    { key: 'diff', title: 'Amount differences (bank minus matched SAP lines)', items: t.diffs },
-    ...(e.clears ? [{ key: 'pend', title: 'Matched SAP lines – clearing not entered yet', items: t.pendingClear }] : []),
-    { key: 'open', title: `SAP items not on the bank yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
+    { key: 'unrec', title: 'Bank Transactions not in SAP yet', items: t.unrecorded },
+    { key: 'diff', title: 'Amount differences (bank minus matched SAP Documents)', items: t.diffs },
+    ...(e.clears ? [{ key: 'pend', title: 'Matched SAP Documents – clearing not entered yet', items: t.pendingClear }] : []),
+    { key: 'open', title: `SAP Documents not on the bank yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
     ...(t.carriedIn.length ? [{ key: 'in', title: `Carried in from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
   ];
   const summaryRows = e.clears ? 30 : 20;   // last row used by the summary block below
@@ -195,7 +195,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   for (const L of lists) {
     const h = wsT.getRow(r0); h.getCell(1).value = L.title; h.font = { bold: true }; h.getCell(1).fill = fill(PINK_SOFT);
     for (let c = 2; c <= 5; c++) h.getCell(c).fill = fill(PINK_SOFT);
-    const hh = wsT.getRow(r0 + 1); ['Date', 'Description', 'SAP doc', 'Note', 'Amount'].forEach((x, i) => { hh.getCell(i + 1).value = x; hh.getCell(i + 1).font = { bold: true, color: { argb: 'FF666666' } }; });
+    const hh = wsT.getRow(r0 + 1); ['Date', 'Description', 'SAP Document', 'Note', 'Amount'].forEach((x, i) => { hh.getCell(i + 1).value = x; hh.getCell(i + 1).font = { bold: true, color: { argb: 'FF666666' } }; });
     let rr = r0 + 2;
     for (const it of L.items) { wsT.getRow(rr).values = [utc(it.date), it.desc, it.doc ? num(it.doc.split(', ')[0]) : '', it.extra ?? it.note ?? '', it.cents / 100]; if (it.doc && it.doc.includes(',')) wsT.getCell(`C${rr}`).value = it.doc; rr++; }
     if (!L.items.length) { wsT.getCell(`B${rr}`).value = 'None'; wsT.getCell(`B${rr}`).font = { italic: true, color: { argb: 'FF888888' } }; rr++; }
@@ -225,7 +225,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     wsT.getCell(`B${row}`).value = `SAP cleared balance (${clearedGL(e)}) – month-end tie-out`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
     S(row++, 'Bank ending balance', F('C8', t.bankEnd));
     S(row++, `Less: to be recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-    S(row++, 'Less: bank transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
+    S(row++, 'Less: Bank Transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
     S(row++, 'Less: amount differences', F(`-${subtotal.diff}`, -t.diffCents));
     S(row++, 'Less: matched lines, clearing not entered yet', F(`-${subtotal.pend}`, -t.pendingClearCents));
     S(row, 'Expected SAP cleared balance', F(`SUM(C${row - 5}:C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
@@ -236,9 +236,9 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wsT.getCell(`B${row}`).value = e.clears ? 'SAP bank balance (book, incl. items not cleared)' : `Current SAP balance (${e.bankGL || 'bank GL'})`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
   S(row++, 'Bank ending balance', F('C8', t.bankEnd));
   S(row++, `Less: to be recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-  S(row++, 'Less: bank transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
+  S(row++, 'Less: Bank Transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
   S(row++, 'Less: amount differences', F(`-${subtotal.diff}`, -t.diffCents));
-  S(row++, 'Add: SAP items not on the bank yet', F(subtotal.open, t.sapOpenCents));
+  S(row++, 'Add: SAP Documents not on the bank yet', F(subtotal.open, t.sapOpenCents));
   S(row, `Expected ${e.clears ? 'SAP bank balance' : 'SAP balance'}`, F(`SUM(C${row - 5}:C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
   S(row, e.clears ? 'SAP bank balance' : 'Current SAP balance', v(t.sapBank), { input: true }); const actB = row++;
   S(row++, 'Difference (should be 0)', F(`IF(C${actB}="","",C${actB}-C${expB})`, t.diffBook), { check: true });
@@ -280,8 +280,8 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   };
 
   const wsB = wb.addWorksheet('Unmatched bank', { views: [{ state: 'frozen', ySplit: 4 }] });
-  title(wsB, 'Bank transactions not matched to SAP', u.bank.length);
-  header(wsB, 4, ['Company', 'Date', 'Transaction', 'Description', 'Amount', 'Status', 'Suggested SAP doc', 'Notes', 'Responsible', 'Carried over', 'Done? / comment'],
+  title(wsB, 'Bank Transactions not matched to SAP', u.bank.length);
+  header(wsB, 4, ['Company', 'Date', 'Transaction', 'Description', 'Amount', 'Status', 'Suggested SAP Document', 'Notes', 'Responsible', 'Carried over', 'Done? / comment'],
     [18, 11, 22, 56, 14, 34, 18, 28, 12, 26, 24]);
   u.bank.forEach((b, i) => {
     wsB.getRow(i + 5).values = [`${b.entity} ${name(b.entity)}`, utc(b.date), b.type, b.desc, b.cents / 100, b.status, b.suggestion, b.note, b.responsible || UNASSIGNED, b.carried, ''];
@@ -295,7 +295,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   for (let r = 5; r <= lb; r++) wsB.getCell(`K${r}`).fill = fill('FFFFF2CC');
 
   const wsS = wb.addWorksheet('Unmatched SAP', { views: [{ state: 'frozen', ySplit: 4 }] });
-  title(wsS, 'SAP entries not on the bank yet', u.sap.length);
+  title(wsS, 'SAP Documents not on the bank yet', u.sap.length);
   header(wsS, 4, ['Company', 'G/L Account', 'Document Number', 'Posting Date', 'Amount in Local Currency', 'Text', 'Reference', 'Document Header Text', 'Assignment', 'User Name', 'Handled by', 'Days open at month end', 'Done? / comment'],
     [18, 12, 15, 12, 16, 36, 16, 28, 20, 11, 12, 12, 24]);
   u.sap.forEach((x, i) => {

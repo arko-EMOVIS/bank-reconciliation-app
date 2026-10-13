@@ -18,7 +18,7 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
     .map(g => ({ ...g, list: rules.filter(r => (r.entity ?? '') === g.code) }));
   return (
     <div className="col" style={{ gap: 16, maxWidth: 1250 }}>
-      <div className="muted" style={{ maxWidth: 760 }}>When a bank transaction has no SAP entry, a rule fills in its journal entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description.</div>
+      <div className="muted" style={{ maxWidth: 760 }}>When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description.</div>
       <div className="row wrap">
         <input type="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 240 }} aria-label="Search rules" />
         <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New rule</button>
@@ -34,7 +34,7 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
             : <div className="muted pad sec-empty">No rules for this company yet.</div>}
         </div>
       ))}
-      {!rules.length && <div className="empty" style={{ padding: 30 }}>{needle ? 'No rules match.' : 'No rules yet. Tick “Remember this” when you make a journal entry, or add one here.'}</div>}
+      {!rules.length && <div className="empty" style={{ padding: 30 }}>{needle ? 'No rules match.' : 'No rules yet. Tick “Remember this” when you make a Journal Entry, or add one here.'}</div>}
       {edit && <RuleEditor rule={edit} s={s} onClose={() => setEdit(null)} toast={toast} />}
     </div>
   );
@@ -74,16 +74,18 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
         <label className="f"><span>Only when the amount is exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? (Math.abs(r.amountCents) / 100).toFixed(2) : ''} placeholder="(any amount)"
           onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>
       </div>
-      <h4 style={{ margin: '4px 0 0', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text2)' }}>Then fill in the journal entry with</h4>
+      <h4 style={{ margin: '4px 0 0', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text2)' }}>Then fill in the Journal Entry with</h4>
       <div className="grid g2">
-        <label className="f">Offset GL account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="8 digits, e.g. 62270000" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
-        <label className="f"><span>Text * <span className="faint">– {'{MON} {YY} {MM/YY} {MONTH} {YYYY}'} roll forward</span></span><input type="text" value={r.coding.text} onChange={e => c('text', e.target.value)} placeholder="e.g. Spectrum {MON} {YY}" /></label>
-        <label className="f"><span>Cost center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', e.target.value)} /></label>
-        <label className="f"><span>WBS Element/Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', e.target.value)} /></label>
+        <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="8 digits, e.g. 62270000" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
+        <label className="f"><span>Assignment <span className="faint">optional</span></span><input type="text" value={r.coding.assignment ?? ''} onChange={e => c('assignment', e.target.value)} /></label>
       </div>
-      <label className="f"><span>Assignment <span className="faint">optional</span></span><input type="text" value={r.coding.assignment ?? ''} onChange={e => c('assignment', e.target.value)} /></label>
+      <label className="f">Text *<input type="text" value={r.coding.text} onChange={e => c('text', e.target.value)} placeholder="e.g. Ameriflex Funding" /></label>
+      <div className="grid g2">
+        <label className="f"><span>Cost Center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', e.target.value)} /></label>
+        <label className="f"><span>WBS Element / Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', e.target.value)} /></label>
+      </div>
       <div className="sug" style={{ padding: '8px 12px', fontSize: 13 }} aria-live="polite">
-        <div>{!hasMatcher ? 'Add at least one keyword to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> bank transaction{hits === 1 ? '' : 's'} you've imported{sample.length ? <>, e.g. {sample.map(b => b.desc || b.type).join(' · ')}</> : null}.</> : "No imported transaction matches yet – that's fine for next month."}</div>
+        <div>{!hasMatcher ? 'Add at least one keyword to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported{sample.length ? <>, e.g. {sample.map(b => b.desc || b.type).join(' · ')}</> : null}.</> : "No imported transaction matches yet – that's fine for next month."}</div>
       </div>
       {rule.uses > 0 && <div className="faint" style={{ fontSize: 12 }}>Used {rule.uses} time{rule.uses === 1 ? '' : 's'}.</div>}
     </Modal>
@@ -94,7 +96,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const sv = useSaveState();
   const bk = useBackupState();
   const restoreRef = useRef<HTMLInputElement>(null);
-  const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL });
+  const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
   const hasFSA = typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
   return (
@@ -102,7 +104,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
       <div className="card pad col">
         <h3>Companies & GL accounts</h3>
         <div className="muted" style={{ fontSize: 13 }}>Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
-        <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at month end')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / bank GL')}</tr></thead>
+        <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at month end')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
           <tbody>{entSorted.map(e => (
             <tr key={e.code}>
               <td><b>{e.code}</b></td>
@@ -111,10 +113,11 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
               <td><label className="chk"><input type="checkbox" checked={e.clears} onChange={ev => store.updateEntity(e.code, { clears: ev.target.checked })} aria-label={`${e.code} clears at month end`} /> {e.clears ? 'Yes' : 'No'}</label></td>
               <td>{e.clears ? <input type="text" defaultValue={e.outstandingGL} placeholder="5119…" onBlur={ev => store.updateEntity(e.code, { outstandingGL: ev.target.value.trim(), bankGL: e.bankGL || ev.target.value.trim().replace(/^5119/, '5129') })} aria-label={`Outstanding GL ${e.code}`} style={{ width: 130, borderColor: e.outstandingGL ? undefined : 'var(--warn)' }} /> : <span className="faint">—</span>}</td>
               <td><input type="text" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onBlur={ev => store.updateEntity(e.code, { bankGL: ev.target.value.trim() })} aria-label={`Bank GL ${e.code}`} style={{ width: 130, borderColor: e.bankGL || e.clears ? undefined : 'var(--warn)' }} /></td>
+              <td><input type="text" key={e.code + e.taxJurisdiction} defaultValue={e.taxJurisdiction} placeholder="none" className="mono" onBlur={ev => { const v = ev.target.value.trim(); if (v !== e.taxJurisdiction) store.updateEntity(e.code, { taxJurisdiction: v }); }} aria-label={`Tax Jurisdiction ${e.code}`} style={{ width: 130 }} /></td>
             </tr>))}</tbody></table></div>
         {s.entities.some(e => (e.clears ? !e.outstandingGL : !e.bankGL)) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Fill in the GL account for {s.entities.filter(e => (e.clears ? !e.outstandingGL : !e.bankGL)).map(e => e.code).join(', ')} so JEs can be built.</div>}
         <div className="faint" style={{ fontSize: 12.5 }}>Bank account numbers are never saved. Imports are matched to a company by the company code in the file name (e.g. <span className="mono">1279_Bank_Transactions…</span>); otherwise you pick the company when importing.</div>
-        <label className="f" style={{ maxWidth: 420 }}>Text on clearing lines (column N)
+        <label className="f" style={{ maxWidth: 420 }}>Text on Clearing Lines
           <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>
       </div>
 
@@ -138,38 +141,49 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
         })()}
       </div>
 
-      <div className="card pad col">
+      <div className="card pad col bk-card">
         <h3>Backups & your data</h3>
-        <div className="muted" style={{ fontSize: 13 }}>Nothing leaves this computer – the app makes no network connections. Data is saved automatically in this browser{sv.mode === 'file' ? ' and to your data file' : ''}. A backup file holds everything (bank and SAP lines, matches, notes, JEs, clearing, remembered coding and settings) and opens in this and every future version of the app.</div>
-        <div className="kv"><span className="k">Last backup</span><span>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? ` · ${bk.changes} change${bk.changes === 1 ? '' : 's'} since` : ''}</span>
-          <span className="k">Saving to</span><span>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</span>
-          <span className="k">Contents</span><span>{s.bank.length} bank lines · {s.sap.length} SAP lines · {s.rules.length} rules</span></div>
-        <div className="row wrap">
-          <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup</button>
-          <button className="btn" onClick={() => restoreRef.current?.click()}>Restore backup…</button>
-          <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
+        <div className="muted" style={{ fontSize: 13 }}>Nothing leaves this computer – the app makes no network connections. Data is saved automatically in this browser{sv.mode === 'file' ? ' and to your data file' : ''}. A backup file holds everything (Bank Transactions, SAP Documents, matches, notes, Journal Entries, clearing, coding rules and settings) and opens in this and every future version of the app.</div>
+        <div className="bk-grid">
+          <section className="bk-sec">
+            <h4>Backup</h4>
+            <dl className="bk-kv">
+              <dt>Last backup</dt><dd>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
+              <dt>Saving to</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
+              <dt>Contents</dt><dd>{s.bank.length} Bank Transactions · {s.sap.length} SAP Documents · {s.rules.length} rules</dd>
+            </dl>
+            <div className="row wrap">
+              <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup</button>
+              <button className="btn" onClick={() => restoreRef.current?.click()}>Restore backup…</button>
+              <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
+            </div>
+          </section>
+          <section className="bk-sec">
+            <h4>Reminders</h4>
+            <div className="bk-sel">
+              <span>Remind me after</span>
+              <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind me after" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
+              <span>Require a backup after</span>
+              <Select value={s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED} aria-label="Require a backup after" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[30, 50, 75, 100, 150, 250].filter(n => n > (s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY)).map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
+            </div>
+            <div className="faint" style={{ fontSize: 12.5 }}>After the reminder you can keep going; at the requirement the app pauses until you save a backup. Only changes to your data count – not the theme, filters, exports or copying.</div>
+          </section>
+          <section className="bk-sec">
+            <h4>Data file <span className="faint" style={{ fontWeight: 400 }}>optional</span></h4>
+            <div className="faint" style={{ fontSize: 12.5 }}>Edge and Chrome can also save continuously to a file you choose (in OneDrive, say).</div>
+            <div className="row wrap">
+              {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a data file…</button>}
+              {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a data file…</button>}
+              {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect data file</button>}
+              {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop using the file</button>}
+              {!hasFSA && <span className="faint" style={{ fontSize: 12.5 }}>This browser can't save straight to a file – use Download backup.</span>}
+            </div>
+          </section>
         </div>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>Remind me after
-            <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select></label>
-          <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>Require a backup after
-            <Select value={s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED} onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[30, 50, 75, 100, 150, 250].filter(n => n > (s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY)).map(n => <option key={n} value={n}>{n} changes</option>)}</Select></label>
-        </div>
-        <div className="faint" style={{ fontSize: 12.5 }}>After the reminder you can keep going; at the requirement the app pauses until you save a backup, so you always have a recent checkpoint.</div>
-        <hr className="sep" />
-        <div className="muted" style={{ fontSize: 13 }}>Optional: Edge and Chrome can also save continuously to a file you choose (in OneDrive, say).</div>
-        <div className="row wrap">
-          {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a data file…</button>}
-          {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a data file…</button>}
-          {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect data file</button>}
-          {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop using the file</button>}
-          {!hasFSA && <span className="faint" style={{ fontSize: 12.5 }}>This browser can't save straight to a file – use Download backup.</span>}
-        </div>
-        <hr className="sep" />
-        <div className="row wrap">
+        <div className="row wrap bk-foot">
           <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>Theme
-            <Select value={theme} onChange={e => setTheme(e.target.value)}><option value="auto">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></Select></label>
-          <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => { if (confirm('Delete ALL data in this app (bank lines, SAP lines, rules)? Download a backup first if unsure.')) { store.reset(); toast('All data cleared'); } }}>Delete all data</button>
+            <Select value={theme} aria-label="Theme" onChange={e => setTheme(e.target.value)}><option value="auto">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></Select></label>
+          <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => { if (confirm('Delete ALL data in this app (Bank Transactions, SAP Documents, rules)? Download a backup first if unsure.')) { store.reset(); toast('All data cleared'); } }}>Delete all data</button>
         </div>
       </div>
     </div>
@@ -177,17 +191,17 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
 }
 
 function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) => void; toast: (m: string) => void }) {
-  const { sorted, th } = useSort(list, { kw: r => (r.keywords?.join(' ') || r.pattern || '').toLowerCase(), dir: r => r.sign ?? 'any', gl: r => r.coding.gl, wbs: r => r.coding.wbs, cc: r => r.coding.costCenter, text: r => r.coding.text?.toLowerCase(), used: r => r.uses });
+  const { sorted, th } = useSort(list, { kw: r => (r.keywords?.join(' ') || r.pattern || '').toLowerCase(), dir: r => r.sign ?? 'any', gl: r => r.coding.gl, asg: r => r.coding.assignment?.toLowerCase(), wbs: r => r.coding.wbs, cc: r => r.coding.costCenter, text: r => r.coding.text?.toLowerCase(), used: r => r.uses });
   return (
     <div className="tbl-wrap"><table className="t">
-            <thead><tr>{th('kw', 'When the description contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('cc', 'Cost ctr')}{th('wbs', 'WBS')}{th('text', 'Text')}{th('used', 'Used', 'r')}<th /></tr></thead>
+            <thead><tr>{th('kw', 'When the description contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(r => (
               <tr key={r.id} className="r" onClick={() => onEdit(r)}>
                 <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip">{k}</span>)}{r.keywords.length > 1 && <span className="faint" style={{ fontSize: 11.5 }}>{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
                   {r.name && <div className="faint" style={{ fontSize: 12 }}>{r.name}</div>}
                   {r.amountCents !== undefined && <span style={{ marginLeft: 6 }}><Money c={r.amountCents} /></span>}{r.source === 'seed' && <span className="badge b-mute" style={{ marginLeft: 6 }}>learned</span>}</td>
                 <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
-                <td><span className="chip">{r.coding.gl}</span></td><td>{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td><td>{r.coding.text}</td>
+                <td><span className="chip">{r.coding.gl}</span></td><td>{r.coding.assignment}</td><td>{r.coding.text}</td><td className="mono">{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td>
                 <td className="r num">{r.uses}</td>
                 <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label="Delete rule" onClick={() => { store.deleteRule(r.id); toast('Rule deleted'); }}><Icon name="x" size={14} /></button></td>
               </tr>))}</tbody></table></div>

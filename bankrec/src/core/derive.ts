@@ -8,7 +8,7 @@ export type Status =
   | 'matched' | 'diff' | 'suggested' | 'near' | 'needs_coding' | 'coding_suggested' | 'je_ready' | 'je_exported' | 'je_posted' | 'pay_suggested' | 'pay_ready' | 'pay_posted' | 'unsorted' | 'netzero' | 'ignored' | 'carried' | 'theirs';
 
 export const STATUS_LABEL: Record<Status, string> = {
-  matched: 'Matched', diff: 'Differs', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal entry', coding_suggested: 'JE rule found',
+  matched: 'Matched', diff: 'Differs', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE rule found',
   je_ready: 'JE to copy', je_exported: 'JE copied', je_posted: 'JE posted', pay_suggested: 'Payment?', unsorted: 'To sort', pay_ready: 'Payment to enter', pay_posted: 'Payment posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next month', theirs: 'Someone else\'s',
 };
 
@@ -16,7 +16,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 export const OPEN_STATUSES: Status[] = ['unsorted', 'diff', 'suggested', 'near', 'needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted', 'pay_suggested', 'pay_ready', 'pay_posted'];
 /** still to be sorted on Reconcile: match it, or decide it needs a JE / is a payment */
 export const ATTENTION: Status[] = ['unsorted', 'diff', 'suggested', 'near', 'pay_suggested'];
-/** a journal entry or payment still has to be entered / posted */
+/** a Journal Entry or payment still has to be entered / posted */
 export const ENTRY_STATUSES: Status[] = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'pay_suggested', 'pay_ready'];
 /** Who is using the app: prefs.me, else the first person in the list. */
 export const meOf = (s: Store) => s.prefs.me || s.people[0] || '';
@@ -41,7 +41,7 @@ export function periods(store: Store, entity: string): string[] {
   return [...new Set(store.bank.filter(b => b.entity === entity).flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse();
 }
 
-/** Bank lines that belong on this month's rec: everything worked this month, plus lines on this month's statement that were carried to a later month. */
+/** Bank Transactions that belong on this month's rec: everything worked this month, plus lines on this month's statement that were carried to a later month. */
 export function recTxns(store: Store, entity: string, ym: string): BankTxn[] {
   return store.bank.filter(b => b.entity === entity && (recMonth(b) === ym || monthOf(b.date) === ym));
 }
@@ -52,7 +52,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
   const me = meOf(store);
   const sapById = new Map(store.sap.map(s => [s.id, s]));
   const txns = recTxns(store, entity, ym);
-  // bank sum per SAP id (for lump SAP lines covered by several bank rows)
+  // bank sum per SAP id (for lump SAP Documents covered by several bank rows)
   const bankSumBySap = new Map<string, number>();
   for (const b of store.bank) for (const id of b.sapIds) bankSumBySap.set(id, (bankSumBySap.get(id) ?? 0) + b.cents);
   const rows: Row[] = txns.map(t => {
@@ -80,7 +80,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       // the JE we exported/posted has shown up in a newer SAP export
       const s = sugg.get(t.id);
-      // only once the user has recorded the SAP doc # – merely copying the entry must never move the row
+      // only once the user has recorded the SAP Document – merely copying the entry must never move the row
       if (s && t.jeState === 'posted' && (s.kind === 'one-to-one' || s.kind === 'batch') && s.conf !== 'low') { sug = s; status = 'suggested'; }
     } else if (t.route === 'je') {
       // sorted as "needs a JE" on Reconcile – the details are filled in on the Journal Entries tab

@@ -1,4 +1,4 @@
-import { P_SCRATCH, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
+import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
 // Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -110,7 +110,7 @@ const rip = left.findIndex(x => /RIPPLING/.test(x));
 ok(rip >= 0 || (await page.locator('.split').evaluate(() => 1)) === 1 && rip < 0, 'the split Rippling payroll (84,105.03) is matched or offered for the finder');
 if (rip >= 0) {
   await page.locator('table.t tbody tr.r').nth(rip).locator('td').nth(1).click(); await page.waitForTimeout(150);
-  await page.getByRole('tab', { name: /^Match/ }).click(); await page.waitForTimeout(100);
+  await page.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await page.waitForTimeout(100);
   for (const amt of ['84,208.52', '103.49']) {
     await page.fill('input[aria-label="Search GL"]', amt); await page.waitForTimeout(150);
     await page.locator('.gl-row').first().locator('input[type=checkbox]').check();
@@ -163,15 +163,25 @@ const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('butt
 await dl2.saveAs(OUT + dl2.suggestedFilename()); ok(dl2.suggestedFilename().startsWith('10_2026_'), 'October rec export ' + dl2.suggestedFilename());
 
 console.log('Backups');
+// only data changes count toward the backup reminder: switching the theme, exporting or copying doesn't
+const changes = async () => page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('backup'); g.onsuccess = () => r(g.result?.changes ?? 0); }); });
+const c0 = await changes();
+await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]); await page.waitForTimeout(300);
+await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+for (const th of ['Dark', 'Match Windows']) { await page.locator('[role=combobox][aria-label="Theme"]').click(); await page.locator('[role=option]', { hasText: th }).click(); await page.waitForTimeout(200); }
+ok(await changes() === c0, `Excel export and theme switches leave the backup counter at ${c0}`);
+// fewer things count now, so lower the reminder to make it show
+await page.locator('[role=combobox][aria-label="Remind me after"]').click(); await page.locator('[role=option]', { hasText: /^10 changes/ }).click(); await page.waitForTimeout(200);
+ok(await changes() === c0, 'changing the reminder setting does not count either');
 const banner = await page.locator('.banner.backup').count();
 const pill = await page.locator('.btn.due').count();
 console.log('  backup reminder banner:', banner, ' button highlighted:', pill);
-ok(banner === 1 && pill === 1, 'reminder shows after 20+ changes');
+ok(banner === 1 && pill === 1, `reminder shows after 10+ changes (${c0})`);
 await shot('08-backup-due');
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Download backup")')]);
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
-ok(bkJson.version === 2 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
+ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');
 ok(await page.locator('.banner.backup').count() === 0, 'reminder clears after backing up');
 const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.carryTo).length, cleared: bkJson.sap.filter(s => s.clearedInApp).length, meta: JSON.stringify(bkJson.meta) };
@@ -195,19 +205,19 @@ ok(A.bank.length === before.bank && A.bank.filter(b => b.carryTo).length === bef
 await page.reload(); await page.waitForTimeout(600);
 ok(await page.locator('text=Welcome to Bank Rec').count() === 0, 'restored data survives a reload');
 
-// restore the original v1 data file (made by the first version) – must load and migrate
+// restore the seeded data file (current format, data version 1)
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
-await page.setInputFiles('[data-testid=settings-restore]', P_SCRATCH + 'BankRec-data-v1.json');
+await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
 await page.waitForSelector('text=Replace my current data');
 const peek = await page.locator('.modal').innerText();
-ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'v1 backup recognised as older format');
+ok(/version 1\b/.test(peek) && !/older|newer/.test(peek), 'seeded backup recognised as the current format');
 await page.click('text=Replace my current data'); await page.waitForTimeout(500);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
-ok(await page.locator('.co-card').count() > 0, 'v1 backup restored');
+ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');
 await page.click('button[aria-label^="Undo "]'); await page.waitForTimeout(600);
 ok(await page.locator('.topbar h1').innerText() === 'Settings', 'undoing the restore goes back to Settings, where it was done');
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
-ok((await page.locator('[role=combobox][aria-label=Month]').innerText()).length > 0 && (await page.locator('[role=combobox][aria-label=Month]').click(), (await page.locator('[role=option]').allInnerTexts()).includes('Oct 2026')), 'undo brings the restored v2 data back');
+ok((await page.locator('[role=combobox][aria-label=Month]').innerText()).length > 0 && (await page.locator('[role=combobox][aria-label=Month]').click(), (await page.locator('[role=option]').allInnerTexts()).includes('Oct 2026')), 'undo brings the previously restored data back');
 
 console.log('Screens: dark + mobile');
 await page.emulateMedia({ colorScheme: 'dark' });

@@ -23,7 +23,7 @@ let hit = 0;
 for (const b of rw.bank) {
   const t = { id: 'x', entity: '1279', date: b.date, type: b.type, desc: b.desc, cents: b.cents } as BankTxn;
   const r = ruleFor(t, st.rules);
-  if (r) { hit++; console.log('RULE HIT', b.date, b.cents / 100, b.desc.slice(0, 40), '=>', codingFromRule(t, r).text, r.coding.gl); }
+  if (r) { hit++; console.log('RULE HIT', b.date, b.cents / 100, b.desc.slice(0, 40), '=>', codingFromRule(r).text, r.coding.gl); }
 }
 console.log('rows with rule', hit, 'of', rw.bank.length);
 for (const d of ['RIPPLING PAYMENT PAYROLL PWP9MBGAR84YQ5O', 'ADP 401k ADP 401k 260821 RC64TQ082034W01', 'SPECTRUM SPECTRUM 260917 *****12', 'EmovisUS4981 ACH PAY 260922 -SETT-6017UOB', 'TREAS.LINK TRANSFER TO ACCT 000000000 0000000000 - BUSINESS BANKING BALANCE /CHEC', 'USD WIRE IN FROM BANCO BILBAO VI ACCT * 7032 BISMART BUSINESS REF Transfer R/efun', 'FPL DIRECT DEBIT ELEC PYMT 09/26 *************DA', 'IRS USATAXPYMT091626 223665912209217'])

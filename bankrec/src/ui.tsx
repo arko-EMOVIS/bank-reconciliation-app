@@ -70,33 +70,29 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /* ---------- copy boxes ----------
- * `stick`: a key (e.g. txn id + field). Once copied, the box stays pink for that exact value – across tabs, until the app is reloaded
- * (kept in sessionStorage) – so you can see at a glance what you've already pasted into SAP. */
-const COPIED = (() => { try { return new Set<string>(JSON.parse(sessionStorage.getItem('br-copied') || '[]')); } catch { return new Set<string>(); } })();
-const remember = (k: string) => { COPIED.add(k); try { sessionStorage.setItem('br-copied', JSON.stringify([...COPIED].slice(-3000))); } catch { /* private mode */ } };
-export const wasCopied = (stick: string, value: string) => COPIED.has(stick + '\u0001' + value);
-export function CopyCell({ value, label, onCopied, mono, stick, children, className = '', title, iconOnly, block }: { value: string; label: string; onCopied?: () => void; mono?: boolean; stick?: string; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean }) {
-  const key = stick ? stick + '\u0001' + value : '';
+ * One look for every copyable value: in tables it reads as plain text and shows its box and copy icon on hover;
+ * elsewhere (JE copy step, panels) the box is always shown. A copy flashes green briefly, then the box goes back to normal. */
+export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean }) {
   const [flash, setFlash] = useState(false);
-  const [, force] = useState(0);
-  const stuck = !!key && COPIED.has(key);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
     e.preventDefault(); e.stopPropagation();
-    void copyText(value).then(ok => { if (!ok) return; if (key) { remember(key); force(n => n + 1); } else { setFlash(true); setTimeout(() => setFlash(false), 1400); } onCopied?.(); });
+    void copyText(value).then(ok => { if (!ok) return; setFlash(true); clearTimeout(timer.current); timer.current = setTimeout(() => setFlash(false), 1200); onCopied?.(); });
   };
   return (
-    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${stuck ? 'copied' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (stuck ? `Copied – click to copy ${label} again` : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}${stuck ? ' (copied)' : ''}`}
+    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={stuck || flash ? 'check' : 'copy'} size={13} />
+      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={flash ? 'check' : 'copy'} size={13} />
     </span>
   );
 }
-/** A date in a table: click to copy it as MM/DD/YYYY. */
+/** A date in a table: click to copy it as M/D/YYYY. */
 export const fmtSapDate = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}/${iso.slice(0, 4)}`;
-export function DateCopy({ iso, short, stick }: { iso: string; short?: boolean; stick?: string }) {
+export function DateCopy({ iso, short }: { iso: string; short?: boolean }) {
   const v = fmtSapDate(iso);
-  return <CopyCell value={v} label="date" stick={stick} className="date-cc" title={`Copy ${v}`}>{short ? <span className="v">{`${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`}</span> : undefined}</CopyCell>;
+  return <CopyCell value={v} label="date" className="date-cc" title={`Copy ${v}`}>{short ? <span className="v">{`${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`}</span> : undefined}</CopyCell>;
 }
 
 /* ---------- themed dropdown ----------

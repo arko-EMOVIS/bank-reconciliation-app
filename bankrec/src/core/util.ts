@@ -101,7 +101,7 @@ export function parsePasted(text: string): string[][] {
   return parseCSV(text);
 }
 
-/** The rec month a bank transaction is worked in: its own month, or a later one when it was carried over. */
+/** The rec month a Bank Transaction is worked in: its own month, or a later one when it was carried over. */
 export const recMonth = (t: { date: string; carryTo?: string }) => t.carryTo ?? t.date.slice(0, 7);
 export function addMonths(ym: string, n: number): string {
   const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n;

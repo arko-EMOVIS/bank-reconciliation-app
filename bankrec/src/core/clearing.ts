@@ -5,10 +5,10 @@ export const DEFAULT_CLEARING_TEXT = 'Bank Transaction Not Uploaded';
 
 /**
  * One clearing JE per SAP posting date, same as the "Clearing" tab:
- *   every matched SAP line reverses out of the outstanding GL (5119…): amount < 0 → Debit, > 0 → Credit
+ *   every matched SAP Document reverses out of the outstanding GL (5119…): amount < 0 → Debit, > 0 → Credit
  *   one total line per day books the net to the bank GL (5129…):       total  < 0 → Credit, > 0 → Debit
  * Copied/shown with every debit line first, then every credit line (SAP takes Dr/Cr by hand, so the order is the convention).
- * SAP lines posted before the rec month (e.g. an 8/31 JE that never cleared) roll into the first day of the month.
+ * SAP Documents posted before the rec month (e.g. an 8/31 JE that never cleared) roll into the first day of the month.
  */
 export interface ClearingDay {
   date: string;              // posting date of the clearing JE
@@ -69,4 +69,5 @@ export function clearingTsv(lines: ClearingLine[]): string {
   // same shape Excel puts on the clipboard: rows end in CRLF, including the last one
   return lines.map(l => [l.gl, '', '', amt(l.cents), '', '', '', '', '', '', l.text].join('\t') + '\r\n').join('');
 }
-export const CLEARING_COLS = ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'];
+/** On-screen headers for the copy block (D..N), named like the JE copy template; '' = a blank field kept as a gap. */
+export const CLEARING_COLS = ['GL', '', 'Debit / Credit', 'Amount', '', '', '', '', '', '', 'Text'];

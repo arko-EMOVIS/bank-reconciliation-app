@@ -17,7 +17,7 @@ export interface MatchContext {
   /** descKey -> SAP text tokens that were confirmed for it in earlier months */
   learned?: Map<string, Set<string>>;
   keyOf?: (t: BankTxn) => string;
-  /** SAP lines already taken by bank rows outside the list being matched (other months) */
+  /** SAP Documents already taken by bank rows outside the list being matched (other months) */
   usedSapIds?: Set<string>;
 }
 
@@ -88,7 +88,7 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
     assigned.add(t.id); ids.forEach(i => taken.add(i));
   };
 
-  /* ---- Pass 1a: unambiguous 1:1 (exactly one bank row and one SAP line carry that amount) ---- */
+  /* ---- Pass 1a: unambiguous 1:1 (exactly one bank row and one SAP Document carry that amount) ---- */
   const groupBy = <T,>(arr: T[], f: (x: T) => number) => { const m = new Map<number, T[]>(); for (const x of arr) { const k = f(x); (m.get(k) ?? m.set(k, []).get(k)!).push(x); } return m; };
   const oneToOneUnique = (lo: number, hi: number) => {
     const bB = groupBy(freeBank(), b => b.cents), sS = groupBy(freeSap(), s => s.cents);
@@ -100,12 +100,12 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
       if (d < lo || d > hi) continue;
       // an exact-to-the-cent unique amount is very unlikely to be a coincidence once it is more than a few hundred dollars
       put(b, [s.id], Math.abs(d) <= 7 || Math.abs(c) >= 50000 ? 'high' : 'medium', 'one-to-one',
-        `Exact amount, SAP doc ${s.doc} (${s.text || s.header || 'no text'}), ${d === 0 ? 'same day' : Math.abs(d) + (d < 0 ? ' days before' : ' days after') + ' bank date'}`);
+        `Exact amount, SAP Document ${s.doc} (${s.text || s.header || 'no text'}), ${d === 0 ? 'same day' : Math.abs(d) + (d < 0 ? ' days before' : ' days after') + ' bank date'}`);
     }
   };
   oneToOneUnique(-7, 7);
 
-  /* ---- Pass 2: one bank row = several SAP lines (payment runs, wire + fee). Widen the date window step by step. ---- */
+  /* ---- Pass 2: one bank row = several SAP Documents (payment runs, wire + fee). Widen the date window step by step. ---- */
   const batch = (windows: [number, number][]) => { for (const [lo, hi] of windows) {
     const rows = freeBank().filter(b => b.cents !== 0).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents));
     for (const b of rows) {
@@ -122,7 +122,7 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
       const pick = sols[0].map(i => pool[i]);
       const docs = [...new Set(pick.map(s => s.doc))];
       put(b, pick.map(s => s.id), sols.length === 1 && hi <= 5 ? 'high' : 'medium', 'batch',
-        `${pick.length} SAP lines (${docs.length > 4 ? docs.slice(0, 3).join(', ') + ' …' : docs.join(', ')}) add up exactly` + (sols.length > 1 ? ` – ${sols.length}+ combinations possible, best date fit chosen` : ''));
+        `${pick.length} SAP Documents (${docs.length > 4 ? docs.slice(0, 3).join(', ') + ' …' : docs.join(', ')}) add up exactly` + (sols.length > 1 ? ` – ${sols.length}+ combinations possible, best date fit chosen` : ''));
     }
   } }
   batch([[0, 0], [-3, 3], [-5, 10]]);
@@ -144,12 +144,12 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
         usedB.add(p.b.id); usedS.add(p.s.id);
         const amb = bs.length > 1 || ss.length > 1;
         put(p.b, [p.s.id], amb ? 'medium' : 'high', 'one-to-one',
-          amb ? `Same amount appears ${Math.max(bs.length, ss.length)}× – paired by date/name, please confirm (SAP doc ${p.s.doc})` : `Exact amount, SAP doc ${p.s.doc}`);
+          amb ? `Same amount appears ${Math.max(bs.length, ss.length)}× – paired by date/name, please confirm (SAP Document ${p.s.doc})` : `Exact amount, SAP Document ${p.s.doc}`);
       }
     }
   }
 
-  /* ---- Pass 3: several bank rows = one SAP line (e.g. discount + adjustment, split deposits) ---- */
+  /* ---- Pass 3: several bank rows = one SAP Document (e.g. discount + adjustment, split deposits) ---- */
   for (const [lo, hi] of [[-3, 3], [-10, 5], [-35, 5]] as [number, number][]) {
     for (const s of freeSap().sort((x, y) => Math.abs(y.cents) - Math.abs(x.cents))) {
       if (taken.has(s.id)) continue;
@@ -161,7 +161,7 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
       if (!sols.length) continue;
       const pick = sols[0].map(i => P[i]);
       for (const b of pick) put(b, [s.id], sols.length === 1 ? 'high' : 'medium', 'split',
-        `Together with ${pick.length - 1} other bank line(s) this equals SAP doc ${s.doc} (${s.text || s.header || ''})`);
+        `Together with ${pick.length - 1} other Bank Transaction(s) this equals SAP Document ${s.doc} (${s.text || s.header || ''})`);
       taken.add(s.id);
     }
   }
@@ -200,10 +200,10 @@ export function suggestMatches(allBank: BankTxn[], allSap: SapItem[], ctx: Match
       const extra = freeSap().filter(x => x.id !== near.id && x.cents === diff && Math.abs(daysApart(x.date, near.date)) <= 7 && (x.date === near.date || textScore(b, x, ctx) > 0))
         .sort((x, y) => Math.abs(daysApart(x.date, near.date)) - Math.abs(daysApart(y.date, near.date)))[0];
       if (extra) {
-        put(b, [near.id, extra.id], 'medium', 'batch', `SAP doc ${near.doc} (${near.text || near.header}) plus doc ${extra.doc} (${extra.text || extra.header}, ${(extra.cents / 100).toFixed(2)}) add up to the bank amount`);
+        put(b, [near.id, extra.id], 'medium', 'batch', `SAP Document ${near.doc} (${near.text || near.header}) plus SAP Document ${extra.doc} (${extra.text || extra.header}, ${(extra.cents / 100).toFixed(2)}) add up to the bank amount`);
         continue;
       }
-      put(b, [best.s.id], 'low', 'near', `Looks like SAP doc ${best.s.doc} (${best.s.text || best.s.header}) but the amount differs by ${(Math.abs(diff) / 100).toFixed(2)} – a JE for the difference may be needed`, { diffCents: diff });
+      put(b, [best.s.id], 'low', 'near', `Looks like SAP Document ${best.s.doc} (${best.s.text || best.s.header}) but the amount differs by ${(Math.abs(diff) / 100).toFixed(2)} – a JE for the difference may be needed`, { diffCents: diff });
     }
   }
   return out;

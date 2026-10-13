@@ -9,8 +9,8 @@ ok(debitsFirst(['Dr', 'Cr']) && debitsFirst(['Debit', 'Debit', 'Credit']) && deb
 ok(!debitsFirst(['Cr', 'Dr']) && !debitsFirst(['Debit', 'Credit', 'Debit']), 'helper rejects a credit before a debit');
 
 const ents: Entity[] = [
-  { code: '1279', name: 'A', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301' },
-  { code: '1280', name: 'B', currency: 'USD', clears: false, outstandingGL: '', bankGL: '10010000' },
+  { code: '1279', name: 'A', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301', taxJurisdiction: '' },
+  { code: '1280', name: 'B', currency: 'USD', clears: false, outstandingGL: '', bankGL: '10010000', taxJurisdiction: '' },
 ];
 const base = { entity: '1279', type: 'ACH', desc: 'X', date: '2026-09-10', srcKey: '', source: '', note: '', responsible: '', sapIds: [] as string[] };
 for (const e of ents) for (const cents of [-12345, 12345, -1, 1]) for (const diffCents of [undefined, -700, 700]) {

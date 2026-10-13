@@ -74,14 +74,14 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
           <div className="muted">{name}</div>
           <div className="kv">
             <span className="k">Saved</span><span>{d.updated ? new Date(d.updated).toLocaleString() : 'unknown'}</span>
-            <span className="k">Bank lines</span><span className="num">{d.bank.length}</span>
-            <span className="k">SAP lines</span><span className="num">{d.sap.length}</span>
+            <span className="k">Bank Transactions</span><span className="num">{d.bank.length}</span>
+            <span className="k">SAP Documents</span><span className="num">{d.sap.length}</span>
             <span className="k">Coding rules</span><span className="num">{d.rules.length} rules</span>
             <span className="k">Months</span><span>{months.length ? `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}` : '—'}</span>
             <span className="k">Format</span><span>version {peek.r.from}{peek.r.from < DATA_VERSION ? ' (older – upgraded automatically)' : peek.r.newer ? ' (newer than this app)' : ''}</span>
           </div>
           {peek.r.notes.map((n, i) => <div key={i} className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>{n}</div>)}
-          {cur.bank.length > 0 && <div className="faint" style={{ fontSize: 12.5 }}>This replaces the {cur.bank.length} bank lines currently in the app. You can undo it right after with the undo button.</div>}
+          {cur.bank.length > 0 && <div className="faint" style={{ fontSize: 12.5 }}>This replaces the {cur.bank.length} Bank Transactions currently in the app. You can undo it right after with the undo button.</div>}
         </>);
       })()}
     </Modal>

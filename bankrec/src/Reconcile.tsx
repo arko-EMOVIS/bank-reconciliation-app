@@ -23,13 +23,13 @@ type Sub = '' | 'todo' | 'je' | 'pay' | 'carried';
 const TODO: string[] = ['unsorted', 'suggested', 'near', 'diff', 'pay_suggested'];
 const isDone = (r: Row) => r.status === 'matched' || r.status === 'netzero' || r.status === 'ignored';
 const MAINS: { id: Main; label: string; hint: string; test: (r: Row) => boolean }[] = [
-  { id: 'all', label: 'All', hint: 'Every bank transaction this month', test: () => true },
-  { id: 'open', label: 'Still to match', hint: 'Not matched to the GL yet – includes entries and payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
-  { id: 'done', label: 'Matched', hint: 'Matched to the GL, netted to $0 or ignored', test: isDone },
+  { id: 'all', label: 'All', hint: 'Every Bank Transaction this month', test: () => true },
+  { id: 'open', label: 'Still to match', hint: 'Not matched to an SAP Document yet – includes Journal Entries and Payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
+  { id: 'done', label: 'Matched', hint: 'Matched to SAP Documents, netted to $0 or ignored', test: isDone },
 ];
 const SUBS: { id: Sub; label: string; hint: string; test: (r: Row) => boolean }[] = [
   { id: 'todo', label: 'To sort', hint: 'Not sorted yet, or a suggested match to confirm', test: r => TODO.includes(r.status) },
-  { id: 'je', label: 'Journal Entry', hint: 'Sorted as needing a journal entry – fill them in on the Journal Entries tab', test: r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(r.status) },
+  { id: 'je', label: 'Journal Entry', hint: 'Sorted as needing a Journal Entry – fill them in on the Journal Entries tab', test: r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(r.status) },
   { id: 'pay', label: 'Payments', hint: 'Recorded (or likely) as a vendor or customer payment', test: r => ['pay_suggested', 'pay_ready', 'pay_posted'].includes(r.status) || !!r.txn.payment },
   { id: 'carried', label: 'Next month', hint: 'On this statement but recorded next month (or carried in)', test: r => !!r.carried },
 ];
@@ -128,7 +128,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <span style={{ marginLeft: 'auto' }} /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose transactions">
             <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
-          <input type="search" placeholder="Search description, amount, doc…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 190 }} aria-label="Search" />
+          <input type="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 190 }} aria-label="Search" />
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s open items` : 'Open items'}</button>
         </div>
         <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint" style={{ fontSize: 12 }}>Narrow to</span>
@@ -141,12 +141,12 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             {!ownerSugs.length && unassigned > 0 && <span className="faint" style={{ fontSize: 12.5 }}>{unassigned} unassigned</span>}
             {highSugs.length > 0 && <button className="btn sm primary" onClick={() => { store.acceptSuggestions(highSugs); toast(`Matched ${highSugs.length} transactions`); }} title="Exact amount and date or a name you've matched before">Match {highSugs.length} sure thing{highSugs.length === 1 ? '' : 's'}</button>}
             {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
-            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>match</span><span className="kh"><kbd className="kbd">J</kbd>journal entry</span><span className="kh"><kbd className="kbd">P</kbd>payment</span><span className="kh"><kbd className="kbd">N</kbd>next</span></span>
+            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>payment</span><span className="kh"><kbd className="kbd">N</kbd>next</span></span>
           </div>
         )}
         <div className="tbl-wrap" ref={listRef} style={{ flex: 1, minHeight: 0 }}>
           <table className="t rec-tbl">
-            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP docs', 'hide-sm hide-md hide-lg')}</tr></thead>
+            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} sugg={data.sugg} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 40 }}>{main === 'open' && !sub && !q ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : 'No transactions match.'}</div></td></tr>}
@@ -155,7 +155,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         </div>
       </div>
       {sel ? <Panel key={sel.txn.id} row={sel} store={s} entity={entity} onNext={nextAttention} onClose={() => setSelId(undefined)} toast={toast} data={data} openJe={openJe} />
-        : <div className={`panel ${wide ? '' : 'hidden'}`}><div className="empty" style={{ padding: '40px 10px' }}><h2 style={{ fontSize: 16 }}>Pick a bank transaction</h2><div>Its matching GL entries show up here.</div></div></div>}
+        : <div className={`panel ${wide ? '' : 'hidden'}`}><div className="empty" style={{ padding: '40px 10px' }}><h2 style={{ fontSize: 16 }}>Pick a Bank Transaction</h2><div>Its matching SAP Documents show up here.</div></div></div>}
     </div>
   );
 }
@@ -181,7 +181,7 @@ function TxnRow({ sugg, r, selected, onSelect, sapById, me, people, sugOwner, as
       <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute" style={{ marginLeft: 6 }} title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} sugg={sugg} onOpen={onSelect} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip" style={{ marginRight: 4 }}>{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
-        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip" style={{ borderStyle: 'dashed', color: 'var(--text2)' }} title="Suggested SAP entry">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
+        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip" style={{ borderStyle: 'dashed', color: 'var(--text2)' }} title="Suggested SAP Document">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
     </tr>
   );
@@ -203,14 +203,14 @@ function QuickSort({ r, theirs, toast, sugg, onOpen }: { r: Row; theirs: boolean
   const flagPay = () => togglePayment(t, s, toast);
   return (
     <span className="qs" role="group" aria-label="Sort this transaction">
-      <button type="button" className="qb" title={isJe || isPay ? 'Undo the flag and match it to the GL instead' : 'Accept the suggested match (Enter), or open it to pick GL lines'} onClick={() => {
+      <button type="button" className="qb" title={isJe || isPay ? 'Undo the flag and match it to an SAP Document instead' : 'Accept the suggested match (Enter), or open it to pick SAP Documents'} onClick={() => {
         if (isJe) store.markForJe([t.id], false);
         if (isPay) flagPayment(t, s, false);
         const sg = r.sug && r.sug.kind !== 'near' && r.sug.kind !== 'net-zero' ? r.sug : sugg?.get(t.id);
         if (sg && sg.kind !== 'near' && sg.kind !== 'net-zero' && !t.sapIds.length) { store.acceptSuggestions([sg]); toast('Matched'); }
-        else { onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0); toast(isJe || isPay ? 'Flag removed – pick the GL entry to match' : 'Pick the GL entry to match'); }
+        else { onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0); toast(isJe || isPay ? 'Flag removed – pick the SAP Document to match' : 'Pick the SAP Document to match'); }
       }}>Match</button>
-      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a journal entry (J) – it is assigned to someone else' : 'Flag for a journal entry (J)'} onClick={() => { store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
+      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a Journal Entry (J) – it is assigned to someone else' : 'Flag for a Journal Entry (J)'} onClick={() => { store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
       <button type="button" className={`qb ${isPay ? 'on' : ''}`} aria-pressed={isPay} title={isPay ? 'Flagged as a payment – click to undo' : 'Flag as a payment (P)'} onClick={flagPay}>Pay</button>
     </span>
   );
@@ -232,6 +232,21 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   const payish = !!t.payment || row.status === 'pay_suggested';
   const [mode, setMode] = useState<Mode>(netSug ? 'other' : row.sug && row.status === 'suggested' ? 'match' : payish ? 'pay' : jeish ? 'je' : 'match');
   void ent;
+  const jeOn = t.route === 'je' || !!t.coding;
+  const payOn = !!t.payment;
+  // the Journal Entry and Payment tabs are also the flags: clicking one flags the transaction, clicking it again while it's open unflags it
+  const clickJe = () => {
+    nav.patch({ mode: 'je' }); // so undo of the flag comes back to this tab
+    if (!jeOn) { store.markForJe([t.id]); toast('Flagged for Journal Entries'); }
+    else if (mode === 'je') { store.markForJe([t.id], false); toast('Not a Journal Entry'); }
+    setMode('je');
+  };
+  const clickPay = () => {
+    nav.patch({ mode: 'pay' });
+    if (!payOn) { flagPayment(t, st, true); const rem = st.vendor[noteKey(t)]?.payment; toast(rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment'); }
+    else if (mode === 'pay') { flagPayment(t, st, false); toast('Not a payment'); }
+    setMode('pay');
+  };
   const sapSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
   useEffect(() => { const h = (e: Event) => setMode((e as CustomEvent<Mode>).detail); window.addEventListener('br-mode', h); return () => window.removeEventListener('br-mode', h); }, []);
   useEffect(() => { nav.patch({ mode }); }, [mode]);
@@ -256,66 +271,97 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         {row.carried ? <CarrySection row={row} ym={data.ym} toast={toast} /> : null}
         {row.carried === 'out' ? null : done ? (
           <div className="sect done-box">
-            <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – no GL entry needed' : 'Ignored'}</h4>
+            <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – no SAP Document needed' : 'Ignored'}</h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
-            {row.status === 'matched' && t.jeDoc && <div className="faint" style={{ fontSize: 12 }}>Matched through the journal entry you posted (doc {t.jeDoc}).</div>}
+            {row.status === 'matched' && t.jeDoc && <div className="faint" style={{ fontSize: 12 }}>Matched through the Journal Entry you posted (SAP Document {t.jeDoc}).</div>}
             <div><button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Undone'); }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
           </div>
         ) : row.status === 'diff' ? (<>
           <div className="sect">
             <h4 style={{ color: 'var(--bad)' }}>Matched, but the amount is off by <Money c={t.cents - sapSum} /></h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
-            <div className="faint" style={{ fontSize: 12.5 }}>Book the difference as a journal entry on the Journal Entries tab (it is already listed there), or unmatch and pick other lines.</div>
+            <div className="faint" style={{ fontSize: 12.5 }}>Book the difference as a Journal Entry on the Journal Entries tab (it is already listed there), or unmatch and pick other SAP Documents.</div>
             <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book it on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
           </div>
         </>) : (<>
-          <div className="ptabs" role="tablist" aria-label="How to resolve this transaction">
-            <button role="tab" title="Match it to GL lines (Enter accepts the suggestion)" aria-selected={mode === 'match'} className={mode === 'match' ? 'on' : ''} onClick={() => setMode('match')}><Icon name="link" size={22} duo /><span>Match</span></button>
-            <button role="tab" title="Needs a journal entry (shortcut J)" aria-selected={mode === 'je'} className={`${mode === 'je' ? 'on' : ''} ${jeish ? 'flag' : ''}`} onClick={() => setMode('je')}><Icon name="je" size={22} duo /><span>Journal Entry</span></button>
-            <button role="tab" title="A vendor or customer payment (shortcut P)" aria-selected={mode === 'pay'} className={`${mode === 'pay' ? 'on' : ''} ${t.payment ? 'flag' : ''}`} onClick={() => setMode('pay')}><Icon name="pay" size={22} duo /><span>Payment</span></button>
-            <button role="tab" title="Ignore, net to $0, carry to next month…" aria-selected={mode === 'other'} className={mode === 'other' ? 'on' : ''} onClick={() => setMode('other')}><Icon name="more" size={22} duo /><span>Other</span></button>
+          <div className="ptabs" role="group" aria-label="How to resolve this transaction">
+            <button type="button" title="Match it to SAP Documents (Enter accepts the suggestion)" aria-pressed={mode === 'match'} className={`ptab ${mode === 'match' ? 'on' : ''}`} onClick={() => setMode('match')}><Icon name="link" size={22} duo /><span>Match</span></button>
+            <button type="button" title={jeOn ? (mode === 'je' ? 'Flagged for a Journal Entry – click again to unflag' : 'Flagged for a Journal Entry') : 'Flag it for a Journal Entry (shortcut J)'} aria-pressed={jeOn} className={`ptab ${mode === 'je' ? 'on' : ''} ${jeOn ? 'flag' : ''}`} onClick={clickJe}><Icon name="je" size={22} duo /><span>Journal Entry</span></button>
+            <button type="button" title={payOn ? (mode === 'pay' ? 'Flagged as a Payment – click again to unflag' : 'Flagged as a Payment') : 'Flag it as a vendor or customer Payment (shortcut P)'} aria-pressed={payOn} className={`ptab ${mode === 'pay' ? 'on' : ''} ${payOn ? 'flag' : ''}`} onClick={clickPay}><Icon name="pay" size={22} duo /><span>Payment</span></button>
+            <OtherMenu row={row} data={data} toast={toast} onNext={onNext} netSug={netSug} on={mode === 'other'} onPick={() => setMode('other')} />
           </div>
-          <div className="seg-help faint">{mode === 'match' ? 'It is already in SAP – tick the GL line(s) it belongs to.' : mode === 'je' ? 'Not in SAP yet – tick it now, make the entry later on the Journal Entries tab.' : mode === 'pay' ? 'A vendor or customer payment – tick it now, enter it later on the Payments tab.' : 'Nets to $0, belongs to next month, or should be left out.'}</div>
+          <div className="seg-help faint">{mode === 'match' ? 'It is already in SAP – tick the SAP Document(s) it belongs to.'
+            : mode === 'je' ? (jeOn ? 'Flagged for a Journal Entry – it stays unmatched until the entry shows up in SAP. Make the entry on the Journal Entries tab. Click Journal Entry again to unflag it.' : 'Not flagged. Click Journal Entry to flag it for the Journal Entries tab.')
+            : mode === 'pay' ? (payOn ? 'Flagged as a Payment – it stays unmatched until the payment is in SAP. Enter it on the Payments tab. Click Payment again to unflag it.' : 'Not flagged. Click Payment to flag it for the Payments tab.')
+            : 'Nets to $0, belongs to next month, or should be left out.'}</div>
           {mode === 'match' && <GlPane bare row={row} entity={entity} toast={toast} onNext={onNext} />}
-          {mode === 'je' && <JeQuick key={t.id} row={row} toast={toast} />}
-          {mode === 'pay' && <PayQuick key={t.id} row={row} s={st} toast={toast} />}
-          {mode === 'other' && <OtherOptions row={row} data={data} toast={toast} onNext={onNext} netSug={netSug} />}
+          {mode === 'je' && <JeQuick key={t.id + (t.route ?? '')} row={row} toast={toast} />}
+          {mode === 'pay' && <PayQuick key={t.id + (t.payment ? ':' + t.payment.name : '')} row={row} s={st} toast={toast} />}
+          {mode === 'other' && <OtherHelp row={row} data={data} netSug={netSug} />}
         </>)}
       </div>
     </div>
   );
 }
 
-function OtherOptions({ row, data, toast, onNext, netSug }: { row: Row; data: EntityData; toast: (m: string) => void; onNext: () => void; netSug?: Row['sug'] }) {
+type OtherChoice = 'pair' | 'netzero' | 'next' | 'ignore' | 'clear';
+function otherChoices(row: Row, data: EntityData, netSug?: Row['sug']) {
   const t = row.txn; const nm = nextYm(data.ym);
   const pair = netSug?.pairId ? data.rows.find(r => r.txn.id === netSug.pairId) : undefined;
   const cur = t.netZero ? 'netzero' : t.ignore ? 'ignore' : '';
-  const choose = (v: string) => {
-    if (v === 'pair' && netSug) { store.acceptSuggestions([netSug, ...(netSug.pairId && data.sugg.get(netSug.pairId) ? [data.sugg.get(netSug.pairId)!] : [])]); toast('Both lines marked as netting to $0'); setTimeout(onNext, 0); }
+  const list: { id: OtherChoice; label: string; help: string }[] = [];
+  if (netSug) list.push({ id: 'pair', label: 'Nets to $0 with the other transaction', help: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug.reason ?? '' });
+  list.push({ id: 'netzero', label: 'Nets to $0 – no SAP Document needed', help: 'A deposit and withdrawal that cancel out (e.g. a voided check). No SAP entry needed.' });
+  if (monthOf(t.date) === data.ym) list.push({ id: 'next', label: `Record it in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
+  list.push({ id: 'ignore', label: 'Ignore – leave it out of the rec', help: 'Leave it out of the rec entirely. Use rarely.' });
+  if (cur) list.push({ id: 'clear', label: 'Back to sorting', help: 'Undo the choice above.' });
+  return { list, cur, nm };
+}
+
+/** The "Other" panel tab is itself the drop-down: it opens the choices right under the button. */
+function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row; data: EntityData; toast: (m: string) => void; onNext: () => void; netSug?: Row['sug']; on: boolean; onPick: () => void }) {
+  const t = row.txn;
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const { list, cur, nm } = otherChoices(row, data, netSug);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); (wrap.current?.querySelector('.ptab-other') as HTMLElement | null)?.focus(); } };
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc);
+    setTimeout(() => (wrap.current?.querySelector('[role=menuitem]') as HTMLElement | null)?.focus(), 0);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const choose = (v: OtherChoice) => {
+    setOpen(false); onPick(); nav.patch({ mode: 'other' });
+    if (v === 'pair' && netSug) { store.acceptSuggestions([netSug, ...(netSug.pairId && data.sugg.get(netSug.pairId) ? [data.sugg.get(netSug.pairId)!] : [])]); toast('Both transactions marked as netting to $0'); setTimeout(onNext, 0); }
     else if (v === 'netzero') { store.patchTxn(t.id, { netZero: true, coding: undefined, jeState: undefined, route: undefined, payment: undefined }); toast('Marked as netting to $0'); }
     else if (v === 'next') { store.carry([t.id], nm); toast(`Moved to ${monthLabel(nm)}`); }
     else if (v === 'ignore') { store.patchTxn(t.id, { ignore: true, coding: undefined, jeState: undefined, route: undefined, payment: undefined }); toast('Ignored'); }
-    else if (v === '' && cur) { store.patchTxn(t.id, { netZero: false, ignore: false }); toast('Back to sorting'); }
+    else if (v === 'clear') { store.patchTxn(t.id, { netZero: false, ignore: false }); toast('Back to sorting'); }
   };
-  const help: Record<string, string> = {
-    pair: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug?.reason ?? '',
-    netzero: 'A deposit and withdrawal that cancel out (e.g. a voided check). No GL entry needed.',
-    next: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.`,
-    ignore: 'Leave it out of the rec entirely. Use rarely.',
+  const move = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(wrap.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]; const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
   };
+  const curLabel = cur === 'netzero' ? 'Nets to $0' : cur === 'ignore' ? 'Ignored' : 'Other';
   return (
-    <div className="col" style={{ gap: 8 }}>
-      <label className="f">What is it?
-        <Select value={cur} onChange={e => choose(e.target.value)} aria-label="Other">
-          <option value="">Choose…</option>
-          {netSug && <option value="pair">Nets to $0 with the other line</option>}
-          <option value="netzero">Nets to $0 – no GL entry needed</option>
-          {monthOf(t.date) === data.ym && <option value="next">Record it in {monthLabel(nm)}</option>}
-          <option value="ignore">Ignore – leave it out of the rec</option>
-        </Select></label>
-      <div className="faint" style={{ fontSize: 12.5 }}>{help[cur] || (netSug ? help.pair : 'Nets to $0 · Record it next month · Ignore')}</div>
+    <div className="ptab-wrap" ref={wrap}>
+      <button type="button" className={`ptab ptab-other ${on || open ? 'on' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, or ignore" onClick={() => setOpen(o => !o)}>
+        <Icon name="more" size={22} duo /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
+      {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
+        {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{o.help}</small></button>)}
+      </div>}
     </div>
   );
+}
+
+function OtherHelp({ row, data, netSug }: { row: Row; data: EntityData; netSug?: Row['sug'] }) {
+  const { list, cur } = otherChoices(row, data, netSug);
+  const help = list.find(o => o.id === cur)?.help ?? list.find(o => o.id === 'pair')?.help;
+  return <div className="faint" style={{ fontSize: 12.5 }}>{help || 'Open the Other menu: Nets to $0 · Record it next month · Ignore.'}</div>;
 }
 
 function CarrySection({ row, ym, toast }: { row: Row; ym: string; toast: (m: string) => void }) {

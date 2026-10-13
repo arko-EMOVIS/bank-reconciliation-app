@@ -9,7 +9,7 @@ import { Icon, Money, useSort, DateCopy } from './ui';
 
 function MoneyInput({ value, onCommit, label, hint, id }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string }) {
   return (
-    <label className="f tie-in" htmlFor={id}>{label}{hint && <span className="faint" style={{ fontSize: 12 }}>{hint}</span>}
+    <label className="f tie-in" htmlFor={id}><span className="tie-l">{label}</span><span className="faint tie-h" title={hint}>{hint ?? ' '}</span>
       <input id={id} type="text" inputMode="decimal" key={id + String(value)} defaultValue={value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''} placeholder="enter balance"
         onBlur={e => { const t = e.target.value.trim(); const c = t === '' ? undefined : parseMoney(t); if (c === null) return; if (c !== value) onCommit(c); }}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
@@ -53,12 +53,12 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         <div className="grid tie-inputs">
           <MoneyInput id="tie-begin" label="Bank beginning balance" hint={`1st of ${monthLabel(ym)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank ending balance" hint={t.bankEndDate ? `as of ${fmtDate(t.bankEndDate)}` : `as of ${fmtDate(monthEnd(ym))}`} value={t.bankEnd} onCommit={c => set({ bankEndCents: c, bankEndDate: monthEnd(ym) })} />
-          <MoneyInput id="tie-sapbank" label={t.clears ? 'SAP bank balance' : 'Current SAP balance'} hint={t.clears ? 'total of your SAP GL export (all items not cleared yet)' : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
+          <MoneyInput id="tie-sapbank" label={t.clears ? 'SAP bank balance' : 'Current SAP balance'} hint={t.clears ? 'SAP GL export total (not cleared yet)' : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
           {t.clears && <MoneyInput id="tie-sapclr" label="SAP cleared bank balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
         </div>
         {glTotal !== undefined && t.sapBank !== glTotal && (
           <div className="row wrap muted" style={{ fontSize: 13 }}>
-            The SAP lines you imported for {monthLabel(ym)} add up to <b><Money c={glTotal} /></b>.
+            The SAP Documents you imported for {monthLabel(ym)} add up to <b><Money c={glTotal} /></b>.
             <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP bank balance</button>
           </div>
         )}
@@ -74,7 +74,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <Line k="Ending balance per bank" v={t.bankEnd} />
             <Line k="Difference" v={t.bankCheck} strong />
           </div>
-          <div className="faint" style={{ fontSize: 12 }}>Checks that every bank transaction for {monthLabel(ym)} is in the app (the export is complete).</div>
+          <div className="faint" style={{ fontSize: 12 }}>Checks that every Bank Transaction for {monthLabel(ym)} is in the app (the export is complete).</div>
         </div>
 
         {t.clears ? (
@@ -83,7 +83,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <div className="kv">
               <Line k="Bank ending balance" v={t.bankEnd} />
               <Line k={`To be recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-              <Line k="Bank items not in SAP yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
+              <Line k="Bank Transactions not in SAP yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
               {t.diffs.length > 0 && <Line k="Amount differences" n={t.diffs.length} v={-t.diffCents} sign="−" onClick={() => toggle('diff')} />}
               <Line k="Matched, clearing not entered yet" n={t.pendingClear.length} v={-t.pendingClearCents} sign="−" onClick={() => toggle('pend')} />
               <Line k="Expected SAP cleared balance" v={t.expectedCleared} sum />
@@ -98,9 +98,9 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
           <div className="kv">
             <Line k="Bank ending balance" v={t.bankEnd} />
             <Line k={`To be recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-            <Line k="Bank items not in SAP yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
+            <Line k="Bank Transactions not in SAP yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
             {t.diffs.length > 0 && <Line k="Amount differences" n={t.diffs.length} v={-t.diffCents} sign="−" onClick={() => toggle('diff')} />}
-            <Line k="SAP items not on the bank yet" n={t.sapOpen.length} v={t.sapOpenCents} sign="+" onClick={() => toggle('open')} />
+            <Line k="SAP Documents not on the bank yet" n={t.sapOpen.length} v={t.sapOpenCents} sign="+" onClick={() => toggle('open')} />
             <Line k={`Expected ${t.clears ? 'SAP bank balance' : 'SAP balance'}`} v={t.expectedBook} sum />
             <Line k={t.clears ? 'SAP bank balance' : 'Current SAP balance'} v={t.sapBank} />
             <Line k="Difference" v={t.diffBook} strong />
@@ -110,10 +110,10 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
 
       <ItemsCard id="out" open={open} toggle={toggle} title={`To be recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
-      <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank items not in SAP yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
-      {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount differences" sub="Bank amount minus the matched SAP lines." items={t.diffs} openTxn={openTxn} />}
+      <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions not in SAP yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
+      {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
       {t.clears && <ItemsCard id="pend" open={open} toggle={toggle} title="Matched, clearing not entered yet" sub="Enter these on the Clearing tab." items={t.pendingClear} />}
-      <ItemsCard id="open" open={open} toggle={toggle} title="SAP items not on the bank yet" sub={`Open SAP lines posted on or before ${fmtDate(monthEnd(ym))} with no bank transaction.`} items={t.sapOpen} />
+      <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents not on the bank yet" sub={`Open SAP Documents posted on or before ${fmtDate(monthEnd(ym))} with no Bank Transaction.`} items={t.sapOpen} />
       {t.carriedIn.length > 0 && <ItemsCard id="in" open={open} toggle={toggle} title="Carried in from last month" sub="On last month's statement, worked on this month's rec (already in the beginning balance)." items={t.carriedIn} openTxn={openTxn} />}
     </div>
   );
@@ -131,7 +131,7 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn }: { id: strin
       {isOpen && (<>
         <div className="faint" style={{ fontSize: 12.5, padding: '0 16px 8px' }}>{sub}</div>
         {items.length ? (
-          <div className="tbl-wrap"><table className="t"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP doc')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
+          <div className="tbl-wrap"><table className="t"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
             <tbody>{sorted.map(x => (
               <tr key={x.id + x.date} className={openTxn ? 'r' : ''} onClick={openTxn ? () => openTxn(x.id) : undefined}>
                 <td><DateCopy iso={x.date} /></td><td><div className="desc" title={x.desc}>{x.desc}</div></td><td className="mono">{x.doc}</td>

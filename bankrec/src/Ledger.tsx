@@ -6,9 +6,9 @@ import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/u
 type F = 'open' | 'matched' | 'cleared' | 'all';
 type Kind = 'open' | 'matched' | 'cleared';
 
-/** The GL (SAP line items) for one company: what's on the books, and whether the bank has it yet. */
+/** The GL (SAP Documents) for one company: what's on the books, and whether the bank has it yet. */
 export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
-  const [f, setF] = useState<F>('open');
+  const [f, setF] = useState<F>('all');
   const [q, setQ] = useState('');
   const end = monthEnd(ym);
   const ent = s.entities.find(e => e.code === entity);
@@ -34,29 +34,30 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
   const shownTotal = filtered.reduce((a, l) => a + l.x.cents, 0);
   const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' ? undefined : l.age), bank: l => (l.kind === 'cleared' ? 'c' : l.bank ? 'b' + l.bank.date : 'a') }, { k: 'date', dir: -1 });
 
-  if (!lines.length) return <div className="empty"><h2>No GL lines for {ent?.name ?? entity}</h2><div>Import the SAP line-item export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;
-  const chips: { id: F; label: string; n: number }[] = [
-    { id: 'open', label: 'On the books, not on the bank', n: count('open') },
-    { id: 'matched', label: 'Matched to the bank', n: count('matched') },
-    { id: 'cleared', label: 'Cleared', n: count('cleared') },
-    { id: 'all', label: 'All', n: lines.length },
+  if (!lines.length) return <div className="empty"><h2>No SAP Documents for {ent?.name ?? entity}</h2><div>Import the SAP GL export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;
+  // same order and look as the Reconcile filter: All, then what's still to do, then what's done
+  const chips: { id: F; label: string; hint: string; n: number }[] = [
+    { id: 'all', label: 'All', hint: 'Every SAP Document through month end', n: lines.length },
+    { id: 'open', label: 'Not on the bank', hint: 'On the books, not on the bank yet', n: count('open') },
+    { id: 'matched', label: 'Matched', hint: 'Matched to a Bank Transaction, not cleared yet', n: count('matched') },
+    { id: 'cleared', label: 'Cleared', hint: 'Cleared in SAP or with a clearing entry from the app', n: count('cleared') },
   ];
   return (
     <div className="col" style={{ gap: 14, maxWidth: 1250 }}>
       <div className="grid g-ent" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
-        <div className="card pad stat"><span>On the books, not on the bank</span><b><Money c={sum('open')} /></b><span>{count('open')} line{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
-        <div className="card pad stat"><span>Matched, not cleared yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} line{count('matched') === 1 ? '' : 's'}</span></div>
+        <div className="card pad stat"><span>On the books, not on the bank</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
+        <div className="card pad stat"><span>Matched, not cleared yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
         <div className="card pad stat"><span>All uncleared (the GL export total)</span><b><Money c={sum('notcleared')} /></b><span>what to enter as the SAP bank balance</span></div>
       </div>
       <div className="card" style={{ overflow: 'clip' }}>
         <div className="filters" style={{ borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit' }}>
-          {chips.map(c => <button key={c.id} className={`fchip ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}
-          <input type="search" placeholder="Search doc #, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 240 }} aria-label="Search GL" />
-          <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP items – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
+          <span className="mainseg" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
+          <input type="search" placeholder="Search SAP Document, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} style={{ marginLeft: 'auto', width: 240 }} aria-label="Search GL" />
+          <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
         </div>
         <div className="tbl-wrap">
           <table className="t">
-            <thead><tr>{th('date', 'Posted')}{th('doc', 'Document')}{th('text', 'Text')}{th('user', 'User', 'hide-sm')}{th('cents', 'Amount', 'r')}{th('age', 'Age', 'r hide-sm')}{th('bank', 'On the bank?')}</tr></thead>
+            <thead><tr>{th('date', 'Posting Date')}{th('doc', 'SAP Document')}{th('text', 'Text')}{th('user', 'User', 'hide-sm')}{th('cents', 'Amount', 'r')}{th('age', 'Age', 'r hide-sm')}{th('bank', 'On the bank?')}</tr></thead>
             <tbody>
               {sorted.map(({ x, bank, kind, age }) => (
                 <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}>
@@ -71,13 +72,13 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                       : <span className="badge b-mute">Cleared</span>}</td>
                 </tr>
               ))}
-              {!filtered.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 40 }}>{f === 'open' && !q ? <><h2>Everything on the books is on the bank</h2><div>Nothing is waiting on a bank transaction.</div></> : 'No lines match.'}</div></td></tr>}
+              {!filtered.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 40 }}>{f === 'open' && !q ? <><h2>Everything on the books is on the bank</h2><div>Nothing is waiting on a Bank Transaction.</div></> : 'No SAP Documents match.'}</div></td></tr>}
             </tbody>
-            {filtered.length > 0 && <tfoot><tr><td colSpan={4} style={{ fontWeight: 600, padding: '8px 10px' }}>{filtered.length} line{filtered.length === 1 ? '' : 's'} shown</td><td className="r" style={{ fontWeight: 600, padding: '8px 10px' }}><Money c={shownTotal} /></td><td colSpan={2} /></tr></tfoot>}
+            {filtered.length > 0 && <tfoot><tr><td colSpan={4} style={{ fontWeight: 600, padding: '8px 10px' }}>{filtered.length} SAP Document{filtered.length === 1 ? '' : 's'} shown</td><td className="r" style={{ fontWeight: 600, padding: '8px 10px' }}><Money c={shownTotal} /></td><td colSpan={2} /></tr></tfoot>}
           </table>
         </div>
       </div>
-      <div className="faint" style={{ fontSize: 12.5 }}>{monthLabel(ym)} · click a matched line to jump to its bank transaction · “Age” is days from posting to month end.</div>
+      <div className="faint" style={{ fontSize: 12.5 }}>{monthLabel(ym)} · click a matched SAP Document to jump to its Bank Transaction · “Age” is days from posting to month end.</div>
     </div>
   );
 }

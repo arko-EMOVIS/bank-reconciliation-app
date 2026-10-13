@@ -72,13 +72,13 @@ await page.click('button.fchip:has-text("To sort")');
 await page.waitForTimeout(200);
 await page.locator('table.t tbody tr.r').first().click();
 await page.waitForTimeout(200);
-await page.getByRole('tab', { name: /^Journal Entry/ }).click(); await page.waitForTimeout(100);
-await page.locator('.panel').getByRole('checkbox', { name: /Needs a journal entry/ }).check(); await page.waitForTimeout(200);
+await page.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await page.waitForTimeout(100);
+await page.waitForTimeout(200); // clicking the Journal Entry tab flags it
 await page.click('nav >> text=Journal Entries'); await page.waitForTimeout(300);
 await page.screenshot({ path: SP + 'shot-4-je-needs.png' });
 await page.fill('input[placeholder="8 digits, e.g. 62270000"]', '62270000');
 await page.fill('input[placeholder="e.g. 1391-182472-992"]', 'E279050004');
-await page.fill('input[placeholder="e.g. Spectrum {MON} {YY}"]', 'Ameriflex funding Sep 26');
+await page.fill('input[placeholder="e.g. Spectrum Sep 26"]', 'Ameriflex funding Sep 26');
 await page.check('text=Remember this');
 await page.screenshot({ path: SP + 'shot-5-je-form.png' });
 await page.click('button:has-text("Save entry")');

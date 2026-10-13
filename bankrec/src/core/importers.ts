@@ -175,7 +175,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
 }
 
 /* ------------------------------------------------------------------ */
-/* SAP line item export                                                */
+/* SAP GL export                                                */
 /* ------------------------------------------------------------------ */
 
 export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; sapBookEndCents?: number; }
@@ -223,7 +223,7 @@ export function detectAndParse(grid: Grid): ImportResult {
     const p = parseSapGrid(grid, hi);
     return { kind: 'sap', txns: [], sap: p.sap, openingCents: p.openingCents, closingCents: p.closingCents, warnings: [] };
   }
-  return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP line-item export.'] };
+  return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP GL export.'] };
 }
 
 export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): ImportResult[] {

@@ -25,13 +25,13 @@ type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearin
 const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Reconcile', ledger: 'GL', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Tie-out', rules: 'Coding Rules', settings: 'Settings' };
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
-  reconcile: 'Go down the list: assign it, match it, or flag it for a journal entry or payment.',
+  reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',
   ledger: 'Everything on the books for this company, and what hasn\'t hit the bank yet.',
-  jes: 'Entries for bank transactions that aren\'t in SAP yet.',
+  jes: 'Entries for Bank Transactions that aren\'t in SAP yet.',
   payments: 'Vendor and customer payments to enter in SAP – click a value to copy it.',
   clearing: 'Month-end clearing entries, one posting date at a time.',
   tieout: 'Prove the bank and SAP agree at month end.',
-  rules: 'Words in a bank description that fill in a journal entry automatically.',
+  rules: 'Words in a bank description that fill in a Journal Entry automatically.',
   settings: 'Companies, GL accounts, people and backups.',
 };
 const PER_ENTITY: View[] = ['reconcile', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
@@ -144,7 +144,7 @@ export default function App() {
   const doExport = async () => {
     if (!data) return;
     setBusy(true);
-    try { const name = await exportRec(s, entity, ym, data.rows); store.setMeta(periodKey(entity, ym), { exportedAt: new Date().toISOString() }, { history: false }); toast.show(`Saved ${name}`); }
+    try { const name = await exportRec(s, entity, ym, data.rows); store.setMeta(periodKey(entity, ym), { exportedAt: new Date().toISOString() }, { history: false, count: false }); toast.show(`Saved ${name}`); }
     catch (e) { toast.show(`Export failed: ${String((e as Error).message || e)}`); }
     finally { setBusy(false); }
   };
