@@ -10,7 +10,7 @@ const slash = p => (p.endsWith(path.sep) ? p : p + path.sep);
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TD = process.env.BR_TESTDATA ? path.resolve(process.env.BR_TESTDATA) : path.join(ROOT, 'testdata');
 export const P_UPLOADS = slash(path.join(TD, 'uploads'));      // historical rec workbooks + bank exports
-export const P_SCRATCH = slash(path.join(TD, 'scratch'));      // SAP test exports, v1 backup, late rows
+export const P_SCRATCH = slash(path.join(TD, 'scratch'));      // SAP test exports, late rows
 export const P_DELIVER = slash(path.join(TD, 'deliver'));      // seeded store (BankRec-data.json)
 export const P_SAMPLE = slash(path.join(TD, 'deliver', 'sample')); // the Sep 2026 Emovis Tech sample
 export const P_OUT = slash(process.env.BR_OUT ? path.resolve(process.env.BR_OUT) : path.join(ROOT, 'out'));

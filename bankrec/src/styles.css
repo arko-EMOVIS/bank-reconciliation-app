@@ -210,7 +210,11 @@ table.sheet tr.tot td { font-weight: 600; border-top: 2px solid var(--border2); 
 @media (max-width: 980px) { .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 170px; } }
 
 /* tie-out */
-.tie-inputs { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tie-inputs { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 12px; grid-auto-rows: auto; align-items: end; }
+/* label, hint and input each on their own row, so every input lines up even when a hint is longer */
+.tie-in { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 4px; align-content: end; }
+.tie-in .tie-l { font-weight: 500; }
+.tie-in .tie-h { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tie-in input { font-variant-numeric: tabular-nums; text-align: right; }
 .tie .kv .sgn { display: inline-block; width: 14px; color: var(--text3); }
 button.lnk { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
@@ -412,7 +416,6 @@ table.t tr.st-matched .neg, table.t tr.st-netzero .neg { color: var(--text2); }
 .copycell:hover { border-color: var(--accent); } .copycell:hover > svg { color: var(--accent); opacity: 1; }
 .copycell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .copycell.done { border-color: var(--ok); background: var(--ok-bg); } .copycell.done > svg { color: var(--ok); opacity: 1; }
-.copycell.copied { border-color: var(--btn); background: color-mix(in srgb, var(--btn) 13%, var(--bg2)); } .copycell.copied > svg { color: var(--accent); opacity: 1; }
 .copycell.mono .v { font-family: var(--mono); font-size: 12.5px; }
 .copycell.block { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: 8px 10px; }
 .copycell.block > svg { margin-top: 2px; }
@@ -602,7 +605,6 @@ td.row-acts { white-space: nowrap; text-align: right; }
 :root[data-theme="dark"] .btn.subtle { background: transparent; border-color: transparent; }
 :root[data-theme="dark"] select,:root[data-theme="dark"] input[type=text],:root[data-theme="dark"] input[type=search],:root[data-theme="dark"] input[type=number],:root[data-theme="dark"] textarea,:root[data-theme="dark"] button.sel { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.14); }
 :root[data-theme="dark"] .amt,:root[data-theme="dark"] .copycell,:root[data-theme="dark"] .chip,:root[data-theme="dark"] .kbd { background: rgba(255,255,255,.05); }
-:root[data-theme="dark"] .copycell.copied { background: rgba(255,61,139,.18); border-color: #ff3d8b; }
 :root[data-theme="dark"] .modal,:root[data-theme="dark"] .menu,:root[data-theme="dark"] .sel-list { background: rgba(26,22,25,.78) !important; -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); }
 :root[data-theme="dark"] .scrim { background: rgba(0,0,0,.45); }
 :root[data-theme="dark"] .toast { background: rgba(30,24,28,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
@@ -622,7 +624,6 @@ td.row-acts { white-space: nowrap; text-align: right; }
 :root:not([data-theme="light"]) .btn.subtle { background: transparent; border-color: transparent; }
 :root:not([data-theme="light"]) select,:root:not([data-theme="light"]) input[type=text],:root:not([data-theme="light"]) input[type=search],:root:not([data-theme="light"]) input[type=number],:root:not([data-theme="light"]) textarea,:root:not([data-theme="light"]) button.sel { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.14); }
 :root:not([data-theme="light"]) .amt,:root:not([data-theme="light"]) .copycell,:root:not([data-theme="light"]) .chip,:root:not([data-theme="light"]) .kbd { background: rgba(255,255,255,.05); }
-:root:not([data-theme="light"]) .copycell.copied { background: rgba(255,61,139,.18); border-color: #ff3d8b; }
 :root:not([data-theme="light"]) .modal,:root:not([data-theme="light"]) .menu,:root:not([data-theme="light"]) .sel-list { background: rgba(26,22,25,.78) !important; -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); }
 :root:not([data-theme="light"]) .scrim { background: rgba(0,0,0,.45); }
 :root:not([data-theme="light"]) .toast { background: rgba(30,24,28,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
@@ -727,16 +728,16 @@ td.row-acts { white-space: nowrap; text-align: right; }
 
 /* Reconcile panel: how to resolve this transaction */
 .ptabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.ptabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 10px 6px 9px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg2); color: var(--text2); cursor: pointer; font-size: 12.5px; line-height: 1.2; text-align: center; transition: background .15s, border-color .15s, color .15s; }
-.ptabs button svg { display: block !important; opacity: .85; }
-.ptabs button:hover { color: var(--text); border-color: var(--border2); background: var(--bg-hover); }
-.ptabs button.on { color: var(--accent); border-color: var(--btn); background: color-mix(in srgb, var(--btn) 9%, var(--bg2)); font-weight: 600; box-shadow: 0 0 0 1px var(--btn) inset; }
-.ptabs button.on svg { opacity: 1; }
-.ptabs button.flag::after { content: ""; position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--btn); }
-.ptabs button:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
-:root[data-theme="dark"] .ptabs button { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); }
-:root[data-theme="dark"] .ptabs button.on { background: rgba(255,0,110,.10); border-color: #ff3d8b; box-shadow: 0 0 0 1px #ff3d8b inset; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptabs button { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); } :root:not([data-theme="light"]) .ptabs button.on { background: rgba(255,0,110,.10); border-color: #ff3d8b; box-shadow: 0 0 0 1px #ff3d8b inset; } }
+.ptabs .ptab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 10px 6px 9px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg2); color: var(--text2); cursor: pointer; font-size: 12.5px; line-height: 1.2; text-align: center; transition: background .15s, border-color .15s, color .15s; }
+.ptabs .ptab svg { display: block !important; opacity: .85; }
+.ptabs .ptab:hover { color: var(--text); border-color: var(--border2); background: var(--bg-hover); }
+.ptabs .ptab.on { color: var(--accent); border-color: var(--btn); background: color-mix(in srgb, var(--btn) 9%, var(--bg2)); font-weight: 600; box-shadow: 0 0 0 1px var(--btn) inset; }
+.ptabs .ptab.on svg { opacity: 1; }
+.ptabs .ptab.flag::after { content: ""; position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--btn); }
+.ptabs .ptab:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
+:root[data-theme="dark"] .ptabs .ptab { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); }
+:root[data-theme="dark"] .ptabs .ptab.on { background: rgba(255,0,110,.10); border-color: #ff3d8b; box-shadow: 0 0 0 1px #ff3d8b inset; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptabs .ptab { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); } :root:not([data-theme="light"]) .ptabs .ptab.on { background: rgba(255,0,110,.10); border-color: #ff3d8b; box-shadow: 0 0 0 1px #ff3d8b inset; } }
 
 /* v6.3 main navigation */
 .nav { padding: 16px 12px; gap: 3px; }
@@ -783,7 +784,7 @@ td.row-acts { white-space: nowrap; text-align: right; }
 svg.ic { flex: none; }
 .nav button.item svg { width: 20px; height: 20px; opacity: .9; }
 .nav button.item.active svg { opacity: 1; }
-.ptabs button svg { opacity: 1; }
+.ptabs .ptab svg { opacity: 1; }
 
 /* v7 – keycaps */
 .kbd { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
@@ -881,8 +882,8 @@ svg.ic { flex: none; }
 
 /* Backup due: blink between the normal look and the Import (primary) look. 2 s cycle; text colour switches (not blends) at ~35% / ~85% so the label stays readable. */
 .btn.due { --n-bg: #fcfbfb; --n-bd: #dccdd5; --n-fg: #24141c; --n-sh: 0 3px 12px rgba(206,0,87,0); --p-bg: #ce0057; --p-bd: #a8004a; --p-fg: #fff; --p-sh: 0 3px 12px rgba(206,0,87,.30);
-  font-weight: 600; animation: duebtn 2s ease-in-out infinite; }
-.btn.due .pill { background: #ce0057; color: #fff; animation: duepill 2s ease-in-out infinite; }
+  font-weight: 600; animation: duebtn 1.5s ease-in-out infinite; }
+.btn.due .pill { background: #ce0057; color: #fff; animation: duepill 1.5s ease-in-out infinite; }
 :root[data-theme="dark"] .btn.due { --n-bg: rgba(255,255,255,.06); --n-bd: rgba(255,255,255,.14); --n-fg: #f2f2f2; --n-sh: 0 4px 24px rgba(255,0,110,0); --p-bd: #ff3d8b; --p-sh: 0 4px 24px rgba(255,0,110,.42); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.due { --n-bg: rgba(255,255,255,.06); --n-bd: rgba(255,255,255,.14); --n-fg: #f2f2f2; --n-sh: 0 4px 24px rgba(255,0,110,0); --p-bd: #ff3d8b; --p-sh: 0 4px 24px rgba(255,0,110,.42); } }
 .btn.due::before { display: none !important; }
@@ -895,3 +896,47 @@ svg.ic { flex: none; }
 }
 @keyframes duepill { 0%, 20% { background: #ce0057; color: #fff; } 34% { color: #fff; } 36% { color: #ce0057; } 50%, 70% { background: #fff; color: #ce0057; } 84% { color: #ce0057; } 86% { color: #fff; } 100% { background: #ce0057; color: #fff; } }
 @media (prefers-reduced-motion: reduce) { .btn.due, .btn.due .pill { animation: none; } .btn.due { border-color: var(--p-bd); } }
+
+/* ---------- v9 (#26–#44) ---------- */
+/* one copy-box look everywhere (#34/#37): in tables a copyable value reads as plain text and shows its box + icon on hover/focus */
+.t .copycell:not(.cc-btn), .t .amt { border-color: transparent; background: transparent; }
+.t .copycell:not(.cc-btn) > svg, .t .amt .ci { opacity: 0; }
+.t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { border-color: var(--accent); background: var(--bg-hover); }
+.t .copycell:not(.cc-btn):hover > svg, .t .copycell:not(.cc-btn):focus-visible > svg, .t .amt:hover .ci, .t .amt:focus-visible .ci { opacity: 1; color: var(--accent); }
+.t .copycell.done, .t .amt.done { border-color: var(--ok); background: var(--ok-bg); }
+.t .copycell.done > svg, .t .amt.done .ci { opacity: 1; color: var(--ok); }
+.t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .55; }
+.amt { border-color: var(--border2); }
+:root[data-theme="dark"] .t .copycell:not(.cc-btn):not(:hover):not(.done), :root[data-theme="dark"] .t .amt:not(:hover):not(.done) { background: transparent; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .t .copycell:not(.cc-btn):not(:hover):not(.done), :root:not([data-theme="light"]) .t .amt:not(:hover):not(.done) { background: transparent; } }
+
+/* Other tab = its own drop-down (#29) */
+.ptab-wrap { position: relative; display: grid; }
+.ptab-other .caret { font-size: 10px; opacity: .7; }
+.ptab-menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: min(330px, 80vw); display: flex; flex-direction: column; padding: 5px; border: 1px solid var(--border2); border-radius: 12px; background: #fff; box-shadow: 0 12px 34px rgba(0,0,0,.22); }
+.ptab-menu [role=menuitem] { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font-size: 13px; }
+.ptab-menu [role=menuitem] small { color: var(--text3); font-size: 11.5px; line-height: 1.35; }
+.ptab-menu [role=menuitem]:hover, .ptab-menu [role=menuitem]:focus-visible { background: var(--bg-hover); outline: none; }
+.ptab-menu [role=menuitem].on b { color: var(--accent); }
+:root[data-theme="dark"] .ptab-menu { background: #1b1b22; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptab-menu { background: #1b1b22; } }
+
+/* suggested match amount (#30) */
+.sug .sug-amt { margin: -2px 0 -2px; }
+
+/* JE: folding form (#33) */
+.step-tog { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.step-tog .step-chev { font-size: 11px; color: var(--text3); }
+.step-tog .step-edit { margin-left: auto; font-weight: 500; font-size: 12px; }
+.step-tog:hover .step-edit { color: var(--accent); }
+.je-sum { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--text2); }
+.je-prev th.drcr-h { color: var(--text3); font-weight: 500; }
+
+/* Settings: backups card (#42) */
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.bk-sec { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.bk-sec h4 { margin: 0; font-size: 13px; }
+.bk-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 13px; }
+.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: anywhere; }
+.bk-sel { display: grid; grid-template-columns: max-content minmax(0, 150px); gap: 8px 12px; align-items: center; font-size: 13px; color: var(--text2); white-space: nowrap; }
+.bk-foot { padding-top: 4px; border-top: 1px solid var(--border); }

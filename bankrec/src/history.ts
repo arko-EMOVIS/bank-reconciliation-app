@@ -28,9 +28,9 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
   const added = next.bank.length - prev.bank.length;
 
   const newRow = next.bank.find(b => !before.has(b.id));
-  if (added > 0 || next.sap.length > prev.sap.length) return { entity: newRow?.entity, view: 'reconcile', label: 'Import', detail: `${Math.max(added, 0)} bank lines, ${Math.max(next.sap.length - prev.sap.length, 0)} SAP lines` };
-  if (added < 0) return { label: 'Delete a month', detail: `${-added} bank lines removed` };
-  if (next.sap.length < prev.sap.length) return { label: 'Delete SAP lines', detail: `${prev.sap.length - next.sap.length} SAP lines removed` };
+  if (added > 0 || next.sap.length > prev.sap.length) return { entity: newRow?.entity, view: 'reconcile', label: 'Import', detail: `${Math.max(added, 0)} Bank Transactions, ${Math.max(next.sap.length - prev.sap.length, 0)} SAP Documents` };
+  if (added < 0) return { label: 'Delete a month', detail: `${-added} Bank Transactions removed` };
+  if (next.sap.length < prev.sap.length) return { label: 'Delete SAP Documents', detail: `${prev.sap.length - next.sap.length} SAP Documents removed` };
 
   if (changed.length) {
     // describe the row the user was working on when it is one of the changed rows
@@ -43,8 +43,8 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
     if (!!a.ignore !== !!b.ignore) return { ...base, label: b.ignore ? 'Ignore' : 'Stop ignoring' };
     if ((a.carryTo || '') !== (b.carryTo || '')) return { ...base, label: b.carryTo ? `Carry to ${monthLabel(b.carryTo)}` : 'Keep in this month' };
     if (!!a.payment !== !!b.payment) return { ...base, label: b.payment ? 'Flag as payment' : 'Remove payment flag', view: b.payment ? undefined : 'reconcile' };
-    if ((a.route || '') !== (b.route || '')) return { ...base, label: b.route === 'je' ? 'Flag for journal entry' : 'Remove JE flag' };
-    if ((a.jeDoc || '') !== (b.jeDoc || '')) return { ...base, label: b.jeDoc ? `SAP doc # ${b.jeDoc}` : 'Clear SAP doc #', key: `doc:${b.id}` };
+    if ((a.route || '') !== (b.route || '')) return { ...base, label: b.route === 'je' ? 'Flag for Journal Entry' : 'Remove JE flag' };
+    if ((a.jeDoc || '') !== (b.jeDoc || '')) return { ...base, label: b.jeDoc ? `SAP Document ${b.jeDoc}` : 'Clear SAP Document', key: `doc:${b.id}` };
     if (!same(a.coding, b.coding)) return { ...base, label: a.coding ? 'Edit JE details' : 'Fill in JE', key: `coding:${b.id}` };
     if ((a.jeState || '') !== (b.jeState || '')) return { ...base, label: b.jeState === 'posted' ? 'Mark posted' : b.jeState === 'exported' ? 'Mark JE copied' : 'Mark JE draft' };
     if (!same(a.payment, b.payment)) return { ...base, label: 'Edit payment details', key: `pay:${b.id}` };
@@ -57,7 +57,7 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
   const sapChanged = next.sap.filter(s => { const p = sapBefore.get(s.id); return p && p !== s && !same(p, s); });
   if (sapChanged.length) {
     const on = sapChanged.filter(s => s.clearedInApp).length;
-    return { label: on ? 'Mark cleared' : 'Unmark cleared', detail: `${sapChanged.length} SAP line${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
+    return { label: on ? 'Mark cleared' : 'Unmark cleared', detail: `${sapChanged.length} SAP Document${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
   }
   if (!same(prev.rules, next.rules)) return { label: next.rules.length > prev.rules.length ? 'Add coding rule' : next.rules.length < prev.rules.length ? 'Delete coding rule' : 'Edit coding rule', detail: '', view: 'rules', key: next.rules.length === prev.rules.length ? 'rules' : undefined };
   if (!same(prev.meta, next.meta)) return { label: 'Edit tie-out', detail: 'Balances or month settings', view: 'tieout', key: 'meta' };

@@ -47,6 +47,8 @@ export type SaveState = { mode: 'browser' | 'file'; fileName?: string; needsPerm
 export type BackupState = { lastAt?: string; changes: number; snoozeAt?: number };
 export const DEFAULT_BACKUP_EVERY = 25;
 export const DEFAULT_BACKUP_REQUIRED = 75;
+/** Preferences that don't put any data at risk: changing them is not counted toward the backup reminder. */
+const VIEW_PREFS: (keyof Prefs)[] = ['theme', 'backupEvery', 'backupRequired'];
 
 class AppStore {
   state: Store = emptyStore();
@@ -138,18 +140,18 @@ class AppStore {
   undo(): Step | undefined {
     const p = this.past.pop(); if (!p) return;
     this.future.push({ ...p, state: this.state });
-    this.state = p.state; this.emit(); this.persist(); goTo(p.loc);
+    this.state = p.state; this.bump(); this.emit(); this.persist(); goTo(p.loc);
     return p;
   }
   redo(): Step | undefined {
     const f = this.future.pop(); if (!f) return;
     this.past.push({ ...f, state: this.state, key: undefined });
-    this.state = f.state; this.emit(); this.persist(); goTo(f.loc);
+    this.state = f.state; this.bump(); this.emit(); this.persist(); goTo(f.loc);
     return f;
   }
   /** Undo several steps at once (from the history menu). */
-  undoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = s.state; last = s; } if (last) { this.emit(); this.persist(); goTo(last.loc); } return last; }
-  redoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.future.pop(); if (!s) break; this.past.push({ ...s, state: this.state, key: undefined }); this.state = s.state; last = s; } if (last) { this.emit(); this.persist(); goTo(last.loc); } return last; }
+  undoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = s.state; last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
+  redoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.future.pop(); if (!s) break; this.past.push({ ...s, state: this.state, key: undefined }); this.state = s.state; last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
 
   /* ---- data file / backup ---- */
   async linkNewFile(): Promise<boolean> {
@@ -200,7 +202,12 @@ class AppStore {
     return r.notes;
   }
   reset() { this.set(emptyStore(), { label: 'Delete all data' }); }
-  setPrefs(p: Partial<Prefs>) { this.set({ ...this.state, prefs: { ...this.state.prefs, ...p } }, { history: false }); }
+  /** Settings that only change how the app looks or nags (not the data) don't count as changes for the backup reminder. */
+  setPrefs(p: Partial<Prefs>) {
+    const changed = (Object.keys(p) as (keyof Prefs)[]).filter(k => JSON.stringify(p[k]) !== JSON.stringify(this.state.prefs[k]));
+    if (!changed.length) return;
+    this.set({ ...this.state, prefs: { ...this.state.prefs, ...p } }, { history: false, count: changed.some(k => !VIEW_PREFS.includes(k)) });
+  }
 
   /* ---- imports ---- */
   importResults(items: { result: ImportResult; fileName: string; entity?: string }[]): ImportReport[] {
@@ -244,7 +251,7 @@ class AppStore {
         source: fileName, sapIds: [], note: b.note, responsible: b.responsible, reviewed: true,
       };
       if (w.bank.some(x => x.id === t.id)) continue;
-      // resolve which SAP lines the accountant meant
+      // resolve which SAP Documents the accountant meant
       const lines = b.docs.flatMap(d => linesByDoc.get(d) ?? []);
       if (lines.length) {
         const same = lines.filter(l => Math.sign(l.cents) === Math.sign(b.cents) && !usedLine.has(l.id));
@@ -256,7 +263,7 @@ class AppStore {
           if (sols.length) pick = sols[0].map(i => same[i]);
           else if (exact.length) pick = [exact[0]];
           else if (b.override) {
-            // one SAP line shared by several bank rows (e.g. State of Florida): attach the lump line
+            // one SAP Document shared by several bank rows (e.g. State of Florida): attach the lump line
             const lump = lines.find(l => Math.sign(l.cents) === Math.sign(b.cents) && Math.abs(l.cents) > Math.abs(b.cents));
             if (lump) pick = [lump];
           }
@@ -339,7 +346,7 @@ class AppStore {
     }
     this.set({ ...this.state, rules, bank: this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' : b.jeState ?? 'draft') : undefined, sapIds: c && c.diffCents === undefined ? [] : b.sapIds, netZero: false } : b)) });
   }
-  /** Record a bank line as a vendor/customer payment (replaces any JE coding). Remembers the payee for this description. */
+  /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Remembers the payee for this description. */
   setPayment(id: string, payment: Payment | undefined, remember = true) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
     const vendor = { ...this.state.vendor };
@@ -361,12 +368,12 @@ class AppStore {
       if (!S.has(b.id) || b.coding || b.sapIds.length) return b;
       const r = ruleFor(b, this.state.rules); if (!r) return b;
       used.set(r.id, (used.get(r.id) ?? 0) + 1);
-      return { ...b, coding: codingFromRule(b, r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' };
+      return { ...b, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' };
     });
     const rules = this.state.rules.map(r => (used.has(r.id) ? { ...r, uses: r.uses + used.get(r.id)!, lastUsed: new Date().toISOString().slice(0, 10) } : r));
     this.set({ ...this.state, bank, rules });
   }
-  /** Record the SAP document number of a posted JE; matches right away if that document is already imported. Returns true when it matched. */
+  /** Record the SAP Document of a posted JE; matches right away if that document is already imported. Returns true when it matched. */
   setJeDoc(id: string, doc: string): boolean {
     const w = cloneStore(this.state);
     const d = doc.trim();
@@ -375,14 +382,19 @@ class AppStore {
     this.set(w);
     return n > 0;
   }
-  markJe(ids: string[], jeState: 'draft' | 'exported' | 'posted') { this.patchTxns(ids, () => ({ jeState })); }
+  /** Copying a JE/payment marks it 'exported' – a copy is not a data change for the backup reminder. */
+  markJe(ids: string[], jeState: 'draft' | 'exported' | 'posted') {
+    const S = new Set(ids.filter(id => this.state.bank.find(b => b.id === id)?.jeState !== jeState));
+    if (!S.size) return;
+    this.set({ ...this.state, bank: this.state.bank.map(b => (S.has(b.id) ? { ...b, jeState } : b)) }, { count: jeState !== 'exported' });
+  }
 
   /* ---- rules / entities / meta ---- */
   upsertRule(r: Rule) { const has = this.state.rules.some(x => x.id === r.id); this.set({ ...this.state, rules: has ? this.state.rules.map(x => (x.id === r.id ? r : x)) : [...this.state.rules, r] }); }
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
   addPerson(name: string) { if (name && !this.state.people.includes(name)) this.set({ ...this.state, people: [...this.state.people, name] }); }
-  setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
+  setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
     this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });
   }
@@ -397,6 +409,10 @@ class AppStore {
     const S = new Set(sapIds); const at = new Date().toISOString();
     this.set({ ...this.state, sap: this.state.sap.map(x => (S.has(x.id) ? { ...x, clearedInApp: { at, doc: doc || undefined } } : x)) });
   }
+  setClearingDoc(sapIds: string[], doc: string) {
+    const S = new Set(sapIds);
+    this.set({ ...this.state, sap: this.state.sap.map(x => (S.has(x.id) && x.clearedInApp ? { ...x, clearedInApp: { ...x.clearedInApp, doc: doc || undefined } } : x)) });
+  }
   unmarkCleared(sapIds: string[]) {
     const S = new Set(sapIds);
     this.set({ ...this.state, sap: this.state.sap.map(x => (S.has(x.id) ? { ...x, clearedInApp: undefined } : x)) });
@@ -410,7 +426,7 @@ export function useSaveState(): SaveState { useSyncExternalStore(store.subscribe
 export function useBackupState(): BackupState { useSyncExternalStore(store.subscribe, store.getVersion); return store.backup; }
 
 
-/** Bank lines with a posted JE document number get the SAP line(s) of that document once they're imported. Mutates; returns how many matched. */
+/** Bank Transactions with a posted JE document number get the SAP Document(s) of that document once they're imported. Mutates; returns how many matched. */
 export function linkJeDocs(w: Store): number {
   const used = new Set(w.bank.flatMap(b => b.sapIds));
   let n = 0;

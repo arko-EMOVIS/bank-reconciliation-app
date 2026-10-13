@@ -6,7 +6,7 @@ import type { SapItem } from './core/types';
 import { daysBetween, fmtDate, parseMoney } from './core/util';
 
 /**
- * The GL side of Reconcile: every open SAP line for the company, ranked for the selected bank transaction –
+ * The GL side of Reconcile: every open SAP Document for the company, ranked for the selected Bank Transaction –
  * what it's matched to first, then the suggestion, then the closest amount/date. Tick lines to attach them.
  */
 export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity: string; toast: (m: string) => void; onNext: () => void; bare?: boolean }) {
@@ -19,6 +19,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
   const sug = row.sug && row.sug.kind !== 'net-zero' ? row.sug : undefined;
   const sugIds = useMemo(() => new Set(!t.sapIds.length && sug ? sug.sapIds : []), [sug, t.sapIds]);
 
+  const byId = useMemo(() => new Map(st.sap.map(x => [x.id, x])), [st.sap]);
   const usedBy = useMemo(() => {
     const m = new Map<string, string>();
     for (const b of st.bank) if (b.id !== t.id) for (const id of b.sapIds) m.set(id, b.desc || b.type);
@@ -35,7 +36,6 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
       .sort((a, b) => rank(a) - rank(b) || dist(a) - dist(b));
   }, [all, q, showUsed, usedBy, t, sugIds]);
 
-  const byId = useMemo(() => new Map(st.sap.map(x => [x.id, x])), [st.sap]);
   const pickSum = pick.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0);
   const attachedSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
   const free = all.filter(x => !usedBy.has(x.id) && !t.sapIds.includes(x.id)).length;
@@ -58,13 +58,14 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
               <b style={{ color: 'var(--accent)' }}>{sug.kind === 'near' ? 'Possible match' : 'Suggested match'}</b>
               <span className={`badge ${sug.conf === 'high' ? 'b-ok' : sug.conf === 'medium' ? 'b-warn' : 'b-bad'}`}>{sug.conf} confidence</span>
             </div>
+            <div className="bigamt num sug-amt"><Money c={sug.sapIds.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0)} plus /></div>
             <div style={{ fontSize: 13 }}>{sug.reason}</div>
             <div className="row"><button className="btn primary sm" onClick={() => { store.acceptSuggestions([sug]); toast('Match accepted'); setTimeout(onNext, 0); }}><Icon name="check" size={14} /> {sug.kind === 'near' ? 'Attach anyway' : 'Accept'} <kbd className="kbd on-pri">Enter <span className="ret">↵</span></kbd></button></div>
           </div>
         )}
         {t.sapIds.length > 0 && (
           <div className="row wrap" style={{ justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13 }}>Matched to {row.sapLines.length} GL line{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">ties</span> : <span className="badge b-bad">off by <Money c={t.cents - attachedSum} /></span>}</span>
+            <span style={{ fontSize: 13 }}>Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">ties</span> : <span className="badge b-bad">off by <Money c={t.cents - attachedSum} /></span>}</span>
             <button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Match removed'); }}>Unmatch</button>
           </div>
         )}
@@ -72,12 +73,12 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
       </div>}
 
       <div className={bare ? 'gl-list-box col' : 'sect gl-list-box'}>
-        {!bare && <><h4>GL entries</h4><div className="sec-sub" style={{ marginTop: -6 }}>{free} open, not matched to another transaction</div></>}
+        {!bare && <><h4>SAP Documents</h4><div className="sec-sub" style={{ marginTop: -6 }}>{free} open, not matched to another transaction</div></>}
         <div className="row wrap">
-          <input type="search" placeholder="Search doc #, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search GL" style={{ flex: 1, minWidth: 140 }} />
-          <label className="chk" style={{ fontSize: 12.5 }}><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> show lines matched elsewhere</label>
+          <input type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" style={{ flex: 1, minWidth: 140 }} />
+          <label className="chk" style={{ fontSize: 12.5 }}><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> show SAP Documents matched elsewhere</label>
         </div>
-        <div className="gl-list" role="group" aria-label="GL entries">
+        <div className="gl-list" role="group" aria-label="SAP Documents">
           {list.slice(0, limit).map(x => {
             const mine = t.sapIds.includes(x.id); const isSug = sugIds.has(x.id); const other = usedBy.get(x.id);
             const same = Math.abs(x.cents) === Math.abs(t.cents);
@@ -97,14 +98,14 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
               </label>
             );
           })}
-          {!list.length && <div className="pad muted">No open GL lines{q ? ' match that search' : ''}. If it's missing, import the latest SAP export.</div>}
+          {!list.length && <div className="pad muted">No open SAP Documents{q ? ' match that search' : ''}. If it's missing, import the latest SAP export.</div>}
           {list.length > limit && <button className="btn sm" style={{ margin: 8 }} onClick={() => setLimit(l => l + 150)}>Show {Math.min(150, list.length - limit)} more of {list.length - limit}</button>}
         </div>
         <div className="row wrap" style={{ justifyContent: 'space-between' }}>
           <span className="muted" style={{ fontSize: 13 }}>
-            {pick.length ? <>Selected <Money c={pickSum + (t.sapIds.length ? attachedSum : 0)} /> · bank <Money c={t.cents} /> <b style={{ color: pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? 'var(--ok)' : 'var(--warn)' }}>{pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? '✓ ties' : <>off by <Money c={t.cents - pickSum - (t.sapIds.length ? attachedSum : 0)} /></>}</b></> : 'Tick one or more lines to attach them.'}
+            {pick.length ? <>Selected <Money c={pickSum + (t.sapIds.length ? attachedSum : 0)} /> · bank <Money c={t.cents} /> <b style={{ color: pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? 'var(--ok)' : 'var(--warn)' }}>{pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? '✓ ties' : <>off by <Money c={t.cents - pickSum - (t.sapIds.length ? attachedSum : 0)} /></>}</b></> : 'Tick one or more SAP Documents to attach them.'}
           </span>
-          <button className="btn primary sm" disabled={!pick.length || carriedOut} onClick={() => { store.setMatch(t.id, [...t.sapIds, ...pick]); setPick([]); toast('GL entries attached'); }}>Attach {pick.length || ''}</button>
+          <button className="btn primary sm" disabled={!pick.length || carriedOut} onClick={() => { store.setMatch(t.id, [...t.sapIds, ...pick]); setPick([]); toast('SAP Documents attached'); }}>Attach {pick.length || ''}</button>
         </div>
       </div>
     </div>

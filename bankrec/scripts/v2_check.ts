@@ -1,4 +1,4 @@
-import { P_OUT, P_SCRATCH, P_UPLOADS } from './paths.mjs';
+import { P_DELIVER, P_OUT, P_UPLOADS } from './paths.mjs';
 /* End-to-end check of the v2 features on the real Sep 2026 Emovis Tech rec workbook (no browser). */
 import fs from 'node:fs';
 import * as XLSX from 'xlsx';
@@ -18,21 +18,19 @@ fs.mkdirSync(OUT, { recursive: true });
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log(cond ? '  ✓' : '  ✗', msg); if (!cond) fails++; };
 
-/* 1. migration of the v1 data file delivered earlier */
-console.log('1. v1 → v2 migration');
-const v1raw = fs.readFileSync(P_SCRATCH + 'BankRec-data-v1.json', 'utf8');
-const v1 = JSON.parse(v1raw);
-const m = loadAny(v1raw);
-ok(v1.version === 1 && m.from === 1 && m.store.version === DATA_VERSION, `version ${m.from} → ${m.store.version}`);
-ok(m.store.entities.every(e => !('accounts' in e)), 'no bank account numbers in entities');
-const oldAccts: string[] = (v1.entities as { accounts?: string[] }[]).flatMap(e => e.accounts ?? []);
-const acctRe = new RegExp(`\\b(${oldAccts.join('|') || 'x^'})\\b`);
-ok(m.store.bank.every(b => !/^[SRB]\|/.test(b.srcKey) || /^[SRB]\|\|/.test(b.srcKey)), 'account slot removed from every import key');
-ok(!JSON.stringify(m.store.entities).match(acctRe) && !JSON.stringify(m.store.meta).match(acctRe), 'no account numbers in settings or balances');
-ok(m.store.bank.length === v1.bank.length && m.store.sap.length === v1.sap.length && m.store.rules.length === v1.rules.length, `kept ${m.store.bank.length} bank / ${m.store.sap.length} SAP / ${m.store.rules.length} rules`);
-ok(m.store.entities.find(e => e.code === '1280')!.clears === false, '1280 does not clear');
+/* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults */
+console.log('1. data format (v1 baseline)');
+const base = emptyStore();
+ok(DATA_VERSION === 1 && base.version === 1, `DATA_VERSION ${DATA_VERSION}`);
+ok(base.entities.find(e => e.code === '1320')!.taxJurisdiction === 'CA00' && base.entities.find(e => e.code === '1280')!.taxJurisdiction === '00660000000', 'default companies carry their Tax Jurisdiction');
+const round = loadAny(JSON.stringify({ ...base, bank: [{ id: 'b1', entity: '1279', date: '2026-09-01', type: 'ACH', desc: 'X', cents: -100, srcKey: 'k', source: 's', sapIds: [], note: '', responsible: '' }] }));
+ok(round.from === 1 && !round.newer && round.store.bank.length === 1 && JSON.stringify(round.store.entities) === JSON.stringify(base.entities), 'a v1 backup loads unchanged');
+const partial = loadAny({ version: 1, entities: [{ code: '1279', name: 'T', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301' }], bank: [] });
+ok(partial.store.entities.find(e => e.code === '1279')!.taxJurisdiction === '' && partial.store.entities.length === 4 && Array.isArray(partial.store.rules), 'a partial file gets defaults (missing companies added, blank Tax Jurisdiction kept blank)');
+const seeded = JSON.parse(fs.readFileSync(P_DELIVER + 'BankRec-data.json', 'utf8'));
+ok(seeded.version === DATA_VERSION && !loadAny(seeded).newer, `seeded test store is data version ${seeded.version}`);
 // a backup from a newer version keeps unknown fields
-const future = loadAny({ ...m.store, version: 99, futureThing: { a: 1 }, bank: m.store.bank.map(b => ({ ...b, newField: 'x' })) });
+const future = loadAny({ ...round.store, version: 99, futureThing: { a: 1 }, bank: round.store.bank.map(b => ({ ...b, newField: 'x' })) });
 ok(future.newer && (future.store as Record<string, unknown>).futureThing !== undefined && (future.store.bank[0] as unknown as Record<string, unknown>).newField === 'x', 'newer-version backup loads and keeps unknown fields');
 let threw = false; try { loadAny('{"hello":1}'); } catch { threw = true; }
 ok(threw, 'non-backup JSON is rejected');

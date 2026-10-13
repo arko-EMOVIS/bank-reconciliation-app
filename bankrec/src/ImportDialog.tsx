@@ -8,7 +8,7 @@ import { fmtDate } from './core/util';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; }
 let seq = 1;
-const KIND: Record<string, string> = { santander: 'Santander export', rbc: 'RBC export', bai: 'Santander PR (BAI) export', table: 'Pasted bank rows', sap: 'SAP line items', unknown: 'Not recognised' };
+const KIND: Record<string, string> = { santander: 'Santander export', rbc: 'RBC export', bai: 'Santander PR (BAI) export', table: 'Pasted bank rows', sap: 'SAP GL export', unknown: 'Not recognised' };
 
 export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => void; onDone: (msg: string, entity?: string, ym?: string) => void; askRestore: (f: File) => void }) {
   const s = useStore();
@@ -61,14 +61,14 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
     const sp = reps.reduce((a, r) => a + r.addedSap, 0);
     const ent = ready.find(i => i.result.txns.length)?.entity;
     const last = ready.flatMap(i => i.result.txns.map(t => t.date)).sort().pop();
-    onDone(`Imported ${tx} bank transactions${sp ? ` and ${sp} SAP lines` : ''}${dup ? ` (${dup} duplicates skipped)` : ''}${upd ? `, ${upd} updated where the bank re-worded a transaction` : ''}${reps[0]?.jeLinked ? ` · ${reps[0].jeLinked} posted entr${reps[0].jeLinked === 1 ? 'y' : 'ies'} matched by document number` : ''}`, ent, last?.slice(0, 7));
+    onDone(`Imported ${tx} Bank Transactions${sp ? ` and ${sp} SAP Documents` : ''}${dup ? ` (${dup} duplicates skipped)` : ''}${upd ? `, ${upd} updated where the bank re-worded a transaction` : ''}${reps[0]?.jeLinked ? ` · ${reps[0].jeLinked} posted entr${reps[0].jeLinked === 1 ? 'y' : 'ies'} matched by SAP Document` : ''}`, ent, last?.slice(0, 7));
   }
   async function teach(files: FileList) {
     setBusy('Learning…'); const log: string[] = [];
     for (const f of Array.from(files)) {
       try {
         const r = store.learnWorkbook(new Uint8Array(await f.arrayBuffer()), f.name);
-        log.push(r.entity ? `${f.name.replace(/^\d\d_2026_/, m => m)}: ${r.txns} bank lines, ${r.sap} SAP lines, ${r.matched} matches learned, ${r.rules} coding rules, ${r.vendorNotes} vendor notes` : `${f.name}: could not identify the entity`);
+        log.push(r.entity ? `${f.name.replace(/^\d\d_2026_/, m => m)}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${r.rules} coding rules, ${r.vendorNotes} vendor notes` : `${f.name}: could not identify the entity`);
       } catch (e) { log.push(`${f.name}: ${String(e)}`); }
     }
     setTeachLog(log); setBusy('');
@@ -81,8 +81,8 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
         onPaste={e => { const it = Array.from(e.clipboardData?.items ?? []); if (it.some(x => x.type.startsWith('image/'))) { e.preventDefault(); setImgNote(true); } else if (e.clipboardData?.files?.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }}
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); void addFiles(e.dataTransfer.files); }}>
-        <div style={{ fontSize: 15, color: 'var(--text)', marginBottom: 6 }}>Drop bank exports and SAP line-item files here</div>
-        <div className="muted" style={{ marginBottom: 12 }}>Santander (US, Tech, Puerto Rico) · RBC (Quebec) · SAP GL line items. Overlapping exports are fine – duplicates are skipped. A backup file (.json) dropped here is restored.</div>
+        <div style={{ fontSize: 15, color: 'var(--text)', marginBottom: 6 }}>Drop bank exports and SAP GL exports here</div>
+        <div className="muted" style={{ marginBottom: 12 }}>Santander (US, Tech, Puerto Rico) · RBC (Quebec) · SAP GL export. Overlapping exports are fine – duplicates are skipped. A backup file (.json) dropped here is restored.</div>
         <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" /> Choose files…</button>
         {imgNote && <div className="badge b-warn" style={{ marginTop: 12, whiteSpace: 'normal', padding: '6px 12px' }}>Screenshots can't be read in this version. Drop the Excel/CSV export instead, or select the rows in Excel and paste them into the box below.</div>}
         <input ref={fileRef} type="file" multiple accept=".xlsx,.xls,.csv,.txt,.json" hidden data-testid="file-input" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />

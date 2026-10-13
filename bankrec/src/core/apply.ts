@@ -7,7 +7,7 @@ import { periodKey } from './derive';
 export interface ImportReport {
   file: string; kind: string; entity?: string;
   addedTxns: number; dupTxns: number; updatedTxns: number; addedSap: number; dupSap: number; warnings: string[]; needsEntity?: boolean;
-  /** posted JEs matched by their SAP document number during this import */
+  /** posted JEs matched by their SAP Document during this import */
   jeLinked?: number;
 }
 

@@ -7,13 +7,14 @@ import type { BankTxn, Entity, PeriodMeta, Rule, SapItem, Store } from './types'
  *   2. Never delete or rename a field without a migration step.
  *   3. Unknown fields (written by a newer version) are carried through untouched.
  */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 1;
 
+/** Tax jurisdiction defaults (only used on JE lines whose GL is 60000000–69999999). Editable per company in Settings. */
 export const DEFAULT_ENTITIES: Entity[] = [
-  { code: '1391', name: 'Emovis US', currency: 'USD', clears: true, outstandingGL: '51194400', bankGL: '51294400' },
-  { code: '1279', name: 'Emovis Tech US', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301' },
-  { code: '1320', name: 'Emovis Quebec', currency: 'CAD', clears: true, outstandingGL: '51198400', bankGL: '51298400' },
-  { code: '1280', name: 'Emovis Operations NA', currency: 'USD', clears: false, outstandingGL: '', bankGL: '51193303' },
+  { code: '1391', name: 'Emovis US', currency: 'USD', clears: true, outstandingGL: '51194400', bankGL: '51294400', taxJurisdiction: '010000000' },
+  { code: '1279', name: 'Emovis Tech US', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301', taxJurisdiction: '010000000' },
+  { code: '1320', name: 'Emovis Quebec', currency: 'CAD', clears: true, outstandingGL: '51198400', bankGL: '51298400', taxJurisdiction: 'CA00' },
+  { code: '1280', name: 'Emovis Operations NA', currency: 'USD', clears: false, outstandingGL: '', bankGL: '51193303', taxJurisdiction: '00660000000' },
 ];
 
 export const emptyStore = (): Store => ({
@@ -22,28 +23,11 @@ export const emptyStore = (): Store => ({
 });
 
 type Json = Record<string, unknown>;
-const MIGRATIONS: Record<number, (d: Json) => void> = {
-  // v1 -> v2: bank account numbers removed from settings and from import keys; clearing flag per company;
-  // "SAP book ending balance" renamed to the SAP cleared balance it actually was.
-  1: d => {
-    const ents = (d.entities as Json[] | undefined) ?? [];
-    for (const e of ents) {
-      delete e.accounts;
-      if (typeof e.clears !== 'boolean') e.clears = e.code === '1280' ? false : !!e.outstandingGL;
-    }
-    for (const b of (d.bank as Json[] | undefined) ?? []) {
-      if (typeof b.srcKey === 'string') b.srcKey = scrubKey(b.srcKey);
-    }
-    for (const m of Object.values((d.meta as Record<string, Json> | undefined) ?? {})) {
-      if (m.sapBookEndCents !== undefined && m.sapClearedCents === undefined) m.sapClearedCents = m.sapBookEndCents;
-      delete m.sapBookEndCents;
-    }
-    if (!d.prefs) d.prefs = {};
-  },
-};
-
-/** Import keys used to embed the bank account number ("S|<account>|2026-09-01|…") – drop it. */
-export function scrubKey(k: string): string { return k.replace(/^([SRBT])\|[^|]*\|/, '$1||'); }
+/**
+ * Version 1 is the baseline (2026-10-13, before the app went into use). Add a step here for every later change:
+ * key = the version it upgrades from, e.g. `1: d => { ... }` upgrades v1 data to v2 in place.
+ */
+const MIGRATIONS: Record<number, (d: Json) => void> = {};
 
 export interface LoadResult { store: Store; from: number; newer: boolean; notes: string[] }
 
@@ -73,11 +57,8 @@ function normalize(d: Json, version: number): Store {
   const base = emptyStore();
   const ents = arr<Json>(d.entities).map(e => ({
     ...e, code: str(e.code), name: str(e.name), currency: (e.currency === 'CAD' ? 'CAD' : 'USD') as Entity['currency'],
-    clears: typeof e.clears === 'boolean' ? e.clears : true, outstandingGL: str(e.outstandingGL), bankGL: str(e.bankGL),
+    clears: typeof e.clears === 'boolean' ? e.clears : true, outstandingGL: str(e.outstandingGL), bankGL: str(e.bankGL), taxJurisdiction: str(e.taxJurisdiction),
   })) as Entity[];
-  for (const e of ents) delete (e as unknown as Json).accounts;
-  // 1280's single bank account GL (added after v2 shipped) – fill it in only when it was left blank
-  for (const e of ents) if (e.code === '1280' && !e.bankGL) e.bankGL = '51193303';
   for (const def of DEFAULT_ENTITIES) if (!ents.some(e => e.code === def.code)) ents.push({ ...def });
   const bank = arr<Json>(d.bank).filter(b => b && typeof b.id === 'string').map(b => ({
     ...b, sapIds: arr<string>(b.sapIds), note: str(b.note), responsible: str(b.responsible), desc: str(b.desc), type: str(b.type),

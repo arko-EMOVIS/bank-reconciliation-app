@@ -39,17 +39,17 @@ await p.screenshot({ path: O + `m-reconcile-sorted-${sc}.png` });
 await p.locator('th .th-sort', { hasText: 'Date' }).first().click(); await p.locator('th .th-sort', { hasText: 'Date' }).first().click(); await p.waitForTimeout(100);
 // make a variance: attach the wrong GL line to the check
 await p.locator('tr.r', { hasText: 'Check Paid' }).first().locator('.desc').click(); await p.waitForTimeout(150);
-await p.getByRole('tab', { name: /^Match/ }).click(); await p.waitForTimeout(150);
+await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await p.waitForTimeout(150);
 await p.locator('.panel label:has(input[type=checkbox])').nth(1).locator('input[type=checkbox]').check();
 await p.getByRole('button', { name: /^Attach/ }).click(); await p.waitForTimeout(250);
 const panel = p.locator('.panel');
 ok(await panel.getByText(/Matched, but the amount is off by/).count() === 1, 'variance shows on Reconcile');
-ok(await panel.getByLabel(/Offset GL account/).count() === 0 && await panel.locator('input[type=text]').filter({ hasNot: p.locator('[placeholder*=ADT]') }).count() <= 1, 'no JE fields to type in on Reconcile');
+ok(await panel.getByLabel(/Offset GL Account/).count() === 0 && await panel.locator('input[type=text]').filter({ hasNot: p.locator('[placeholder*=ADT]') }).count() <= 1, 'no JE fields to type in on Reconcile');
 await p.screenshot({ path: O + `m-variance-${sc}.png` });
 await panel.getByRole('button', { name: /Book it on Journal Entries/ }).click(); await p.waitForTimeout(300);
 ok(await p.locator('h1', { hasText: 'Journal Entries' }).count() === 1, 'button jumps to the Journal Entries tab');
-ok(await p.getByText(/Books the difference of/).count() === 1 && await p.getByLabel(/Offset GL account/).count() === 1, 'that variance is open there, ready to fill in');
-await p.getByLabel(/Offset GL account/).fill('52270000'); await p.getByLabel(/^Text/).fill('Check variance {MON} {YY}');
+ok(await p.getByText(/Books the difference of/).count() === 1 && await p.getByLabel(/Offset GL Account/).count() === 1, 'that variance is open there, ready to fill in');
+await p.getByLabel(/Offset GL Account/).fill('52270000'); await p.getByLabel(/^Text/).fill('Check variance Sep 26');
 await p.screenshot({ path: O + `m-je-variance-${sc}.png` });
 await p.getByLabel(/Remember this/).check(); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(250);
 await p.screenshot({ path: O + `m-je-made-${sc}.png` });
@@ -58,26 +58,28 @@ const jr = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' });
 await jr.locator('.copycell', { hasText: 'Copy JE' }).click(); await p.waitForTimeout(150);
 const clipJe = await p.evaluate(() => navigator.clipboard.readText());
 ok(clipJe.split('\r\n').filter(Boolean).length === 2 && clipJe.includes('52270000') && clipJe.split('\r\n')[0].split('\t').length === 29, 'Copy JE in the table copies both JE lines');
-ok(await jr.locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, 'the Copy JE box turns pink');
+ok(await jr.locator('.copycell.done', { hasText: 'Copy JE' }).count() === 1, 'the Copy JE box flashes to confirm the copy');
+await p.waitForTimeout(1400);
+ok(await jr.locator('.copycell.done', { hasText: 'Copy JE' }).count() === 0, '…and goes back to normal (no lasting highlight)');
 await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
-ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.copied', { hasText: 'Copy JE' }).count() === 1, '…and stays pink after leaving the tab');
+ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.done, .copycell.copied').count() === 0, 'no copy box stays highlighted after leaving the tab');
 await jr.locator('.copycell', { hasText: '9/23/2026' }).click(); await p.waitForTimeout(100);
 ok((await p.evaluate(() => navigator.clipboard.readText())) === '9/23/2026', 'date in the table copies as 9/23/2026');
-const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('Posted SAP document number');
+const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('SAP Document', { exact: true });
 await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(250);
-ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP doc # in the row marks it posted');
+ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP Document in the row marks it posted');
 await p.screenshot({ path: O + `m-je-table-${sc}.png` });
 // Reconcile JE checkbox + optional details saved as you go (partial details are fine)
 await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
-await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.desc').click(); await p.getByRole('tab', { name: /^Journal Entry/ }).click(); await p.waitForTimeout(100);
-await p.locator('.panel').getByLabel(/Offset GL account/).fill('6100abc0012'); await p.locator('.panel').getByLabel(/Cost center/).click(); await p.waitForTimeout(200);
-const glv = await p.locator('.panel').getByLabel(/Offset GL account/).inputValue(); ok(glv === '61000012', 'GL box keeps digits only, max 8: ' + glv);
-ok(await p.locator('.panel').getByRole('checkbox', { name: /Needs a journal entry/ }).isChecked(), 'typing a detail ticks "Needs a journal entry" and saves it');
-ok(await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.badge', { hasText: 'Journal entry' }).count() === 1, 'with no text yet it is still a JE to fill in (not "ready")');
+await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await p.waitForTimeout(100);
+await p.locator('.panel').getByLabel(/Offset GL Account/).fill('6100abc0012'); await p.locator('.panel').getByLabel(/^Cost Center/).click(); await p.waitForTimeout(200);
+const glv = await p.locator('.panel').getByLabel(/Offset GL Account/).inputValue(); ok(glv === '61000012', 'GL box keeps digits only, max 8: ' + glv);
+ok(await p.locator('.ptabs .ptab[aria-pressed=true]', { hasText: 'Journal Entry' }).count() === 1 && await p.locator('.panel').getByRole('checkbox', { name: /Needs a journal entry/i }).count() === 0, 'the Journal Entry button is the flag (no separate checkbox)');
+ok(await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.badge', { hasText: 'Journal Entry' }).count() === 1, 'with no text yet it is still a JE to fill in (not "ready")');
 // sorting on other tabs (first sort two lines as payments so the tab has a table)
 await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
-for (const [row, name] of [['FEDERAL EXPRESS', 'FedEx'], ['AMERIFLEX', 'Ameriflex']]) { await p.locator('tr.r', { hasText: row }).first().locator('.desc').click(); await p.getByRole('tab', { name: /^Payment/ }).click(); await p.waitForTimeout(120); await p.locator('.panel').getByRole('checkbox', { name: /Payment/ }).check(); await p.getByLabel(/Vendor \/ customer name/).fill(name); await p.getByLabel(/Vendor \/ customer name/).press('Enter'); await p.waitForTimeout(200); }
+for (const [row, name] of [['FEDERAL EXPRESS', 'FedEx'], ['AMERIFLEX', 'Ameriflex']]) { await p.locator('tr.r', { hasText: row }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Payment/ }).click(); await p.waitForTimeout(120); await p.getByLabel(/Vendor \/ Customer Name/).fill(name); await p.getByLabel(/Vendor \/ Customer Name/).press('Enter'); await p.waitForTimeout(200); }
 for (const [nav, col] of [['Payments', 'Text'], ['GL', 'Text'], ['Tie-out', null], ['Coding Rules', 'Offset GL'], ['Settings', 'Name']]) {
   await p.locator('nav').getByRole('button', { name: new RegExp('^' + nav) }).click(); await p.waitForTimeout(250);
   if (nav === 'Tie-out') { const hs = p.locator('.tie-head'); for (let i = 0; i < await hs.count() && !(await p.locator('th.sortable').count()); i++) { await hs.nth(i).click(); await p.waitForTimeout(150); } }

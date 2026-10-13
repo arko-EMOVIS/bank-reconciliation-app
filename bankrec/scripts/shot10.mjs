@@ -19,7 +19,7 @@ await p.getByRole('radio',{name:'Vendor'}).click(); await p.getByLabel('Vendor n
 await p.screenshot({ path: out + `k-reconcile-vendor-refund-${sc}.png` });
 await p.getByRole('button',{name:'Sort as payment'}).click(); await p.waitForTimeout(300);
 await p.locator('nav').getByRole('button',{name:/^Journal Entries/}).click(); await p.waitForTimeout(300);
-await p.getByLabel('Offset GL account *').fill('62270000'); await p.getByLabel('Text *').fill('Ameriflex funding {MON} {YY}');
+await p.getByLabel('Offset GL Account *').fill('62270000'); await p.getByLabel('Text *').fill('Ameriflex funding Sep 26');
 await p.screenshot({ path: out + `k-je-tab-${sc}.png` });
 await p.locator('nav').getByRole('button',{name:/^Payments/}).click(); await p.waitForTimeout(300);
 await p.screenshot({ path: out + `k-payments-tab-${sc}.png` });

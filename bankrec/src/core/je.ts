@@ -1,5 +1,4 @@
 import type { BankTxn, Entity } from './types';
-import { expandTemplate } from './rules';
 
 export interface JeLine {
   date?: string; gl: string; cents: number; side: 'Dr' | 'Cr'; assignment: string; text: string; company: string;
@@ -10,33 +9,31 @@ export interface JeLine {
 export const GL_RE = /^\d{8}$/;
 export const glProblem = (gl: string | undefined) => { const g = (gl ?? '').trim(); return !g ? 'Required' : !GL_RE.test(g) ? `Must be 8 digits (has ${g.length})` : ''; };
 
-/** GL accounts that need an Assignment and a Cost center or WBS (when the amount is not zero). Change the range here. */
+/** GL accounts that need an Assignment and a Cost Center or WBS (when the amount is not zero). Change the range here. */
 export const COST_OBJECT_GL = { min: 60000000, max: 99999999 };
 /** GL accounts (P&L expense) that carry a tax jurisdiction in the paste. */
 export const TAX_GL = { min: 60000000, max: 69999999 };
-/** Tax jurisdiction per company code. A company that is not listed gets a blank one (the JE screen warns). */
-export const TAX_JURISDICTION: Record<string, string> = { '1279': '010000000', '1391': '010000000', '1320': 'CA00', '1280': '00660000000' };
 const inRange = (gl: string, r: { min: number; max: number }) => GL_RE.test(gl.trim()) && Number(gl) >= r.min && Number(gl) <= r.max;
 export const needsCostObject = (gl: string | undefined, cents: number) => cents !== 0 && inRange(gl ?? '', COST_OBJECT_GL);
 export const isTaxGL = (gl: string | undefined) => inRange(gl ?? '', TAX_GL);
-/** Tax jurisdiction for one JE line: only on tax GLs, by company. */
-export const taxJurisdictionFor = (company: string, gl: string) => (isTaxGL(gl) ? TAX_JURISDICTION[company] ?? '' : '');
+/** Tax jurisdiction for one JE line: only on tax GLs, from the company's setting (Settings → Companies & GL accounts). */
+export const taxJurisdictionFor = (e: Pick<Entity, 'taxJurisdiction'>, gl: string) => (isTaxGL(gl) ? (e.taxJurisdiction ?? '').trim() : '');
 
 type CodingLike = { gl?: string; text?: string; assignment?: string; costCenter?: string; wbs?: string; diffCents?: number };
-/** What is missing on a JE coding. `bankCents` is the bank line's amount; a difference JE uses its own amount. */
+/** What is missing on a JE coding. `bankCents` is the Bank Transaction's amount; a difference JE uses its own amount. */
 export function codingProblems(c: CodingLike | undefined, bankCents: number): { assignment?: string; costObject?: string } {
   if (!c) return {};
   const p: { assignment?: string; costObject?: string } = {};
   const cc = !!c.costCenter?.trim(), wbs = !!c.wbs?.trim();
   if (needsCostObject(c.gl, c.diffCents ?? bankCents) && !(c.assignment ?? '').trim()) p.assignment = 'Required for GL 60000000–99999999';
-  if (cc && wbs) p.costObject = 'Use a cost center or a WBS element, not both';
-  else if (!cc && !wbs && needsCostObject(c.gl, c.diffCents ?? bankCents)) p.costObject = 'Enter a cost center or a WBS element';
+  if (cc && wbs) p.costObject = 'Use a Cost Center or a WBS Element, not both';
+  else if (!cc && !wbs && needsCostObject(c.gl, c.diffCents ?? bankCents)) p.costObject = 'Enter a Cost Center or a WBS Element';
   return p;
 }
 /** A JE is ready to copy once it has a valid 8-digit GL, a text and what the GL range requires; anything less is just notes for later. */
 export const codingComplete = (c: CodingLike | undefined, bankCents: number) => !!c && GL_RE.test((c.gl ?? '').trim()) && !!(c.text ?? '').trim() && !Object.keys(codingProblems(c, bankCents)).length;
 
-/** Two-line JE for a bank transaction that has no SAP entry. Withdrawal: Dr offset / Cr outstanding. Deposit: Dr outstanding / Cr offset. */
+/** Two-line JE for a Bank Transaction that has no SAP entry. Withdrawal: Dr offset / Cr outstanding. Deposit: Dr outstanding / Cr offset. */
 /** The GL every bank JE posts against: the outstanding account (5119…) for clearing companies, the bank GL otherwise. */
 export const postingGL = (e: Entity) => (e.clears ? e.outstandingGL : e.bankGL || e.outstandingGL);
 
@@ -46,11 +43,11 @@ export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
   if (!c || !c.gl || !bankSide || !codingComplete(c, t.cents)) return null;
   const signed = c.diffCents ?? t.cents;
   const amt = Math.abs(signed);
-  const text = expandTemplate(c.text || '', t);
-  const asg = c.assignment ? expandTemplate(c.assignment, t) : ''; // optional – left blank when not filled in
+  const text = c.text || '';
+  const asg = c.assignment || ''; // optional – left blank when not filled in
   const base = { assignment: asg, text, company: e.code, txnId: t.id };
-  const offset = { ...base, gl: c.gl, cents: amt, costCenter: c.costCenter ?? '', wbs: c.wbs ?? '', taxJurisdiction: taxJurisdictionFor(e.code, c.gl) };
-  const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: taxJurisdictionFor(e.code, bankSide) };
+  const offset = { ...base, gl: c.gl, cents: amt, costCenter: c.costCenter ?? '', wbs: c.wbs ?? '', taxJurisdiction: taxJurisdictionFor(e, c.gl) };
+  const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: taxJurisdictionFor(e, bankSide) };
   return signed < 0
     ? [{ ...offset, side: 'Dr', date: t.date }, { ...out, side: 'Cr' }]
     : [{ ...out, side: 'Dr', date: t.date }, { ...offset, side: 'Cr' }];
