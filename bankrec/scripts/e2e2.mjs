@@ -229,10 +229,9 @@ await page.locator('.clr-day').first().click(); await page.waitForTimeout(150); 
 await page.click('nav >> text=Tie-out'); await page.waitForTimeout(250); await shot('13-dark-tieout');
 await page.click('nav >> text=Reconcile'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
 await page.setViewportSize({ width: 390, height: 844 });
-if (await page.getByLabel('Close panel').isVisible()) await page.getByLabel('Close panel').click();
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(250); await shot('15-mobile-dashboard');
-await page.click('nav >> text=Clearing'); await page.waitForTimeout(250); await shot('16-mobile-clearing');
-await page.click('nav >> text=Tie-out'); await page.waitForTimeout(250); await shot('17-mobile-tieout');
+await page.waitForTimeout(300); await shot('15-mobile-dashboard');
+ok(!(await page.locator('nav').isVisible()), 'phone: no nav, overview only (#55)');
+ok(await page.locator('.phone-note').isVisible() && await page.locator('.dash-head').isVisible(), 'phone: dashboard + note shown');
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 ok(overflow <= 0, `no sideways page scroll on mobile (${overflow}px)`);
 

@@ -140,7 +140,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <div className="quick">
             <Icon name="spark" size={14} duo />
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} suggested owner{ownerSugs.length === 1 ? '' : 's'}</button>}
-            {!ownerSugs.length && unassigned > 0 && <span className="faint" style={{ fontSize: 12.5 }}>{unassigned} unassigned</span>}
+            {!ownerSugs.length && unassigned > 0 && <span className="faint" style={{ fontSize: 12.5 }}>{unassigned} without an owner</span>}
             {highSugs.length > 0 && <button className="btn sm primary" onClick={() => { store.acceptSuggestions(highSugs); toast(`Matched ${highSugs.length} transactions`); }} title="Exact amount and date or a name you've matched before">Match {highSugs.length} sure thing{highSugs.length === 1 ? '' : 's'}</button>}
             {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
             <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>payment</span><span className="kh"><kbd className="kbd">N</kbd>next</span></span>
@@ -266,7 +266,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         <div className="ph-desc">{t.desc || t.type}</div>
         {t.desc && t.type && <div className="faint" style={{ fontSize: 12 }}>{t.type}</div>}
         <div className="grid ph-meta">
-          <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis Tech US" /></label>
+          <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis" /></label>
           <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{st.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
         </div>
       </div>
@@ -353,7 +353,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
   const curLabel = cur === 'netzero' ? 'Nets to $0' : cur === 'ignore' ? 'Ignored' : 'Other';
   return (
     <div className="ptab-wrap" ref={wrap}>
-      <button type="button" className={`ptab ptab-other ${on || open ? 'on' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, or ignore" onClick={() => setOpen(o => !o)}>
+      <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, or ignore" onClick={() => setOpen(o => !o)}>
         <Icon name="more" size={22} duo /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
       {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
         {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{o.help}</small></button>)}
