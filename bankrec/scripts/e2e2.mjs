@@ -189,7 +189,7 @@ const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.ca
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await shot('09-settings');
 ok(!(await page.locator('.content').innerText()).includes('Bank account #'), 'no bank account column in Settings');
-await page.click('button:has-text("Delete all data")'); await page.waitForTimeout(400);
+await page.click('button:has-text("Delete all data")'); await page.click('button:has-text("Delete everything")'); await page.waitForTimeout(400);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
 ok(await page.locator('text=Welcome to Bank Rec').count() === 1, 'data deleted');
 await page.setInputFiles('[data-testid=welcome-restore]', bkPath);
