@@ -18,7 +18,7 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
     .map(g => ({ ...g, list: rules.filter(r => (r.entity ?? '') === g.code) }));
   return (
     <div className="col" style={{ gap: 16, maxWidth: 1250 }}>
-      <div className="muted" style={{ maxWidth: 760 }}>When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description.</div>
+      <div className="muted" style={{ maxWidth: 760 }}>When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description, or tick “Remember this” when you make a Journal Entry.</div>
       <div className="row wrap">
         <input type="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 240 }} aria-label="Search rules" />
         <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New rule</button>
@@ -27,14 +27,14 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
       {groups.filter(g => g.list.length || (!needle && (g.code === '' || s.bank.some(b => b.entity === g.code)))).map(g => (
         <div className="card" key={g.code || 'all'}>
           <div className="row pad sec-head" style={{ justifyContent: 'space-between' }}>
-            <div><h3>{g.title}</h3><div className="sec-sub">{g.list.length} rule{g.list.length === 1 ? '' : 's'}</div></div>
+            <div><h3>{g.title}</h3>{g.list.length > 0 && <div className="sec-sub">{g.list.length} rule{g.list.length === 1 ? '' : 's'}</div>}</div>
             <button className="btn sm" onClick={() => setEdit(blank(g.code || undefined))}>Add rule{g.code ? ` for ${g.code}` : ''}</button>
           </div>
           {g.list.length ? <RuleTable list={g.list} onEdit={setEdit} toast={toast} />
-            : <div className="muted pad sec-empty">No rules for this company yet.</div>}
+            : <div className="muted pad sec-empty">No rules yet.</div>}
         </div>
       ))}
-      {!rules.length && <div className="empty" style={{ padding: 30 }}>{needle ? 'No rules match.' : 'No rules yet. Tick “Remember this” when you make a Journal Entry, or add one here.'}</div>}
+      {!rules.length && needle && <div className="empty" style={{ padding: 30 }}>No rules match.</div>}
       {edit && <RuleEditor rule={edit} s={s} onClose={() => setEdit(null)} toast={toast} />}
     </div>
   );

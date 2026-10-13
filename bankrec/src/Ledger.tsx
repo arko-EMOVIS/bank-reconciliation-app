@@ -45,7 +45,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
     { id: 'cleared', label: 'Cleared', hint: 'Cleared in SAP or with a clearing entry from the app', n: count('cleared') },
   ];
   return (
-    <div className="col" style={{ gap: 14, maxWidth: 1250 }}>
+    <div className="col" style={{ gap: 14 }}>
       <div className="grid g-ent" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         <div className="card pad stat"><span>On the books, not on the bank</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
         <div className="card pad stat"><span>Matched, not cleared yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>

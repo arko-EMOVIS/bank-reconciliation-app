@@ -43,7 +43,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
   return (
     <div className="col dash" style={{ gap: 18 }}>
       <div className="dash-head card pad">
-        <div><div className="k">{monthLabel(ym)} month end</div><div className="big">{closed} of {active.length} {active.length === 1 ? 'company' : 'companies'} reconciled</div></div>
+        <div><div className="k">{monthLabel(ym)} month end</div><div className="big">{closed} of {active.length} {active.length === 1 ? 'company' : 'companies'} reconciled</div>{cos.length > active.length && <div className="sub faint">{cos.length - active.length} more with no data this month</div>}</div>
         <StackBar parts={[{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }]} />
       </div>
       <div className="dash-grid">
@@ -75,12 +75,12 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
       {none ? <div className="muted" style={{ fontSize: 13 }}>No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
         <div className="co-hero">
           <span className="k">Difference</span>
-          {c.diff !== undefined ? <span className={`co-diff ${c.diff === 0 ? 'ok-t' : 'bad-t'}`}>{c.diff === 0 ? '0.00 ✓' : <Money c={c.diff} />}</span> : <span className="co-diff faint">—</span>}
+          {c.diff !== undefined ? <span className={`co-diff ${c.diff === 0 ? 'ok-t' : 'bad-t'}`}>{c.diff === 0 ? '0.00 ✓' : <Money c={c.diff} />}</span> : <span className="co-diff faint">–</span>}
           <span className="sub">{c.diff === undefined ? 'needs both balances' : c.diff === 0 ? 'bank and SAP agree' : 'bank and SAP differ'}</span>
         </div>
         <div className="co-figs">
-          <div><span className="k">Bank balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="faint">—</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Tie-out'}</span></div>
-          <div><span className="k">{e.clears ? 'SAP cleared balance' : 'SAP balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="faint">—</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Tie-out'}</span></div>
+          <div><span className="k">Bank balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="amt-empty">–</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Tie-out'}</span></div>
+          <div><span className="k">{e.clears ? 'SAP cleared balance' : 'SAP balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="amt-empty">–</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Tie-out'}</span></div>
         </div>
         <div className="co-prog">
           <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: total - done, cls: 'seg-mute', title: 'Open' }]} />

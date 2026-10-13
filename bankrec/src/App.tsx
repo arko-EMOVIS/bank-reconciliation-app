@@ -59,7 +59,11 @@ function ExcelLogo() {
 export default function App() {
   const s = useStore();
   const sv = useSaveState();
-  const [view, setView] = useState<View>('dashboard');
+  const [viewRaw, setView] = useState<View>('dashboard');
+  // #55 – phones get a read-only Dashboard overview; everything else needs a computer
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  const view: View = phone ? 'dashboard' : viewRaw;
   const [entity, setEntity] = useState<string>('');
   const [ym, setYm] = useState<string>('');
   const [importOpen, setImportOpen] = useState(false);
@@ -156,7 +160,7 @@ export default function App() {
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
   return (
-    <div className="app">
+    <div className={`app${phone ? ' phone' : ''}`}>
       <nav ref={navRef} className="nav slider" aria-label="Main">
         <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
         <NavItem v="dashboard" icon="dash" />
@@ -186,12 +190,13 @@ export default function App() {
             <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{(view === 'dashboard' ? allMonths : (entPeriods.length ? entPeriods : allMonths)).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
           )}
           <span className="grow" />
-          <UndoBar toast={toast.show} />
+          {!phone && <UndoBar toast={toast.show} />}
           <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
-          <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>
-          <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
+          {!phone && <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>}
+          {!phone && <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>}
         </div>
+        {phone && <div className="phone-note">Overview only on a phone. Open this on a computer to reconcile.</div>}
         <div key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
           {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => setView(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
           {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { setJeFocus(id); setView('jes'); }} />}

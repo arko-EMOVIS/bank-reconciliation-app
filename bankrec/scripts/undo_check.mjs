@@ -34,19 +34,19 @@ ok(await p.locator(`#${id} .qb.on`).count() === 1, 'Redo (toast button) puts the
 
 // 2) note edit in the panel → coalesced into one step, undo restores the field text
 await p.locator(`#${id} .desc`).click(); await p.waitForTimeout(250);
-const note = p.getByPlaceholder('e.g. ADT, W/T to Emovis Tech US');
+const note = p.getByPlaceholder('e.g. ADT, W/T to Emovis');
 await note.fill('Undo test note'); await note.press('Tab'); await p.waitForTimeout(200);
 await nav('Dashboard'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(700);
 ok(await title() === 'Reconcile' && await p.locator(`#${id}.sel`).count() === 1, 'undoing the note goes back to the row on Reconcile');
-ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis Tech US').inputValue() === '', 'note field shows the restored (empty) value');
+ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === '', 'note field shows the restored (empty) value');
 await p.keyboard.press('Control+y'); await p.waitForTimeout(600);
-ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis Tech US').inputValue() === 'Undo test note', 'Ctrl+Y redoes the note');
+ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === 'Undo test note', 'Ctrl+Y redoes the note');
 
 // 3) Ctrl+Z inside a text box is the browser's text undo, not the app's
 const before = await p.locator('.undobar .btn.icon').first().getAttribute('aria-label');
-await p.getByPlaceholder('e.g. ADT, W/T to Emovis Tech US').click(); await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+await p.getByPlaceholder('e.g. ADT, W/T to Emovis').click(); await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 ok(await p.locator('.undobar .btn.icon').first().getAttribute('aria-label') === before, 'Ctrl+Z while typing does not undo app steps');
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 
