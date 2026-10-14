@@ -1,6 +1,6 @@
 # Bank Reconciliation
 
-**[Open the app → https://4rk0s4h4.github.io/bank-reconciliation/](https://4rk0s4h4.github.io/bank-reconciliation/)**
+**To use the app:** build it (below) and open `bankrec/dist/index.html` in a browser. It is a single self-contained file, so it can also be shared on its own.
 
 A month-end bank reconciliation tool for SAP users. Import bank exports and SAP GL line items, match them, make journal entries and payments, clear, tie out, and export the rec workbook. It runs entirely in your browser: no server, no network calls, and your data stays on your computer (saved in the browser, with downloadable backups).
 
@@ -30,6 +30,6 @@ npm run dev      # local dev server
 npm run build    # typecheck + build to dist/index.html
 ```
 
-Pushing to `main` builds and publishes the site to GitHub Pages automatically.
+There is no hosted site; the built `dist/index.html` is the deliverable.
 
 More detail: `bankrec/HANDOFF.md` (features and workflow), `bankrec/OPEN-ITEMS.md` (unconfirmed items), `CLAUDE.md` (project notes).
