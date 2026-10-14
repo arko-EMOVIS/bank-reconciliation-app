@@ -145,7 +145,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <span className="k">Saving to</span><span>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</span>
           <span className="k">Contents</span><span>{s.bank.length} bank lines · {s.sap.length} SAP lines · {s.rules.length} rules</span></div>
         <div className="row wrap">
-          <button className="btn primary" onClick={() => { const n = store.downloadBackup(); toast(`Backup saved: ${n}`); }}><Icon name="down" /> Download backup</button>
+          <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup</button>
           <button className="btn" onClick={() => restoreRef.current?.click()}>Restore backup…</button>
           <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
         </div>

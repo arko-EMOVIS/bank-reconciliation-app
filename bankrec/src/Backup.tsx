@@ -37,7 +37,7 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
     <input ref={file} type="file" accept=".json,application/json" hidden data-testid="topbar-restore" onChange={e => { const f = e.target.files?.[0]; if (f) onRestore(f); e.target.value = ''; }} />
     {open && createPortal(
       <div ref={menu} className="menu" role="menu" style={{ top: pos.top, right: pos.right }}>
-        <button role="menuitem" onClick={() => { setOpen(false); const n = store.downloadBackup(); toast(`Backup saved: ${n} – keep it in OneDrive and restore it any time`); }}>
+        <button role="menuitem" onClick={async () => { setOpen(false); const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n} – keep it in OneDrive and restore it any time` : 'Backup not saved'); }}>
           <Icon name="down" size={16} /><span><b>Save a backup</b><small>{last}</small></span></button>
         <button role="menuitem" onClick={() => { setOpen(false); file.current?.click(); }}>
           <Icon name="upload" size={16} /><span><b>Restore from a backup…</b><small>Pick a saved .json file – you see what's in it before anything changes</small></span></button>
@@ -100,7 +100,7 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
           <p id="bk-req-d">You've made <b>{b.changes} changes</b> since {b.lastAt ? `your last backup (${when(b.lastAt)})` : 'you started'}. Save a backup to keep working – it's one file with all your data and settings, and you can restore it in any version of the app.</p>
           <p className="faint" style={{ fontSize: 12.5 }}>Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
         </div>
-        <footer><button className="btn primary" autoFocus onClick={() => { const n = store.downloadBackup(); toast(`Backup saved: ${n}`); }}><Icon name="down" size={16} /> Save a backup and continue</button></footer>
+        <footer><button className="btn primary" autoFocus onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" size={16} /> Save a backup and continue</button></footer>
       </div>
     </div>
   );

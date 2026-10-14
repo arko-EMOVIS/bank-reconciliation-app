@@ -2,31 +2,26 @@
 
 Nothing below has been confirmed by the user against real SAP. Each item says what the app does today, where the code is, and what has to be answered.
 
-## 1. Final SAP paste format for the JE copy box – NOT CONFIRMED
+## 1. JE / Clearing paste format for SAP FB50 – CONFIRMED (2026-10-12)
 
-Owner pastes the block straight into the SAP journal entry window as a table; the number of columns between values decides which field each value lands in. Plan: test live with an SAP window and Excel side by side, then fix the column layout. It may be company-specific (screen variant), so it can't be looked up.
+The owner confirmed the layout in live SAP FB50 using the JE_Tool sheet. "Copy JE" puts one tab-separated row per JE line on the clipboard: **29 columns (A–AC), CRLF row ends, no header row, no date column, no Dr/Cr** (posting date is set on the SAP header; Dr/Cr is picked by hand, debit line first).
 
-**What it does now (provisional).** "Copy JE" puts two tab-separated rows on the clipboard, one per JE line, each ending in CRLF and 30 columns wide (A–AD). The layout copies the **JE Tool** tab of the accountant's rec workbook:
-
-| Column | Field | Notes |
+| Column (0-based) | Field | Notes |
 |---|---|---|
-| A | Posting Date | first row only, written M/D/YYYY (see item 3) |
-| B | GL | 8 digits |
-| E | Amount | always positive, `1,234.56` with a thousands comma |
-| H | Tax Jurisdiction | optional |
-| J | Assignment | optional, blank unless filled in |
-| L | Text | required |
-| N | Company Code | e.g. 1279 |
-| S | Cost Center | offset line only |
-| AD | WBS Element | offset line only |
+| A (0) | GL | 8 digits |
+| D (3) | Amount | always positive, `1,234.56` (thousands comma, 2 decimals) |
+| G (6) | Tax Jurisdiction | only on lines whose GL is 60000000–69999999; per company (`TAX_JURISDICTION` in `src/core/je.ts`): 1279 and 1391 = `010000000`, 1320 = `CA00`, 1280 = `00660000000`; unknown company = blank (the JE screen warns) |
+| I (8) | Assignment | offset line only |
+| K (10) | Text | |
+| M (12) | Company Code | on every line |
+| R (17) | Cost Center | offset line only; a line has a cost center **or** a WBS, never both |
+| AC (28) | WBS Element | offset line only |
 
-All other columns are empty tabs. No header row is copied.
+The bank/outstanding line carries only GL, amount, text and company code. Rules for GL 60000000–99999999 with a non-zero amount (Assignment required; Cost center or WBS required, not both) live in `COST_OBJECT_GL` / `codingProblems()` in `src/core/je.ts` and apply to the form, saving, ready-status and line generation. Check: `scripts/je_check.ts` (exact tab counts, tax jurisdiction, requirements).
 
-**Code:** `jeCopyText()` in `src/JeSection.tsx` (marked PROVISIONAL), `JE_HEADER` and `jeToSheetRow()` in `src/core/je.ts`. The Journal Entries Excel export uses the same layout.
+**Code:** `jeToSheetRow()` / `jeCopyRows()` / `JE_COL` in `src/core/je.ts`; `jeCopyText()` in `src/JeSection.tsx`. The Journal Entries Excel export ("JE Tool" sheet) uses the same 29 columns, with a header row.
 
-**Still to answer:** where the block is pasted (the JE Tool sheet, or straight into an SAP screen or upload template), the exact column order, whether a header row is needed, whether every line needs the date, and whether amounts may have a thousands comma.
-
-The **Clearing** copy block is a separate format and was built from the user's Clearing sheet: columns D..N = GL, blank, Debit/Credit, amount, six blanks, text (`clearingTsv()` in `src/core/clearing.ts`). It hasn't been tested against SAP either, but it does match the user's sheet.
+**Clearing** copy block (`clearingTsv()` in `src/core/clearing.ts`): GL, blank, blank (Debit/Credit column kept but empty – SAP can't take it as input), amount, six blanks, text; no company code, tax jurisdiction, assignment or cost center. The on-screen table still shows Debit/Credit, debit lines first.
 
 ## 2. JE sign convention – PARTLY CONFIRMED (2026-10-11)
 

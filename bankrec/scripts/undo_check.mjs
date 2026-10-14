@@ -12,7 +12,7 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_B
 await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2200);
 const nav = name => p.locator('.nav button.item', { hasText: name }).click();
 const title = () => p.locator('.topbar h1').innerText();
-const toastText = () => p.locator('.toast').innerText().catch(() => '');
+const toastText = () => p.locator('.undo-pop').innerText().catch(() => '');
 
 // 1) flag a row for JE on Reconcile, wander off to Tie-out, undo → back on Reconcile with that row selected and the flag gone
 await nav('Reconcile'); await p.waitForTimeout(300);
@@ -29,7 +29,7 @@ ok(await p.locator(`#${id}.sel`).count() === 1, 'the same row is selected');
 ok(await p.locator(`#${id} .qb.on`).count() === 0, 'the JE flag is gone');
 const t1 = await toastText(); ok(/Undone: Flag for journal entry/.test(t1) && /Redo/.test(t1), `toast: "${t1.replace(/\n/g, ' ')}"`);
 // redo from the toast button
-await p.locator('.toast-act').click(); await p.waitForTimeout(600);
+await p.locator('.undo-pop .toast-act').click(); await p.waitForTimeout(600);
 ok(await p.locator(`#${id} .qb.on`).count() === 1, 'Redo (toast button) puts the flag back');
 
 // 2) note edit in the panel → coalesced into one step, undo restores the field text

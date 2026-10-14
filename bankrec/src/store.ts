@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
 import type { BankTxn, Coding, Entity, ImportResult, Payment, PeriodMeta, Prefs, Rule, SapItem, Store } from './core/types';
 import { applyImport, type ImportReport } from './core/apply';
+import { saveFile } from './saveFile';
 import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { subsetSums, type Suggestion } from './core/match';
@@ -177,13 +178,12 @@ class AppStore {
   async unlinkFile() { this.handle = undefined; this.save = { mode: 'browser' }; await idbDel('handle'); this.emit(); }
   exportJson(): string { return JSON.stringify({ ...this.state, updated: new Date().toISOString() }); }
   /** Download the full backup (all data + settings) and reset the reminder. */
-  downloadBackup(): string {
+  async downloadBackup(): Promise<string | null> {
     const stamp = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const name = `Bank-Reconciliation-backup-${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}.json`;
     const blob = new Blob([this.exportJson()], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (!(await saveFile(name, blob))) return null; // declined in the viewer: not backed up
     this.markBackedUp();
     return name;
   }

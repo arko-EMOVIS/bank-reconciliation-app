@@ -14,7 +14,7 @@ const ents: Entity[] = [
 ];
 const base = { entity: '1279', type: 'ACH', desc: 'X', date: '2026-09-10', srcKey: '', source: '', note: '', responsible: '', sapIds: [] as string[] };
 for (const e of ents) for (const cents of [-12345, 12345, -1, 1]) for (const diffCents of [undefined, -700, 700]) {
-  const t: BankTxn = { ...base, id: 't', entity: e.code, cents, coding: { gl: '62270000', text: 't', diffCents } };
+  const t: BankTxn = { ...base, id: 't', entity: e.code, cents, coding: { gl: '62270000', text: 't', assignment: 'a', costCenter: 'E279050007', diffCents } };
   const je = buildJe(t, e)!;
   ok(je.length === 2 && debitsFirst(je.map(l => l.side)) && je[0].side === 'Dr' && je[1].side === 'Cr' && je[0].cents === je[1].cents, `JE ${e.code} bank ${cents} diff ${diffCents ?? '-'}: Dr first, Cr second, balanced`);
 }

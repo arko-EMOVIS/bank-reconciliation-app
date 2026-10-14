@@ -9,16 +9,24 @@ export type ToastFn = (m: string, action?: { label: string; run: () => void }) =
 const ago = (t: number) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
 const title = (st: Step) => st.label + (st.detail ? ` – ${st.detail}` : '');
 
-/** Undo / redo with a toast that says exactly what changed and offers the opposite action. */
+/** The "Undone: … [Redo]" message is shown by UndoBar as a pop-up right under the buttons (see `notify`), not as the bottom toast. */
+type Note = { text: string; action?: { label: string; run: () => void } };
+// Kept outside the component: an undo can remount the screens (and this bar) while the message is showing.
+const listeners = new Set<(n: Note | null) => void>();
+let current: Note | null = null; let timer: ReturnType<typeof setTimeout> | undefined;
+const setCurrent = (n: Note | null) => { current = n; if (timer) clearTimeout(timer); if (n) timer = setTimeout(() => setCurrent(null), n.action ? 6500 : 3800); listeners.forEach(f => f(n)); };
+const notify = (n: Note) => setCurrent(n);
+
+/** Undo / redo; says exactly what changed and offers the opposite action next to the buttons. (`toast` is the fallback when the bar isn't on screen.) */
 export function doUndo(toast: ToastFn, n = 1) {
   const st = n === 1 ? store.undo() : store.undoTo(n);
   if (!st) return;
-  toast(`Undone: ${title(st)}${n > 1 ? ` + ${n - 1} more` : ''}`, { label: 'Redo', run: () => doRedo(toast, n) });
+  (listeners.size ? notify : (x: Note) => toast(x.text, x.action))({ text: `Undone: ${title(st)}${n > 1 ? ` + ${n - 1} more` : ''}`, action: { label: 'Redo', run: () => doRedo(toast, n) } });
 }
 export function doRedo(toast: ToastFn, n = 1) {
   const st = n === 1 ? store.redo() : store.redoTo(n);
   if (!st) return;
-  toast(`Redone: ${title(st)}${n > 1 ? ` + ${n - 1} more` : ''}`, { label: 'Undo', run: () => doUndo(toast, n) });
+  (listeners.size ? notify : (x: Note) => toast(x.text, x.action))({ text: `Redone: ${title(st)}${n > 1 ? ` + ${n - 1} more` : ''}`, action: { label: 'Undo', run: () => doUndo(toast, n) } });
 }
 
 /** Undo, redo and a history list in the top bar. Each step shows where it was made; picking one takes you there. */
@@ -27,6 +35,13 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null); const menu = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, right: 0 });
+  const grp = useRef<HTMLSpanElement>(null);
+  const [note, setNote] = useState<Note | null>(current);
+  const [npos, setNpos] = useState({ top: 0, right: 8 });
+  useEffect(() => {
+    const f = (n: Note | null) => { const r = grp.current?.getBoundingClientRect(); if (r) setNpos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) }); setNote(n); };
+    listeners.add(f); f(current); return () => { listeners.delete(f); };
+  }, []);
   const undos = store.undoSteps, redos = store.redoSteps;
   useEffect(() => {
     if (!open) return;
@@ -38,10 +53,12 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); };
   }, [open]);
   const u = undos[0], r = redos[0];
-  return (<span className="undobar" role="group" aria-label="Undo and redo">
+  return (<span ref={grp} className="undobar" role="group" aria-label="Undo and redo">
     <button className="btn subtle icon" onClick={() => doUndo(toast)} disabled={!u} aria-label={u ? `Undo ${title(u)}` : 'Nothing to undo'} title={u ? `Undo: ${title(u)}\n${whereLabel(u.loc)}  (Ctrl+Z)` : 'Nothing to undo'}><Icon name="undo" /></button>
     <button className="btn subtle icon redo" onClick={() => doRedo(toast)} disabled={!r} aria-label={r ? `Redo ${title(r)}` : 'Nothing to redo'} title={r ? `Redo: ${title(r)}\n${whereLabel(r.loc)}  (Ctrl+Y)` : 'Nothing to redo'}><Icon name="redo" /></button>
     <button ref={btn} className="btn subtle icon hist" onClick={() => setOpen(o => !o)} disabled={!u && !r} aria-haspopup="menu" aria-expanded={open} aria-label="Undo history" title="Undo history"><Icon name="hist" size={17} /></button>
+    {note && createPortal(
+      <div className={`toast undo-pop ${note.action ? 'has-act' : ''}`} role="status" style={{ top: npos.top, right: npos.right }}><span>{note.text}</span>{note.action && <button className="toast-act" onClick={() => { const a = note.action!; setCurrent(null); a.run(); }}>{note.action.label}</button>}</div>, document.body)}
     {open && createPortal(
       <div ref={menu} className="menu hist-menu" role="menu" style={{ top: pos.top, right: pos.right }}>
         <div className="hm-h">Undo history <span className="faint">· picking a step undoes it and everything above it</span></div>
