@@ -86,7 +86,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                 <tr key={k} className={l.isTotal ? 'tot' : ''}>
                   <td className="docc">{l.isTotal ? 'Total' : <span className="chip">{l.doc}</span>}{!l.isTotal && l.date && l.date !== day.date && <small className="faint"> {fmtDate(l.date)}</small>}</td>
                   <td className="mono">{l.gl}</td><td className="gap" />
-                  <td>{l.dc}</td><td className="r"><Money c={l.cents} /></td>
+                  <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r"><Money c={l.cents} /></td>
                   <td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" />
                   <td style={{ whiteSpace: 'nowrap' }}>{l.text}</td>
                 </tr>))}</tbody>

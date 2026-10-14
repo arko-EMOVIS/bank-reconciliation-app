@@ -7,6 +7,7 @@ export const DEFAULT_CLEARING_TEXT = 'Bank Transaction Not Uploaded';
  * One clearing JE per SAP posting date, same as the "Clearing" tab:
  *   every matched SAP line reverses out of the outstanding GL (5119…): amount < 0 → Debit, > 0 → Credit
  *   one total line per day books the net to the bank GL (5129…):       total  < 0 → Credit, > 0 → Debit
+ * Copied/shown with every debit line first, then every credit line (SAP takes Dr/Cr by hand, so the order is the convention).
  * SAP lines posted before the rec month (e.g. an 8/31 JE that never cleared) roll into the first day of the month.
  */
 export interface ClearingDay {
@@ -53,7 +54,8 @@ export function clearingLines(lines: SapItem[], e: Entity, text = DEFAULT_CLEARI
   const out: ClearingLine[] = lines.map(l => ({ gl: e.outstandingGL, dc: l.cents < 0 ? 'Debit' : 'Credit', cents: Math.abs(l.cents), text, isTotal: false, doc: l.doc, date: l.date }));
   const tot = lines.reduce((a, l) => a + l.cents, 0);
   if (tot !== 0) out.push({ gl: clearedGL(e), dc: tot < 0 ? 'Credit' : 'Debit', cents: Math.abs(tot), text, isTotal: true });
-  return out;
+  // debit lines first, then credit lines (stable: keeps most-negative first within each group, total line last within its group)
+  return [...out.filter(l => l.dc === 'Debit'), ...out.filter(l => l.dc === 'Credit')];
 }
 
 const amt = (c: number) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
