@@ -152,7 +152,7 @@ const recName = dl.suggestedFilename(); await dl.saveAs(OUT + recName);
 ok(recName === '09_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx', 'export file name ' + recName);
 
 console.log('October');
-await page.click('nav >> text=Bank Transactions'); await page.waitForTimeout(200);
+await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
 await pick(page, 'aria-label=Month', MAP('2026-10')); await page.waitForTimeout(300);
 await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
@@ -226,7 +226,7 @@ await page.click('nav >> text=Clearing'); await page.waitForTimeout(250);
 await pick(page, 'aria-label=Company', MAP('1279')); await page.waitForTimeout(200);
 await page.locator('.clr-day').first().click(); await page.waitForTimeout(150); await shot('12-dark-clearing');
 await page.click('nav >> text=Month End'); await page.waitForTimeout(250); await shot('13-dark-tieout');
-await page.click('nav >> text=Bank Transactions'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
+await page.click('nav >> text=Transactions'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300); await shot('15-mobile-dashboard');
 ok(!(await page.locator('nav').isVisible()), 'phone: no nav, overview only (#55)');

@@ -65,7 +65,7 @@ await page.screenshot({ path: SP + 'shot-3-dashboard.png', fullPage: false });
 fs.writeFileSync(SP + 'dash.txt', await page.locator('.content').innerText());
 console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
 // ---------- phase 2: JE coding flow ----------
-await page.click('nav >> text=Bank Transactions');
+await page.click('nav >> text=Transactions');
 await pick(page, 'aria-label=Company', MAP('1279'));
 await page.waitForTimeout(300);
 await page.click('button.fchip:has-text("To Sort")');
@@ -101,7 +101,7 @@ await page.emulateMedia({ colorScheme: 'dark' });
 await page.click('nav >> text=Dashboard');
 await page.waitForTimeout(300);
 await page.screenshot({ path: SP + 'shot-9-mobile-dark-dash.png' });
-await page.click('nav >> text=Bank Transactions');
+await page.click('nav >> text=Transactions');
 await page.waitForTimeout(300);
 await page.screenshot({ path: SP + 'shot-9-mobile-dark-rec.png' });
 await page.setViewportSize({ width: 1440, height: 900 });

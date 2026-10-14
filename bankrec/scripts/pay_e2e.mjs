@@ -44,7 +44,7 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_SAP
 await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(1500);
 const toast = await p.locator('.toast').innerText().catch(() => '');
 ok(/1 posted entry matched by SAP Document/.test(toast), 'GL import matched the payment by its SAP Document: ' + toast);
-await p.locator('.nav button.item', { hasText: 'Bank Transactions' }).click(); await p.waitForTimeout(300);
+await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(300);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('tr.r', { hasText: '793.44' }).locator('.badge', { hasText: 'Matched' }).count() === 1, 'FedEx 793.44 now Matched');
 ok(!errs.length, 'no page errors ' + errs.join(';'));

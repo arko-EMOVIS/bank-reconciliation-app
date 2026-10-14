@@ -71,14 +71,14 @@ await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(25
 ok(await p.locator('.je-tbl tbody tr.entered', { hasText: 'Check Paid' }).count() === 1, 'typing the SAP Document in the row (Enter) marks it posted – it stays in the list, at the bottom');
 await p.screenshot({ path: O + `m-je-table-${sc}.png` });
 // Reconcile JE checkbox + optional details saved as you go (partial details are fine)
-await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
 await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await p.waitForTimeout(100);
 await p.locator('.panel').getByLabel(/Offset GL Account/).fill('6100abc0012'); await p.locator('.panel').getByLabel(/^Cost Center/).click(); await p.waitForTimeout(200);
 const glv = await p.locator('.panel').getByLabel(/Offset GL Account/).inputValue(); ok(glv === '61000012', 'GL box keeps digits only, max 8: ' + glv);
 ok(await p.locator('.ptabs .ptab[aria-pressed=true]', { hasText: 'Journal Entry' }).count() === 1 && await p.locator('.panel').getByRole('checkbox', { name: /Needs a journal entry/i }).count() === 0, 'the Journal Entry button is the flag (no separate checkbox)');
 ok(await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.badge', { hasText: 'Journal Entry' }).count() === 1, 'with no text yet it is still a JE to fill in (not "ready")');
 // sorting on other tabs (first sort two lines as payments so the tab has a table)
-await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
 for (const [row, name] of [['FEDERAL EXPRESS', 'FedEx'], ['AMERIFLEX', 'Ameriflex']]) { await p.locator('tr.r', { hasText: row }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Payment/ }).click(); await p.waitForTimeout(120); await p.getByLabel(/Vendor \/ Customer Name/).fill(name); await p.getByLabel(/Vendor \/ Customer Name/).press('Enter'); await p.waitForTimeout(200); }
 for (const [nav, col] of [['Payments', 'Text'], ['General Ledger', 'Text'], ['Month End', null], ['Rules', 'Offset GL'], ['Settings', 'Name']]) {
   await p.locator('nav').getByRole('button', { name: new RegExp('^' + nav) }).click(); await p.waitForTimeout(250);
@@ -87,7 +87,7 @@ for (const [nav, col] of [['Payments', 'Text'], ['General Ledger', 'Text'], ['Mo
   if (col) { await p.locator('th .th-sort', { hasText: col }).first().click(); await p.waitForTimeout(100); ok(await p.locator('th.sorted').count() >= 1, `${nav}: sorted by ${col}`); }
 }
 // amount chip look
-await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
 const chip = p.locator('tbody tr.r .amt').first(); await chip.hover(); await p.waitForTimeout(150);
 ok((await chip.evaluate(el => getComputedStyle(el).cursor)) === 'pointer', 'chip cursor is a normal pointer');
 const box = await p.locator('tbody tr.r').first().boundingBox();
