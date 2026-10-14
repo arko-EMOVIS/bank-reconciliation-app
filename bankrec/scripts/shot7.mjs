@@ -15,7 +15,7 @@ await p.getByRole('button',{name:'Make the entry'}).click(); await p.waitForTime
 await p.locator('.rside').evaluate(e => e.scrollTo(0, 400));
 await p.getByLabel('SAP Document', { exact: true }).fill('1500000999'); await p.getByLabel('SAP Document', { exact: true }).press('Enter'); await p.waitForTimeout(300);
 await p.screenshot({ path: out + '4-je-flow.png' });
-await p.getByRole('button',{name:'Coding Rules'}).click(); await p.waitForTimeout(300);
+await p.getByRole('button',{name:'Rules'}).click(); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'New rule'}).click(); await p.waitForTimeout(200);
 await p.getByPlaceholder('e.g. SPECTRUM, CHARTER').fill('RIPPLING, PAYROLL');
 await p.getByLabel('Offset GL Account *').fill('62100000'); await p.getByLabel(/^Text \*/).fill('Payroll Sep 26');

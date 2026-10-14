@@ -16,11 +16,11 @@ await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files
 // sliding nav indicator follows the active item
 const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--sx'), y: e.style.getPropertyValue('--sy'), h: e.style.getPropertyValue('--sh') } : null; }, sel);
 const before = await box('nav.nav');
-await p.locator('.nav button.item', { hasText: 'Tie-out' }).click(); await p.waitForTimeout(400);
+await p.locator('.nav button.item', { hasText: 'Month End' }).click(); await p.waitForTimeout(400);
 const after = await box('nav.nav');
 ok(before && after && before.y !== after.y && after.h && /px$/.test(after.y), `nav pill moved (${before?.y} → ${after?.y})`);
-await p.locator('.nav button.item', { hasText: 'Reconcile' }).click(); await p.waitForTimeout(400);
-const seg0 = await box('.mainseg'); await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg');
+await p.locator('.nav button.item', { hasText: 'Bank Transactions' }).click(); await p.waitForTimeout(400);
+const seg0 = await box('.mainseg'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg');
 ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);
 
 // icon button hover has a visible fill

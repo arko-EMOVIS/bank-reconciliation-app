@@ -136,8 +136,8 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wsS.autoFilter = { from: 'A1', to: `M${lastS}` };
   if (sapLines.length) wsS.addConditionalFormatting({ ref: `A2:D${lastS}`, rules: [{ type: 'expression', priority: 1, formulae: ['$J2<>""'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: GREEN } }, font: { color: { argb: GREEN_TXT } } } }] });
 
-  /* ---------- Tie-out ---------- */
-  const wsT = wb.addWorksheet('Tie-out');
+  /* ---------- Month End ---------- */
+  const wsT = wb.addWorksheet('Month End');
   wsT.getColumn(1).width = 12; wsT.getColumn(2).width = 52; wsT.getColumn(3).width = 18; wsT.getColumn(4).width = 26; wsT.getColumn(5).width = 16;
   wsT.getCell('A1').value = `Bank reconciliation – ${e.code} ${e.name} – ${monthLabel(ym)}`; wsT.getCell('A1').font = { bold: true, size: 14 };
   wsT.getCell('A2').value = e.clears ? `Outstanding GL ${e.outstandingGL} · cleared bank GL ${clearedGL(e)}` : `Bank GL ${e.bankGL || '—'} (no month-end clearing – ties to the current SAP balance)`;
@@ -145,11 +145,11 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   // reconciling item lists go below the summary; lay them out first so the summary can point at their totals
   const lists: { key: string; title: string; items: TieItem[] }[] = [
     { key: 'out', title: `To be recorded in ${monthLabel(t.carriedOutTo)} (on this statement, books already closed)`, items: t.carriedOut },
-    { key: 'unrec', title: 'Bank Transactions not in SAP yet', items: t.unrecorded },
-    { key: 'diff', title: 'Amount differences (bank minus matched SAP Documents)', items: t.diffs },
+    { key: 'unrec', title: 'Bank Transactions Not in SAP Yet', items: t.unrecorded },
+    { key: 'diff', title: 'Amount Differences (bank minus matched SAP Documents)', items: t.diffs },
     ...(e.clears ? [{ key: 'pend', title: 'Matched SAP Documents – clearing not entered yet', items: t.pendingClear }] : []),
-    { key: 'open', title: `SAP Documents not matched yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
-    ...(t.carriedIn.length ? [{ key: 'in', title: `Carried in from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
+    { key: 'open', title: `SAP Documents Not Matched Yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
+    ...(t.carriedIn.length ? [{ key: 'in', title: `Carried In from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
   ];
   const summaryRows = e.clears ? 30 : 20;   // last row used by the summary block below
   let r0 = summaryRows + 2;
@@ -187,7 +187,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     wsT.getCell(`B${row}`).value = `SAP cleared balance (${clearedGL(e)}) – month-end tie-out`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
     S(row++, 'Bank ending balance', F('C8', t.bankEnd));
     S(row++, `Less: to be recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-    S(row++, 'Less: Bank Transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
+    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
     S(row++, 'Less: amount differences', F(`-${subtotal.diff}`, -t.diffCents));
     S(row++, 'Less: matched lines, clearing not entered yet', F(`-${subtotal.pend}`, -t.pendingClearCents));
     S(row, 'Expected SAP cleared balance', F(`SUM(C${row - 5}:C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
@@ -198,9 +198,9 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wsT.getCell(`B${row}`).value = e.clears ? 'SAP bank balance (book, incl. items not cleared)' : `Current SAP balance (${e.bankGL || 'bank GL'})`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
   S(row++, 'Bank ending balance', F('C8', t.bankEnd));
   S(row++, `Less: to be recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-  S(row++, 'Less: Bank Transactions not in SAP yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
+  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
   S(row++, 'Less: amount differences', F(`-${subtotal.diff}`, -t.diffCents));
-  S(row++, 'Add: SAP Documents not matched yet', F(subtotal.open, t.sapOpenCents));
+  S(row++, 'Add: SAP Documents Not Matched Yet', F(subtotal.open, t.sapOpenCents));
   S(row, `Expected ${e.clears ? 'SAP bank balance' : 'SAP balance'}`, F(`SUM(C${row - 5}:C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
   S(row, e.clears ? 'SAP bank balance' : 'Current SAP balance', v(t.sapBank), { input: true }); const actB = row++;
   S(row++, 'Difference (should be 0)', F(`IF(C${actB}="","",C${actB}-C${expB})`, t.diffBook), { check: true });
@@ -257,7 +257,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   for (let r = 5; r <= lb; r++) wsB.getCell(`K${r}`).fill = fill('FFFFF2CC');
 
   const wsS = wb.addWorksheet('Unmatched SAP', { views: [{ state: 'frozen', ySplit: 4 }] });
-  title(wsS, 'SAP Documents not matched yet', u.sap.length);
+  title(wsS, 'SAP Documents Not Matched Yet', u.sap.length);
   header(wsS, 4, ['Company', 'G/L Account', 'Document Number', 'Posting Date', 'Amount in Local Currency', 'Text', 'Reference', 'Document Header Text', 'Assignment', 'User Name', 'Handled by', 'Days open at month end', 'Done? / comment'],
     [18, 12, 15, 12, 16, 36, 16, 28, 20, 11, 12, 12, 24]);
   u.sap.forEach((x, i) => {

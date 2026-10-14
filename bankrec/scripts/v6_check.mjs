@@ -21,7 +21,7 @@ ok(await mb.isEnabled(), 'Match enabled on a JE-flagged row');
 await mb.click(); await p.waitForTimeout(200);
 ok(await p.locator('#' + id + ' .qb.on').count() === 0, 'Match clears the JE flag');
 // filters
-const done = p.locator('button.mainf', { hasText: /^Matched/ }); const open = p.locator('button.mainf', { hasText: /^Still to match/ });
+const done = p.locator('button.mainf', { hasText: /^Matched/ }); const open = p.locator('button.mainf', { hasText: /^Still to Match/ });
 const n = async l => +(await l.locator('.n').innerText());
 const all = await n(p.locator('button.mainf', { hasText: /^All/ }));
 ok(await n(done) + await n(open) <= all && await n(open) > 0, `All ${all} ≥ Matched ${await n(done)} + Still to match ${await n(open)}`);

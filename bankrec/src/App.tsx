@@ -22,7 +22,7 @@ import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
 type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Reconcile', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Tie-out', rules: 'Coding Rules', settings: 'Settings' };
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', settings: 'Settings' };
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
   reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',
@@ -193,14 +193,14 @@ export default function App() {
       <nav ref={navRef} className="nav slider" aria-label="Main">
         <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
         <NavItem v="dashboard" icon="dash" />
-        <div className="nav-h">Month end</div>
+        <div className="nav-h">Reconcile</div>
         <NavItem v="reconcile" icon="list" count={attention || undefined} />
+        <NavItem v="ledger" icon="book" />
         <NavItem v="jes" icon="je" count={jeCount || undefined} />
         <NavItem v="payments" icon="pay" count={payCount || undefined} />
         <NavItem v="clearing" icon="clear" />
         <NavItem v="tieout" icon="scale" />
-        <div className="nav-h">Look up &amp; set up</div>
-        <NavItem v="ledger" icon="book" />
+        <div className="nav-h">Setup</div>
         <NavItem v="rules" icon="rules" />
         <NavItem v="settings" icon="gear" />
         <div className="sp" />

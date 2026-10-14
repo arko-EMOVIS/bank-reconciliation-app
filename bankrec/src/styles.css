@@ -1308,3 +1308,82 @@ table.t td.dcol { min-width: 160px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.primary):not(.subtle):disabled:hover { background: rgba(255,255,255,.06) !important; } }
 /* #94 follow-up – drop-downs had a 1px white inner top line ("shine"), most visible on the pink hover */
 button.sel, button.sel:hover, button.sel:focus-visible { box-shadow: none !important; }
+
+/* notice when a jump lands on a row the chosen view hides (#108) */
+.hidden-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:var(--hov-neutral);font-size:13px}
+
+/* ===== batch #100–#110 ===== */
+/* #110 – status chip colours (option D). Tokens: text / fill / bar per group. */
+:root {
+  --sc-sort-t: #7f4d00; --sc-sort-f: #ffe39a; --sc-sort-b: #d99a00;
+  --sc-sug-t: #b0004a; --sc-sug-b: #b0004a;
+  --sc-ok-t: #0e6b1c; --sc-ok-f: #cbeccf; --sc-ok-b: #2f9e44;
+  --sc-bad-t: #b3001b; --sc-bad-f: #fcccd2; --sc-bad-b: #d4182f;
+  --sc-je-t: #b0004a; --sc-je-f: #fbd0e1; --sc-je-b: #d6246f;
+  --sc-park-t: #4f494c; --sc-park-f: #e4dde1; --sc-park-b: #b9b0b5;
+}
+:root[data-theme="dark"] { --sc-sort-t: #ffcf5c; --sc-sort-f: rgba(255,200,70,.20); --sc-sort-b: #ffcf5c;
+  --sc-sug-t: #ff7eb0; --sc-sug-b: #ff7eb0;
+  --sc-ok-t: #7fdc8e; --sc-ok-f: rgba(110,210,125,.20); --sc-ok-b: #7fdc8e;
+  --sc-bad-t: #ff7d8c; --sc-bad-f: rgba(255,70,90,.22); --sc-bad-b: #ff7d8c;
+  --sc-je-t: #ff7eb0; --sc-je-f: rgba(255,92,157,.22); --sc-je-b: #ff7eb0;
+  --sc-park-t: #c9c2c6; --sc-park-f: rgba(255,255,255,.11); --sc-park-b: #8d8589; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sc-sort-t: #ffcf5c; --sc-sort-f: rgba(255,200,70,.20); --sc-sort-b: #ffcf5c;
+  --sc-sug-t: #ff7eb0; --sc-sug-b: #ff7eb0;
+  --sc-ok-t: #7fdc8e; --sc-ok-f: rgba(110,210,125,.20); --sc-ok-b: #7fdc8e;
+  --sc-bad-t: #ff7d8c; --sc-bad-f: rgba(255,70,90,.22); --sc-bad-b: #ff7d8c;
+  --sc-je-t: #ff7eb0; --sc-je-f: rgba(255,92,157,.22); --sc-je-b: #ff7eb0;
+  --sc-park-t: #c9c2c6; --sc-park-f: rgba(255,255,255,.11); --sc-park-b: #8d8589; } }
+
+.badge.b-unsorted { background: var(--sc-sort-f); color: var(--sc-sort-t); border-color: transparent; }
+.badge.b-suggested, .badge.b-near, .badge.b-pay_suggested { background: transparent; color: var(--sc-sug-t); border: 1.5px dashed var(--sc-sug-t); }
+.badge.b-matched, .badge.b-netzero { background: var(--sc-ok-f); color: var(--sc-ok-t); border-color: transparent; }
+.badge.b-diff { background: var(--sc-bad-f); color: var(--sc-bad-t); border-color: transparent; }
+.badge.b-needs_coding, .badge.b-coding_suggested, .badge.b-je_ready, .badge.b-je_exported, .badge.b-je_posted,
+.badge.b-pay_ready, .badge.b-pay_posted { background: var(--sc-je-f); color: var(--sc-je-t); border-color: transparent; }
+.badge.b-carried, .badge.b-ignored, .badge.b-theirs { background: var(--sc-park-f); color: var(--sc-park-t); border-color: transparent; }
+/* no glow halos behind chips */
+:root[data-theme="dark"] .badge::before { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge::before { display: none; } }
+/* left row bars + Dashboard progress segments, same hues */
+tr.st-unsorted { --st: var(--sc-sort-b); }
+tr.st-suggested, tr.st-near, tr.st-pay_suggested { --st: var(--sc-sug-b); }
+tr.st-matched, tr.st-netzero { --st: var(--sc-ok-b); }
+tr.st-diff { --st: var(--sc-bad-b); }
+tr.st-needs_coding, tr.st-coding_suggested, tr.st-je_ready, tr.st-je_exported, tr.st-je_posted, tr.st-pay_ready, tr.st-pay_posted { --st: var(--sc-je-b); }
+tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
+.seg-ok { background: var(--sc-ok-b); } .seg-info { background: var(--sc-sug-b); } .seg-warn { background: var(--sc-sort-b); } .seg-pur { background: var(--sc-je-b); } .seg-bad { background: var(--sc-bad-b); }
+
+/* #103 – selected row: neutral grey, status bar stays */
+:root { --row-sel: color-mix(in srgb, var(--text) 8%, transparent); }
+table.t tr.sel td, :root[data-theme="dark"] table.t tr.sel td, :root:not([data-theme="light"]) table.t tr.sel td { background: var(--row-sel); }
+
+/* #101 – segmented control: soft filled track, no outline (light mode; dark keeps its own look) */
+.mainseg { border-color: transparent; background: color-mix(in srgb, var(--text) 7%, transparent); }
+
+/* #109 / #106 – step headers and Tie-out list headers: neutral hover, more room */
+.acc-h { padding: 15px 20px; }
+.acc-h:hover:not(:disabled) { background: var(--hov-neutral); }
+.acc-b { padding: 4px 20px 20px 58px; gap: 14px; }
+.acc-b.wide { padding-left: 20px; }
+.tie .tie-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 16px 20px; border-radius: var(--r); font: inherit; color: inherit; text-align: left; }
+.tie .tie-head-row { display: flex; align-items: center; gap: 10px; }
+.tie .tie-head .tie-sub { padding: 0; font-size: 12.5px; }
+.tie .tie-head:hover { background: var(--hov-neutral); }
+
+/* #100 – dark mode: pink only for fills, never for text or icons */
+:root[data-theme="dark"] .quick, :root[data-theme="dark"] .nav .count, :root[data-theme="dark"] .qb.on, :root[data-theme="dark"] .pp.hint, :root[data-theme="dark"] .pp.on, :root[data-theme="dark"] .pp.on:hover, :root[data-theme="dark"] .todo:not(.zero) b, :root[data-theme="dark"] .ptabs .ptab.on, :root[data-theme="dark"] .drcr.dr, :root[data-theme="dark"] .hist-menu .hm-now, :root[data-theme="dark"] .sel-list li.on, :root[data-theme="dark"] .ptab-menu [role=menuitem].on b, :root[data-theme="dark"] .step-n, :root[data-theme="dark"] .checklist li.next .ck-n, :root[data-theme="dark"] .who.on b, :root[data-theme="dark"] th.sorted .sort-ic, :root[data-theme="dark"] .step-tog:hover .step-edit, :root[data-theme="dark"] .acc-h:hover .acc-edit, :root[data-theme="dark"] button.lnk:hover, :root[data-theme="dark"] .stat-btn:hover span, :root[data-theme="dark"] .amt:hover .ci, :root[data-theme="dark"] .copycell:hover > svg, :root[data-theme="dark"] .banner.backup svg { color: var(--text); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .quick, :root:not([data-theme="light"]) .nav .count, :root:not([data-theme="light"]) .qb.on, :root:not([data-theme="light"]) .pp.hint, :root:not([data-theme="light"]) .pp.on, :root:not([data-theme="light"]) .pp.on:hover, :root:not([data-theme="light"]) .todo:not(.zero) b, :root:not([data-theme="light"]) .ptabs .ptab.on, :root:not([data-theme="light"]) .drcr.dr, :root:not([data-theme="light"]) .hist-menu .hm-now, :root:not([data-theme="light"]) .sel-list li.on, :root:not([data-theme="light"]) .ptab-menu [role=menuitem].on b, :root:not([data-theme="light"]) .step-n, :root:not([data-theme="light"]) .checklist li.next .ck-n, :root:not([data-theme="light"]) .who.on b, :root:not([data-theme="light"]) th.sorted .sort-ic, :root:not([data-theme="light"]) .step-tog:hover .step-edit, :root:not([data-theme="light"]) .acc-h:hover .acc-edit, :root:not([data-theme="light"]) button.lnk:hover, :root:not([data-theme="light"]) .stat-btn:hover span, :root:not([data-theme="light"]) .amt:hover .ci, :root:not([data-theme="light"]) .copycell:hover > svg, :root:not([data-theme="light"]) .banner.backup svg { color: var(--text); } }
+
+/* #102 – negative amounts: brackets sit a little lower */
+.brk { position: relative; top: .06em; }
+
+/* #104 – Month-End Balances: inputs on the left, the statement confirmation beside them; status badge in the card header */
+.tie-bal-h { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tie-bal-h h3 { margin: 0; }
+.tie-bal-body { display: grid; grid-template-columns: auto minmax(260px, 1fr); gap: 16px 40px; align-items: start; }
+.tie .tie-bal-l .tie-inputs { grid-template-columns: repeat(2, minmax(190px, 220px)); }
+.tie .tie-bal-body .tie-complete { align-self: start; }
+@media (max-width: 1100px) { .tie-bal-body { grid-template-columns: 1fr; } .tie .tie-bal-l .tie-inputs { grid-template-columns: repeat(auto-fill, minmax(190px, 220px)); } }
+.tie-bal-body .tie-complete { border-top: 0; padding-top: 0; border-left: 1px solid var(--border); padding-left: 32px; }
+@media (max-width: 1100px) { .tie-bal-body .tie-complete { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 14px; } }

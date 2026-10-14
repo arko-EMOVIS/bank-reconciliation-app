@@ -91,14 +91,14 @@ ok(await carryBtn.count() === 1, 'quick action offers to record the post-close l
 await shot('02-reconcile-carry-offer');
 await carryBtn.click(); await page.waitForTimeout(300);
 console.log('  toast:', await toast());
-await page.click('button.mainf:has-text("All")'); await page.click('button.fchip:has-text("Next month")'); await page.waitForTimeout(200);
+await page.click('button.mainf:has-text("All")'); await page.click('button.fchip:has-text("Next Month")'); await page.waitForTimeout(200);
 const carriedRows = await page.locator('table.t tbody tr.r').count();
 ok(carriedRows === 4, `“Next month” filter shows ${carriedRows} lines`);
 await page.locator('table.t tbody tr.r').first().locator('td').nth(1).click(); await page.waitForTimeout(200);
 ok(await page.locator('.panel >> text=Recorded in Oct 2026').count() > 0, 'panel explains the line is recorded in Oct');
 await shot('03-reconcile-carried');
 // what is left unmatched in Sep?
-await page.click('button.fchip:has-text("To sort")'); await page.waitForTimeout(200);
+await page.click('button.fchip:has-text("To Sort")'); await page.waitForTimeout(200);
 const left = await page.locator('table.t tbody tr.r').allInnerTexts();
 console.log('  still needs attention in Sep:', left.length, left.map(x => x.replace(/\s+/g, ' ').slice(0, 70)));
 // the Rippling line split across two SAP docs: attach both lines with the finder
@@ -134,7 +134,7 @@ ok(await page.locator('text=/All \\d+ clearing entries for Sep 2026 are entered/
 await shot('05-clearing-done');
 
 console.log('Tie-out');
-await page.click('nav >> text=Tie-out'); await page.waitForTimeout(300);
+await page.click('nav >> text=Month End'); await page.waitForTimeout(300);
 for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], ['tie-sapclr', '124,100.11']]) { await page.fill('#' + id, v); await page.press('#' + id, 'Tab'); await page.waitForTimeout(150); }
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
@@ -152,7 +152,7 @@ const recName = dl.suggestedFilename(); await dl.saveAs(OUT + recName);
 ok(recName === '09_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx', 'export file name ' + recName);
 
 console.log('October');
-await page.click('nav >> text=Reconcile'); await page.waitForTimeout(200);
+await page.click('nav >> text=Bank Transactions'); await page.waitForTimeout(200);
 await pick(page, 'aria-label=Month', MAP('2026-10')); await page.waitForTimeout(300);
 await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
@@ -225,8 +225,8 @@ await pick(page, 'aria-label=Month', MAP('2026-09')); await page.waitForTimeout(
 await page.click('nav >> text=Clearing'); await page.waitForTimeout(250);
 await pick(page, 'aria-label=Company', MAP('1279')); await page.waitForTimeout(200);
 await page.locator('.clr-day').first().click(); await page.waitForTimeout(150); await shot('12-dark-clearing');
-await page.click('nav >> text=Tie-out'); await page.waitForTimeout(250); await shot('13-dark-tieout');
-await page.click('nav >> text=Reconcile'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
+await page.click('nav >> text=Month End'); await page.waitForTimeout(250); await shot('13-dark-tieout');
+await page.click('nav >> text=Bank Transactions'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300); await shot('15-mobile-dashboard');
 ok(!(await page.locator('nav').isVisible()), 'phone: no nav, overview only (#55)');
