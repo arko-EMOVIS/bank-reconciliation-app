@@ -78,7 +78,7 @@ const titles = await p.locator('.checklist .step b, .checklist li b').allInnerTe
 console.log('    checklist:', titles.join(' | '));
 await p.screenshot({ path: O + `n-dashboard-${sc}.png` });
 // forced backup: keep making changes until the app asks for a backup
-await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
 const pill = p.locator('tbody tr.r').nth(5).locator('.pp').first();
 let asked = false;
 for (let i = 0; i < 90 && !asked; i++) { await pill.click({ timeout: 2000 }).catch(() => {}); asked = await p.getByRole('alertdialog').count() > 0; }

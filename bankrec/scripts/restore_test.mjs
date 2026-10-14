@@ -12,7 +12,7 @@ await page.waitForTimeout(700);
 console.log('toast:', await page.locator('.toast').innerText().catch(() => '-'));
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(500);
 await page.screenshot({ path: SP + 'final-dash-dark.png' });
-await page.click('nav >> text=Bank Transactions'); await page.waitForTimeout(400);
+await page.click('nav >> text=Transactions'); await page.waitForTimeout(400);
 await page.screenshot({ path: SP + 'final-rec-dark.png' });
 console.log('errors', errors);
 await browser.close();

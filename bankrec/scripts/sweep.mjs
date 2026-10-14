@@ -38,7 +38,7 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   };
   const nav = async (n) => { await p.locator('nav').getByRole('button', { name: new RegExp('^' + n) }).click(); };
   await nav('Dashboard'); await check('dashboard');
-  await nav('Bank Transactions'); await row('HONDA').locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await check('reconcile-je');
+  await nav('Transactions'); await row('HONDA').locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await check('reconcile-je');
   await p.locator('.ptabs .ptab', { hasText: /^Payment/ }).click(); await check('reconcile-pay');
   await p.locator('.ptabs .ptab', { hasText: /^Other/ }).click(); await check('reconcile-other');
   await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await check('reconcile-match');

@@ -1378,12 +1378,17 @@ table.t tr.sel td, :root[data-theme="dark"] table.t tr.sel td, :root:not([data-t
 /* #102 – negative amounts: brackets sit a little lower */
 .brk { position: relative; top: .06em; }
 
-/* #104 – Month-End Balances: inputs on the left, the statement confirmation beside them; status badge in the card header */
+/* ===== follow-up to #101 / #103 / #104 ===== */
+/* #104 – Month-End Balances: the four balances run across the whole card, the statement confirmation sits underneath */
+.tie .tie-inputs { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 24px; }
+.tie .tie-bal-h h3 { margin: 0; }
+/* #103 – neutral hover and selected-row fills in light mode too (they were pink tints) */
+:root { --bg-hover: color-mix(in srgb, var(--text) 5%, transparent); --bg-sel: color-mix(in srgb, var(--text) 8%, transparent); }
+/* #101 – segmented control: no outline on the track and no dark ring on the pill in light mode */
+.mainseg { border: 0; padding: 5px; box-shadow: none; }
+.mainseg.has-slide::before { box-shadow: none; }
+:root[data-theme="dark"] .mainseg { border: 1px solid rgba(255,255,255,.14); padding: 4px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mainseg { border: 1px solid rgba(255,255,255,.14); padding: 4px; } }
+:root[data-theme="dark"] .mainseg.has-slide::before { box-shadow: 0 2px 14px rgba(255,0,110,.20); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mainseg.has-slide::before { box-shadow: 0 2px 14px rgba(255,0,110,.20); } }
 .tie-bal-h { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.tie-bal-h h3 { margin: 0; }
-.tie-bal-body { display: grid; grid-template-columns: auto minmax(260px, 1fr); gap: 16px 40px; align-items: start; }
-.tie .tie-bal-l .tie-inputs { grid-template-columns: repeat(2, minmax(190px, 220px)); }
-.tie .tie-bal-body .tie-complete { align-self: start; }
-@media (max-width: 1100px) { .tie-bal-body { grid-template-columns: 1fr; } .tie .tie-bal-l .tie-inputs { grid-template-columns: repeat(auto-fill, minmax(190px, 220px)); } }
-.tie-bal-body .tie-complete { border-top: 0; padding-top: 0; border-left: 1px solid var(--border); padding-left: 32px; }
-@media (max-width: 1100px) { .tie-bal-body .tie-complete { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 14px; } }
