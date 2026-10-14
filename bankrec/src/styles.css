@@ -1306,3 +1306,5 @@ table.t td.dcol { min-width: 160px; }
 .btn.subtle:disabled:hover { background: transparent !important; }
 :root[data-theme="dark"] .btn:not(.primary):not(.subtle):disabled:hover { background: rgba(255,255,255,.06) !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.primary):not(.subtle):disabled:hover { background: rgba(255,255,255,.06) !important; } }
+/* #94 follow-up – drop-downs had a 1px white inner top line ("shine"), most visible on the pink hover */
+button.sel, button.sel:hover, button.sel:focus-visible { box-shadow: none !important; }
