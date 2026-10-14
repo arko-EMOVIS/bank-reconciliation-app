@@ -1,0 +1,74 @@
+import type { SapItem, Store } from './types';
+import { computeEntity } from '../compute';
+import { tieOut } from './tieout';
+import { carriedLabel } from './derive';
+import { daysBetween, monthEnd } from './util';
+
+export const UNASSIGNED = 'Unassigned';
+
+/**
+ * Who works an SAP line, from its SAP user name. Learned from past matches (the person responsible for the bank lines
+ * that user's postings were matched to – e.g. SMAKAR → Steve), overridable in Settings.
+ */
+export function sapUserOwners(store: Store): Record<string, string> {
+  const votes = new Map<string, Map<string, number>>();
+  const sapById = new Map(store.sap.map(s => [s.id, s]));
+  for (const b of store.bank) {
+    if (!b.responsible) continue;
+    for (const id of b.sapIds) {
+      const u = sapById.get(id)?.user; if (!u) continue;
+      const m = votes.get(u) ?? votes.set(u, new Map()).get(u)!;
+      m.set(b.responsible, (m.get(b.responsible) ?? 0) + 1);
+    }
+  }
+  const out: Record<string, string> = {};
+  for (const [u, m] of votes) out[u] = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  return { ...out, ...(store.prefs.sapUserOwner ?? {}) };
+}
+export const sapUsers = (store: Store) => [...new Set(store.sap.map(s => s.user).filter(Boolean))].sort();
+
+export interface UnmatchedBank { entity: string; date: string; type: string; desc: string; cents: number; status: string; note: string; responsible: string; suggestion: string; carried: string }
+export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number }
+
+const STATUS: Record<string, string> = {
+  needs_coding: 'Needs a JE', coding_suggested: 'Needs a JE (remembered coding available)', je_ready: 'JE drafted', je_exported: 'JE exported', je_posted: 'JE posted – not in SAP export yet', pay_suggested: 'Payment (remembered payee)', unsorted: 'Not sorted yet (match, JE or payment?)', pay_ready: 'Payment not entered yet', pay_posted: 'Payment posted – not in SAP export yet',
+  theirs: 'Waiting on their entry', suggested: 'Suggested match – not confirmed', near: 'Possible match – not confirmed', diff: 'Matched, amount differs',
+};
+
+/** Everything not matched yet for one month, optionally only one person's items. */
+export function unmatchedFor(store: Store, ym: string, entities: string[], person?: string) {
+  const owners = sapUserOwners(store);
+  const bank: UnmatchedBank[] = [];
+  const sap: UnmatchedSap[] = [];
+  const sapById = new Map(store.sap.map(s => [s.id, s]));
+  for (const ent of entities) {
+    const d = computeEntity(store, ent, ym);
+    for (const r of d.rows) {
+      if (r.carried === 'out' || r.status === 'matched' || r.status === 'netzero' || r.status === 'ignored') continue;
+      const who = r.txn.responsible || UNASSIGNED;
+      if (person && who !== person) continue;
+      const sug = r.sug ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc).filter(Boolean))].join(', ') : '';
+      const diff = r.status === 'diff' ? ` (bank − SAP = ${((r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)) / 100).toFixed(2)})` : '';
+      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym) });
+    }
+    const t = tieOut(store, ent, ym, d.rows);
+    for (const x of t.sapOpen) {
+      const item = sapById.get(x.id)!;
+      const owner = owners[item.user] ?? UNASSIGNED;
+      if (person && owner !== person) continue;
+      sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))) });
+    }
+  }
+  bank.sort((a, b) => a.entity.localeCompare(b.entity) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  sap.sort((a, b) => a.entity.localeCompare(b.entity) || (a.item.date < b.item.date ? -1 : 1));
+  return { bank, sap };
+}
+
+/** People with unmatched items this month (for the picker). */
+export function unmatchedCounts(store: Store, ym: string, entities: string[]) {
+  const all = unmatchedFor(store, ym, entities);
+  const c: Record<string, { bank: number; sap: number }> = {};
+  for (const b of all.bank) { const k = b.responsible || UNASSIGNED; (c[k] ??= { bank: 0, sap: 0 }).bank++; }
+  for (const s of all.sap) { (c[s.owner] ??= { bank: 0, sap: 0 }).sap++; }
+  return { total: { bank: all.bank.length, sap: all.sap.length }, byPerson: c };
+}

@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useState } from 'react';
+import { store, useSaveState, useStore } from './store';
+import { computeEntity } from './compute';
+import { periodKey, periods } from './core/derive';
+import { monthLabel, monthName, monthOf, recMonth } from './core/util';
+void monthName;
+import { Icon, useToast, Select } from './ui';
+import { Dashboard } from './Dashboard';
+import { Reconcile } from './Reconcile';
+import { Jes } from './Jes';
+import { Ledger } from './Ledger';
+import { Payments } from './Payments';
+import { Clearing } from './Clearing';
+import { TieOutView } from './TieOut';
+import { Rules, Settings } from './RulesSettings';
+import { ImportDialog } from './ImportDialog';
+import { nav, type Loc } from './history';
+import { UndoBar, doRedo, doUndo } from './UndoBar';
+import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
+import { UnmatchedDialog } from './Unmatched';
+import { exportRec } from './exporters';
+import { LOGO } from './logo';
+
+type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'settings';
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Reconcile', ledger: 'GL', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Tie-out', rules: 'Coding Rules', settings: 'Settings' };
+const SUB: Record<View, string> = {
+  dashboard: 'Where each company stands this month and what to do next.',
+  reconcile: 'Go down the list: assign it, match it, or flag it for a journal entry or payment.',
+  ledger: 'Everything on the books for this company, and what hasn\'t hit the bank yet.',
+  jes: 'Entries for bank transactions that aren\'t in SAP yet.',
+  payments: 'Vendor and customer payments to enter in SAP – click a value to copy it.',
+  clearing: 'Month-end clearing entries, one posting date at a time.',
+  tieout: 'Prove the bank and SAP agree at month end.',
+  rules: 'Words in a bank description that fill in a journal entry automatically.',
+  settings: 'Companies, GL accounts, people and backups.',
+};
+const PER_ENTITY: View[] = ['reconcile', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
+
+function useTheme(pref: string | undefined) {
+  const theme = pref ?? (() => { try { return localStorage.getItem('br-theme') || 'auto'; } catch { return 'auto'; } })();
+  useEffect(() => {
+    const r = document.documentElement;
+    if (theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', theme);
+    try { localStorage.setItem('br-theme', theme); } catch { /* storage unavailable */ }
+  }, [theme]);
+  return [theme, (t: string) => store.setPrefs({ theme: t as 'auto' | 'light' | 'dark' })] as const;
+}
+
+/** Excel mark drawn in the Solar Bold Duotone style: solid front tile + faded sheet behind. */
+function ExcelLogo() {
+  return <svg className="xl" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path className="xl-back" d="M10 3.5h7.5a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H10z" fill="#2fbf71" />
+    <path d="M14.5 8.5h3.5M14.5 12h3.5M14.5 15.5h3.5" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+    <rect x="3" y="6" width="12" height="12" rx="3.2" fill="#1d7a46" />
+    <path d="M7 9.5l4 5m0-5l-4 5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+  </svg>;
+}
+
+export default function App() {
+  const s = useStore();
+  const sv = useSaveState();
+  const [view, setView] = useState<View>('dashboard');
+  const [entity, setEntity] = useState<string>('');
+  const [ym, setYm] = useState<string>('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
+  const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
+  const [focusId, setFocusId] = useState<string | undefined>();
+  const [jeFocus, setJeFocus] = useState<string | undefined>();
+  const [focusTick, setFocusTick] = useState(0);
+  const [epoch, setEpoch] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [theme, setTheme] = useTheme(s.prefs.theme);
+  const isDark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const toast = useToast();
+
+  useEffect(() => { void store.init().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // defaults once data is present
+  const ents = useMemo(() => s.entities.filter(e => s.bank.some(b => b.entity === e.code)), [s.entities, s.bank]);
+  useEffect(() => { if (!entity || !s.entities.some(e => e.code === entity)) setEntity(ents[0]?.code ?? s.entities[0]?.code ?? ''); }, [ents, entity, s.entities]);
+  // after a restore / import, don't leave a company with no data selected
+  useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse(), [s.bank]);
+  useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]);
+
+  const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
+  const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
+  const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
+  const payCount = data?.rows.filter(r => r.carried !== 'out' && ['pay_suggested', 'pay_ready'].includes(r.status)).length ?? 0;
+
+  // keep the undo history told where the user is (in render, so it is set before child effects add the selected row)
+  { const n = nav.get(); if (n.view !== view) nav.patch({ view, txnId: undefined, mode: undefined }); if (n.entity !== entity || n.ym !== ym) nav.patch({ entity, ym }); }
+
+  // undo / redo: go back to the screen, company, month and row where the change was made, and point at it
+  useEffect(() => {
+    const h = (e: Event) => {
+      const l = (e as CustomEvent<Loc>).detail;
+      setEpoch(x => x + 1); // fresh screen state so every field shows the restored values
+      if (l.entity) setEntity(l.entity);
+      if (l.ym) setYm(l.ym);
+      const v = (l.view || 'reconcile') as View;
+      const showRow = (where: View) => {
+        if (!l.txnId) return;
+        if (where === 'reconcile') { setFocusId(l.txnId); setFocusTick(x => x + 1); if (l.mode) setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: l.mode })), 160); }
+        if (where === 'jes') setJeFocus(l.txnId);
+      };
+      setView(v); showRow(v);
+      setTimeout(() => {
+        const el = l.txnId ? document.querySelector<HTMLElement>(`#row-${CSS.escape(l.txnId)}, [data-txn="${CSS.escape(l.txnId)}"]`) : null;
+        if (!el && l.txnId && (v === 'jes' || v === 'payments')) { setView('reconcile'); showRow('reconcile'); setTimeout(() => flash(l.txnId), 220); return; }
+        flash(l.txnId);
+      }, 220);
+    };
+    const flash = (id?: string) => {
+      const el = id ? document.querySelector<HTMLElement>(`#row-${CSS.escape(id)}, [data-txn="${CSS.escape(id)}"]`) : document.querySelector<HTMLElement>('.content');
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.classList.remove('undo-flash'); void el.offsetWidth; el.classList.add('undo-flash');
+      setTimeout(() => el.classList.remove('undo-flash'), 1800);
+    };
+    window.addEventListener('br-goto', h); return () => window.removeEventListener('br-goto', h);
+  }, []);
+
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) anywhere – except while typing in a box, where the browser's own text undo applies
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const el = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(toast.show); }
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(toast.show); }
+    };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!ready) return <div className="empty">Loading…</div>;
+  const ent = s.entities.find(e => e.code === entity);
+  const entPeriods = periods(s, entity);
+  const openTxn = (e: string, id: string) => { setEntity(e); setFocusId(id); setView('reconcile'); };
+  const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
+  const doExport = async () => {
+    if (!data) return;
+    setBusy(true);
+    try { const name = await exportRec(s, entity, ym, data.rows); store.setMeta(periodKey(entity, ym), { exportedAt: new Date().toISOString() }, { history: false }); toast.show(`Saved ${name}`); }
+    catch (e) { toast.show(`Export failed: ${String((e as Error).message || e)}`); }
+    finally { setBusy(false); }
+  };
+  const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
+    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => setView(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} duo /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
+  );
+  const showExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes'].includes(view);
+
+  return (
+    <div className="app">
+      <nav className="nav" aria-label="Main">
+        <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
+        <NavItem v="dashboard" icon="dash" />
+        <div className="nav-h">Month end</div>
+        <NavItem v="reconcile" icon="list" count={attention || undefined} />
+        <NavItem v="jes" icon="je" count={jeCount || undefined} />
+        <NavItem v="payments" icon="pay" count={payCount || undefined} />
+        <NavItem v="clearing" icon="clear" />
+        <NavItem v="tieout" icon="scale" />
+        <div className="nav-h">Look up &amp; set up</div>
+        <NavItem v="ledger" icon="book" />
+        <NavItem v="rules" icon="rules" />
+        <NavItem v="settings" icon="gear" />
+        <div className="sp" />
+        <div className="foot">{sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
+      </nav>
+      <main className="main">
+        <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
+        {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        <div className="topbar">
+          <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
+          {PER_ENTITY.includes(view) && (
+            <Select value={entity} onChange={e => setEntity(e.target.value)} aria-label="Company">{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select>
+          )}
+          {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All companies</span>}
+          {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
+            <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{(view === 'dashboard' ? allMonths : (entPeriods.length ? entPeriods : allMonths)).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+          )}
+          <span className="grow" />
+          <UndoBar toast={toast.show} />
+          <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
+          <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
+          {showExport && <button className="btn" aria-label="Export the rec to Excel" disabled={busy} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>}
+          <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
+        </div>
+        <div key={epoch} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
+          {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => setView(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
+          {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { setJeFocus(id); setView('jes'); }} />}
+          {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import files</button></div>}
+          {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
+          {view === 'payments' && data && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
+          {view === 'jes' && data && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
+          {view === 'clearing' && data && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => setView(v as View)} />}
+          {view === 'tieout' && data && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
+          {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty">Import a bank export first.</div>}
+          {view === 'rules' && <Rules s={s} toast={toast.show} />}
+          {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
+        </div>
+      </main>
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
+        onDone={(m, e, month) => { toast.show(m); setImportOpen(false); if (e) setEntity(e); if (month) setYm(month); setView('reconcile'); }} />}
+      {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
+      {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
+      {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
+      {toast.node}
+    </div>
+  );
+}
