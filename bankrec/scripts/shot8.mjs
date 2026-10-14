@@ -1,0 +1,26 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const out='/home/claude/deliver/screens/'; const D='/home/claude/deliver/sample/';
+const scheme = process.argv[2] || 'dark';
+const c = await b.newContext({ colorScheme: scheme, viewport: {width:1440,height:900} }); const p = await c.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.getByRole('button',{name:'Import files'}).first().click();
+await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D+'1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
+await p.waitForTimeout(600); await p.getByRole('button',{name:/Import 2 files/}).click(); await p.waitForTimeout(3000);
+await p.getByRole('button',{name:/Match \d+ sure/}).click(); await p.waitForTimeout(2500);
+// make one JE case: unmatch a matched fee and choose JE
+await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().click(); await p.waitForTimeout(200);
+await p.getByRole('button',{name:'Unmatch'}).click(); await p.waitForTimeout(300);
+await p.locator('tr.r', { hasText: 'Check Paid' }).first().click(); await p.waitForTimeout(250);
+await p.screenshot({ path: out + `a-reconcile-other-${scheme}.png` });
+await p.locator('tr.r', { hasText: 'Pre-authorized ACH Debit' }).nth(1).click(); await p.waitForTimeout(250);
+await p.screenshot({ path: out + `b-reconcile-match-${scheme}.png` });
+await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().click(); await p.waitForTimeout(250);
+await p.getByRole('tab',{name:/Journal entry/}).click(); await p.waitForTimeout(200);
+await p.screenshot({ path: out + `c-reconcile-je-${scheme}.png` });
+await p.locator('tr.r', { hasText: 'RIPPLING' }).first().click(); await p.waitForTimeout(250);
+await p.screenshot({ path: out + `d-reconcile-done-${scheme}.png` });
+await p.getByRole('button',{name:'Dashboard'}).click(); await p.waitForTimeout(400);
+await p.screenshot({ path: out + `e-dashboard-${scheme}.png` });
+console.log(errs); await b.close();

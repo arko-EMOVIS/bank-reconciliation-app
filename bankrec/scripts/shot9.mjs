@@ -1,0 +1,25 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const out='/home/claude/deliver/screens/'; const D='/home/claude/deliver/sample/';
+const sc = process.argv[2] || 'dark';
+const c = await b.newContext({ colorScheme: sc, viewport: {width:1440,height:900} }); const p = await c.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.getByRole('button',{name:'Import files'}).first().click();
+await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
+await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(2500);
+// sort a few: J for two, payment for FedEx
+await p.locator('tr.r', { hasText: 'AMERIFLEX' }).first().click(); await p.keyboard.press('j'); await p.waitForTimeout(150);
+await p.locator('tr.r', { hasText: 'HONDA' }).first().click(); await p.keyboard.press('j'); await p.waitForTimeout(150);
+await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().click(); await p.keyboard.press('p'); await p.waitForTimeout(150);
+await p.getByLabel('Vendor name').fill('FedEx'); await p.getByRole('button',{name:'Sort as payment'}).click(); await p.waitForTimeout(300);
+await p.locator('tr.r', { hasText: 'PEOPLE CENTER' }).first().click(); await p.keyboard.press('p'); await p.waitForTimeout(150);
+await p.getByLabel('Customer name').fill('People Center'); await p.waitForTimeout(100);
+await p.screenshot({ path: out + `h-reconcile-sort-${sc}.png` });
+await p.getByRole('button',{name:'Sort as payment'}).click(); await p.waitForTimeout(300);
+await p.locator('nav').getByRole('button',{name:/^Journal Entries/}).click(); await p.waitForTimeout(300);
+await p.getByLabel('Offset GL account *').fill('62270000'); await p.getByLabel('Text *').fill('Ameriflex funding {MON} {YY}');
+await p.screenshot({ path: out + `i-je-tab-${sc}.png` });
+await p.locator('nav').getByRole('button',{name:/^Payments/}).click(); await p.waitForTimeout(300);
+await p.screenshot({ path: out + `j-payments-tab-${sc}.png` });
+console.log(errs); await b.close();

@@ -1,0 +1,151 @@
+export type BankKind = 'santander' | 'rbc' | 'bai';
+
+export interface Entity {
+  code: string;            // SAP company code
+  name: string;
+  currency: 'USD' | 'CAD';
+  /** true: postings go to the outstanding GL (5119…) and are cleared to the bank GL (5129…) at month end.
+   *  false (e.g. 1280): one bank GL, no clearing – the rec ties to the current SAP balance. */
+  clears: boolean;
+  outstandingGL: string;   // 5119xxxx – bank clearing (outstanding) account
+  bankGL: string;          // 5129xxxx – cleared bank account (or the only bank GL when clears = false)
+}
+// Bank account numbers are deliberately NOT stored anywhere in the app's data.
+
+export interface Coding {
+  gl: string;              // offset GL (the "other side" of the JE)
+  costCenter?: string;
+  wbs?: string;
+  text: string;
+  assignment?: string;
+  taxJurisdiction?: string;
+  ruleId?: string;         // rule this was suggested from
+  diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP lines (signed like the bank amount)
+}
+
+export interface BankTxn {
+  id: string;
+  entity: string;
+  date: string;            // ISO yyyy-mm-dd
+  type: string;
+  desc: string;
+  cents: number;           // signed: negative = withdrawal
+  balanceCents?: number;
+  srcKey: string;          // dedupe key
+  source: string;          // file it came from
+  asOf?: string;           // last date covered by the export this row came from (newer exports win when the bank re-words a transaction)
+  // --- user work ---
+  sapIds: string[];        // confirmed SAP line items
+  matchedBy?: 'auto' | 'user';
+  note: string;
+  responsible: string;
+  netZero?: boolean;       // offsetting pair – no SAP entry needed
+  ignore?: boolean;
+  coding?: Coding;         // JE coding for this transaction
+  jeState?: 'draft' | 'exported' | 'posted';
+  /** Recorded as a vendor payment (out) or customer payment (in) instead of a JE */
+  payment?: Payment;
+  /** sorted on Reconcile as needing a journal entry (details are filled in on the Journal Entries tab) */
+  route?: 'je';
+  /** SAP document number of the posted JE – matched automatically when that document shows up in a GL import */
+  jeDoc?: string;
+  reviewed?: boolean;
+  /** Worked in a later month's rec (books closed early – e.g. 9/29–9/30 activity recorded in October). 'yyyy-mm' */
+  carryTo?: string;
+}
+
+export interface Payment { /** direction, always taken from the bank amount sign: out = money left the bank */ kind: 'out' | 'in'; /** who it is with (a vendor can refund us; a customer can be refunded). Older data: out→vendor, in→customer */ party?: 'vendor' | 'customer'; /** the SAP text as typed on the Payments tab; blank = "Payment to/from NAME" */ text?: string; name: string; partyId: string; /** part of a batch payment run (batch file import comes later) */ batch?: boolean }
+
+export interface SapItem {
+  id: string;
+  entity: string;
+  doc: string;
+  date: string;
+  cents: number;
+  text: string;
+  header: string;
+  assignment: string;
+  gl: string;
+  ref: string;
+  user: string;
+  cleared: boolean;        // cleared per the SAP export
+  /** Cleared by a clearing JE entered from the Clearing tab */
+  clearedInApp?: { at: string; doc?: string };
+}
+
+export interface Rule {
+  id: string;
+  pattern: string;         // normalized description (upper-case). Also matched as "contains"
+  /** Custom rules: bank description (or type) containing these words uses this coding. Empty = use `pattern`. */
+  keywords?: string[];
+  match?: 'any' | 'all';   // how `keywords` combine (default any)
+  name?: string;           // optional label shown in the rules list
+  entity?: string;         // restrict to an entity (blank = all)
+  sign?: 'debit' | 'credit';
+  amountCents?: number;    // optional exact amount (useful when the bank description is blank)
+  coding: Coding;
+  note?: string;
+  responsible?: string;
+  uses: number;
+  lastUsed?: string;
+  source?: 'seed' | 'user';
+}
+
+export interface PeriodMeta {
+  beginCents?: number;       // bank beginning balance
+  bankEndCents?: number;     // bank ending balance
+  bankEndDate?: string;      // date the ending balance is as of
+  sapBankCents?: number;     // SAP bank balance (book – incl. outstanding items). For non-clearing companies this is the current SAP balance.
+  sapClearedCents?: number;  // SAP cleared bank balance (5129…) – the month-end tie-out number
+  /** when the rec workbook for this month was last exported */
+  exportedAt?: string;
+  /** @deprecated v1 name for the cleared balance – migrated to sapClearedCents */
+  sapBookEndCents?: number;
+}
+
+export interface Prefs {
+  theme?: 'auto' | 'light' | 'dark';
+  backupEvery?: number;      // remind to download a backup after this many changes
+  backupRequired?: number;   // after this many changes the app stops until you save a backup (a forced checkpoint)
+  clearingText?: string;     // column N text on clearing lines
+  sapUserOwner?: Record<string, string>;   // SAP user name -> person (overrides what's learned from past matches)
+  me?: string;               // which person in the people list is using this copy of the app (default: the first one)
+}
+
+export interface Store {
+  version: number;
+  entities: Entity[];
+  bank: BankTxn[];
+  sap: SapItem[];
+  rules: Rule[];
+  meta: Record<string, PeriodMeta>;     // key: `${entity}|${yyyy-mm}`
+  people: string[];
+  vendor: Record<string, { note?: string; responsible?: string; payment?: Payment }>;   // normalized desc (or AMT:entity:cents) -> remembered note / owner
+  prefs: Prefs;
+  updated?: string;
+  [extra: string]: unknown;  // fields written by newer versions are kept, never dropped
+}
+
+export interface RawTxn {
+  date: string;
+  type: string;
+  desc: string;
+  cents: number;
+  balanceCents?: number;
+  srcKey: string;
+}
+export interface RawSap {
+  doc: string; date: string; cents: number; text: string; header: string; assignment: string;
+  gl: string; ref: string; user: string; cleared: boolean;
+}
+export interface ImportResult {
+  kind: 'santander' | 'rbc' | 'bai' | 'table' | 'sap' | 'unknown';
+  account?: string;
+  entityHint?: string;
+  txns: RawTxn[];
+  sap: RawSap[];
+  openingCents?: number;
+  closingCents?: number;
+  closingDate?: string;
+  warnings: string[];
+}
