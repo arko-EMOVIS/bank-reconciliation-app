@@ -11,7 +11,7 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 - `src/core/` – pure logic (matching, rules, importers, JE generation, tie-out, clearing, migrations). Keep UI out of here.
 - `src/*.tsx` – screens/components; `store.ts` – app state; `history.ts` – undo.
 - `scripts/` – data checks (`npm run check:data`, incl. `npm test` = replay) and browser checks (`npm run check:ui`; need `dist/` built). Paths come from `scripts/paths.mjs`.
-- `bankrec/testdata/` is **git-ignored on purpose**: it is masked-but-real company financial data and this repo is public. It lives only on the owner's side; to run the checks, the owner must re-upload it (or set `BR_TESTDATA`). Never commit it.
+- `bankrec/testdata/` **is committed** (masked copies of real company financial data; the owner approved this on 2026-10-12 because the repo is private). **The repo must stay private** – if it is ever public, remove `testdata/` from it first. Everything the checks need is already here (see `testdata/README.md`); do not ask the owner to upload anything. In the cloud sandbox set `CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome` for `npm run check:ui`. `seed.mjs` rewrites `testdata/deliver/BankRec-data.json`; don't commit that churn unless data really changed.
 
 ## Notes
 - `dist/` is not committed; rebuild it.
