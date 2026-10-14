@@ -134,12 +134,16 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   );
 }
 
-/** SAP Document of an entered clearing JE: what's in the box is what's saved (Enter or leaving the box); emptying it removes it, Escape puts it back. */
+/** SAP Document of an entered clearing JE: type it and Save (or Enter) – leaving the box saves nothing; saving an empty box removes it, Escape puts it back. */
 function ClearedDoc({ ids, doc, toast }: { ids: string[]; doc?: string; toast: (m: string) => void }) {
   const [v, setV] = useState(doc ?? '');
-  const commit = () => { const d = v.trim(); if (d !== v) setV(d); if (d === (doc ?? '')) return; store.setClearingDoc(ids, d); toast(d ? `SAP Document ${d} saved` : 'SAP Document removed'); };
+  const saved = doc ?? '', d = v.trim(), dirty = d !== saved;
+  const commit = () => { if (d !== v) setV(d); if (!dirty) return; store.setClearingDoc(ids, d); toast(d ? `SAP Document ${d} saved` : 'SAP Document removed'); };
   return (
-    <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span>
-      <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(doc ?? ''); }} placeholder="e.g. 1500012345" aria-label="SAP Document of the clearing entry" /></label>
+    <div className="clr-docrow">
+      <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span>
+        <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="e.g. 1500012345" aria-label="SAP Document of the clearing entry" /></label>
+      <button type="button" className={`btn ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit}>{!dirty && saved && <Icon name="check" size={14} />}{!dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : 'Save'}</button>
+    </div>
   );
 }

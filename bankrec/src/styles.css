@@ -1172,3 +1172,137 @@ label.f.clr-doc { width: 200px; flex: none; }
 .gl-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-l2 .badge { flex: none; }
 .gl-l2 .mono { color: var(--text2); }
+
+/* ---------- v9.2 (#83–#97) ---------- */
+/* #83 – the description column takes whatever width is left, so bank descriptions show in full where they fit; the rest get a hover tooltip (DescTip) */
+table.t th.dcol { width: 100%; }
+table.t td.dcol { width: 100%; max-width: 0; }
+table.t td.dcol .desc { max-width: 100% !important; }
+.desc-tip { position: fixed; z-index: 200; max-width: 480px; padding: 8px 11px; border-radius: 10px; background: rgba(36,20,28,.95); color: #fff; font-size: 13px; line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(40,10,30,.28); pointer-events: none; overflow-wrap: anywhere; animation: fadein .12s ease-out; }
+.desc-tip small { display: block; margin-top: 2px; color: rgba(255,255,255,.72); font-size: 12px; }
+:root[data-theme="dark"] .desc-tip { background: rgba(44,44,48,.97); border: 1px solid rgba(255,255,255,.14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .desc-tip { background: rgba(44,44,48,.97); border: 1px solid rgba(255,255,255,.14); } }
+
+/* #84 – roomier search boxes */
+input[type=search].search { width: clamp(260px, 21vw, 380px); padding: 7px 12px; }
+
+/* #85 – checkboxes: no outline after a click (keyboard focus keeps a soft halo), and a smoother tick */
+input[type=checkbox]:focus, input[type=checkbox]:focus:not(:focus-visible) { outline: none !important; }
+input[type=checkbox]:focus-visible { outline: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--btn) 25%, transparent) !important; }
+input[type=checkbox] { transition: background-color .14s ease-out, border-color .14s ease-out; backface-visibility: hidden; }
+input[type=checkbox]::after { transform: scale(.5); opacity: 0; transition: transform .16s cubic-bezier(.2, .9, .3, 1.15), opacity .1s linear; will-change: transform, opacity; backface-visibility: hidden; }
+input[type=checkbox]:checked::after { transform: scale(1); opacity: 1; }
+input[type=checkbox]:checked:hover, label:hover > input[type=checkbox]:checked { background: var(--btn); border-color: var(--btn); }
+
+/* #86 – Backup past the warning count: solid pink, no blinking */
+.btn.due, .btn.due:hover { animation: none !important; background: var(--btn) !important; border-color: #a8004a !important; color: #fff !important; box-shadow: 0 3px 12px rgba(206,0,87,.28) !important; font-weight: 600; }
+.btn.due:hover { filter: brightness(1.06); }
+.btn.due .pill { animation: none !important; background: #fff !important; color: #ce0057 !important; }
+.btn.due svg { color: #fff; }
+
+/* #88 – folding cards (Payments sections) */
+.fold-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.fold.open .fold-head { padding-bottom: 8px; }
+.fold-tog { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 10px 5px 6px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold-tog:hover { background: var(--hov); }
+.fold-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fold-title { font-size: 15px; font-weight: 600; }
+.fold-chev, .tie-chev, .acc-chev { display: grid; place-items: center; color: var(--text3); transition: transform .2s var(--ease); flex: none; }
+.fold-chev:not(.up), .tie-chev:not(.up) { transform: rotate(-90deg); }
+.acc-chev.up { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .fold-chev, .tie-chev, .acc-chev { transition: none; } }
+/* entered rows stay in the list, quieter, at the bottom */
+table.t tr.entered > td { color: var(--text2); }
+table.t tr.entered > td .badge:not(.b-ok) { opacity: .85; }
+/* SAP Document box + its Save button (Payments, Journal Entries, Clearing) */
+.doc-in { display: inline-flex; align-items: center; gap: 6px; }
+.doc-in input { width: 128px; }
+.doc-save { flex: none; gap: 5px; }
+.doc-save:disabled { opacity: .6; }
+.btn.sm.doc-save { min-width: 34px; justify-content: center; }
+.clr-docrow { display: flex; align-items: flex-end; gap: 8px; }
+
+/* #89 / #95 – Tie-out */
+.tie-bal { gap: 14px; }
+.tie .tie-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 220px)); gap: 6px 32px; grid-auto-rows: auto; align-items: start; }
+.tie .tie-in input { width: 100%; }
+.tie .tie-in .tie-h { white-space: normal; }
+.warn-t { color: var(--warn); }
+.tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
+.tie-complete .chk { align-items: flex-start; } .tie-complete .chk input { margin-top: 1px; }
+.tie-complete-sub { font-size: 12.5px; padding-left: 26px; }
+.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.tie-note { font-size: 12px; }
+.tie-items { gap: 10px; }
+.tie-items-h { margin: 4px 0 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.tie-items-h .faint { font-size: 12.5px; font-weight: 400; }
+.tie-sub { font-size: 12.5px; padding: 0 16px 8px; }
+/* #90 – no pink in the tie-out lists: neutral hover */
+.tie .tie-head:hover, .tie table.t tr.r:hover td { background: var(--hov); }
+.tie .tie-head { padding: 12px 16px; }
+
+/* #91 – Back */
+.back-btn { gap: 6px; padding-left: 9px; }
+
+/* #96 – spacing */
+.clr-day { padding: 5px 10px 5px 0; gap: 12px; }
+.clr-days { gap: 2px; padding: 8px; }
+.sec-head h3, .fold-title { line-height: 1.3; }
+
+/* #97 – Journal Entries: one panel, steps as an accordion that fits a 1080p screen */
+.je-split { grid-template-columns: minmax(0, 1fr) clamp(420px, 33vw, 640px); align-items: start; }
+@media (max-width: 2100px) { .je-split { grid-template-columns: minmax(0, 1fr) clamp(420px, 33vw, 640px); } }
+@media (max-width: 1100px) { .je-split { grid-template-columns: 1fr; } }
+.je-split > .je-panel { position: sticky; top: 0; padding: 0; display: flex; flex-direction: column; }
+.je-head { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.je-head .grow { flex: 1; }
+.je-head-l2 { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.je-head-l2 .bigamt { font-size: 24px; flex: none; }
+.je-head-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.je-warns { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 4px; }
+.acc + .acc { border-top: 1px solid var(--border); }
+.acc-h { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 18px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.acc-h:hover:not(:disabled) { background: var(--hov); }
+.acc-h:disabled { cursor: default; opacity: .55; }
+.acc-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700; background: var(--mute-bg); color: var(--text2); }
+.acc.open .acc-n { background: var(--btn); color: var(--btn-fg); }
+.acc.done .acc-n { background: var(--ok-bg); color: var(--ok); }
+.acc-t { font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+.acc-sum { display: flex; gap: 4px 10px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text2); font-size: 13px; }
+.acc-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; color: var(--text3); font-size: 12.5px; }
+.acc-h:hover .acc-edit { color: var(--accent); }
+.acc-b { display: flex; flex-direction: column; gap: 12px; padding: 0 18px 16px 56px; animation: foldin .18s var(--ease); }
+.acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.acc-foot .grow { flex: 1; }
+.acc-note { font-size: 12px; cursor: help; }
+.acc-b .je-grid { gap: 8px 12px; }
+.acc-b .posted-doc .row { gap: 8px; }
+.je-done { display: flex; align-items: center; gap: 10px; margin: 2px 18px 16px; padding: 10px 14px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13.5px; }
+.je-done .grow { flex: 1; }
+/* step 2 uses the full panel width so the SAP entry table fits */
+.acc-b.wide { padding-left: 18px; }
+.acc-b .je-prev { font-size: 12px; }
+.acc-b .je-prev th { font-size: 11px; padding: 2px 7px 4px 0; vertical-align: bottom; }
+.acc-b .je-prev td { padding: 3px 7px 3px 0; }
+table.t td.dcol { min-width: 160px; }
+.je-tbl .doc-in input { width: 122px; }
+.tie table.t td.nw { white-space: nowrap; }
+.je-tbl .txt-cell .copycell { max-width: 130px; }
+.je-tbl td.dcol { min-width: 150px; }
+.je-tbl td, .je-tbl th .th-sort, .je-tbl th:not(.sortable) { padding-left: 7px; padding-right: 7px; }
+
+/* #94 – one hover for every button: the soft pink tint the drop-downs use (no white/grey wash, in light or dark) */
+:root { --hov: rgba(206,0,87,.07); --press: rgba(206,0,87,.13); --hov-neutral: color-mix(in srgb, var(--text) 5%, transparent); }
+:root[data-theme="dark"] { --hov: rgba(255,92,157,.11); --press: rgba(255,92,157,.18); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hov: rgba(255,92,157,.11); --press: rgba(255,92,157,.18); } }
+:root[data-theme="dark"] .btn:not(.primary):not(.due):not(.danger-fill):hover:not(:disabled), :root[data-theme="dark"] .co-toggle:hover, :root[data-theme="dark"] .nav button.item:not(.active):hover, :root[data-theme="dark"] button.sel:hover:not(:disabled) { background: var(--hov) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.primary):not(.due):not(.danger-fill):hover:not(:disabled), :root:not([data-theme="light"]) .co-toggle:hover, :root:not([data-theme="light"]) .nav button.item:not(.active):hover, :root:not([data-theme="light"]) button.sel:hover:not(:disabled) { background: var(--hov) !important; } }
+.btn:not(.primary):not(.due):not(.danger-fill):hover:not(:disabled) { background: var(--hov); }
+/* #90 – the tie-out lists stay neutral */
+.tie .tie-head:hover, .tie table.t tr.r:hover td { background: var(--hov-neutral); }
+/* disabled buttons don't react to hover */
+.btn:not(.primary):disabled:hover { background: var(--bg2) !important; }
+.btn.subtle:disabled:hover { background: transparent !important; }
+:root[data-theme="dark"] .btn:not(.primary):not(.subtle):disabled:hover { background: rgba(255,255,255,.06) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.primary):not(.subtle):disabled:hover { background: rgba(255,255,255,.06) !important; } }

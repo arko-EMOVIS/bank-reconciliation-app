@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, Entity, Store } from './core/types';
 import type { Row } from './core/derive';
 import { store } from './store';
-import { CopyCell, Icon, Select, Money, fmtSapDate } from './ui';
+import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, glProblem, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { descKey } from './core/normalize';
@@ -13,30 +13,26 @@ export function jeCopyText(t: BankTxn, ent: Entity): string {
   const je = buildJe(t, ent); return je ? jeCopyRows(je) : '';
 }
 
-/** One numbered step. With `open`/`onToggle` it folds away to its title and `summary` (the JE form collapses once it's filled in). */
-const Step = ({ n, title, done, children, open = true, onToggle, summary }: { n: number; title: string; done?: boolean; children: ReactNode; open?: boolean; onToggle?: () => void; summary?: ReactNode }) => (
-  <div className={`step ${done ? 'done' : ''} ${open ? '' : 'folded'}`}><div className="step-n" aria-hidden>{done ? <Icon name="check" size={13} /> : n}</div><div className="step-b">
-    {onToggle ? <button type="button" className="step-t step-tog" aria-expanded={open} onClick={onToggle}>{title}<span className="step-chev" aria-hidden>{open ? '▴' : '▾'}</span>{!open && <span className="faint step-edit">Edit</span>}</button> : <div className="step-t">{title}</div>}
-    {open ? children : summary}</div></div>
-);
-
-/** After posting in SAP: type the SAP Document. What's in the box is what's saved – on Enter, on leaving the box, or with the button;
- *  emptying the box removes it. Escape puts back what was saved. The transaction matches itself as soon as that document is in a GL import. */
+/** After posting in SAP: type the SAP Document and press Save (or Enter). Nothing is saved just by leaving the box, so a row never
+ *  jumps away while you type. Saving an empty box removes the document; Escape puts back what was saved.
+ *  The transaction matches itself as soon as that document is in a GL import. */
 export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; jeDoc?: string; posted: boolean; toast: (m: string) => void; compact?: boolean }) {
   const [v, setV] = useState(jeDoc ?? '');
-  const commit = (explicit: boolean) => {
-    const d = v.trim();
+  const saved = jeDoc ?? '', d = v.trim(), dirty = d !== saved;
+  const commit = () => {
     if (d !== v) setV(d);
-    if (d === (jeDoc ?? '')) { if (explicit && !d) toast('Type the SAP Document first'); return; }
+    if (!dirty) { if (!d) toast('Type the SAP Document first'); return; }
     const hit = store.setJeDoc(id, d);
     toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
   };
-  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onBlur={() => commit(false)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } if (e.key === 'Escape') setV(jeDoc ?? ''); }} placeholder="SAP Document" aria-label="SAP Document" />;
-  if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}</span>;
+  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="SAP Document" aria-label="SAP Document" />;
+  const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as posted';
+  const btn = <button type="button" className={`btn ${compact ? 'sm' : ''} ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={!dirty && saved ? 'Saved' : undefined}>{!dirty && saved && <Icon name="check" size={14} />}{compact && !dirty && saved ? null : label}</button>;
+  if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}{btn}</span>;
   return (
     <div className="posted-doc">
-      <div className="row">{input}<button className="btn" onClick={() => commit(true)}>{posted ? 'Save' : 'Save as posted'}</button>{jeDoc && <button className="btn subtle" onClick={() => { setV(''); store.setJeDoc(id, ''); toast('SAP Document removed'); }}>Clear</button>}</div>
-      <span className="faint" style={{ fontSize: 12 }}>{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number and press Enter. This transaction then matches itself the next time you import the GL.'}</span>
+      <div className="row">{input}{btn}</div>
+      <span className="faint" style={{ fontSize: 12 }}>{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>
     </div>
   );
 }
@@ -86,8 +82,25 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   );
 }
 
-/** Journal Entries tab: fill in → copy into SAP → document number. */
-export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; store: Store; ent: Entity; diff?: number; toast: (m: string) => void }) {
+type StepN = 1 | 2 | 3;
+/** One accordion step on the Journal Entries panel: a full-width header (number or ✓, title, one-line summary, chevron) that opens its body. */
+function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide }: { n: StepN; title: string; done: boolean; open: boolean; locked?: boolean; summary?: ReactNode; onOpen: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`acc ${open ? 'open' : ''} ${done ? 'done' : ''} ${locked ? 'locked' : ''}`}>
+      <button type="button" className="acc-h" aria-expanded={open} disabled={locked} onClick={onOpen} title={locked ? 'Fill in the entry first' : undefined}>
+        <span className="acc-n" aria-hidden>{done ? <Icon name="check" size={14} /> : n}</span>
+        <span className="acc-t">{title}</span>
+        {!open && summary && <span className="acc-sum">{summary}</span>}
+        <span className="acc-r">{!open && done && n === 1 && <span className="acc-edit">Edit</span>}<span className={`acc-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
+      </button>
+      {open && <div className={`acc-b ${wide ? 'wide' : ''}`}>{children}</div>}
+    </div>
+  );
+}
+
+/** Journal Entries panel: fill in → copy into SAP → SAP Document, one step open at a time so the whole flow fits a 1080p screen.
+ *  Saving opens step 2, copying the SAP entry opens step 3, saving the SAP Document closes the flow with a "next" prompt. */
+export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: Row; store: Store; ent: Entity; diff?: number; toast: (m: string) => void; onNext: () => void }) {
   const t = row.txn;
   const rule = row.ruleId ? st.rules.find(r => r.id === row.ruleId) : ruleFor(t, st.rules);
   const initial: Coding = t.coding ?? (rule ? codingFromRule(rule) : blankCoding(t));
@@ -103,8 +116,10 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
   const norm = (x?: Coding) => JSON.stringify({ gl: x?.gl ?? '', text: x?.text ?? '', costCenter: x?.costCenter ?? '', wbs: x?.wbs ?? '', assignment: x?.assignment ?? '' });
   const dirty = norm(t.coding) !== norm(c);
   const posted = t.jeState === 'posted';
-  // the form folds away once the entry is filled in, so the copy step is in view without scrolling
-  const [formOpen, setFormOpen] = useState(!ready);
+  const copied = t.jeState === 'exported' || posted;
+  // which step is open: the first one not done yet; 0 = all done (posted)
+  const [step, setStep] = useState<StepN | 0>(!ready ? 1 : !copied ? 2 : !t.jeDoc ? 3 : 0);
+  const open = (n: StepN) => setStep(o => (o === n ? 0 : n));
 
   function save() {
     setTried(true);
@@ -113,24 +128,30 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
     const coding: Coding = { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents };
     store.setCoding(t.id, coding, remember ? { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt } : undefined);
     setRemember(false);
-    if (codingComplete(coding, t.cents)) setFormOpen(false);
+    if (codingComplete(coding, t.cents)) setStep(2);
     toast(remember ? 'Ready to copy – saved as a rule for next month' : 'Ready to copy');
   }
+  const copyEntry = async () => {
+    if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
+    if (!posted) store.markJe([t.id], 'exported');
+    toast('SAP entry copied – paste it into SAP');
+    setStep(3);
+  };
+  const sum = t.coding && <><span className="mono">{t.coding.gl}</span>{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</>;
 
   return (
-    <div className="sect je-flow">
-      <h4>Journal Entry {ready && <span className="badge b-je_ready">{posted ? 'posted' : t.jeState === 'exported' ? 'copied' : 'ready to copy'}</span>}</h4>
-      {diff !== undefined && <div className="muted" style={{ fontSize: 13 }}>Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
-      {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL accounts); it will paste blank.</div>}
-      {missingGL && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
+    <div className="je-acc">
+      {(diff !== undefined || (t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
+        {diff !== undefined && <div className="muted" style={{ fontSize: 13 }}>Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
+        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL accounts); it will paste blank.</div>}
+        {missingGL && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
+      </div>}
 
-      <Step n={1} title="Fill in the entry" done={ready && !dirty} open={formOpen || !ready || dirty} onToggle={ready && !dirty ? () => setFormOpen(o => !o) : undefined}
-        summary={t.coding && <div className="je-sum"><span className="mono">{t.coding.gl}</span>{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</div>}>
+      <AccStep n={1} title="Fill in the entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <div className="sug" style={{ padding: '7px 10px' }}><span style={{ fontSize: 13 }}><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
         <JeFields c={c} set={set} t={t} showErrors={tried} />
-        <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember this</b> – use it automatically next time</span></label>
         {remember && (
-          <div className="col" style={{ gap: 8, paddingLeft: 24 }}>
+          <div className="col" style={{ gap: 8, paddingLeft: 26 }}>
             <label className="f">When the bank description contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
             <div className="row wrap">
               <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any company</option><option value="entity">Only {ent.name}</option></Select>
@@ -138,24 +159,33 @@ export function JeSection({ row, store: st, ent, diff, toast }: { row: Row; stor
             </div>
           </div>
         )}
-        <div className="row wrap step-actions">
-          <button className="btn primary" onClick={save} disabled={ready && !dirty && !remember}>{ready ? 'Update entry' : 'Save entry'}</button>
-          {t.coding && <button className="btn danger" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); toast('Details cleared'); }}>Clear details</button>}
+        <div className="acc-foot">
+          <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember this</b> – use it automatically next time</span></label>
+          <span className="grow" />
+          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear details</button>}
+          <button className="btn primary" onClick={save} disabled={ready && !dirty && !remember}>{ready ? 'Update entry' : 'Save entry'} <Icon name="next" size={14} /></button>
         </div>
-      </Step>
+      </AccStep>
 
-      {ready && (
-        <Step n={2} title="Copy it into SAP" done={t.jeState === 'exported' || posted}>
-          {dirty && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>You changed the details – press “Update entry” first.</div>}
-          {!dirty && <JeCopyBoxes t={t} ent={ent} />}
-          <span className="faint" style={{ fontSize: 12 }}>The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element – no date, no header). Debit/Credit isn't pasted: pick it by hand in SAP, Debit for the first line and Credit for the second.</span>
-        </Step>
-      )}
+      <AccStep n={2} wide title="Copy it into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={copied ? 'copied' : undefined}>
+        {dirty ? <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>You changed the details – press “Update entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
+        <div className="acc-foot">
+          <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit for line 1, Credit for line 2.</span>
+          <span className="grow" />
+          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP entry <Icon name="next" size={14} /></button>
+        </div>
+      </AccStep>
 
-      {ready && (
-        <Step n={3} title="Posted? Enter the SAP Document" done={!!t.jeDoc}>
-          <PostedDoc key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={posted} toast={toast} />
-        </Step>
+      <AccStep n={3} title="Posted? Enter the SAP Document" done={!!t.jeDoc} locked={!ready} open={step === 3 && ready} onOpen={() => open(3)} summary={t.jeDoc ? `SAP Document ${t.jeDoc}` : undefined}>
+        <PostedDoc key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={posted} toast={toast} />
+      </AccStep>
+
+      {t.jeDoc && step === 0 && (
+        <div className="je-done">
+          <span><Icon name="check" size={14} /> Posted – SAP Document {t.jeDoc} matches on the next GL import.</span>
+          <span className="grow" />
+          <button className="btn primary sm" onClick={onNext}>Next to fill in <Icon name="next" size={14} /></button>
+        </div>
       )}
     </div>
   );

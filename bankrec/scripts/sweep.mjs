@@ -49,7 +49,7 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   await nav('Payments'); await check('payments');
   await nav('Clearing'); await check('clearing');
   await nav('Tie-out'); await check('tieout');
-  await nav('GL'); await check('gl');
+  await nav('General Ledger'); await check('gl');
   await nav('Coding Rules'); await check('rules');
   await nav('Settings'); await check('settings');
   if (errs.length) { issues += errs.length; console.log(`  ✗ ${W}x${H} ${sc} errors: ${errs.join(' | ')}`); }

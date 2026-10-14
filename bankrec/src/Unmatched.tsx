@@ -25,7 +25,7 @@ export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }
           try { const r = await exportUnmatched(s, ym, ents, person || undefined); toast(`Saved ${r.name} – ${r.bank} bank, ${r.sap} SAP`); onClose(); }
           catch (e) { toast(`Export failed: ${String((e as Error).message || e)}`); setBusy(false); }
         }}><Icon name="down" /> Export {person || 'everyone'}'s list</button></>}>
-      <div className="muted" style={{ fontSize: 13 }}>An Excel file with two tabs: Bank Transactions not matched to SAP, and SAP Documents not on the bank yet ({monthLabel(ym)}). Each row has a “Done? / comment” column to fill in.</div>
+      <div className="muted" style={{ fontSize: 13 }}>An Excel file with two tabs: Bank Transactions not matched to SAP, and SAP Documents not matched yet ({monthLabel(ym)}). Each row has a “Done? / comment” column to fill in.</div>
       <div className="row wrap">
         <label className="chk"><input type="radio" name="scope" checked={scope === 'one'} onChange={() => setScope('one')} /> {ent ? `${ent.code} · ${ent.name}` : 'This company'}</label>
         {withData.length > 1 && <label className="chk"><input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} /> All companies ({withData.length})</label>}

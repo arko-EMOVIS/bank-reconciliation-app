@@ -89,9 +89,9 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                   : <input type="checkbox" disabled={!!other || carriedOut} checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
                 {/* #81 – line 1: text + amount; line 2: SAP Document · date · user, then badges */}
                 <span className="gl-main">
-                  <span className="gl-l1"><span className="gl-text" title={x.text || x.header}>{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
+                  <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
                   <span className="gl-l2">
-                    <span className="gl-meta" title={[x.doc, fmtDate(x.date), x.user, hdr].filter(Boolean).join(' · ')}><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
+                    <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
                     {mine && <span className="badge b-ok">matched here</span>}
                     {isSug && <span className="badge b-info">suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">same amount</span>}

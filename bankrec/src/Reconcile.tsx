@@ -43,7 +43,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   entity: string; ym: string; data: EntityData; focusId?: string; setFocusId: (id?: string) => void; toast: Toast; openUnmatched: (person?: string) => void;
 }) {
   const s = useStore();
-  const [main, setMain] = useState<Main>('open');
+  // opened on a row the default filter would hide (from Tie-out, the General Ledger, undo…): start on All, so the filter pill doesn't slide over on arrival
+  const [main, setMain] = useState<Main>(() => { const r = focusId ? data.rows.find(x => x.txn.id === focusId) : undefined; return r && !MAINS.find(x => x.id === 'open')!.test(r) ? 'all' : 'open'; });
   const mainRef = useRef<HTMLSpanElement>(null);
   useSlider(mainRef, '.fchip.on', main);
   const [sub, setSub] = useState<Sub>('');
@@ -143,7 +144,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <span style={{ marginLeft: 'auto' }} /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose transactions">
             <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
-          <input type="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 190 }} aria-label="Search" />
+          <input type="search" className="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s open items` : 'Open items'}</button>
         </div>
         <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint" style={{ fontSize: 12 }}>Narrow to</span>
@@ -184,7 +185,7 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
   return (
     <tr id={'row-' + t.id} className={`r ${selected ? 'sel' : ''} st-${r.carried === 'out' ? 'carried' : r.status}`} onClick={onSelect}>
       <td><DateCopy iso={t.date} short /></td>
-      <td><div className="desc" title={t.desc}>{t.desc || <span className="muted">{t.type}</span>}{t.desc && <small>{t.note ? `${t.type} · ${t.note}` : t.type}</small>}</div></td>
+      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && <small>{t.note ? `${t.type} · ${t.note}` : t.type}</small>}</div></td>
       <td className="r"><Money c={t.cents} /></td>
       <td className="own-col" onClick={e => e.stopPropagation()}>
         {people.length <= 4 ? <span className="pp-row" role="group" aria-label="Owner">{people.map((p, i) => {

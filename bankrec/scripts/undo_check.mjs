@@ -55,7 +55,7 @@ const row2 = p.locator('tr.r.st-unsorted, tr.r.st-suggested').nth(3); const id2 
 await row2.locator('.desc').click(); await p.waitForTimeout(200);
 await p.locator('.ptabs .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(150);
 await p.waitForTimeout(250); // the Payment button flags it
-await p.locator('.ptabs .ptab', { hasText: 'Other' }).click(); await nav('GL'); await p.waitForTimeout(300);
+await p.locator('.ptabs .ptab', { hasText: 'Other' }).click(); await nav('General Ledger'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(800);
 ok(await p.locator(`#${id2}.sel`).count() === 1, 'undo payment flag selects that row');
