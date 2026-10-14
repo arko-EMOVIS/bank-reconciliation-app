@@ -3,7 +3,7 @@ import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import type { Row } from './core/derive';
 import { store } from './store';
-import { CopyCell, Icon, Money, useSort } from './ui';
+import { CopyCell, Icon, Money, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
 import { noteKey } from './core/rules';
 import { monthLabel } from './core/util';
@@ -11,8 +11,7 @@ import { PostedDoc } from './JeSection';
 export { CopyCell } from './ui';
 
 /* ---------- what goes into SAP ---------- */
-const pad = (n: string) => n.padStart(2, '0');
-export const payDate = (iso: string) => `${pad(iso.slice(5, 7))}/${pad(iso.slice(8, 10))}/${iso.slice(0, 4)}`;
+export const payDate = fmtSapDate;
 export const payAmount = (cents: number) => (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const partyOf = (p: Payment): 'vendor' | 'customer' => p.party ?? (p.kind === 'out' ? 'vendor' : 'customer');
 const prefix = (p: Payment) => `Payment ${p.kind === 'out' ? 'to' : 'from'} `;
