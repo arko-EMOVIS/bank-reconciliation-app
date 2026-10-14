@@ -99,6 +99,9 @@ export interface PeriodMeta {
   bankEndDate?: string;      // date the ending balance is as of
   sapBankCents?: number;     // SAP bank balance (book – incl. outstanding items). For non-clearing companies this is the current SAP balance.
   sapClearedCents?: number;  // SAP cleared bank balance (5129…) – the month-end tie-out number
+  /** "the full statement is in": confirmed with this many of the month's Bank Transactions, the last one on `through`.
+   *  More transactions imported afterwards (e.g. late pending items on the last day) undo the confirmation. */
+  stmtComplete?: { through: string; count: number; at: string };
   /** when the rec workbook for this month was last exported */
   exportedAt?: string;
 }

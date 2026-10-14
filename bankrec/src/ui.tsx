@@ -14,9 +14,9 @@ export const Badge = ({ status, label }: { status: Status | string; label?: stri
   <span className={`badge b-${status}`}>{label ?? STATUS_LABEL[status as Status] ?? status}</span>
 );
 
-/** One clock for a copy box's "copied" look and its ✓: green with ✓ for 1.2 s, then the green fades out and the ✓ stays until the fade ends,
+/** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,
  *  so the colour and the icon go back together. Returns [copied look on, show the ✓, start]. */
-const COPIED_MS = 1200, FADE_MS = 160;
+const COPIED_MS = 600, FADE_MS = 140;
 function useCopied(): [boolean, boolean, () => void] {
   const [phase, setPhase] = useState<'' | 'on' | 'out'>('');
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -234,10 +234,65 @@ export function useSlider(ref: RefObject<HTMLElement | null>, activeSel: string,
       el.style.setProperty('--sw', r.width + 'px'); el.style.setProperty('--sh', r.height + 'px');
       el.classList.add('has-slide');
     };
+    // a size change (counts loading, fonts, window resize) moves the pill without sliding; only picking another option slides it (#93)
+    const jump = () => { const was = el.classList.contains('slide-ready'); el.classList.remove('slide-ready'); place(); if (was) { void el.offsetWidth; el.classList.add('slide-ready'); } };
     place();
-    const raf = requestAnimationFrame(() => el.classList.add('slide-ready'));
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null; ro?.observe(el);
-    window.addEventListener('resize', place);
-    return () => { cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('resize', place); };
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('slide-ready')));
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(jump) : null; ro?.observe(el);
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(jump);
+    window.addEventListener('resize', jump);
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('resize', jump); };
   }, [ref, activeSel, key]);
+}
+
+/** The segmented filter used across the app (Reconcile, General Ledger, Journal Entries, Payments): one sliding pill, a count per option. */
+export function SegFilter<T extends string>({ value, onChange, options, label = 'Show' }: { value: T; onChange: (v: T) => void; options: { id: T; label: string; n: number; hint?: string }[]; label?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useSlider(ref, '.fchip.on', value);
+  return <span ref={ref} className="mainseg slider" role="group" aria-label={label}>{options.map(o => <button key={o.id} type="button" title={o.hint} className={`fchip mainf ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}>{o.label}<span className="n">{o.n}</span></button>)}</span>;
+}
+
+/** A card whose header folds it open and closed (Payments sections). */
+export function FoldCard({ title, sub, open, onToggle, children, right }: { title: ReactNode; sub?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className={`card fold ${open ? 'open' : ''}`}>
+      <div className="fold-head">
+        <button type="button" className="fold-tog" aria-expanded={open} onClick={onToggle}>
+          <span className={`fold-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span>
+          <span className="fold-t"><span className="fold-title">{title}</span>{sub && <span className="sec-sub">{sub}</span>}</span>
+        </button>
+        {right}
+      </div>
+      {open && children}
+    </div>
+  );
+}
+
+/** #83 – hover a cut-off description (anything with `.desc` and friends) to see the whole text in a tooltip.
+ *  Only shows when the text is actually truncated; mounted once in App. */
+const TIP_SEL = '.desc, .je-head-desc, .gl-text, .gl-meta, [data-tip-full]';
+export function DescTip() {
+  const [tip, setTip] = useState<{ main: string; sub?: string; x: number; y: number; up: boolean } | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined; let cur: HTMLElement | null = null;
+    const hide = () => { clearTimeout(timer); cur = null; setTip(null); };
+    const over = (e: MouseEvent) => {
+      const el = (e.target as HTMLElement).closest?.(TIP_SEL) as HTMLElement | null;
+      if (el === cur) return;
+      hide(); if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+      cur = el;
+      timer = setTimeout(() => {
+        if (cur !== el || !el.isConnected) return;
+        const small = el.querySelector('small');
+        const sub = small?.textContent?.trim() || undefined;
+        const main = (el.textContent ?? '').slice(0, sub ? (el.textContent ?? '').length - (small!.textContent ?? '').length : undefined).trim();
+        const r = el.getBoundingClientRect(); const up = r.bottom + 90 > innerHeight;
+        setTip({ main, sub, x: Math.max(8, Math.min(r.left - 9, innerWidth - 488)), y: up ? r.top - 6 : r.bottom + 6, up });
+      }, 280);
+    };
+    document.addEventListener('mouseover', over); document.addEventListener('scroll', hide, true); window.addEventListener('blur', hide); document.addEventListener('mousedown', hide);
+    return () => { clearTimeout(timer); document.removeEventListener('mouseover', over); document.removeEventListener('scroll', hide, true); window.removeEventListener('blur', hide); document.removeEventListener('mousedown', hide); };
+  }, []);
+  if (!tip) return null;
+  return createPortal(<div className={`desc-tip ${tip.up ? 'up' : ''}`} role="tooltip" style={{ left: tip.x, ...(tip.up ? { bottom: innerHeight - tip.y } : { top: tip.y }) }}><div>{tip.main}</div>{tip.sub && <small>{tip.sub}</small>}</div>, document.body);
 }

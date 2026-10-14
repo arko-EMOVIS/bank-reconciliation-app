@@ -20,7 +20,7 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
     <div className="col" style={{ gap: 16, maxWidth: 1250 }}>
       <div className="muted" style={{ maxWidth: 760 }}>When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description, or tick “Remember this” when you make a Journal Entry.</div>
       <div className="row wrap">
-        <input type="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 240 }} aria-label="Search rules" />
+        <input type="search" className="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search rules" />
         <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New rule</button>
         <span className="muted" style={{ marginLeft: 'auto' }}>{s.rules.length} rule{s.rules.length === 1 ? '' : 's'}</span>
       </div>

@@ -12,7 +12,7 @@ for (const [n, scheme] of [['dark','dark'],['light','light']]) {
   await p.getByText('Rippling', {exact:false}).first().waitFor();
   await p.locator('tr.r').nth(2).click(); await p.waitForTimeout(300);
   await p.screenshot({ path: out + `reconcile_${n}.png` });
-  await p.getByRole('button',{name:'GL', exact:true}).click(); await p.waitForTimeout(400);
+  await p.getByRole('button',{name:'General Ledger', exact:true}).click(); await p.waitForTimeout(400);
   await p.screenshot({ path: out + `gl_${n}.png` });
   await c.close();
 }

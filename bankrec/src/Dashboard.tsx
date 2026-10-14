@@ -31,8 +31,8 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
     const book = e.clears ? (t.sapCleared ?? t.sapBank) : t.sapBank;
     const diff = e.clears ? (t.diffCleared ?? t.diffBook) : t.diffBook;
     const work = open.sort + open.je + open.pay + open.clear;
-    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work ? 'tied' : 'closed';
-    return { e, d, t, bank, bankAsOf: t.bankEnd !== undefined ? t.bankEndDate : last?.txn.date, book, diff, open, state, exported: s.meta[periodKey(e.code, ym)]?.exportedAt };
+    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work || !t.complete ? 'tied' : 'closed';
+    return { e, d, t, bank, bankAsOf: t.bankEnd !== undefined ? t.asOf : last?.txn.date, book, diff, open, state, exported: s.meta[periodKey(e.code, ym)]?.exportedAt };
   }), [s, ym]);
   if (!s.bank.length) return <Welcome openImport={openImport} askRestore={askRestore} />;
   const active = cos.filter(c => c.state !== 'none');
@@ -94,9 +94,10 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           <div className="co-row"><span>Accounts</span><span>{e.clears ? `${e.outstandingGL} → ${e.bankGL}` : e.bankGL}</span></div>
           {t && <>
             <div className="co-row"><span>Bank statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Tie-out' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
+            <div className="co-row"><span>Full statement in</span><span className={t.complete ? 'ok-t' : 'faint'}>{t.complete ? 'confirmed ✓' : 'not confirmed yet'}</span></div>
             <div className="co-row"><span>Recorded next month ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
             <div className="co-row"><span>Bank Transactions not in SAP yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
-            <div className="co-row"><span>SAP Documents not on the bank yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
+            <div className="co-row"><span>SAP Documents not matched yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
           </>}
           <div className="co-row"><span>Rec exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
           <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Reconcile <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Tie-out <Icon name="next" size={14} /></button></div>
