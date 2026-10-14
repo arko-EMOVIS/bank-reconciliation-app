@@ -1,0 +1,10 @@
+export declare const ROOT: string;
+export declare const P_UPLOADS: string;
+export declare const P_SCRATCH: string;
+export declare const P_DELIVER: string;
+export declare const P_SAMPLE: string;
+export declare const P_OUT: string;
+export declare const P_SCREENS: string;
+export declare const APP_URL: string;
+export declare function ensure(p: string): string;
+export declare function launchOpts(extra?: Record<string, unknown>): Record<string, unknown>;

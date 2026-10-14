@@ -1,3 +1,4 @@
+import { P_UPLOADS } from './paths.mjs';
 import fs from 'node:fs';
 import { parseRecWorkbook } from '../src/core/importers';
 import { emptyStore } from '../src/store';
@@ -5,7 +6,7 @@ import { learnFromRecWorkbook, ruleFor, codingFromRule, vendorKey } from '../src
 import { descKey } from '../src/core/normalize';
 import type { BankTxn } from '../src/core/types';
 
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
+const U = P_UPLOADS;
 const st = emptyStore();
 const files = fs.readdirSync(U).filter(f => /^\w+-0[78]_2026_/.test(f));
 const seen = new Set<string>();

@@ -1,9 +1,10 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-const out='/home/claude/deliver/screens/'; const D='/home/claude/deliver/sample/';
+const b = await chromium.launch(launchOpts());
+const out=ensure(P_SCREENS); const D=P_SAMPLE;
 const c = await b.newContext({ colorScheme: 'dark', viewport: {width:1440,height:900} }); const p = await c.newPage();
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'Import files'}).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
 await p.waitForTimeout(600); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(3000);

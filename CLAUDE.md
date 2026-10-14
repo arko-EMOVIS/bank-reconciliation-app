@@ -10,7 +10,8 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 ## Layout
 - `src/core/` – pure logic (matching, rules, importers, JE generation, tie-out, clearing, migrations). Keep UI out of here.
 - `src/*.tsx` – screens/components; `store.ts` – app state; `history.ts` – undo.
-- `scripts/` – ad-hoc check/screenshot scripts from earlier development. `npm test` (`scripts/replay.ts`) reads real bank files from a local uploads dir that is not in the repo, so it fails here until pointed at sample data.
+- `scripts/` – data checks (`npm run check:data`, incl. `npm test` = replay) and browser checks (`npm run check:ui`; need `dist/` built). Paths come from `scripts/paths.mjs`.
+- `bankrec/testdata/` is **git-ignored on purpose**: it is masked-but-real company financial data and this repo is public. It lives only on the owner's side; to run the checks, the owner must re-upload it (or set `BR_TESTDATA`). Never commit it.
 
 ## Notes
 - `dist/` is not committed; rebuild it.
@@ -18,6 +19,6 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 - Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands.
 
 ## More context
-- `docs/HANDOFF.md` – full feature/workflow history from the original chat build (read this before changing behavior).
-- `bankrec/samples/` – sample bank + SAP GL exports for company 1279 (Sep 2026) and the expected rec workbook; see `TRY-ME.txt`.
+- Read `bankrec/HANDOFF.md` before changing behavior.
+- `bankrec/HANDOFF.md` (latest, v8.1) and `bankrec/OPEN-ITEMS.md` – unconfirmed SAP paste format, JE sign convention, date formats; ask the owner before changing those. `docs/HANDOFF-v6.md` is the older copy.
 - `.github/workflows/pages.yml` – builds and publishes the app to GitHub Pages on push to `main`.

@@ -8,7 +8,7 @@ export const UNASSIGNED = 'Unassigned';
 
 /**
  * Who works an SAP line, from its SAP user name. Learned from past matches (the person responsible for the bank lines
- * that user's postings were matched to – e.g. SMAKAR → Steve), overridable in Settings.
+ * that user's postings were matched to – e.g. their SAP user name → Steve), overridable in Settings.
  */
 export function sapUserOwners(store: Store): Record<string, string> {
   const votes = new Map<string, Map<string, number>>();

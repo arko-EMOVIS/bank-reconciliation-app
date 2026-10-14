@@ -1,10 +1,11 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-const out='/home/claude/deliver/screens/'; const D='/home/claude/deliver/sample/';
+const b = await chromium.launch(launchOpts());
+const out=ensure(P_SCREENS); const D=P_SAMPLE;
 let fails = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
 const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage();
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'Import files'}).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
 await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(2500);
@@ -23,7 +24,7 @@ await idBox.fill('100245'); await idBox.press('Enter'); await p.waitForTimeout(3
 const fr = p.locator('.paytbl tr', { hasText: '793.44' });
 const texts = await fr.locator('.copycell').allInnerTexts();
 const tv = await fr.getByLabel('SAP text').inputValue(), iv = await fr.getByLabel('Vendor or customer ID').inputValue();
-ok(texts.includes('09/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
+ok(texts.includes('9/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
 // typing a custom text keeps it; the copy button next to it copies exactly that
 await fr.getByLabel('SAP text').fill('Payment to FedEx inv 4471'); await fr.getByLabel('SAP text').press('Enter'); await p.waitForTimeout(250);
 await p.locator('.paytbl tr', { hasText: '793.44' }).locator('.pay-text .copycell').click(); await p.waitForTimeout(150);

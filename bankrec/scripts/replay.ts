@@ -1,3 +1,4 @@
+import { P_UPLOADS } from './paths.mjs';
 import fs from 'node:fs';
 import { parseRecWorkbook } from '../src/core/importers';
 import { suggestMatches, learnFromHistory } from '../src/core/match';
@@ -5,8 +6,8 @@ import { descKey } from '../src/core/normalize';
 import type { BankTxn, SapItem } from '../src/core/types';
 import { hash } from '../src/core/util';
 
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
-const files = fs.readdirSync(U).filter(f => /^\w+-\d\d_2026_/.test(f)).sort((a, b) => a.slice(9).localeCompare(b.slice(9)));
+const U = P_UPLOADS;
+const files = fs.readdirSync(U).filter(f => /^\w+-\d\d_2026_/.test(f)).sort((a, b) => a.slice(9).localeCompare(b.slice(9)) || a.localeCompare(b));
 const seen = new Set<string>();
 let tot = { rows: 0, truthDocs: 0, exact: 0, wrong: 0, none: 0, highN: 0, highOk: 0, medN: 0, medOk: 0, lowN: 0, lowOk: 0, netz: 0, netzOk: 0 };
 const misses: string[] = [];

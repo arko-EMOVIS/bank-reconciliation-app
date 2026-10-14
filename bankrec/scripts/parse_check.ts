@@ -1,6 +1,7 @@
+import { P_UPLOADS } from './paths.mjs';
 import fs from 'node:fs';
 import { parseFileBuffer } from '../src/core/importers';
-const U = '/root/.claude/uploads/ae339e25-6a25-5e64-a097-f3f06fb831f1/';
+const U = P_UPLOADS;
 for (const f of fs.readdirSync(U)) {
   if (/^\w+-\d\d_2026/.test(f)) continue;
   const buf = fs.readFileSync(U + f);

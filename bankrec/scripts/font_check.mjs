@@ -1,10 +1,11 @@
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+const b = await chromium.launch(launchOpts());
 const c = await b.newContext({ colorScheme: 'dark', viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-const D = '/home/claude/deliver/sample/'; let fail = 0;
+const D = P_SAMPLE; let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
-await p.goto('file:///home/claude/deliver/Bank-Reconciliation.html'); await p.waitForTimeout(300);
+await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
 await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2000);
@@ -29,7 +30,7 @@ const sa = await shot(['', '']); const sr = await shot(["'ss01','cv09','tnum'", 
 ok(sa.equals(sr), 'app digits render identical to an explicit open-digits + flat-3 + tabular reference');
 ok(!sa.equals(sp), 'and they visibly differ from plain Inter digits');
 ok(Math.abs(r.w1 - r.w8) < 0.01, `1,111.11 and 8,888.88 same width (${r.w1.toFixed(2)} / ${r.w8.toFixed(2)})`);
-await shot(['', '']); await t.screenshot({ path: '/home/claude/deliver/screens/digits-app.png' }); await t.evaluate(el => el.remove());
+await shot(['', '']); await t.screenshot({ path: ensure(P_SCREENS + 'digits-app.png') }); await t.evaluate(el => el.remove());
 // chips copy
 const fed = p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.amt');
 await fed.click(); await p.waitForTimeout(150);
@@ -53,9 +54,9 @@ const line = p.locator('label:has(input[type=checkbox]) .amt').first();
 if (await line.count()) { const box = line.locator('xpath=ancestor::label[1]//input[@type="checkbox"]'); const before = await box.isChecked(); await line.click(); await p.waitForTimeout(100);
   ok((await box.isChecked()) === before, 'clicking the amount on a GL line copies it without ticking the line'); } else ok(false, 'no GL line chips found');
 await p.locator('nav').getByRole('button', { name: /^GL/ }).click(); await p.waitForTimeout(200);
-await p.screenshot({ path: '/home/claude/deliver/screens/l-gl-inter.png' });
+await p.screenshot({ path: ensure(P_SCREENS + 'l-gl-inter.png') });
 await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.desc').click(); await p.waitForTimeout(200);
-await p.screenshot({ path: '/home/claude/deliver/screens/l-reconcile-inter.png' });
+await p.screenshot({ path: ensure(P_SCREENS + 'l-reconcile-inter.png') });
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 console.log(fail ? `${fail} FAILED` : 'all font/chip checks passed'); await b.close();

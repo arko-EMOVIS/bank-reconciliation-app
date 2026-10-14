@@ -1,12 +1,13 @@
+import { APP_URL, P_DELIVER, P_OUT, ensure, launchOpts } from './paths.mjs';
 import { chromium } from 'playwright-core';
-const SP = '/tmp/claude-0/-home-claude/ae339e25-6a25-5e64-a097-f3f06fb831f1/scratchpad/';
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const SP = ensure(P_OUT + 'scratch/');
+const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 const page = await ctx.newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
-await page.goto('file:///home/claude/deliver/BankRec.html');
+await page.goto(APP_URL);
 await page.click('nav >> text=Settings');
-await page.setInputFiles('input[type=file][accept=".json"]', '/home/claude/deliver/BankRec-data.json');
+await page.setInputFiles('input[type=file][accept=".json"]', P_DELIVER + 'BankRec-data.json');
 await page.waitForTimeout(700);
 console.log('toast:', await page.locator('.toast').innerText().catch(() => '-'));
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(500);
