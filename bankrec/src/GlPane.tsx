@@ -82,19 +82,22 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
           {list.slice(0, limit).map(x => {
             const mine = t.sapIds.includes(x.id); const isSug = sugIds.has(x.id); const other = usedBy.get(x.id);
             const same = Math.abs(x.cents) === Math.abs(t.cents);
+            const hdr = x.header && x.text && !x.text.startsWith(x.header) ? x.header : ''; // header text only when it says something new
             return (
               <label key={x.id} className={`gl-row ${mine ? 'mine' : ''} ${isSug ? 'sugg' : ''} ${other ? 'other' : ''}`}>
                 {mine ? <span className="gl-ck" title="Matched to this transaction"><Icon name="check" size={14} /></span>
                   : <input type="checkbox" disabled={!!other || carriedOut} checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
+                {/* #81 – line 1: text + amount; line 2: SAP Document · date · user, then badges */}
                 <span className="gl-main">
-                  <span><span className="chip">{x.doc}</span> {x.text || x.header}</span>
-                  <span className="faint gl-sub">{fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{x.header && x.text && x.header !== x.text ? ` · ${x.header}` : ''}
-                    {mine && <span className="badge b-ok" style={{ marginLeft: 6 }}>matched here</span>}
-                    {isSug && <span className="badge b-info" style={{ marginLeft: 6 }}>suggested</span>}
-                    {!mine && !isSug && !other && same && <span className="badge b-mute" style={{ marginLeft: 6 }}>same amount</span>}
-                    {other && <span className="badge b-mute" style={{ marginLeft: 6 }} title={other}>on another transaction</span>}</span>
+                  <span className="gl-l1"><span className="gl-text" title={x.text || x.header}>{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
+                  <span className="gl-l2">
+                    <span className="gl-meta" title={[x.doc, fmtDate(x.date), x.user, hdr].filter(Boolean).join(' · ')}><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
+                    {mine && <span className="badge b-ok">matched here</span>}
+                    {isSug && <span className="badge b-info">suggested</span>}
+                    {!mine && !isSug && !other && same && <span className="badge b-mute">same amount</span>}
+                    {other && <span className="badge b-mute" title={other}>on another transaction</span>}
+                  </span>
                 </span>
-                <Money c={x.cents} />
               </label>
             );
           })}
