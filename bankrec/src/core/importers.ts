@@ -74,7 +74,11 @@ export function reconstructChain(txns: RawTxn[]): { openingCents?: number; closi
   if (!withBal.length) return { breaks: 0, checked: 0 };
   const days = [...new Set(withBal.map(t => t.date))].sort();
   const byDay = new Map<string, RawTxn[]>();
-  for (const t of withBal) { (byDay.get(t.date) ?? byDay.set(t.date, []).get(t.date)!).push(t); }
+  for (const t of txns.filter(x => days.includes(x.date))) { (byDay.get(t.date) ?? byDay.set(t.date, []).get(t.date)!).push(t); }
+  // some exports (RBC) print the balance only once per day – the end-of-day balance – and leave it blank on the day's other rows
+  const endOfDayOnly = (rows: RawTxn[]) => rows.some(r => r.balanceCents === undefined);
+  const dayNet = (rows: RawTxn[]) => rows.reduce((a, r) => a + r.cents, 0);
+  const dayEnd = (rows: RawTxn[]) => rows.find(r => r.balanceCents !== undefined)!.balanceCents!;
 
   const walk = (rows: RawTxn[], start: number): { end: number; used: number } => {
     const left = rows.slice(); let cur = start; let used = 0;
@@ -88,20 +92,25 @@ export function reconstructChain(txns: RawTxn[]): { openingCents?: number; closi
 
   // opening balance: try every first-day row as "first posted"
   const first = byDay.get(days[0])!;
-  let best: { start: number; end: number; used: number } | undefined;
-  for (const cand of first) {
-    const start = cand.balanceCents! - cand.cents;
-    const w = walk(first, start);
-    if (!best || w.used > best.used) best = { start, ...w };
-    if (w.used === first.length) break;
+  let opening: number, cur: number, breaks: number, checked = first.length;
+  if (endOfDayOnly(first)) { cur = dayEnd(first); opening = cur - dayNet(first); breaks = 0; }
+  else {
+    let best: { start: number; end: number; used: number } | undefined;
+    for (const cand of first) {
+      const start = cand.balanceCents! - cand.cents;
+      const w = walk(first, start);
+      if (!best || w.used > best.used) best = { start, ...w };
+      if (w.used === first.length) break;
+    }
+    opening = best!.start; cur = best!.end; breaks = first.length - best!.used;
   }
-  const opening = best!.start;
-  let cur = best!.end, breaks = first.length - best!.used, checked = first.length;
   for (const d of days.slice(1)) {
     const rows = byDay.get(d)!;
+    checked += rows.length;
+    if (endOfDayOnly(rows)) { const end = dayEnd(rows); if (cur + dayNet(rows) !== end) breaks += rows.length; cur = end; continue; }
     const w = walk(rows, cur);
-    checked += rows.length; breaks += rows.length - w.used;
-    cur = w.used === rows.length ? w.end : Math.max(...rows.map(r => r.balanceCents!)) === w.end ? w.end : w.end;
+    breaks += rows.length - w.used;
+    cur = w.end;
   }
   return { openingCents: opening, closingCents: cur, closingDate: days[days.length - 1], breaks, checked };
 }
