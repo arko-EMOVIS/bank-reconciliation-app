@@ -129,7 +129,7 @@ console.log('  toast:', await toast());
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
 if (clip !== null) { fs.writeFileSync(OUT + 'clipboard.tsv', clip); ok(clip.split('\r\n')[0].split('\t').length === 11 && clip.endsWith('\r\n'), 'clipboard holds an 11-column D..N block'); console.log('  first line:', JSON.stringify(clip.split('\r\n')[0])); }
 let steps = 0;
-while (await page.locator('button:has-text("JE entered – next")').count()) { await page.click('button:has-text("JE entered – next")'); await page.waitForTimeout(120); steps++; if (steps > 40) break; }
+while (await page.locator('button:has-text("Mark as entered – next")').count()) { await page.click('button:has-text("Mark as entered – next")'); await page.waitForTimeout(120); steps++; if (steps > 40) break; }
 ok(await page.locator('text=/All \\d+ clearing entries for Sep 2026 are entered/').count() === 1, `entered ${steps} clearing JEs step by step`);
 await shot('05-clearing-done');
 

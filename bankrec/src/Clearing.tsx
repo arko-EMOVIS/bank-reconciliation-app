@@ -95,29 +95,39 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                 </tr>))}</tbody>
             </table>
           </div>
-          <div className="row wrap" style={{ fontSize: 12.5 }}>
-            <span className="muted">Debits <Money c={dr} copy={false} /> · Credits <Money c={cr} copy={false} /></span>
-            {dr === cr ? <span className="badge b-ok">balanced</span> : <span className="badge b-bad">out of balance</span>}
-            <span className="faint">Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.</span>
-          </div>
+          {/* #79 – one sequence in both states: totals + copy, then SAP Document + mark entered */}
+          <div className="clr-foot">
+            <div className="clr-copy">
+              <div className="col" style={{ gap: 3, minWidth: 0 }}>
+                <span className="row wrap" style={{ gap: 8, fontSize: 13 }}>
+                  <span className="muted">Debits <Money c={dr} copy={false} /> · Credits <Money c={cr} copy={false} /></span>
+                  {dr === cr ? <span className="badge b-ok">balanced</span> : <span className="badge b-bad">out of balance</span>}
+                </span>
+                <span className="faint clr-help" title="Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.">Debit/Credit is left blank – pick it in SAP.</span>
+              </div>
+              {day.pending.length > 0
+                ? <button className={`btn ${copied ? '' : 'primary'}`} onClick={() => void copyText(tsv).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
+                    <Icon name="copy" /> {copied ? 'Copied – copy again' : 'Copy for SAP'}</button>
+                : <button className="btn" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy again</button>}
+            </div>
 
-          {day.pending.length > 0 ? (
-            <div className="row wrap clr-actions">
-              <button className="btn primary" onClick={() => void copyText(tsv).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
-                <Icon name="copy" /> {copied ? 'Copied – copy again' : 'Copy for SAP'}</button>
-              <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>SAP Document<input type="text" inputMode="numeric" value={doc} onChange={e => setDoc(e.target.value)} placeholder="optional" style={{ width: 130 }} /></label>
-              <button className="btn primary" onClick={() => { store.markCleared(day.pending.map(l => l.id), doc.trim()); toast(`Clearing for ${fmtDate(day.date)} marked entered`); goNext(); }}>
-                <Icon name="check" /> JE entered – next</button>
-            </div>
-          ) : (
-            <div className="row wrap clr-actions">
-              <span className="badge b-ok" style={{ padding: '5px 10px' }}><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-              <ClearedDoc key={day.date + (day.done[0].clearedInApp?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
-              <button className="btn sm" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" size={14} /> Copy again</button>
-              <button className="btn sm" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “entered”</button>
-              {!allDone && <button className="btn sm primary" onClick={goNext}>Next to enter <Icon name="next" size={14} /></button>}
-            </div>
-          )}
+            {day.pending.length > 0 ? (
+              <div className="clr-enter">
+                <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span><input type="text" inputMode="numeric" className="mono" value={doc} onChange={e => setDoc(e.target.value)} placeholder="e.g. 1500012345" /></label>
+                <div className="grow" />
+                <button className={`btn ${copied ? 'primary' : ''}`} title={copied ? undefined : 'Copy the entry and post it in SAP first'} onClick={() => { store.markCleared(day.pending.map(l => l.id), doc.trim()); toast(`Clearing for ${fmtDate(day.date)} marked entered`); goNext(); }}>
+                  <Icon name="check" /> Mark as entered – next</button>
+              </div>
+            ) : (
+              <div className="clr-enter">
+                <ClearedDoc key={day.date + (day.done[0].clearedInApp?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
+                <span className="badge b-ok clr-entered"><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+                <div className="grow" />
+                <button className="btn" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “entered”</button>
+                {!allDone && <button className="btn primary" onClick={goNext}>Next to enter <Icon name="next" size={14} /></button>}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -129,7 +139,7 @@ function ClearedDoc({ ids, doc, toast }: { ids: string[]; doc?: string; toast: (
   const [v, setV] = useState(doc ?? '');
   const commit = () => { const d = v.trim(); if (d !== v) setV(d); if (d === (doc ?? '')) return; store.setClearingDoc(ids, d); toast(d ? `SAP Document ${d} saved` : 'SAP Document removed'); };
   return (
-    <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>SAP Document
-      <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(doc ?? ''); }} placeholder="optional" style={{ width: 130 }} aria-label="SAP Document of the clearing entry" /></label>
+    <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span>
+      <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(doc ?? ''); }} placeholder="e.g. 1500012345" aria-label="SAP Document of the clearing entry" /></label>
   );
 }
