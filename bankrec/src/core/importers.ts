@@ -16,7 +16,7 @@ export function workbookGrids(wb: XLSX.WorkBook): Record<string, Grid> {
   return out;
 }
 
-function findHeader(grid: Grid, mustHave: string[], maxRows = 20): number {
+function findHeader(grid: Grid, mustHave: string[], maxRows = 400): number {
   for (let i = 0; i < Math.min(grid.length, maxRows); i++) {
     const cells = grid[i].map(norm);
     if (mustHave.every(h => cells.includes(h))) return i;
@@ -138,12 +138,14 @@ function parseRbc(grid: Grid, hi: number): ImportResult {
 
 function parseBai(grid: Grid, hi: number): ImportResult {
   const h = grid[hi];
-  const iAcct = colIndex(h, 'Account Number'), iDate = colIndex(h, 'Post Date'), iDesc = colIndex(h, 'BAI Description'),
-    iText = colIndex(h, 'Text'), iAmt = colIndex(h, 'Transaction Amount'), iSrc = colIndex(h, 'Data Source'),
+  // the BAI export comes in two layouts: "Post Date" + "Text" (with Summary rows first), or "Post" + "Detail" (transactions only)
+  const iAcct = colIndex(h, 'Account Number'), iDate = Math.max(colIndex(h, 'Post Date'), colIndex(h, 'Post')), iDesc = colIndex(h, 'BAI Description'),
+    iText = Math.max(colIndex(h, 'Text'), colIndex(h, 'Detail')), iAmt = colIndex(h, 'Transaction Amount'), iSrc = colIndex(h, 'Data Source'),
     iSum = colIndex(h, 'Summary');
   const txns: RawTxn[] = [];
   let account = '';
   const closings: { d: string; c: number }[] = [];
+  let intraday = 0;
   let current: { d: string; c: number } | undefined;
   for (const r of grid.slice(hi + 1)) {
     const date = toIsoDate(r[iDate]);
@@ -162,6 +164,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
     const amt = parseMoney(r[iAmt]);
     if (amt === null) continue;
     const text = str(r[iText]).replace(/\s+/g, ' ');
+    if (/^intra/i.test(src)) intraday++;
     txns.push({ date, type: bai, desc: text, cents: amt, srcKey: `B||${date}|${amt}|${text}` });
   }
   const seen = new Map<string, number>();
@@ -169,6 +172,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
   closings.sort((a, b) => a.d.localeCompare(b.d));
   const lastClose = closings[closings.length - 1];
   const res: ImportResult = { kind: 'bai', account, txns, sap: [], warnings: [] };
+  if (intraday) res.warnings.push(`${intraday} intraday transaction${intraday === 1 ? '' : 's'} (not final yet) included – re-import after the bank posts them.`);
   if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; }
   if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${current.d} present – using last closing ledger balance instead.`);
   return res;
@@ -217,6 +221,7 @@ export function detectAndParse(grid: Grid): ImportResult {
   hi = findHeader(grid, ['posted date', 'withdrawals', 'deposits']);
   if (hi >= 0) return parseRbc(grid, hi);
   hi = findHeader(grid, ['post date', 'bai description', 'account number']);
+  if (hi < 0) hi = findHeader(grid, ['post', 'bai description', 'account number']);
   if (hi >= 0) return parseBai(grid, hi);
   hi = findHeader(grid, ['document number', 'amount in local currency']);
   if (hi >= 0) {
