@@ -1,6 +1,6 @@
 import { nav } from './history';
 import { useEffect, useState } from 'react';
-import type { Row } from './core/derive';
+import { STATUS_LABEL, type Row } from './core/derive';
 import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
@@ -22,12 +22,13 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
   // posted Journal Entries stay listed (at the bottom) even once SAP has the document and the row is matched or has a suggested match
   const rows = data.rows.filter(r => r.carried !== 'out' && (JE_ST.includes(r.status) || (!!r.txn.coding && !!r.txn.jeDoc && r.txn.jeState === 'posted'))).sort((a, b) => (a.txn.date < b.txn.date ? -1 : 1));
   const [selId, setSelId] = useState<string | undefined>(focusId);
-  const [f, setFRaw] = useState<JeF>(() => { const r = focusId ? rows.find(x => x.txn.id === focusId) : undefined; return r && memF.f !== 'all' && stageOf(r) !== memF.f ? 'all' : memF.f; });
+  const [f, setFRaw] = useState<JeF>(memF.f);
   const setF = (v: JeF) => { memF.f = v; setFRaw(v); };
   const list = rows.filter(r => f === 'all' || stageOf(r) === f);
   const jeAmt = (r: typeof rows[number]) => (r.status === 'diff' ? r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0) : r.txn.coding?.diffCents ?? r.txn.cents);
   const { sorted: shown, th } = useSort(list, { date: r => r.txn.date, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), amt: jeAmt, gl: r => r.txn.coding?.gl, text: r => r.txn.coding?.text?.toLowerCase(), doc: r => r.txn.jeDoc });
-  const sel = list.find(r => r.txn.id === selId);
+  const sel = rows.find(r => r.txn.id === selId);
+  const hiddenSel = !!sel && !list.includes(sel); // opened on an entry the chosen view hides: keep the view, say so
   useEffect(() => { nav.patch({ txnId: selId }); }, [selId]);
   useEffect(() => { if (!sel && list.length) setSelId((list.find(r => r.status === 'needs_coding' || r.status === 'coding_suggested') ?? list[0]).txn.id); }, [sel, list]);
   const codable = rows.filter(r => r.status === 'coding_suggested');
@@ -46,11 +47,12 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
       <div className="row wrap">
         <SegFilter value={f} onChange={setF} options={[
           { id: 'all', label: 'All', n: rows.length, hint: 'Every Journal Entry this month – posted ones at the bottom' },
-          { id: 'fill', label: 'To fill in', n: counts.fill, hint: 'GL, text or other details still missing' },
-          { id: 'enter', label: 'To enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
+          { id: 'fill', label: 'To Fill In', n: counts.fill, hint: 'GL, text or other details still missing' },
+          { id: 'enter', label: 'To Enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
           { id: 'posted', label: 'Posted', n: counts.posted, hint: 'SAP Document typed – matches itself on the next GL import' }]} />
         {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from coding rules</button>}
       </div>
+      {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show all</button></div>}
       {!postingGL(ent) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
       {!rows.length ? <div className="card empty" style={{ padding: 40 }}><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
@@ -75,7 +77,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           {sel ? (
             <div className="card je-panel">
               <div className="je-head">
-                <div className="row"><Badge status={sel.status} /><span className="muted">{fmtDate(sel.txn.date)}</span><span className="grow" />
+                <div className="row"><Badge status={sel.status} label={STATUS_LABEL[sel.status]} /><span className="muted">{fmtDate(sel.txn.date)}</span><span className="grow" />
                   <button className="btn sm" onClick={next}>Next to fill in <Icon name="next" size={14} /></button></div>
                 <div className="je-head-l2"><span className="bigamt num"><Money c={sel.txn.cents} plus /></span><span className="je-head-desc" title={sel.txn.desc || sel.txn.type}>{sel.txn.desc || sel.txn.type}</span></div>
                 <div className="row wrap faint" style={{ fontSize: 12.5 }}>{sel.txn.note && <span>Note: {sel.txn.note}</span>}
@@ -87,7 +89,6 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           ) : <div />}
         </div>
       )}
-      <div className="faint" style={{ fontSize: 12.5 }}>Withdrawals post as Dr offset GL / Cr {postingGL(ent) || 'bank GL'}; deposits the other way round. Total to enter: <Money c={ready.reduce((a, r) => a + Math.abs(r.txn.coding?.diffCents ?? r.txn.cents), 0)} />.</div>
     </div>
   );
 }

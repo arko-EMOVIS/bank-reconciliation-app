@@ -8,8 +8,12 @@ export type Status =
   | 'matched' | 'diff' | 'suggested' | 'near' | 'needs_coding' | 'coding_suggested' | 'je_ready' | 'je_exported' | 'je_posted' | 'pay_suggested' | 'pay_ready' | 'pay_posted' | 'unsorted' | 'netzero' | 'ignored' | 'carried' | 'theirs';
 
 export const STATUS_LABEL: Record<Status, string> = {
-  matched: 'Matched', diff: 'Differs', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE rule found',
-  je_ready: 'JE to copy', je_exported: 'JE copied', je_posted: 'JE posted', pay_suggested: 'Payment?', unsorted: 'To sort', pay_ready: 'Payment to enter', pay_posted: 'Payment posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next month', theirs: 'Someone else\'s',
+  matched: 'Matched', diff: 'Differs', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE Rule Found',
+  je_ready: 'JE to Copy', je_exported: 'JE Copied', je_posted: 'JE Posted', pay_suggested: 'Payment?', unsorted: 'To Sort', pay_ready: 'Payment to Enter', pay_posted: 'Payment Posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next Month', theirs: 'Someone Else\'s',
+};
+/** What a status chip shows: one chip per track (Journal Entry, Payment). The finer stage lives in STATUS_LABEL (Status sort, Excel export) and the JE/Payments filters. */
+export const CHIP_LABEL: Record<Status, string> = {
+  ...STATUS_LABEL, coding_suggested: 'Journal Entry', je_ready: 'Journal Entry', je_exported: 'Journal Entry', je_posted: 'Journal Entry', pay_ready: 'Payment', pay_posted: 'Payment',
 };
 
 /** Statuses that still need the accountant */
@@ -74,14 +78,9 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       else status = 'diff';
     } else if (t.payment) {
       status = t.jeState === 'posted' ? 'pay_posted' : 'pay_ready';
-      const s = sugg.get(t.id);
-      if (s && t.jeState === 'posted' && (s.kind === 'one-to-one' || s.kind === 'batch') && s.conf !== 'low') { sug = s; status = 'suggested'; }
     } else if (t.coding && (codingComplete(t.coding, t.cents) || t.jeState === 'posted')) {
       status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
-      // the JE we exported/posted has shown up in a newer SAP export
-      const s = sugg.get(t.id);
-      // only once the user has recorded the SAP Document – merely copying the entry must never move the row
-      if (s && t.jeState === 'posted' && (s.kind === 'one-to-one' || s.kind === 'batch') && s.conf !== 'low') { sug = s; status = 'suggested'; }
+      // a posted JE matches only by its own SAP Document (linkJeDocs) – never by amount
     } else if (t.route === 'je') {
       // sorted as "needs a JE" on Reconcile – the details are filled in on the Journal Entries tab
       const r = ruleFor(t, store.rules);

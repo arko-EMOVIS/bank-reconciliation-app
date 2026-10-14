@@ -27,7 +27,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
 - Top bar: Backup menu (Save a backup / Restore from a backup…), Export rec, Import.
-- Nav: Dashboard · Month end (Reconcile, Journal Entries, Payments, Clearing, Tie-out) · Look up & set up (GL, Coding Rules, Settings).
+- Nav (v9.3): Dashboard · Reconcile (Bank Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 
 ## Workflow details (unchanged)
@@ -110,3 +110,11 @@ See `OPEN-ITEMS.md` (JE paste format, JE sign convention, date formats, not-yet-
   - **Hover** (#94): every button hovers with the soft pink tint (`--hov`: light `rgba(206,0,87,.07)`, dark `rgba(255,92,157,.11)`), no white/grey wash; disabled buttons don't react. Tie-out lists use `--hov-neutral`.
   - **Spacing** (#96): Clearing day list padding/gaps; fold/section headers.
   - Icons added: `back` (arrow-left), `chev` (alt-arrow-down), `info`.
+
+- v9.3 (2026-10-14, issues #100–#111):
+  - **Menu** (#105): Dashboard · **Reconcile** (Bank Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · **Setup** (Rules, Settings). Internal view ids are unchanged (`reconcile`, `tieout`, `rules`); `TITLES` in `App.tsx` and `VIEW_NAME` in `history.ts` hold the names. The Excel sheet "Tie-out" is now "Month End".
+  - **Filters** (#108): every segmented control starts on All and changes only when clicked. A jump to a row the view hides keeps the view and shows `.hidden-note` ("hidden by the current filter – Show all"); Reconcile tracks it with `hiddenId`.
+  - **Status chips** (#110, option D): colour tokens `--sc-*` at the end of `styles.css` (chips, left bars, Dashboard `seg-*`); no icons, no dark glow. One chip per track via `CHIP_LABEL` (all JE stages → Journal Entry, Payment to Enter/Posted → Payment; `Payment?`, Suggested, Possible are dashed outlines). `STATUS_LABEL` keeps the detailed stage for Status sort, Excel export and the Journal Entries panel badge. Title case everywhere (#106).
+  - **Posted JE / Payment** (#111): `derive.ts` never turns them into Suggested; they match only through `linkJeDocs` (check in `jedoc_check.ts`).
+  - **JE rule autofill** (#107): the Reconcile Journal Entry tab shows the rule's values (nothing saved until edited).
+  - **Look** (#100, #101, #102, #103, #104, #109): dark-mode text/icons use the normal text colour instead of pink; segmented control has no outline in light mode; negative-amount brackets sit `.06em` lower (`.brk`, in `Money`); selected rows are neutral grey; Month-End Balances card is two-column with the status badge in its header; Tie-out list headers and Journal Entries step headers have more padding and a neutral hover; the "Withdrawals post as…" footer is gone.

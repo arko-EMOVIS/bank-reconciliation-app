@@ -41,21 +41,21 @@ await p.locator('tr.r', { hasText: 'TREAS.LINK' }).first().locator('.desc').clic
 await big.click(); await p.waitForTimeout(100);
 ok((await p.evaluate(() => navigator.clipboard.readText())) === '300,000.00', 'big amount in the side panel copies 300,000.00');
 // GL pane: chip inside a tickable line must not tick it
-await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click().catch(() => {});
+await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click().catch(() => {});
 const n = await p.locator('.amt').count();
 ok(n > 20, `${n} amount chips on the Reconcile screen`);
-for (const [nav, name] of [['Journal Entries', 'JE'], ['Payments', 'Payments'], ['Clearing', 'Clearing'], ['Tie-out', 'Tie-out'], ['General Ledger', 'GL']]) {
+for (const [nav, name] of [['Journal Entries', 'JE'], ['Payments', 'Payments'], ['Clearing', 'Clearing'], ['Month End', 'Tie-out'], ['General Ledger', 'GL']]) {
   await p.locator('nav').getByRole('button', { name: new RegExp('^' + nav) }).click(); await p.waitForTimeout(250);
   console.log(`    ${name}: ${await p.locator('.amt').count()} chips`);
 }
-await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await p.waitForTimeout(200);
 const line = p.locator('label:has(input[type=checkbox]) .amt').first();
 if (await line.count()) { const box = line.locator('xpath=ancestor::label[1]//input[@type="checkbox"]'); const before = await box.isChecked(); await line.click(); await p.waitForTimeout(100);
   ok((await box.isChecked()) === before, 'clicking the amount on a GL line copies it without ticking the line'); } else ok(false, 'no GL line chips found');
 await p.locator('nav').getByRole('button', { name: /^General Ledger/ }).click(); await p.waitForTimeout(200);
 await p.screenshot({ path: ensure(P_SCREENS + 'l-gl-inter.png') });
-await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.desc').click(); await p.waitForTimeout(200);
 await p.screenshot({ path: ensure(P_SCREENS + 'l-reconcile-inter.png') });
 ok(!errs.length, 'no page errors ' + errs.join(' | '));

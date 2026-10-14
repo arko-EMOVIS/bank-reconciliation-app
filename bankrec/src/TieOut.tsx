@@ -55,11 +55,12 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
     <div className="col tie" style={{ gap: 16 }}>
       <div className="row wrap" style={{ justifyContent: 'space-between' }}>
         <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
-        <span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{t.label}</span>
       </div>
 
       <div className="card pad col tie-bal">
-        <h3>Month-end balances</h3>
+        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{t.label}</span></div>
+        <div className="tie-bal-body">
+        <div className="col tie-bal-l" style={{ gap: 14 }}>
         <div className="tie-inputs">
           <MoneyInput id="tie-begin" label="Bank beginning balance" hint={`1st of ${monthLabel(ym)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank ending balance" warn={t.endStale} hint={t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`} value={t.bankEnd}
@@ -73,6 +74,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP bank balance</button>
           </div>
         )}
+        </div>
         <div className={`tie-complete ${t.complete ? 'on' : ''}`}>
           <label className="chk"><input type="checkbox" checked={t.complete} disabled={!t.txnCount}
             onChange={e => set({ stmtComplete: e.target.checked && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })} />
@@ -83,11 +85,12 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
               : `${t.txnCount} transaction${t.txnCount === 1 ? '' : 's'} imported${last ? `, the last on ${last}` : ''}. Pending items can still post on the last day – confirm once the statement is final.`}</span>
           {t.endStale && <span className="warn-t tie-complete-sub">Transactions through {last} came in after you entered the ending balance. Enter the balance as of {last}.</span>}
         </div>
+        </div>
       </div>
 
       <div className="tie-checks">
         <div className="card pad col">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h3>Bank statement</h3><Check d={t.bankCheck} ok="ties" bad="off by" /></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><h3>Bank Statement</h3><Check d={t.bankCheck} ok="ties" bad="off by" /></div>
           <div className="kv">
             <Line k="Beginning balance" v={t.begin} />
             <Line k={`Bank activity through ${asOf}`} n={t.activityItems} v={t.activity} sign="+" />
@@ -100,7 +103,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
 
         {t.clears ? (
           <div className="card pad col">
-            <div className="row" style={{ justifyContent: 'space-between' }}><h3>SAP cleared balance</h3><Check d={t.diffCleared} ok="ties" bad="off by" /></div>
+            <div className="row" style={{ justifyContent: 'space-between' }}><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="ties" bad="off by" /></div>
             <div className="kv">
               <Line k="Bank ending balance" v={t.bankEnd} />
               <Line k={`To be recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
@@ -132,13 +135,13 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
 
       <div className="col tie-items">
-        <h3 className="tie-items-h">Reconciling items <span className="faint">click a list to open it, click a Bank Transaction to see it on Reconcile</span></h3>
-        <ItemsCard id="out" open={open} toggle={toggle} title={`To be recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
-        <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions not in SAP yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
-        {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
-        {t.clears && <ItemsCard id="pend" open={open} toggle={toggle} title="Matched, clearing not entered yet" sub="Enter these on the Clearing tab." items={t.pendingClear} />}
-        <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents not matched yet" sub={`Open SAP Documents posted on or before ${fmtDate(monthEnd(ym))} with no Bank Transaction.`} items={t.sapOpen} />
-        {t.carriedIn.length > 0 && <ItemsCard id="in" open={open} toggle={toggle} title="Carried in from last month" sub="On last month's statement, worked on this month's rec (already in the beginning balance)." items={t.carriedIn} openTxn={openTxn} />}
+        <h3 className="tie-items-h">Reconciling Items <span className="faint">click a list to open it, click a Bank Transaction to see it on Reconcile</span></h3>
+        <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
+        <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions Not in SAP Yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
+        {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
+        {t.clears && <ItemsCard id="pend" open={open} toggle={toggle} title="Matched, Clearing Not Entered Yet" sub="Enter these on the Clearing tab." items={t.pendingClear} />}
+        <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(monthEnd(ym))} with no Bank Transaction.`} items={t.sapOpen} />
+        {t.carriedIn.length > 0 && <ItemsCard id="in" open={open} toggle={toggle} title="Carried In from Last Month" sub="On last month's statement, worked on this month's rec (already in the beginning balance)." items={t.carriedIn} openTxn={openTxn} />}
       </div>
     </div>
   );
@@ -150,11 +153,11 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn }: { id: strin
   const { sorted, th } = useSort(items, { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
   return (
     <div className="card" id={`tie-${id}`}>
-      <button className="pad row tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
-        <b>{title}</b><span className="faint">{items.length}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span>
+      <button className="tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
+        <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
+        {isOpen && <span className="faint tie-sub">{sub}</span>}
       </button>
       {isOpen && (<>
-        <div className="faint tie-sub">{sub}</div>
         {items.length ? (
           <div className="tbl-wrap"><table className="t"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
             <tbody>{sorted.map(x => (

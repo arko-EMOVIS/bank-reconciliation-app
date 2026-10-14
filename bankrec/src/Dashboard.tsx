@@ -79,8 +79,8 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           <span className="sub">{c.diff === undefined ? 'needs both balances' : c.diff === 0 ? 'bank and SAP agree' : 'bank and SAP differ'}</span>
         </div>
         <div className="co-figs">
-          <div><span className="k">Bank balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="amt-empty">–</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Tie-out'}</span></div>
-          <div><span className="k">{e.clears ? 'SAP cleared balance' : 'SAP balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="amt-empty">–</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Tie-out'}</span></div>
+          <div><span className="k">Bank balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="amt-empty">–</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Month End'}</span></div>
+          <div><span className="k">{e.clears ? 'SAP cleared balance' : 'SAP balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="amt-empty">–</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Month End'}</span></div>
         </div>
         <div className="co-prog">
           <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: total - done, cls: 'seg-mute', title: 'Open' }]} />
@@ -93,14 +93,14 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
         {more && <div className="co-more" id={id}>
           <div className="co-row"><span>Accounts</span><span>{e.clears ? `${e.outstandingGL} → ${e.bankGL}` : e.bankGL}</span></div>
           {t && <>
-            <div className="co-row"><span>Bank statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Tie-out' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
+            <div className="co-row"><span>Bank statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Month End' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
             <div className="co-row"><span>Full statement in</span><span className={t.complete ? 'ok-t' : 'faint'}>{t.complete ? 'confirmed ✓' : 'not confirmed yet'}</span></div>
             <div className="co-row"><span>Recorded next month ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
-            <div className="co-row"><span>Bank Transactions not in SAP yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
-            <div className="co-row"><span>SAP Documents not matched yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
+            <div className="co-row"><span>Bank Transactions Not in SAP Yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
+            <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
           </>}
           <div className="co-row"><span>Rec exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
-          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Reconcile <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Tie-out <Icon name="next" size={14} /></button></div>
+          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Bank Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
         </div>}
       </>)}
     </div>

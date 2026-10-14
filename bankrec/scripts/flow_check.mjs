@@ -29,10 +29,10 @@ if (nUns >= 2) {
   ok(await p.locator('tr.r .qb.on', { hasText: 'Pay' }).count() >= 1, 'Pay button flags it as a payment (no typing)');
 } else ok(false, 'need unsorted rows, found ' + nUns);
 // someone else's: unsorted row assigned to Steve drops out of To sort
-const before = parseInt(await p.locator('.fchip', { hasText: 'To sort' }).locator('.n').innerText());
+const before = parseInt(await p.locator('.fchip', { hasText: 'To Sort' }).locator('.n').innerText());
 const uns = p.locator('tr.r.st-unsorted').first(); const ut = (await uns.locator('.desc').innerText()).split('\n')[0];
 await uns.locator('.pp', { hasText: 'Steve' }).click(); await p.waitForTimeout(150);
-const after = parseInt(await p.locator('.fchip', { hasText: 'To sort' }).locator('.n').innerText());
+const after = parseInt(await p.locator('.fchip', { hasText: 'To Sort' }).locator('.n').innerText());
 ok(after === before - 1 && await p.locator('tr.r.st-theirs').count() >= 1, `assigning an unsorted line to Steve takes it off my To sort (${before} → ${after}), shows "Steve's"`);
 // owner filter
 await p.getByRole('combobox', { name: 'Whose transactions' }).or(p.getByLabel('Whose transactions')).first().click(); await p.waitForTimeout(100);
@@ -52,7 +52,7 @@ await p.locator('tr.r.sel .desc').click(); await p.keyboard.press('Enter'); awai
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
 ok(await p.locator('tr.r.st-matched').count() >= 1, 'Enter accepts the suggestion');
 // #70 – "Review N suggestions" sorts surest first and selects the first row; clicking again goes back
-await p.locator('button.mainf', { hasText: /^Still to match/ }).click(); await p.waitForTimeout(150);
+await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(150);
 const rev = p.locator('button', { hasText: /^Review \d+ suggestions?$/ });
 ok(await rev.count() === 1, 'Review suggestions button: ' + (await rev.innerText().catch(() => '—')));
 const order0 = await p.locator('tbody tr.r').evaluateAll(rs => rs.map(r => r.id).join());
@@ -61,7 +61,7 @@ const firstRow = p.locator('tbody tr.r').first();
 ok(await firstRow.evaluate(r => r.classList.contains('st-suggested') && r.classList.contains('sel')), 'first row is a suggestion and is selected');
 await p.locator('button', { hasText: 'Back to date order' }).click(); await p.waitForTimeout(200);
 ok(await p.locator('tbody tr.r').evaluateAll(rs => rs.map(r => r.id).join()) === order0, 'clicking again restores the normal order');
-await p.locator('button.mainf', { hasText: /^Still to match/ }).click(); await p.waitForTimeout(150);
+await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(150);
 // flagged items arrive on their tabs
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('tbody tr.r').count() >= 1, 'flagged JE is on the Journal Entries tab');
@@ -78,7 +78,7 @@ const titles = await p.locator('.checklist .step b, .checklist li b').allInnerTe
 console.log('    checklist:', titles.join(' | '));
 await p.screenshot({ path: O + `n-dashboard-${sc}.png` });
 // forced backup: keep making changes until the app asks for a backup
-await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
+await p.locator('nav').getByRole('button', { name: /^Bank Transactions/ }).click(); await p.waitForTimeout(200);
 const pill = p.locator('tbody tr.r').nth(5).locator('.pp').first();
 let asked = false;
 for (let i = 0; i < 90 && !asked; i++) { await pill.click({ timeout: 2000 }).catch(() => {}); asked = await p.getByRole('alertdialog').count() > 0; }
