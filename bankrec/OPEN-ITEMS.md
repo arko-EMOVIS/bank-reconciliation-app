@@ -1,4 +1,4 @@
-# Bank Reconciliation – open and unconfirmed items (as of v9, 2026-10-13)
+# Bank Reconciliation – open and unconfirmed items (as of v9.4, 2026-10-15)
 
 Nothing below has been confirmed by the user against real SAP. Each item says what the app does today, where the code is, and what has to be answered.
 
@@ -47,6 +47,7 @@ Owner confirmed SAP takes **M/D/YYYY with no leading zeros** (9/3/2026). Every c
 
 ## 4. Smaller open items carried from earlier versions
 
+- **Backup counter – clearing** (v9.4): each SAP line marked cleared counts as its own change, so one clearing JE over 50 lines adds 50 and can bring up the required backup at once. Owner to decide whether a clearing should count once (per posting date) instead. Code: `diffSince()` in `src/core/changes.ts`.
 - **Not built:** batch payment file import; a Windows .exe wrapper (Tauri was discussed); importing bank screenshots with offline OCR.
 - **Company 1280 (Puerto Rico)** has bank exports (BAI CSV) but no historical rec workbook, so replay doesn't cover its matching.
 - **Replay misses** to look at someday: 4 wrong medium-confidence suggestions (two identical 401k amounts on the same day swapped, a Rippling tax line, an Unum line) and 10 lines with no suggestion. 3 of those have no accountant match either; of the other 7, six are 9/29–9/30 lines and one is a treasury transfer. Run `npm test` to list them.

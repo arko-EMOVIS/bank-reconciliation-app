@@ -26,7 +26,7 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 
 ## More context
 - Read `bankrec/HANDOFF.md` before changing behavior.
-- `bankrec/HANDOFF.md` (latest, v8.1) and `bankrec/OPEN-ITEMS.md` – unconfirmed SAP paste format, JE sign convention, date formats; ask the owner before changing those. `docs/HANDOFF-v6.md` is the older copy.
+- `bankrec/HANDOFF.md` (latest, v9.4) and `bankrec/OPEN-ITEMS.md` – unconfirmed SAP paste format, JE sign convention, date formats; ask the owner before changing those. `docs/HANDOFF-v6.md` is the older copy.
 - There is no deploy workflow; delivery is the artifact below.
 
 ## Delivery (Claude artifact)

@@ -1,10 +1,11 @@
-# Bank Reconciliation app – handoff (v1 2026-09-29 … v8 2026-10-10, v8.1 2026-10-11, v9 2026-10-13)
+# Bank Reconciliation app – handoff (v1 2026-09-29 … v8 2026-10-10, v8.1 2026-10-11, v9 2026-10-13, v9.1–v9.3 2026-10-13/14, v9.4 2026-10-15)
 
-## Start here (v9)
-- `npm install`, then `npm run build` → `dist/index.html` is the whole app (same file as `Bank-Reconciliation.html`).
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected: replay 356/376 same SAP docs as the accountant, 319/319 high-confidence correct; v2_check 24 ✓; undo_check 17 ✓; e2e2 29 ✓; ux_check 35 ✓; flow_check 15 ✓; pay_e2e 9 ✓; font_check 13 ✓; v6_check 6 ✓; sweep clean.
+## Start here (v9.4)
+- `npm ci`, then `npm run build` → `dist/index.html` is the whole app (same file as `Bank-Reconciliation.html`).
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-15): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 12 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean. In the cloud sandbox set `CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome`.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
+- Delivery: no hosted site; the owner reviews a private Claude artifact rebuilt after every merge (see `CLAUDE.md` → Delivery). Work is tracked as GitHub issues and done in batches.
 - Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` (import), tsx for scripts, playwright-core for browser checks.
 
 ## What exists
@@ -12,7 +13,7 @@ Single-file offline web app (React + TypeScript + Vite), named **Bank Reconcilia
 
 ## The month-end workflow (v4, matches how the user works)
 1. **Import** bank + SAP GL exports.
-2. **Reconcile = go down the list** (no typing needed). Each row has:
+2. **Transactions = go down the list** (menu item "Transactions" since v9.3, view id `reconcile`; no typing needed). Each row has:
    - **Owner pills** (one per person, e.g. Arko | Steve) – click to assign; keys 1, 2… assign the selected row and move down. The owner remembered for the same description is shown dashed as a suggestion; "Assign N suggested owners" accepts them all. Imports no longer fill owners silently.
    - **Match / JE / Pay** buttons – Match accepts the suggested SAP match (also Enter); JE flags it for the Journal Entries tab (J); Pay flags it as a payment (P) – the payee is filled from memory if known, otherwise the name is typed on the Payments tab.
    - Owner filter (Everyone / each person / Unassigned) and "<person>'s open items" Excel export to send someone their list.
@@ -26,8 +27,8 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 ## Other UI
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
-- Top bar: Backup menu (Save a backup / Restore from a backup…), Export rec, Import.
-- Nav (v9.3): Dashboard · Reconcile (Bank Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
+- Top bar: Backup menu (Save a backup / Restore from a backup… / changes since the last backup, grouped – v9.4), Export rec, Import.
+- Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 
 ## Workflow details (unchanged)
@@ -35,7 +36,8 @@ Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from file-nam
 
 ## Validation
 - Replay of 376 historical bank lines: 356 same SAP docs as the accountant; all 319 high-confidence correct.
-- Browser checks: `e2e.mjs`, `e2e2.mjs`, `pay_e2e.mjs`, `font_check.mjs`, `ux_check.mjs`, `flow_check.mjs` (assign/match/flag workflow; run with W=2560 H=1440 for 1440p screenshots); node checks `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `replay.ts`.
+- `npm run check:data`: `replay.ts`, `drcr_check.ts`, `je_check.ts`, `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `sep_check.ts`, `sample_check.ts`, `bai_check.ts`, `backup_count_check.ts`.
+- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`. `e2e.mjs` is older and not in the suite.
 - User reviews screenshots at 2560×1440 (1440p monitor).
 
 ## Open items
@@ -44,7 +46,7 @@ See `OPEN-ITEMS.md` (JE paste format, JE sign convention, date formats, not-yet-
 ## v5 (2026-10-09 evening)
 - Dark mode: subtle black gradient (faint pink/purple corner glow) with slightly more transparent glass surfaces. (A blurred giant-logo background was tried and rejected.) Light mode unchanged.
 - Dashboard: no step checklist. Header "N of M companies reconciled" + one card per company: bank balance (Tie-out ending balance, else last statement balance), SAP cleared/bank balance, difference, status (Reconciled / Balances tie · work open / Doesn't tie / In progress / No data), match progress, counts of to sort / JEs / payments / clearing dates (click to jump).
-- Forced backups: reminder banner at 20 changes (setting), and at 50 changes (setting) a blocking "Time for a backup" dialog until a backup is saved.
+- Forced backups: reminder banner at 25 changes (setting), and at 75 changes (setting) a blocking "Time for a backup" dialog until a backup is saved. (Since v9.4: 20 / 50, counting net changes.)
 - Reconcile panel: Match (GL list) · Journal Entry = "Needs a journal entry" checkbox + optional details (dim until clicked, saved on blur; partial details allowed) · Payment = checkbox + optional vendor/customer name · Other = dropdown (nets to $0 / record next month / ignore).
 - JE rules: GL must be exactly 8 digits (input keeps digits only, max 8; save blocked otherwise). Field order GL · Text / Cost center · WBS Element/Project # / Assignment. Assignment no longer defaults to the text. A JE is "ready" only with a valid GL + text.
 - Journal Entries table: copyable date, text, "Copy JE" (whole SAP entry) and an SAP doc # box per row (Enter saves → posted). Detail step 2 = three copy boxes (Date, Text, SAP entry table). Copy boxes turn pink once copied and stay pink for the session.
@@ -75,7 +77,7 @@ See `OPEN-ITEMS.md` (JE paste format, JE sign convention, date formats, not-yet-
   - **Data format baseline reset**: the app isn't in use yet, so the current shape is data version 1 (`DATA_VERSION = 1`, `MIGRATIONS = {}` in `src/core/migrate.ts`; the old v1→v2 step, `scrubKey`, the 1280 bank-GL fill and the deprecated `sapBookEndCents` are gone, and `testdata/scratch/BankRec-data-v1.json` was removed). The migration mechanism stays: bump the version and add `MIGRATIONS[n]` for the next change. `testdata/deliver/BankRec-data.json` was re-seeded in the new format.
   - **Tax Jurisdiction per company** (`Entity.taxJurisdiction`, Settings → Companies & GL accounts; defaults 1279/1391 `010000000`, 1320 `CA00`, 1280 `00660000000`). `taxJurisdictionFor(entity, gl)` reads it; blank = none (JE screen warns). The hard-coded `TAX_JURISDICTION` map is gone.
   - **No date tokens**: `{MON}`/`{YY}`… substitution (`expandTemplate`/`templatize`) removed everywhere, including saved rules; rule text is used as typed. Placeholder "Ameriflex Funding".
-  - **Backup counter** counts data changes only: `setPrefs` ignores `theme`/`backupEvery`/`backupRequired` (`VIEW_PREFS` in `store.ts`), `setMeta(exportedAt)` and copy-marking (`markJe(…,'exported')`) don't count, undo/redo count once. Checked in `e2e2.mjs`. Due-blink cycle 1.5 s.
+  - **Backup counter** (replaced by net changes in v9.4, see below) counts data changes only: `setPrefs` ignores `theme`/`backupEvery`/`backupRequired` (`VIEW_PREFS` in `store.ts`), `setMeta(exportedAt)` and copy-marking (`markJe(…,'exported')`) don't count, undo/redo count once. Checked in `e2e2.mjs`. Due-blink cycle 1.5 s.
   - **Reconcile panel**: the Journal Entry / Payment buttons are the flags (click to flag, click again while open to unflag; no checkboxes). **Other** is its own drop-down menu (`OtherMenu` in `Reconcile.tsx`) with each option's help text. Panel buttons are `.ptabs .ptab` (role button, `aria-pressed`). Suggested match card shows the suggested SAP Document amount big.
   - **JE fields in SAP row order everywhere**: Offset GL Account · Assignment · Text · Cost Center · WBS Element / Project # (match panel, Journal Entries, rule editor, rules table). The "SAP entry" preview lists columns in paste order (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element), Debit/Credit last (not pasted). Journal Entries detail: "Fill in the entry" folds to a one-line summary once the entry is saved/complete (click to edit).
   - **Copy boxes**: one style; in tables (`.t`) values read as plain text and show the box + icon on hover/focus; a copy flashes green ~1.2 s and never stays highlighted (sticky "copied" state removed). The table "Copy JE" keeps a visible box (`.cc-btn`). Clearing copy table: no copy chips, headers named like the JE template (GL, Debit / Credit, Amount, Text), no column letters anywhere in the UI.
