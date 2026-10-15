@@ -3,36 +3,6 @@ import { descKey, isGenericKey } from './normalize';
 import type { RecWorkbook } from './importers';
 import { hash } from './util';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** {MON} {MONTH} {YY} {YYYY} {MM} {DD} {MM/YY} {MM/DD/YY} {DESC} */
-export function expandTemplate(tpl: string, t: Pick<BankTxn, 'date' | 'desc'>): string {
-  const y = t.date.slice(0, 4), m = +t.date.slice(5, 7), d = t.date.slice(8, 10);
-  return tpl
-    .replace(/\{MM\/DD\/YY\}/g, `${String(m).padStart(2, '0')}/${d}/${y.slice(2)}`)
-    .replace(/\{MM\/YY\}/g, `${String(m).padStart(2, '0')}/${y.slice(2)}`)
-    .replace(/\{MONTH\}/g, MONTHS_LONG[m - 1])
-    .replace(/\{MON\}/g, MONTHS[m - 1])
-    .replace(/\{YYYY\}/g, y).replace(/\{YY\}/g, y.slice(2))
-    .replace(/\{MM\}/g, String(m).padStart(2, '0')).replace(/\{DD\}/g, d)
-    .replace(/\{DESC\}/g, t.desc);
-}
-
-/** Turn "Spectrum Sep 26" into "Spectrum {MON} {YY}" so a remembered rule keeps working next month. */
-export function templatize(text: string, date: string): string {
-  const y = date.slice(0, 4), m = +date.slice(5, 7);
-  let s = text;
-  const mm = String(m).padStart(2, '0');
-  s = s.replace(new RegExp(`\\b${mm}/(\\d{2})/${y.slice(2)}\\b`, 'g'), '{MM/DD/YY}'.replace('{MM/DD/YY}', `{MM}/$1/{YY}`));
-  s = s.replace(new RegExp(`\\b${mm}/${y.slice(2)}\\b`, 'g'), '{MM/YY}');
-  s = s.replace(new RegExp(`\\b${MONTHS_LONG[m - 1]}\\b`, 'gi'), '{MONTH}');
-  s = s.replace(new RegExp(`\\b${MONTHS[m - 1]}\\b`, 'gi'), '{MON}');
-  s = s.replace(new RegExp(`\\b${y}\\b`, 'g'), '{YYYY}');
-  s = s.replace(new RegExp(`\\b${y.slice(2)}\\b`, 'g'), '{YY}');
-  return s;
-}
-
 export function ruleFor(t: BankTxn, rules: Rule[]): Rule | undefined {
   const key = descKey(t.desc, t.type);
   let best: { r: Rule; score: number } | undefined;
@@ -64,14 +34,9 @@ export function ruleFor(t: BankTxn, rules: Rule[]): Rule | undefined {
 /** What to call a rule in lists: its name, else its keywords, else the learned description pattern. */
 export const ruleLabel = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(r.match === 'all' ? ' + ' : ' / ') : r.pattern || (r.amountCents !== undefined ? 'blank description' : '(empty)'));
 
-export function codingFromRule(t: Pick<BankTxn, 'date' | 'desc'>, r: Rule): Coding {
+export function codingFromRule(r: Rule): Coding {
   const c = r.coding;
-  return {
-    ...c,
-    text: expandTemplate(c.text, t),
-    assignment: c.assignment ? expandTemplate(c.assignment, t) : undefined,
-    ruleId: r.id,
-  };
+  return { ...c, assignment: c.assignment || undefined, ruleId: r.id };
 }
 
 export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): Rule {
@@ -83,7 +48,7 @@ export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntit
     entity: opts.scopeEntity ? t.entity : undefined,
     sign: t.cents < 0 ? 'debit' : 'credit',
     amountCents: opts.useAmount || (!pattern) ? Math.abs(t.cents) : undefined,
-    coding: { ...coding, text: templatize(coding.text, t.date), assignment: coding.assignment ? templatize(coding.assignment, t.date) : undefined, ruleId: undefined },
+    coding: { ...coding, ruleId: undefined },
     responsible: t.responsible || undefined,
     uses: 1,
     lastUsed: new Date().toISOString().slice(0, 10),
@@ -130,7 +95,7 @@ export function learnFromRecWorkbook(store: Store, rw: RecWorkbook, entity: Enti
       const pattern = descKey(b.desc, b.type);
       if (pattern && !store.rules.some(r => r.pattern === pattern && r.coding.gl === m[1])) {
         store.rules.push({ id: 'r_' + hash(pattern + m[1]), pattern, entity: entity.code, sign: b.cents < 0 ? 'debit' : 'credit',
-          coding: { gl: m[1], wbs: m[2].toUpperCase(), text: pattern.split(' ').slice(0, 3).join(' ') + ' {MM/YY}' }, uses: 0, source: 'seed' });
+          coding: { gl: m[1], wbs: m[2].toUpperCase(), text: pattern.split(' ').slice(0, 3).join(' ') }, uses: 0, source: 'seed' });
         rules++;
       }
     }
@@ -149,7 +114,7 @@ export function learnFromRecWorkbook(store: Store, rw: RecWorkbook, entity: Enti
     const tpl = offset.text || a.text;
     if (store.rules.some(r => r.pattern === pattern && r.coding.gl === offset.gl)) continue;
     store.rules.push({ id: 'r_' + hash(pattern + offset.gl), pattern, sign: bankRow.cents < 0 ? 'debit' : 'credit',
-      coding: { gl: offset.gl, costCenter: offset.costCenter || undefined, wbs: offset.wbs || undefined, text: templatize(tpl, a.date), assignment: offset.assignment ? templatize(offset.assignment, a.date) : undefined },
+      coding: { gl: offset.gl, costCenter: offset.costCenter || undefined, wbs: offset.wbs || undefined, text: tpl, assignment: offset.assignment || undefined },
       uses: 0, source: 'seed' });
     rules++;
   }

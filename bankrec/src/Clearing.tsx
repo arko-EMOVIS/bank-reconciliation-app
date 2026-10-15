@@ -29,7 +29,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   const unmatched = data.rows.filter(r => r.carried !== 'out' && !r.sapLines.length && r.status !== 'netzero' && r.status !== 'ignored').length;
   const entered = days.filter(d => !d.pending.length).length;
   if (!days.length) return (
-    <div className="empty"><h2>Nothing to clear yet</h2><div>Clearing entries are built from the SAP lines you've matched to {monthLabel(ym)} bank transactions. Match some on the Reconcile tab first.</div></div>
+    <div className="empty"><h2>Nothing to clear yet</h2><div>Clearing entries are built from the SAP Documents you've matched to {monthLabel(ym)} Bank Transactions. Match some on the Reconcile tab first.</div></div>
   );
 
   const day = days[Math.min(i, days.length - 1)];
@@ -44,7 +44,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
       <div className="card pad row wrap" style={{ gap: 16 }}>
         <div className="col" style={{ gap: 2 }}>
           <b style={{ fontSize: 15 }}>{monthLabel(ym)} clearing · {ent.name}</b>
-          <span className="muted" style={{ fontSize: 12.5 }}>Matched SAP lines come out of <span className="mono">{ent.outstandingGL}</span> and each day's total goes to <span className="mono">{clearedGL(ent)}</span> – one JE per posting date.</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>Matched SAP Documents come out of <span className="mono">{ent.outstandingGL}</span> and each day's total goes to <span className="mono">{clearedGL(ent)}</span> – one JE per posting date.</span>
         </div>
         <div className="grow" />
         <div className="col" style={{ gap: 4, minWidth: 200 }}>
@@ -52,7 +52,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
           <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={days.length} aria-valuenow={entered}><i className="seg-ok" style={{ width: `${(entered / days.length) * 100}%` }} /></div>
         </div>
       </div>
-      {unmatched > 0 && <div className="faint" style={{ fontSize: 12.5 }}>{unmatched} bank transaction{unmatched === 1 ? ' isn’t' : 's aren’t'} matched to SAP yet – {unmatched === 1 ? 'it gets' : 'they get'} a clearing line once matched.</div>}
+      {unmatched > 0 && <div className="faint" style={{ fontSize: 12.5 }}>{unmatched} Bank Transaction{unmatched === 1 ? ' isn’t' : 's aren’t'} matched to SAP yet – {unmatched === 1 ? 'it gets' : 'they get'} a clearing line once matched.</div>}
 
       <div className="clr-grid">
         <div className="card clr-days" role="list" aria-label="Clearing days">
@@ -69,7 +69,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
           <div className="row wrap" style={{ justifyContent: 'space-between' }}>
             <div>
               <div className="muted" style={{ fontSize: 12.5 }}>Step {i + 1} of {days.length}</div>
-              <h2 style={{ margin: '2px 0 0', fontSize: 20 }}>Posting date {fmtDate(day.date)}</h2>
+              <h2 style={{ margin: '2px 0 0', fontSize: 20 }}>Posting Date {fmtDate(day.date)}</h2>
             </div>
             <div className="row">
               <button className="btn sm" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button>
@@ -81,34 +81,35 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
 
           <div className="tbl-wrap clr-sheet">
             <table className="t sheet">
-              <thead><tr><th className="docc">SAP doc</th>{CLEARING_COLS.map(c => <th key={c} className={['E', 'H', 'I', 'J', 'K', 'L', 'M'].includes(c) ? 'gap' : ''}>{c}</th>)}</tr></thead>
+              <thead><tr><th className="docc">SAP Document</th>{CLEARING_COLS.map((c, k) => <th key={k} className={`${c ? '' : 'gap'} ${c === 'Amount' ? 'r' : ''}`}>{c}</th>)}</tr></thead>
               <tbody>{lines.map((l, k) => (
                 <tr key={k} className={l.isTotal ? 'tot' : ''}>
                   <td className="docc">{l.isTotal ? 'Total' : <span className="chip">{l.doc}</span>}{!l.isTotal && l.date && l.date !== day.date && <small className="faint"> {fmtDate(l.date)}</small>}</td>
                   <td className="mono">{l.gl}</td><td className="gap" />
-                  <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r"><Money c={l.cents} /></td>
+                  <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r"><Money c={l.cents} copy={false} /></td>
                   <td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" />
                   <td style={{ whiteSpace: 'nowrap' }}>{l.text}</td>
                 </tr>))}</tbody>
             </table>
           </div>
           <div className="row wrap" style={{ fontSize: 12.5 }}>
-            <span className="muted">Debits <Money c={dr} /> · Credits <Money c={cr} /></span>
+            <span className="muted">Debits <Money c={dr} copy={false} /> · Credits <Money c={cr} copy={false} /></span>
             {dr === cr ? <span className="badge b-ok">balanced</span> : <span className="badge b-bad">out of balance</span>}
-            <span className="faint">Copies columns D–N with the blank columns kept, same as the Clearing sheet.</span>
+            <span className="faint">Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.</span>
           </div>
 
           {day.pending.length > 0 ? (
             <div className="row wrap clr-actions">
               <button className="btn primary" onClick={() => void copyText(tsv).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
                 <Icon name="copy" /> {copied ? 'Copied – copy again' : 'Copy for SAP'}</button>
-              <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>SAP doc #<input type="text" inputMode="numeric" value={doc} onChange={e => setDoc(e.target.value)} placeholder="optional" style={{ width: 130 }} /></label>
+              <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>SAP Document<input type="text" inputMode="numeric" value={doc} onChange={e => setDoc(e.target.value)} placeholder="optional" style={{ width: 130 }} /></label>
               <button className="btn primary" onClick={() => { store.markCleared(day.pending.map(l => l.id), doc.trim()); toast(`Clearing for ${fmtDate(day.date)} marked entered`); goNext(); }}>
                 <Icon name="check" /> JE entered – next</button>
             </div>
           ) : (
             <div className="row wrap clr-actions">
-              <span className="badge b-ok" style={{ padding: '5px 10px' }}><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{day.done[0].clearedInApp?.doc ? ` · doc ${day.done[0].clearedInApp.doc}` : ''}</span>
+              <span className="badge b-ok" style={{ padding: '5px 10px' }}><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+              <ClearedDoc key={day.date + (day.done[0].clearedInApp?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
               <button className="btn sm" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" size={14} /> Copy again</button>
               <button className="btn sm" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “entered”</button>
               {!allDone && <button className="btn sm primary" onClick={goNext}>Next to enter <Icon name="next" size={14} /></button>}
@@ -117,5 +118,15 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
         </div>
       </div>
     </div>
+  );
+}
+
+/** SAP Document of an entered clearing JE: what's in the box is what's saved (Enter or leaving the box); emptying it removes it, Escape puts it back. */
+function ClearedDoc({ ids, doc, toast }: { ids: string[]; doc?: string; toast: (m: string) => void }) {
+  const [v, setV] = useState(doc ?? '');
+  const commit = () => { const d = v.trim(); if (d !== v) setV(d); if (d === (doc ?? '')) return; store.setClearingDoc(ids, d); toast(d ? `SAP Document ${d} saved` : 'SAP Document removed'); };
+  return (
+    <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>SAP Document
+      <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(doc ?? ''); }} placeholder="optional" style={{ width: 130 }} aria-label="SAP Document of the clearing entry" /></label>
   );
 }

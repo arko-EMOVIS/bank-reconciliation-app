@@ -38,7 +38,7 @@ export function flagPayment(t: BankTxn, s: Store, on: boolean, name = '') {
   store.setPayment(t.id, { ...base, name: nm, partyId: known?.partyId ?? (nm === base.name ? base.partyId : '') }, !!nm);
 }
 
-/* ---------- Reconcile panel: tick it as a payment; the name is optional ---------- */
+/* ---------- Reconcile panel, Payment tab (the tab button itself is the flag); the name is optional ---------- */
 export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: string) => void }) {
   const t = row.txn;
   const on = !!t.payment;
@@ -55,11 +55,10 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
   };
   return (
     <div className="col" style={{ gap: 10 }}>
-      <label className="chk big"><input type="checkbox" checked={on} onChange={e => { flagPayment(t, s, e.target.checked, name); if (!e.target.checked) setName(''); toast(e.target.checked ? 'Flagged as a payment' : 'Not a payment'); }} />
-        <span><b>Payment</b><small>{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'} Stays unmatched until the payment is in SAP.</small></span></label>
-      {remembered && <div className="sug" style={{ padding: '7px 10px', fontSize: 13 }}><span><Icon name="spark" size={13} duo /> Same description as a payment {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b> before – tick it to use that.</span></div>}
+      <div className="faint" style={{ fontSize: 12.5 }}>{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'}</div>
+      {remembered && <div className="sug" style={{ padding: '7px 10px', fontSize: 13 }}><span><Icon name="spark" size={13} duo /> Same description as a Payment {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b> before – click Payment to use that.</span></div>}
       <div className={`je-opt ${name ? 'has' : ''}`}>
-        <label className="f"><span>Vendor / customer name <span className="faint">optional</span></span>
+        <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
           <input type="text" list={listId} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" /></label>
         <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} />)}</datalist>
         {on && payText(t.payment!) && <span className="faint" style={{ fontSize: 12 }}>SAP text: “{payText(t.payment!)}”</span>}
@@ -84,11 +83,11 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }, !!p.name); };
   return (<>
     <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-      <CopyCell iconOnly value={payText(p)} label="text" stick={t.id + ':ptext'} onCopied={mark} /></span></td>
+      <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
-    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} aria-label="Vendor or customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value)} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-      <CopyCell iconOnly value={p.partyId} label="ID" stick={t.id + ':pid'} onCopied={mark} /></span></td>
+    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value)} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+      <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }
 
@@ -102,7 +101,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
   return (
     <div className="col" style={{ gap: 16 }}>
       <div className="row wrap">
-        <span className="muted">Click any value to copy it into SAP (it turns pink once copied), then type the document number SAP gives you and press Enter. It matches itself on the next GL import.</span>
+        <span className="muted">Click any value to copy it into SAP, then type the SAP Document and press Enter. It matches itself on the next GL import.</span>
         <label className="chk" style={{ marginLeft: 'auto' }}><input type="checkbox" checked={showPosted} onChange={e => setShowPosted(e.target.checked)} /> show matched ones too</label>
       </div>
       {suggested.length > 0 && (
@@ -127,7 +126,7 @@ function PaySection({ kind, list, ent, ym, parties, toast, openTxn }: { kind: 'o
           <div className="sec-sub">{open.length} to enter · <Money c={open.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /></div>
         </div>
         {list.length ? <div className="tbl-wrap"><table className="t paytbl">
-          <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / customer ID')}{th('desc', 'Bank description')}{th('doc', 'SAP doc #')}<th /></tr></thead>
+          <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('desc', 'Bank description')}{th('doc', 'SAP Document')}<th /></tr></thead>
           <tbody>{sorted.map(r => {
             const t = r.txn;
             const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); };
@@ -148,13 +147,13 @@ function BatchSection({ list, ent, toast, openTxn }: { list: Row[]; ent: Entity;
               <div className="sec-sub">{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /> · Importing the batch file (one line per vendor) is coming next.</div>
             </div>
             <div className="tbl-wrap"><table className="t paytbl">
-              <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP doc #')}<th /></tr></thead>
+              <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
               <tbody>{sorted.map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
                 <tr key={t.id} data-txn={t.id}>
-                  <td><CopyCell value={payDate(t.date)} label="date" stick={t.id + ':date'} onCopied={mark} /></td>
+                  <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
                   <td className="muted"><div className="desc">{t.desc || t.type}</div></td>
-                  <td><CopyCell value={postingGL(ent)} label="bank GL" stick={t.id + ':gl'} onCopied={mark} mono /></td>
-                  <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" stick={t.id + ':amt'} onCopied={mark} /></td>
+                  <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
+                  <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
                   <td style={{ minWidth: 150 }}><PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} /></td>
                   <td><button className="btn subtle sm" onClick={() => openTxn(t.id)}>Open</button></td>
                 </tr>); })}</tbody></table></div>
@@ -167,16 +166,16 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
   const done = r.status === 'pay_posted' || r.status === 'matched';
   return (
     <tr data-txn={t.id} className={done ? 'st-matched' : ''}>
-      <td><CopyCell value={payDate(t.date)} label="date" stick={t.id + ':date'} onCopied={mark} /></td>
+      <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
       <td className="muted"><div className="desc" title={t.desc || t.type} style={{ maxWidth: 220 }}>{t.desc || t.type}{t.desc && <small>{t.type}</small>}</div></td>
       <td style={{ minWidth: 140 }}>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
-      <td className="row-acts"><button className="btn subtle sm" title="Not a payment – needs a journal entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>
+      <td className="row-acts"><button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>
         <button className="btn subtle sm" title={t.desc || t.type} onClick={() => openTxn(t.id)}>Open</button></td>
     </tr>
   );
 }
 /** Text · Bank GL · Amount · ID, in that order (the text and ID can be typed into). */
 function PayeeCellsWrap({ t, ent, mark, parties }: { t: BankTxn; ent: Entity; mark: () => void; parties: Map<string, Payment> }) {
-  return <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} mark={mark} parties={parties} gl={<CopyCell value={postingGL(ent)} label="bank GL" stick={t.id + ':gl'} onCopied={mark} mono />} amt={<CopyCell value={payAmount(t.cents)} label="amount" stick={t.id + ':amt'} onCopied={mark} />} />;
+  return <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} mark={mark} parties={parties} gl={<CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono />} amt={<CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} />} />;
 }

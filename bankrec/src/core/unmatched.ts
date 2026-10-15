@@ -7,7 +7,7 @@ import { daysBetween, monthEnd } from './util';
 export const UNASSIGNED = 'Unassigned';
 
 /**
- * Who works an SAP line, from its SAP user name. Learned from past matches (the person responsible for the bank lines
+ * Who works an SAP Document, from its SAP user name. Learned from past matches (the person responsible for the Bank Transactions
  * that user's postings were matched to – e.g. their SAP user name → Steve), overridable in Settings.
  */
 export function sapUserOwners(store: Store): Record<string, string> {

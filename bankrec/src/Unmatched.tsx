@@ -5,7 +5,7 @@ import { UNASSIGNED, unmatchedCounts } from './core/unmatched';
 import { exportUnmatched } from './exporters';
 import { monthLabel, recMonth } from './core/util';
 
-/** Pick everyone or one person, then download their unmatched bank lines + unmatched SAP entries. */
+/** Pick everyone or one person, then download their unmatched Bank Transactions + unmatched SAP Documents. */
 export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }: { s: Store; ym: string; entity: string; initialPerson?: string; onClose: () => void; toast: (m: string) => void }) {
   const withData = useMemo(() => s.entities.filter(e => s.bank.some(b => b.entity === e.code && (recMonth(b) === ym || b.date.startsWith(ym)))).map(e => e.code), [s, ym]);
   const [scope, setScope] = useState<'one' | 'all'>(withData.length > 1 && !withData.includes(entity) ? 'all' : 'one');
@@ -25,7 +25,7 @@ export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }
           try { const r = await exportUnmatched(s, ym, ents, person || undefined); toast(`Saved ${r.name} – ${r.bank} bank, ${r.sap} SAP`); onClose(); }
           catch (e) { toast(`Export failed: ${String((e as Error).message || e)}`); setBusy(false); }
         }}><Icon name="down" /> Export {person || 'everyone'}'s list</button></>}>
-      <div className="muted" style={{ fontSize: 13 }}>An Excel file with two tabs: bank transactions not matched to SAP, and SAP entries not on the bank yet ({monthLabel(ym)}). Each row has a “Done? / comment” column to fill in.</div>
+      <div className="muted" style={{ fontSize: 13 }}>An Excel file with two tabs: Bank Transactions not matched to SAP, and SAP Documents not on the bank yet ({monthLabel(ym)}). Each row has a “Done? / comment” column to fill in.</div>
       <div className="row wrap">
         <label className="chk"><input type="radio" name="scope" checked={scope === 'one'} onChange={() => setScope('one')} /> {ent ? `${ent.code} · ${ent.name}` : 'This company'}</label>
         {withData.length > 1 && <label className="chk"><input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} /> All companies ({withData.length})</label>}
@@ -38,7 +38,7 @@ export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }
             <b>{p}</b><span>{c.bank} bank · {c.sap} SAP</span></button>); })}
       </div>
       <div className="faint" style={{ fontSize: 12.5 }}>
-        {person ? `${person}'s file: ${sel.bank} bank transaction${sel.bank === 1 ? '' : 's'} where they're the responsible person, and ${sel.sap} SAP entr${sel.sap === 1 ? 'y' : 'ies'} posted by their SAP user name.` : 'Everything unmatched, with the responsible person on each row.'}
+        {person ? `${person}'s file: ${sel.bank} Bank Transaction${sel.bank === 1 ? '' : 's'} where they're the responsible person, and ${sel.sap} SAP Document${sel.sap === 1 ? '' : 's'} posted by their SAP user name.` : 'Everything unmatched, with the responsible person on each row.'}
         {' '}SAP user names are linked to people in Settings → People.
       </div>
     </Modal>

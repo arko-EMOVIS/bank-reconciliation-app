@@ -1,4 +1,4 @@
-# Bank Reconciliation – open and unconfirmed items (as of v8.1, 2026-10-11)
+# Bank Reconciliation – open and unconfirmed items (as of v9, 2026-10-13)
 
 Nothing below has been confirmed by the user against real SAP. Each item says what the app does today, where the code is, and what has to be answered.
 
@@ -10,7 +10,7 @@ The owner confirmed the layout in live SAP FB50 using the JE_Tool sheet. "Copy J
 |---|---|---|
 | A (0) | GL | 8 digits |
 | D (3) | Amount | always positive, `1,234.56` (thousands comma, 2 decimals) |
-| G (6) | Tax Jurisdiction | only on lines whose GL is 60000000–69999999; per company (`TAX_JURISDICTION` in `src/core/je.ts`): 1279 and 1391 = `010000000`, 1320 = `CA00`, 1280 = `00660000000`; unknown company = blank (the JE screen warns) |
+| G (6) | Tax Jurisdiction | only on lines whose GL is 60000000–69999999; per company, editable in Settings → Companies & GL accounts (`Entity.taxJurisdiction`, since v9): defaults 1279 and 1391 = `010000000`, 1320 = `CA00`, 1280 = `00660000000`; blank = none (the JE screen warns) |
 | I (8) | Assignment | offset line only |
 | K (10) | Text | |
 | M (12) | Company Code | on every line |

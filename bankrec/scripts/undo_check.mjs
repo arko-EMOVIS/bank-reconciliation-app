@@ -27,7 +27,7 @@ await p.keyboard.press('Control+z'); await p.waitForTimeout(700);
 ok(await title() === 'Reconcile', 'undo jumped back to Reconcile (was on Tie-out)');
 ok(await p.locator(`#${id}.sel`).count() === 1, 'the same row is selected');
 ok(await p.locator(`#${id} .qb.on`).count() === 0, 'the JE flag is gone');
-const t1 = await toastText(); ok(/Undone: Flag for journal entry/.test(t1) && /Redo/.test(t1), `toast: "${t1.replace(/\n/g, ' ')}"`);
+const t1 = await toastText(); ok(/Undone: Flag for Journal Entry/.test(t1) && /Redo/.test(t1), `toast: "${t1.replace(/\n/g, ' ')}"`);
 // redo from the toast button
 await p.locator('.undo-pop .toast-act').click(); await p.waitForTimeout(600);
 ok(await p.locator(`#${id} .qb.on`).count() === 1, 'Redo (toast button) puts the flag back');
@@ -53,13 +53,13 @@ await p.locator('body').click({ position: { x: 5, y: 5 } });
 // 4) panel tab is restored: switch to Payment tab, flag as payment, change tab, undo → back on the Payment tab
 const row2 = p.locator('tr.r.st-unsorted, tr.r.st-suggested').nth(3); const id2 = await row2.getAttribute('id');
 await row2.locator('.desc').click(); await p.waitForTimeout(200);
-await p.locator('.ptabs button', { hasText: 'Payment' }).click(); await p.waitForTimeout(150);
-await row2.locator('.qb', { hasText: 'Pay' }).click(); await p.waitForTimeout(250);
-await p.locator('.ptabs button', { hasText: 'Other' }).click(); await nav('GL'); await p.waitForTimeout(300);
+await p.locator('.ptabs .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(150);
+await p.waitForTimeout(250); // the Payment button flags it
+await p.locator('.ptabs .ptab', { hasText: 'Other' }).click(); await nav('GL'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(800);
 ok(await p.locator(`#${id2}.sel`).count() === 1, 'undo payment flag selects that row');
-ok(/Payment/.test(await p.locator('.ptabs button.on').innerText()), 'and reopens the Payment tab it was made on');
+ok(/Payment/.test(await p.locator('.ptabs .ptab.on').innerText()), 'and reopens the Payment tab it was made on');
 
 // 5) history menu lists steps with where they were made; picking the 2nd undoes two steps
 await p.keyboard.press('Control+y'); await p.waitForTimeout(500);

@@ -26,8 +26,8 @@ const sum = (xs: { cents: number }[]) => xs.reduce((a, x) => a + x.cents, 0);
 /**
  * Month-end tie-out.
  *   Bank:    beginning + this month's bank activity = ending balance           (is the export complete?)
- *   Cleared: ending − next-month items − bank items not in SAP − differences − matched lines not cleared yet = SAP cleared balance (5129…)
- *   Book:    ending − next-month items − bank items not in SAP − differences + SAP items not on the bank yet = SAP bank balance
+ *   Cleared: ending − next-month items − Bank Transactions not in SAP − differences − matched lines not cleared yet = SAP cleared balance (5129…)
+ *   Book:    ending − next-month items − Bank Transactions not in SAP − differences + SAP Documents not on the bank yet = SAP bank balance
  * Companies that don't clear (1280) only have the book tie, against the current SAP balance.
  */
 export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): TieOut {

@@ -18,7 +18,7 @@ await p.screenshot({ path: out + `a-reconcile-other-${scheme}.png` });
 await p.locator('tr.r', { hasText: 'Pre-authorized ACH Debit' }).nth(1).click(); await p.waitForTimeout(250);
 await p.screenshot({ path: out + `b-reconcile-match-${scheme}.png` });
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().click(); await p.waitForTimeout(250);
-await p.getByRole('tab',{name:/Journal entry/}).click(); await p.waitForTimeout(200);
+await p.locator('.ptabs .ptab', { hasText: /Journal entry/ }).click(); await p.waitForTimeout(200);
 await p.screenshot({ path: out + `c-reconcile-je-${scheme}.png` });
 await p.locator('tr.r', { hasText: 'RIPPLING' }).first().click(); await p.waitForTimeout(250);
 await p.screenshot({ path: out + `d-reconcile-done-${scheme}.png` });

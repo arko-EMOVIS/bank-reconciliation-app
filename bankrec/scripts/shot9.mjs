@@ -19,7 +19,7 @@ await p.getByLabel('Customer name').fill('People Center'); await p.waitForTimeou
 await p.screenshot({ path: out + `h-reconcile-sort-${sc}.png` });
 await p.getByRole('button',{name:'Sort as payment'}).click(); await p.waitForTimeout(300);
 await p.locator('nav').getByRole('button',{name:/^Journal Entries/}).click(); await p.waitForTimeout(300);
-await p.getByLabel('Offset GL account *').fill('62270000'); await p.getByLabel('Text *').fill('Ameriflex funding {MON} {YY}');
+await p.getByLabel('Offset GL Account *').fill('62270000'); await p.getByLabel('Text *').fill('Ameriflex funding Sep 26');
 await p.screenshot({ path: out + `i-je-tab-${sc}.png` });
 await p.locator('nav').getByRole('button',{name:/^Payments/}).click(); await p.waitForTimeout(300);
 await p.screenshot({ path: out + `j-payments-tab-${sc}.png` });

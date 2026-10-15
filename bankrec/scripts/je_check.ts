@@ -2,9 +2,11 @@
 // Pure synthetic data – needs no testdata.
 import { buildJe, codingComplete, codingProblems, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
 import type { BankTxn, Entity } from '../src/core/types';
+import { DEFAULT_ENTITIES } from '../src/core/migrate';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
 
-const ent = (code: string): Entity => ({ code, name: code, currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301' });
+const tax = (code: string) => DEFAULT_ENTITIES.find(e => e.code === code)?.taxJurisdiction ?? '';
+const ent = (code: string, taxJurisdiction = tax(code)): Entity => ({ code, name: code, currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301', taxJurisdiction });
 const txn = (cents: number, coding: BankTxn['coding']): BankTxn => ({ id: 't', entity: '1391', type: 'ACH', desc: 'X', date: '2026-09-10', srcKey: '', source: '', note: '', responsible: '', sapIds: [], cents, coding });
 
 const t = txn(-500000, { gl: '61585245', text: 'Lanier Inv. 138', assignment: 'Lanier', costCenter: 'E279050007' });
@@ -20,8 +22,9 @@ const wr = jeCopyRows(buildJe(w, ent('1280'))!).split('\r\n');
 ok(cols(wr[1])[28] === '1391-182472-992' && cols(wr[1])[17] === '' && cols(wr[1])[6] === '', 'WBS in col 28, no tax jurisdiction outside 60M–69M');
 ok(cols(wr[0])[3] === '1,234.56', 'thousands comma, 2 decimals');
 
-ok(taxJurisdictionFor('1279', '60000000') === '010000000' && taxJurisdictionFor('1391', '69999999') === '010000000' && taxJurisdictionFor('1320', '62270000') === 'CA00' && taxJurisdictionFor('1280', '61000000') === '00660000000', 'tax jurisdiction by company');
-ok(taxJurisdictionFor('1391', '59999999') === '' && taxJurisdictionFor('1391', '70000000') === '' && taxJurisdictionFor('9999', '62270000') === '', 'blank outside range or for unknown company');
+ok(taxJurisdictionFor(ent('1279'), '60000000') === '010000000' && taxJurisdictionFor(ent('1391'), '69999999') === '010000000' && taxJurisdictionFor(ent('1320'), '62270000') === 'CA00' && taxJurisdictionFor(ent('1280'), '61000000') === '00660000000', 'tax jurisdiction by company (defaults)');
+ok(cols(jeCopyRows(buildJe(t, ent('1391', 'TX99'))!).split('\r\n')[0])[6] === 'TX99' && cols(jeCopyRows(buildJe(t, ent('1391', ''))!).split('\r\n')[0])[6] === '', 'paste uses the company\'s Tax Jurisdiction setting (blank = none)');
+ok(taxJurisdictionFor(ent('1391'), '59999999') === '' && taxJurisdictionFor(ent('1391'), '70000000') === '' && taxJurisdictionFor(ent('9999'), '62270000') === '', 'blank outside range or for unknown company');
 
 const need = (gl: string, cents: number, extra = {}) => codingProblems({ gl, text: 't', ...extra }, cents);
 ok(need('59999999', 100).assignment === undefined && need('59999999', 100).costObject === undefined, 'below 60000000: nothing required');

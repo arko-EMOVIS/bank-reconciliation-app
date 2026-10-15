@@ -4,7 +4,6 @@ import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { Badge, CopyCell, DateCopy, Icon, Money, useSort } from './ui';
-import { expandTemplate } from './core/rules';
 import { STATUS_LABEL } from './core/derive';
 import { buildJe, codingComplete, glProblem, postingGL } from './core/je';
 import { exportJe } from './exporters';
@@ -45,21 +44,21 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           onClick={async () => { const n = await exportJe(s, entity, ym, data.rows, ready.map(r => r.txn.id)); toast(`Downloaded ${n} journal entr${n === 1 ? 'y' : 'ies'}`); }}><Icon name="down" size={14} /> Excel (JE Tool)</button>
       </div>
       {!postingGL(ent) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
-      {!list.length ? <div className="card empty" style={{ padding: 40 }}><h2>No journal entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
+      {!list.length ? <div className="card empty" style={{ padding: 40 }}><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
           <div className="card" style={{ alignSelf: 'start' }}><div className="tbl-wrap"><table className="t je-tbl">
-            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('gl', 'GL')}{th('text', 'Text')}<th>SAP entry</th>{th('doc', 'SAP doc #')}{th('status', 'Status')}</tr></thead>
+            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('gl', 'GL')}{th('text', 'Text')}<th>SAP entry</th>{th('doc', 'SAP Document')}{th('status', 'Status')}</tr></thead>
             <tbody>{shown.map(r => {
               const t = r.txn;
               const je = codingComplete(t.coding, t.cents) ? buildJe(t, ent) : null;
               return (
                 <tr key={t.id} data-txn={t.id} className={`r st-${r.status} ${t.id === selId ? 'sel' : ''}`} onClick={() => setSelId(t.id)}>
-                  <td><DateCopy iso={t.date} stick={t.id + ':date'} /></td>
+                  <td><DateCopy iso={t.date} /></td>
                   <td><div className="desc" style={{ maxWidth: 200 }} title={t.desc}>{t.desc || t.type}<small>{t.desc ? t.type : ''}</small></div></td>
                   <td className="r"><Money c={jeAmt(r)} /></td>
                   <td>{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}</td>
-                  <td className="txt-cell">{je ? <CopyCell value={je[0].text} label="text" stick={t.id + ':text'} /> : <span className="faint">{t.coding?.text ? expandTemplate(t.coding.text, t) : '—'}</span>}</td>
-                  <td>{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" stick={t.id + ':je'} onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">Copy JE</span></CopyCell>
+                  <td className="txt-cell">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}</td>
+                  <td>{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" className="cc-btn" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">Copy JE</span></CopyCell>
                     : <span className="faint" style={{ fontSize: 12 }}>fill in first</span>}</td>
                   <td>{je || t.jeDoc ? <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} /> : <span className="faint">—</span>}</td>
                   <td><Badge status={r.status} /></td>
