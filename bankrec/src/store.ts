@@ -9,6 +9,7 @@ import { subsetSums, type Suggestion } from './core/match';
 import { hash, monthOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
 import { descKey } from './core/normalize';
+import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
 
@@ -43,18 +44,27 @@ async function idbDel(k: string) { try { const db = await idb(); db.transaction(
 
 type FileHandle = { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>; queryPermission?(o: { mode: string }): Promise<string>; requestPermission?(o: { mode: string }): Promise<string> };
 export type SaveState = { mode: 'browser' | 'file'; fileName?: string; needsPermission?: boolean; lastSaved?: string; error?: string };
-/** Changes since the last downloaded backup (kept outside the data so a backup never carries its own counter). */
+/** Changes since the last downloaded backup (kept outside the data so a backup never carries its own counter).
+ *  With a baseline (a copy of the data at the last backup) `changes` is the number of items that differ from it, so
+ *  turning something on and back off is 0. Without one (data from before this version) it counts clicks until the next backup.
+ *  `snoozeAt`: "Later" hides the reminder until the count reaches snoozeAt + half the reminder setting; a count that dips and
+ *  comes back doesn't bring it back early. Cleared by a backup or when the count gets back to 0. */
 export type BackupState = { lastAt?: string; changes: number; snoozeAt?: number };
-export const DEFAULT_BACKUP_EVERY = 25;
-export const DEFAULT_BACKUP_REQUIRED = 75;
-/** Preferences that don't put any data at risk: changing them is not counted toward the backup reminder. */
-const VIEW_PREFS: (keyof Prefs)[] = ['theme', 'backupEvery', 'backupRequired'];
+export const DEFAULT_BACKUP_EVERY = 20;
+export const DEFAULT_BACKUP_REQUIRED = 50;
 
 class AppStore {
   state: Store = emptyStore();
   loaded = false;
   save: SaveState = { mode: 'browser' };
   backup: BackupState = { changes: 0 };
+  /** The data as it was at the last backup / restore / linked data file (undefined: old click counting). */
+  private base?: Store;
+  /** Rows imported since then, as they were right after the import. */
+  private imported: Imported = { bank: new Map(), sap: new Map(), meta: {} };
+  private diffTimer?: ReturnType<typeof setTimeout>;
+  private summaryFor?: Store;
+  private summaryCache?: ChangeSummary;
   loadNotes: string[] = [];
   private listeners = new Set<() => void>();
   private past: Step[] = [];
@@ -77,7 +87,13 @@ class AppStore {
     const raw = await idbGet<Store>('store');
     let saved: Store | undefined;
     if (raw) { try { const r = loadAny(raw); saved = r.store; this.state = r.store; this.loadNotes = r.notes; } catch { /* unreadable – start empty */ } }
-    this.backup = { changes: 0, ...(await idbGet<BackupState>('backup')) };
+    const bk = await idbGet<BackupState>('backup');
+    this.backup = { changes: 0, ...bk };
+    const base = await idbGet<Store>('backupBase');
+    if (base) { try { this.base = loadAny(base).store; } catch { /* unreadable – click counting until the next backup */ } }
+    const imp = await idbGet<{ bank: BankTxn[]; sap: SapItem[]; meta?: Record<string, PeriodMeta> }>('backupImported');
+    if (this.base && imp) this.imported = { bank: new Map(imp.bank.map(b => [b.id, b])), sap: new Map(imp.sap.map(x => [x.id, x])), meta: imp.meta ?? {} };
+    else if (!raw && !bk) this.base = emptyStore(); // a fresh copy of the app: count from nothing (old copies keep clicks until their next backup)
     const h = await idbGet<FileHandle>('handle');
     if (h) {
       this.handle = h;
@@ -95,6 +111,7 @@ class AppStore {
       } catch { this.save.needsPermission = true; }
     }
     this.loaded = true;
+    if (this.base) this.recount(true);
     this.emit();
   }
 
@@ -130,12 +147,52 @@ class AppStore {
       else { this.past.push({ state: this.state, label: d.label, detail: d.detail, loc, at: Date.now(), key: d.key }); if (this.past.length > 100) this.past.shift(); }
       this.future = [];
     }
+    if (this.base) this.noteImported(next);
     this.state = next;
     if (opts.count !== false) this.bump();
     this.emit();
     this.persist();
   }
-  private bump() { this.backup = { ...this.backup, changes: this.backup.changes + 1 }; void idbSet('backup', this.backup); }
+  /** After any data change: recount against the baseline (debounced – the diff walks every row), or count a click without one. */
+  private bump() {
+    if (!this.base) { this.backup = { ...this.backup, changes: this.backup.changes + 1 }; void idbSet('backup', this.backup); return; }
+    if (this.diffTimer) clearTimeout(this.diffTimer);
+    this.diffTimer = setTimeout(() => this.recount(), 120);
+  }
+  private recount(quiet = false) {
+    this.diffTimer = undefined;
+    if (!this.base) return;
+    const n = this.changeSummary()!.count;
+    const snoozeAt = n === 0 ? undefined : this.backup.snoozeAt;
+    if (n === this.backup.changes && snoozeAt === this.backup.snoozeAt) return;
+    this.backup = { ...this.backup, changes: n, snoozeAt };
+    void idbSet('backup', this.backup);
+    if (!quiet) this.emit();
+  }
+  /** What is different from the last backup, grouped (undefined until the first backup with this version). */
+  changeSummary(): ChangeSummary | undefined {
+    if (!this.base) return undefined;
+    if (this.summaryFor !== this.state) { this.summaryCache = diffSince(this.base, this.state, this.imported); this.summaryFor = this.state; }
+    return this.summaryCache;
+  }
+  /** Remember rows that are new since the backup as they first appear (right after an import), so edits to them count. */
+  private noteImported(next: Store) {
+    const { bank, sap } = this.imported; const meta = (this.imported.meta ??= {}); let n = 0;
+    if (next.bank !== this.state.bank && next.bank.length) { const known = this.baseIds().bank; for (const b of next.bank) if (!known.has(b.id) && !bank.has(b.id)) { bank.set(b.id, b); n++; } }
+    if (next.sap !== this.state.sap && next.sap.length) { const known = this.baseIds().sap; for (const x of next.sap) if (!known.has(x.id) && !sap.has(x.id)) { sap.set(x.id, x); n++; } }
+    // balances an import fills in (bank ending balance…) belong to the import, not to a separate tie-out edit
+    if (n && next.meta !== this.state.meta) for (const k of Object.keys(next.meta)) if (next.meta[k] !== this.state.meta[k]) meta[k] = next.meta[k];
+    if (n) void idbSet('backupImported', { bank: [...bank.values()], sap: [...sap.values()], meta });
+  }
+  private ids?: { bank: Set<string>; sap: Set<string> };
+  private baseIds() { return (this.ids ??= { bank: new Set(this.base!.bank.map(b => b.id)), sap: new Set(this.base!.sap.map(x => x.id)) }); }
+  /** The current data becomes the "nothing changed" point. */
+  private setBase(s: Store) {
+    this.base = s; this.summaryFor = undefined; this.ids = undefined;
+    this.imported = { bank: new Map(), sap: new Map(), meta: {} }; void idbSet('backupImported', { bank: [], sap: [], meta: {} });
+    if (this.diffTimer) { clearTimeout(this.diffTimer); this.diffTimer = undefined; }
+    void idbSet('backupBase', s);
+  }
   /** Undo the last step and take the user to where it was made. Returns the step, or undefined if there was nothing to undo. */
   undo(): Step | undefined {
     const p = this.past.pop(); if (!p) return;
@@ -159,7 +216,7 @@ class AppStore {
     if (!w.showSaveFilePicker) return false;
     const h = await w.showSaveFilePicker({ suggestedName: 'Bank-Reconciliation-data.json', types: [{ description: 'Bank Reconciliation data', accept: { 'application/json': ['.json'] } }] });
     this.handle = h; this.save = { mode: 'file', fileName: h.name };
-    await idbSet('handle', h); await this.flush(); return true;
+    await idbSet('handle', h); await this.flush(); this.linkedBase(); return true;
   }
   async openDataFile(): Promise<boolean> {
     const w = window as unknown as { showOpenFilePicker?: (o: unknown) => Promise<FileHandle[]> };
@@ -170,8 +227,10 @@ class AppStore {
     this.handle = h; this.save = { mode: 'file', fileName: h.name };
     await idbSet('handle', h);
     this.set(data, { count: false });
-    await this.flush(); return true;
+    await this.flush(); this.linkedBase(); return true;
   }
+  /** Linking a data file saves everything to it, like a backup. */
+  private linkedBase() { this.setBase(this.state); this.backup = { ...this.backup, changes: 0, snoozeAt: undefined }; void idbSet('backup', this.backup); this.emit(); }
   async reconnect(): Promise<void> {
     if (!this.handle) return;
     const perm = await this.handle.requestPermission?.({ mode: 'readwrite' });
@@ -189,7 +248,7 @@ class AppStore {
     this.markBackedUp();
     return name;
   }
-  markBackedUp() { this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup); this.emit(); }
+  markBackedUp() { this.setBase(this.state); this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup); this.emit(); }
   snoozeBackup() { this.backup = { ...this.backup, snoozeAt: this.backup.changes }; void idbSet('backup', this.backup); this.emit(); }
   /** Read a backup without applying it (for the confirmation screen). */
   peekBackup(txt: string) { return loadAny(txt); }
@@ -197,6 +256,7 @@ class AppStore {
   importJson(txt: string): string[] {
     const r = loadAny(txt);
     this.set(r.store, { count: false, label: 'Restore a backup' });
+    this.setBase(this.state);
     this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup);
     this.emit();
     return r.notes;

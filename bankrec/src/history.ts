@@ -1,5 +1,6 @@
 import type { BankTxn, Store } from './core/types';
 import { monthLabel } from './core/util';
+import { txnChange } from './core/changes';
 
 /** Where the user was when they did something: the screen, company, month, row and panel tab. */
 export interface Loc { view: string; entity: string; ym: string; txnId?: string; mode?: string }
@@ -38,19 +39,8 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
     const more = changed.length > 1 ? ` +${changed.length - 1} more` : '';
     const what = short(b.desc || '') + more;
     const base = { txnId: b.id, entity: b.entity, detail: what };
-    if (!same(a.sapIds, b.sapIds)) return { ...base, label: b.sapIds.length ? (changed.length > 1 ? `Match ${changed.length}` : 'Match') : 'Unmatch' };
-    if (!!a.netZero !== !!b.netZero) return { ...base, label: b.netZero ? 'Net to $0' : 'Undo net to $0' };
-    if (!!a.ignore !== !!b.ignore) return { ...base, label: b.ignore ? 'Ignore' : 'Stop ignoring' };
-    if ((a.carryTo || '') !== (b.carryTo || '')) return { ...base, label: b.carryTo ? `Carry to ${monthLabel(b.carryTo)}` : 'Keep in this month' };
-    if (!!a.payment !== !!b.payment) return { ...base, label: b.payment ? 'Flag as payment' : 'Remove payment flag', view: b.payment ? undefined : 'reconcile' };
-    if ((a.route || '') !== (b.route || '')) return { ...base, label: b.route === 'je' ? 'Flag for Journal Entry' : 'Remove JE flag' };
-    if ((a.jeDoc || '') !== (b.jeDoc || '')) return { ...base, label: b.jeDoc ? `SAP Document ${b.jeDoc}` : 'Clear SAP Document', key: `doc:${b.id}` };
-    if (!same(a.coding, b.coding)) return { ...base, label: a.coding ? 'Edit JE details' : 'Fill in JE', key: `coding:${b.id}` };
-    if ((a.jeState || '') !== (b.jeState || '')) return { ...base, label: b.jeState === 'posted' ? 'Mark posted' : b.jeState === 'exported' ? 'Mark JE copied' : 'Mark JE draft' };
-    if (!same(a.payment, b.payment)) return { ...base, label: 'Edit payment details', key: `pay:${b.id}` };
-    if ((a.responsible || '') !== (b.responsible || '')) return { ...base, label: b.responsible ? `Assign to ${b.responsible}` : 'Unassign' };
-    if ((a.note || '') !== (b.note || '')) return { ...base, label: 'Edit note', key: `note:${b.id}` };
-    return { ...base, label: 'Edit transaction' };
+    const c = txnChange(a, b, changed.length);
+    return { ...base, label: c.label, key: c.key, view: c.view };
   }
 
   const sapBefore = new Map(prev.sap.map(s => [s.id, s]));

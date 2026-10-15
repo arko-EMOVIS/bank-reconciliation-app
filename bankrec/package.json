@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "tsx scripts/replay.ts",
     "answer-key": "tsx scripts/answer_key.ts",
-    "check:data": "tsx scripts/replay.ts && tsx scripts/drcr_check.ts && tsx scripts/je_check.ts && tsx scripts/v2_check.ts && tsx scripts/jedoc_check.ts && tsx scripts/rules_kw_check.ts && tsx scripts/sep_check.ts && tsx scripts/sample_check.ts && tsx scripts/bai_check.ts",
+    "check:data": "tsx scripts/replay.ts && tsx scripts/drcr_check.ts && tsx scripts/je_check.ts && tsx scripts/v2_check.ts && tsx scripts/jedoc_check.ts && tsx scripts/rules_kw_check.ts && tsx scripts/sep_check.ts && tsx scripts/sample_check.ts && tsx scripts/bai_check.ts && tsx scripts/backup_count_check.ts",
     "check:ui": "node scripts/undo_check.mjs && node scripts/delete_check.mjs && node scripts/e2e2.mjs && node scripts/v6_check.mjs && node scripts/ux_check.mjs && node scripts/flow_check.mjs && node scripts/pay_e2e.mjs && node scripts/font_check.mjs && node scripts/chip_check.mjs && node scripts/sweep.mjs && node scripts/seg_trail_check.mjs",
     "icons": "node scripts/mkicons.cjs"
   },
