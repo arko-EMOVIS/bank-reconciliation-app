@@ -37,6 +37,10 @@ ok(await page.locator('.brand img.logo').count() === 1, 'emovis logo in the side
 ok((await page.title()) === 'Bank Reconciliation', 'page title');
 await shot('01-welcome');
 
+// this walkthrough makes well over 50 real changes before it gets to backups: raise the forced-backup limit
+await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+await page.locator('[role=combobox][aria-label="Require a backup after"]').click(); await page.locator('[role=option]', { hasText: /^250 changes/ }).click(); await page.waitForTimeout(150);
+await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
 console.log('Import Sep Tech exports + SAP + pasted 9/29–9/30 rows');
 await page.click('text=Import files');
 await page.setInputFiles('[data-testid=file-input]', [first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'), P_SCRATCH + 'testdata/SAP_Tech_2026-09_v2.xlsx']);
@@ -172,6 +176,19 @@ ok(await changes() === c0, `Excel export and theme switches leave the backup cou
 // fewer things count now, so lower the reminder to make it show
 await page.locator('[role=combobox][aria-label="Remind me after"]').click(); await page.locator('[role=option]', { hasText: /^10 changes/ }).click(); await page.waitForTimeout(200);
 ok(await changes() === c0, 'changing the reminder setting does not count either');
+// the counter is net changes: assign owners on a few rows until it reaches 10
+await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
+await pick(page, 'aria-label=Month', MAP('2026-09')); await page.waitForTimeout(300);
+await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
+for (let i = 0; i < 40 && await changes() < 10; i++) { await page.locator('table.t tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(250); }
+await page.getByRole('button', { name: /^Backup/ }).click(); await page.waitForTimeout(150);
+const groups = await page.locator('[data-testid=change-list] summary').allInnerTexts();
+console.log('  changes since backup:', groups.map(g => g.replace(/\s+/g, ' ')).join(' | '));
+const sumN = groups.reduce((a, g) => a + (+(g.match(/(\d+)\s*$/)?.[1] ?? 0)), 0);
+ok(groups.some(g => /^Matched/.test(g)) && groups.some(g => /^Imports/.test(g)) && sumN === await changes(), `Backup menu lists the changes by group, adding up to the count (${sumN})`);
+await page.locator('[data-testid=change-list] summary', { hasText: 'Matched' }).click(); await page.waitForTimeout(100);
+await page.locator('[data-testid=change-list] details[open] li button').first().click(); await page.waitForTimeout(500);
+ok(await page.locator('.menu').count() === 0 && await page.locator('table.t tbody tr.r.sel, .undo-flash').count() > 0, 'tapping a change opens that transaction');
 const banner = await page.locator('.banner.backup').count();
 const pill = await page.locator('.btn.due').count();
 console.log('  backup reminder banner:', banner, ' button highlighted:', pill);

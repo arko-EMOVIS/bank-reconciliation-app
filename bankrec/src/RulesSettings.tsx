@@ -163,7 +163,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             <h4>Reminders</h4>
             <div className="bk-sel">
               <span>Remind me after</span>
-              <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind me after" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
+              <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind me after" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
               <span>Require a backup after</span>
               <Select value={s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED} aria-label="Require a backup after" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[30, 50, 75, 100, 150, 250].filter(n => n > (s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY)).map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
             </div>

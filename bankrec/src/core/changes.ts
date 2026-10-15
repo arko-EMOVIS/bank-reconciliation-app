@@ -1,0 +1,144 @@
+import type { BankTxn, PeriodMeta, Prefs, Rule, SapItem, Store } from './types';
+import { fmtDate, fmtMoney, monthLabel, recMonth } from './util';
+
+/** Where tapping a change takes the user (same shape as the undo history's Loc). */
+export interface ChangeGo { view: string; entity: string; ym: string; txnId?: string }
+export interface ChangeItem { text: string; detail: string; go?: ChangeGo }
+export interface ChangeGroup { label: string; items: ChangeItem[] }
+/** What is different from the data as it was at the last backup. `count` = changed items (an import counts once per file). */
+export interface ChangeSummary { count: number; groups: ChangeGroup[] }
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const short = (s: string, n = 40) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+
+/** What a change to one Bank Transaction is called: `label` for the undo history, `group` for the backup summary. */
+export function txnChange(a: BankTxn, b: BankTxn, n = 1): { label: string; group: string; key?: string; view?: string; extra?: string } {
+  if (!same(a.sapIds, b.sapIds)) return b.sapIds.length ? { label: n > 1 ? `Match ${n}` : 'Match', group: 'Matched' } : { label: 'Unmatch', group: 'Unmatched' };
+  if (!!a.netZero !== !!b.netZero) return b.netZero ? { label: 'Net to $0', group: 'Netted to $0' } : { label: 'Undo net to $0', group: 'Net to $0 undone' };
+  if (!!a.ignore !== !!b.ignore) return b.ignore ? { label: 'Ignore', group: 'Ignored' } : { label: 'Stop ignoring', group: 'No longer ignored' };
+  if ((a.carryTo || '') !== (b.carryTo || '')) return b.carryTo ? { label: `Carry to ${monthLabel(b.carryTo)}`, group: 'Carried to a later month', extra: `to ${monthLabel(b.carryTo)}` } : { label: 'Keep in this month', group: 'Kept in their month' };
+  if (!!a.payment !== !!b.payment) return b.payment ? { label: 'Flag as payment', group: 'Flagged as payments' } : { label: 'Remove payment flag', group: 'Payment flags removed', view: 'reconcile' };
+  if ((a.route || '') !== (b.route || '')) return b.route === 'je' ? { label: 'Flag for Journal Entry', group: 'Flagged for a JE' } : { label: 'Remove JE flag', group: 'JE flags removed' };
+  if ((a.jeDoc || '') !== (b.jeDoc || '')) return b.jeDoc ? { label: `SAP Document ${b.jeDoc}`, group: 'SAP Documents entered', key: `doc:${b.id}`, extra: `doc ${b.jeDoc}` } : { label: 'Clear SAP Document', group: 'SAP Documents cleared', key: `doc:${b.id}` };
+  if (!same(a.coding, b.coding)) return { label: a.coding ? 'Edit JE details' : 'Fill in JE', group: b.coding ? 'JEs filled in' : 'JEs removed', key: `coding:${b.id}` };
+  if ((a.jeState || '') !== (b.jeState || '')) return { label: b.jeState === 'posted' ? 'Mark posted' : b.jeState === 'exported' ? 'Mark JE copied' : 'Mark JE draft', group: b.jeState === 'posted' ? 'Marked posted' : 'Marked not posted' };
+  if (!same(a.payment, b.payment)) return { label: 'Edit payment details', group: 'Payment details edited', key: `pay:${b.id}` };
+  if ((a.responsible || '') !== (b.responsible || '')) return b.responsible ? { label: `Assign to ${b.responsible}`, group: 'Assigned', extra: `to ${b.responsible}` } : { label: 'Unassign', group: 'Unassigned' };
+  if ((a.note || '') !== (b.note || '')) return { label: 'Edit note', group: 'Notes edited', key: `note:${b.id}` };
+  return { label: 'Edit transaction', group: 'Transactions edited' };
+}
+
+/* Fields an import owns (a newer export re-words a row): counted with the import file, not as a user change. */
+const IMPORT_FIELDS = ['desc', 'type', 'srcKey', 'balanceCents', 'source', 'asOf'] as const;
+/** Copying a JE/payment only marks it 'exported' – not a data change. Draft, copied and unset are the same for counting. */
+const work = (b: BankTxn) => { const w: Record<string, unknown> = { ...b, jeState: b.jeState === 'posted' ? 'posted' : undefined }; for (const k of IMPORT_FIELDS) delete w[k]; return w; };
+const imported = (a: BankTxn, b: BankTxn) => IMPORT_FIELDS.some(k => a[k] !== b[k]);
+
+/** Preferences that only change how the app looks or nags: never a change. */
+export const VIEW_PREFS: (keyof Prefs)[] = ['theme', 'backupEvery', 'backupRequired'];
+const PREF_NAME: Partial<Record<keyof Prefs, string>> = { clearingText: 'Clearing line text', sapUserOwner: 'SAP user owners', me: "Who's using this copy" };
+const ruleName = (r: Rule) => short(r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern) || 'Rule');
+const ruleData = (r: Rule) => ({ ...r, uses: 0, lastUsed: undefined });
+const sapName = (s: SapItem) => short(`${s.doc} ${s.text || s.header}`.trim());
+
+/** Rows imported since the last backup, as they were right after the import: work done on them afterwards counts. */
+export interface Imported { bank: Map<string, BankTxn>; sap: Map<string, SapItem>; /** month balances an import filled in */ meta?: Record<string, PeriodMeta> }
+
+/** Compare the data now with the data at the last backup. Cheap when little changed: unchanged rows are the same objects. */
+export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new Map(), sap: new Map() }): ChangeSummary {
+  const groups = new Map<string, ChangeItem[]>();
+  const add = (g: string, it: ChangeItem) => (groups.get(g) ?? groups.set(g, []).get(g)!).push(it);
+  const txnItem = (b: BankTxn, extra?: string): ChangeItem => ({
+    text: short(b.desc || b.type || 'Bank Transaction'),
+    detail: [b.entity, fmtDate(b.date), fmtMoney(b.cents, { sym: true }), extra].filter(Boolean).join(' · '),
+    go: { view: 'reconcile', entity: b.entity, ym: recMonth(b), txnId: b.id },
+  });
+
+  // Bank Transactions
+  const files = new Map<string, BankTxn>();   // import file -> a row from it
+  if (base.bank !== cur.bank) {
+    const before = new Map(base.bank.map(b => [b.id, b]));
+    const now = new Set<string>();
+    for (const b of cur.bank) {
+      now.add(b.id);
+      let a = before.get(b.id);
+      if (!a) { if (!files.has(b.source)) files.set(b.source, b); a = imp.bank.get(b.id); if (!a) continue; }
+      if (a === b) continue;
+      if (imported(a, b) && !files.has(b.source)) files.set(b.source, b);
+      if (same(work(a), work(b))) continue;
+      const c = txnChange(a, b);
+      add(c.group, txnItem(b, c.extra));
+    }
+    const gone = new Map<string, BankTxn>();
+    for (const a of base.bank) if (!now.has(a.id)) { const k = `${a.entity}|${recMonth(a)}`; if (!gone.has(k)) gone.set(k, a); }
+    for (const [k, a] of gone) { const ym = k.split('|')[1]; add('Months deleted', { text: `${a.entity} · ${monthLabel(ym)}`, detail: 'Bank Transactions removed', go: { view: 'reconcile', entity: a.entity, ym } }); }
+  }
+  for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b) } });
+
+  // SAP Documents
+  if (base.sap !== cur.sap) {
+    const before = new Map(base.sap.map(s => [s.id, s]));
+    const now = new Set<string>();
+    const newFor = new Map<string, number>();
+    for (const s of cur.sap) {
+      now.add(s.id);
+      let a = before.get(s.id);
+      if (!a) { newFor.set(s.entity, (newFor.get(s.entity) ?? 0) + 1); a = imp.sap.get(s.id); if (!a) continue; }
+      if (a === s || same(a, s)) continue;
+      const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Marked cleared' : 'Unmarked cleared') : 'Clearing details edited';
+      add(g, { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
+    }
+    for (const [e, n] of newFor) add('Imports', { text: `SAP line items · ${e}`, detail: `${n} new`, go: { view: 'ledger', entity: e, ym: '' } });
+    const goneFor = new Map<string, number>();
+    for (const a of base.sap) if (!now.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);
+    for (const [e, n] of goneFor) add('SAP Documents deleted', { text: e, detail: `${n} removed` });
+  }
+
+  // Coding rules (how often a rule was used is bookkeeping, not an edit)
+  if (base.rules !== cur.rules) {
+    const before = new Map(base.rules.map(r => [r.id, r]));
+    const ids = new Set(cur.rules.map(r => r.id));
+    const go: ChangeGo = { view: 'rules', entity: '', ym: '' };
+    for (const r of cur.rules) {
+      const a = before.get(r.id);
+      if (!a) add('Rules added', { text: ruleName(r), detail: '', go });
+      else if (a !== r && !same(ruleData(a), ruleData(r))) add('Rules edited', { text: ruleName(r), detail: '', go });
+    }
+    for (const a of base.rules) if (!ids.has(a.id)) add('Rules deleted', { text: ruleName(a), detail: '' });
+  }
+
+  // Settings
+  const settings: ChangeGo = { view: 'settings', entity: '', ym: '' };
+  if (base.entities !== cur.entities) {
+    const before = new Map(base.entities.map(e => [e.code, e]));
+    for (const e of cur.entities) if (!same(before.get(e.code), e)) add('Settings', { text: `Company ${e.code} edited`, detail: e.name, go: settings });
+    for (const e of base.entities) if (!cur.entities.some(x => x.code === e.code)) add('Settings', { text: `Company ${e.code} removed`, detail: e.name, go: settings });
+  }
+  if (base.prefs !== cur.prefs) {
+    const keys = new Set([...Object.keys(base.prefs), ...Object.keys(cur.prefs)] as (keyof Prefs)[]);
+    for (const k of keys) if (!VIEW_PREFS.includes(k) && !same(base.prefs[k], cur.prefs[k])) add('Settings', { text: PREF_NAME[k] ?? String(k), detail: 'edited', go: settings });
+  }
+  if (base.people !== cur.people) {
+    for (const p of cur.people) if (!base.people.includes(p)) add('People', { text: p, detail: 'added', go: settings });
+    for (const p of base.people) if (!cur.people.includes(p)) add('People', { text: p, detail: 'removed', go: settings });
+  }
+
+  // Month-end tie-out (the export stamp is not a change)
+  if (base.meta !== cur.meta) {
+    const keys = new Set([...Object.keys(base.meta), ...Object.keys(cur.meta)]);
+    for (const k of keys) {
+      const a = imp.meta?.[k] ?? base.meta[k], b = cur.meta[k];
+      if (a === b || same({ ...a, exportedAt: undefined }, { ...b, exportedAt: undefined })) continue;
+      const [entity, ym] = k.split('|');
+      add('Month-end tie-out', { text: `${entity} · ${ym ? monthLabel(ym) : ''}`, detail: 'Balances or month settings', go: { view: 'tieout', entity, ym: ym ?? '' } });
+    }
+  }
+
+  // Remembered details (vendor) are learned from row edits – a note, owner or payee typed on a row – so they are that
+  // row's change, not one of their own (and they stay after the row is set back, which would keep "on and off" from netting to 0).
+
+  const order = ['Imports', 'Matched', 'Unmatched', 'JEs filled in', 'Flagged for a JE', 'Flagged as payments', 'Payment details edited', 'SAP Documents entered', 'Marked posted', 'Netted to $0', 'Ignored', 'Assigned', 'Notes edited'];
+  const rank = (g: string) => { const i = order.indexOf(g); return i < 0 ? order.length : i; };
+  const list = [...groups].map(([label, items]) => ({ label, items })).sort((a, b) => rank(a.label) - rank(b.label));
+  return { count: list.reduce((n, g) => n + g.items.length, 0), groups: list };
+}

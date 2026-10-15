@@ -78,11 +78,24 @@ const titles = await p.locator('.checklist .step b, .checklist li b').allInnerTe
 console.log('    checklist:', titles.join(' | '));
 await p.screenshot({ path: O + `n-dashboard-${sc}.png` });
 // forced backup: keep making changes until the app asks for a backup
+// (the counter counts net changes – distinct rows – so lower the limits to what one month of rows can reach)
+await p.locator('nav').getByRole('button', { name: /^Settings/ }).click(); await p.waitForTimeout(200);
+await p.locator('[role=combobox][aria-label="Remind me after"]').click(); await p.locator('[role=option]', { hasText: /^10 changes/ }).click(); await p.waitForTimeout(150);
+await p.locator('[role=combobox][aria-label="Require a backup after"]').click(); await p.locator('[role=option]', { hasText: /^30 changes/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
+await p.locator('button.mainf:has-text("All")').click().catch(() => {}); await p.waitForTimeout(200);
+// on and off again on the same row is no change
 const pill = p.locator('tbody tr.r').nth(5).locator('.pp').first();
+const count = async () => +((await p.getByRole('button', { name: /^Backup/ }).locator('.pill').innerText().catch(() => '0')) || 0);
+const n0 = await count();
+await pill.click(); await p.waitForTimeout(250); const n1 = await count();
+await pill.click(); await p.waitForTimeout(250); const n2 = await count();
+ok(n1 === n0 + 1 && n2 === n0, `assigning a row and unassigning it again nets to no change (${n0} → ${n1} → ${n2})`);
 let asked = false;
-for (let i = 0; i < 90 && !asked; i++) { await pill.click({ timeout: 2000 }).catch(() => {}); asked = await p.getByRole('alertdialog').count() > 0; }
+const rows = await p.locator('tbody tr.r').count();
+for (let i = 0; i < rows && !asked; i++) { await p.locator('tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(160); asked = await p.getByRole('alertdialog').count() > 0; }
 ok(asked, 'after enough changes the app stops and asks for a backup');
+ok(await p.getByRole('alertdialog').getByTestId('change-list').getByText('Assigned').count() === 1, 'the backup popup lists what changed (Assigned)');
 const blocked = await p.locator('nav').getByRole('button', { name: /^Payments/ }).click({ timeout: 1500 }).then(() => false).catch(() => true);
 ok(blocked, 'the rest of the app cannot be used until the backup is saved');
 await p.screenshot({ path: O + `n-backup-required-${sc}.png` });

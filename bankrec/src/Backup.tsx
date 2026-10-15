@@ -4,6 +4,8 @@ import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState } 
 import { DATA_VERSION } from './core/migrate';
 import { Icon, Modal } from './ui';
 import { monthLabel, recMonth } from './core/util';
+import { goTo } from './history';
+import type { ChangeGo } from './core/changes';
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -11,6 +13,29 @@ function useDue(every = DEFAULT_BACKUP_EVERY) {
   const b = useBackupState();
   const due = b.changes >= every && (b.snoozeAt === undefined || b.changes - b.snoozeAt >= Math.ceil(every / 2));
   return { b, due };
+}
+
+/** What changed since the last backup, grouped with a count per group; tap a group to see its items, tap an item to go to it. */
+export function ChangeList({ onGo }: { onGo?: (g: ChangeGo) => void }) {
+  const b = useBackupState();
+  const sum = store.changeSummary();
+  void b; // re-render when the count changes
+  if (!sum) return <div className="changes-empty faint">After your next backup this lists what you change.</div>;
+  if (!sum.groups.length) return <div className="changes-empty faint">Nothing has changed since your last backup.</div>;
+  return (
+    <div className="changes" data-testid="change-list">
+      {sum.groups.map(g => (
+        <details key={g.label}>
+          <summary><span>{g.label}</span><span className="pill num">{g.items.length}</span></summary>
+          <ul>{g.items.slice(0, 50).map((it, i) => (
+            <li key={i}>{onGo && it.go
+              ? <button type="button" onClick={() => onGo(it.go!)}><span>{it.text}</span>{it.detail && <small>{it.detail}</small>}</button>
+              : <div><span>{it.text}</span>{it.detail && <small>{it.detail}</small>}</div>}</li>))}
+            {g.items.length > 50 && <li className="faint more">+{g.items.length - 50} more</li>}
+          </ul>
+        </details>))}
+    </div>
+  );
 }
 
 /** Top-bar Backup menu: save a backup (one click) or restore one. Turns pink with a count once a backup is due. */
@@ -41,6 +66,10 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
           <Icon name="down" size={16} /><span><b>Save a backup</b><small>{last}</small></span></button>
         <button role="menuitem" onClick={() => { setOpen(false); file.current?.click(); }}>
           <Icon name="upload" size={16} /><span><b>Restore from a backup…</b><small>Pick a saved .json file – you see what's in it before anything changes</small></span></button>
+        <div className="menu-sec" role="group" aria-label="Changes since your last backup">
+          <div className="menu-h">Changes since {b.lastAt ? 'your last backup' : 'you started'}</div>
+          <ChangeList onGo={g => { setOpen(false); goTo({ ...g }); }} />
+        </div>
       </div>, document.body)}
   </>);
 }
@@ -98,6 +127,7 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
         <header><h2 id="bk-req-t">Time for a Backup</h2></header>
         <div className="body">
           <p id="bk-req-d">You've made <b>{b.changes} changes</b> since {b.lastAt ? `your last backup (${when(b.lastAt)})` : 'you started'}. Save a backup to keep working – it's one file with all your data and settings, and you can restore it in any version of the app.</p>
+          <ChangeList />
           <p className="faint" style={{ fontSize: 12.5 }}>Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
         </div>
         <footer><button className="btn primary" autoFocus onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" size={16} /> Save a backup and continue</button></footer>
