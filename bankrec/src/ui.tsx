@@ -1,6 +1,6 @@
 import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { STATUS_LABEL, type Status } from './core/derive';
+import { CHIP_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
 import { SOLAR } from './icons';
 
@@ -11,7 +11,7 @@ export const Icon = ({ name, size = 18, duo }: { name: string; size?: number; du
 };
 
 export const Badge = ({ status, label }: { status: Status | string; label?: string }) => (
-  <span className={`badge b-${status}`}>{label ?? STATUS_LABEL[status as Status] ?? status}</span>
+  <span className={`badge b-${status}`}>{label ?? CHIP_LABEL[status as Status] ?? status}</span>
 );
 
 /** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,
@@ -25,12 +25,15 @@ function useCopied(): [boolean, boolean, () => void] {
   return [phase === 'on', phase !== '', start];
 }
 
+/** "(1,234.56)" with the two brackets dropped a touch (.brk) so the comma no longer stands out next to them (#102). */
+const bracketed = (t: string): ReactNode => (/^\(.*\)$/.test(t) ? <><span className="brk">(</span>{t.slice(1, -1)}<span className="brk">)</span></> : t);
+
 /** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
 export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {
   const [done, tick, flash] = useCopied();
   const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
-  if (!copy || c === undefined) return <span className={cls} style={bold ? { fontWeight: 600 } : undefined}>{text}</span>;
+  if (!copy || c === undefined) return <span className={cls} style={bold ? { fontWeight: 600 } : undefined}>{bracketed(text)}</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); }); };
   // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
   const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -39,7 +42,7 @@ export function Money({ c, bold, plus, copy = true }: { c: number | undefined; b
     <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''}`} style={bold ? { fontWeight: 600 } : undefined} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
       <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[tick ? 'check' : 'copy'] }} />
-      <span className="v">{text}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
+      <span className="v">{bracketed(text)}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
     </span>
   );
 }

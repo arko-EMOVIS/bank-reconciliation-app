@@ -15,16 +15,16 @@ const title = () => p.locator('.topbar h1').innerText();
 const toastText = () => p.locator('.undo-pop').innerText().catch(() => '');
 
 // 1) flag a row for JE on Reconcile, wander off to Tie-out, undo → back on Reconcile with that row selected and the flag gone
-await nav('Reconcile'); await p.waitForTimeout(300);
+await nav('Bank Transactions'); await p.waitForTimeout(300);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
 const row = p.locator('tr.r').nth(5); const id = await row.getAttribute('id');
 const desc = (await row.locator('.desc').innerText()).split('\n')[0].trim();
 await row.locator('.qb', { hasText: 'JE' }).click(); await p.waitForTimeout(200);
 ok(await p.locator(`#${id} .qb.on`).count() === 1, `flagged "${desc}" for JE`);
-await nav('Tie-out'); await p.waitForTimeout(300);
+await nav('Month End'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(700);
-ok(await title() === 'Reconcile', 'undo jumped back to Reconcile (was on Tie-out)');
+ok(await title() === 'Bank Transactions', 'undo jumped back to Reconcile (was on Tie-out)');
 ok(await p.locator(`#${id}.sel`).count() === 1, 'the same row is selected');
 ok(await p.locator(`#${id} .qb.on`).count() === 0, 'the JE flag is gone');
 const t1 = await toastText(); ok(/Undone: Flag for Journal Entry/.test(t1) && /Redo/.test(t1), `toast: "${t1.replace(/\n/g, ' ')}"`);
@@ -39,7 +39,7 @@ await note.fill('Undo test note'); await note.press('Tab'); await p.waitForTimeo
 await nav('Dashboard'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(700);
-ok(await title() === 'Reconcile' && await p.locator(`#${id}.sel`).count() === 1, 'undoing the note goes back to the row on Reconcile');
+ok(await title() === 'Bank Transactions' && await p.locator(`#${id}.sel`).count() === 1, 'undoing the note goes back to the row on Reconcile');
 ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === '', 'note field shows the restored (empty) value');
 await p.keyboard.press('Control+y'); await p.waitForTimeout(600);
 ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === 'Undo test note', 'Ctrl+Y redoes the note');
@@ -65,7 +65,7 @@ ok(/Payment/.test(await p.locator('.ptabs .ptab.on').innerText()), 'and reopens 
 await p.keyboard.press('Control+y'); await p.waitForTimeout(500);
 await p.locator('.undobar .hist').click(); await p.waitForTimeout(200);
 const items = await p.locator('.hist-menu .hm-list button').allInnerTexts();
-ok(items.length >= 3 && /Reconcile/.test(items[0]), `history shows ${items.length} steps, newest: "${items[0].replace(/\n/g, ' | ')}"`);
+ok(items.length >= 3 && /Bank Transactions/.test(items[0]), `history shows ${items.length} steps, newest: "${items[0].replace(/\n/g, ' | ')}"`);
 await p.locator('.hist-menu .hm-list button:not(.hm-redo)').nth(1).click(); await p.waitForTimeout(700);
 ok(/Undone: .* \+ 1 more/.test(await toastText()), 'picking the 2nd step undoes two steps: ' + (await toastText()).replace(/\n/g, ' '));
 await p.locator('.undobar .hist').click(); await p.waitForTimeout(200);

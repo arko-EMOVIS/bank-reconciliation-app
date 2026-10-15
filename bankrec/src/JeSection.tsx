@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, Entity, Store } from './core/types';
 import type { Row } from './core/derive';
-import { store } from './store';
+import { store, useStore } from './store';
 import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, glProblem, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
@@ -195,11 +195,16 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }) {
   const t = row.txn;
   const on = t.route === 'je' || !!t.coding;
-  const [c, setC] = useState<Coding>({ ...blankCoding(t), ...(t.coding ?? {}), text: t.coding?.text ?? '' });
-  const set = (k: keyof Coding, v: string) => setC(x => ({ ...x, [k]: v }));
+  const { rules } = useStore();
+  // "JE rule found": show the rule's values (same as the Journal Entries tab) until the owner edits something
+  const rule = !t.coding && row.status === 'coding_suggested' ? (row.ruleId ? rules.find(r => r.id === row.ruleId) : ruleFor(t, rules)) : undefined;
+  const [c, setC] = useState<Coding>(() => ({ ...blankCoding(t), ...(t.coding ?? (rule ? codingFromRule(rule) : {})), text: t.coding?.text ?? (rule ? codingFromRule(rule).text : '') }));
+  const [touched, setTouched] = useState(false);
+  const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => ({ ...x, [k]: v })); };
   const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment);
   const persist = () => {
     const same = JSON.stringify([c.gl, c.text, c.costCenter, c.wbs, c.assignment].map(x => (x ?? '').trim())) === JSON.stringify([t.coding?.gl, t.coding?.text, t.coding?.costCenter, t.coding?.wbs, t.coding?.assignment].map(x => (x ?? '').trim()));
+    if (rule && !touched) return; // rule values shown only – nothing is saved until the owner changes them
     if (same && (on || !any)) return;
     if (!any) { if (t.coding) store.setCoding(t.id, undefined); return; }
     store.setCoding(t.id, { gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined });
@@ -208,7 +213,8 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
   return (
     <div className="col je-quick" style={{ gap: 10 }}>
       <div className={`je-opt ${any ? 'has' : ''}`}>
-        <div className="faint" style={{ fontSize: 12 }}>Details – optional, fill in now or later</div>
+        {rule && !touched ? <div className="sug" style={{ padding: '7px 10px' }}><span style={{ fontSize: 13 }}><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
+          : <div className="faint" style={{ fontSize: 12 }}>Details – optional, fill in now or later</div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready" style={{ alignSelf: 'flex-start' }}>Ready to copy on Journal Entries</span>}
       </div>

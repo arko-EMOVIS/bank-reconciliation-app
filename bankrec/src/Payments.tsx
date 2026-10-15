@@ -115,7 +115,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
       <div className="row wrap">
         <SegFilter value={f} onChange={setF} options={[
           { id: 'all', label: 'All', n: all.length, hint: 'Every payment this month – entered ones at the bottom' },
-          { id: 'open', label: 'To enter', n: nOpen, hint: 'No SAP Document yet' },
+          { id: 'open', label: 'To Enter', n: nOpen, hint: 'No SAP Document yet' },
           { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP Document saved, or already matched in SAP' }]} />
         <span className="muted" style={{ fontSize: 13 }}>Click a value to copy it into SAP, then type the SAP Document and Save. It matches itself on the next GL import.</span>
       </div>

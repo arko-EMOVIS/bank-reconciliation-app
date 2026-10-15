@@ -20,8 +20,8 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   if (!ent.clears) return (
     <div className="empty" style={{ maxWidth: 560, margin: '0 auto' }}>
       <h2>{ent.code} doesn't clear at month end</h2>
-      <div>{ent.name} posts straight to one bank GL, so there are no clearing entries. Tie it out against the current SAP balance on the Tie-out tab.</div>
-      <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => go('tieout')}>Open tie-out</button></div>
+      <div>{ent.name} posts straight to one bank GL, so there are no clearing entries. Tie it out against the current SAP balance on the Month End tab.</div>
+      <div style={{ marginTop: 14 }}><button className="btn primary" onClick={() => go('tieout')}>Open Month End</button></div>
     </div>
   );
   if (!ent.outstandingGL) return <div className="empty"><h2>Add the GL accounts for {ent.code}</h2><div>Settings → Companies & GL accounts.</div></div>;

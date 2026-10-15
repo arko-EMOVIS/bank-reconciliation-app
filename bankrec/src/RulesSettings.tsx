@@ -103,7 +103,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   return (
     <div className="col" style={{ gap: 18, maxWidth: 1250 }}>
       <div className="card pad col">
-        <h3>Companies & GL accounts</h3>
+        <h3>Companies & GL Accounts</h3>
         <div className="muted" style={{ fontSize: 13 }}>Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
         <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at month end')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
           <tbody>{entSorted.map(e => (
@@ -143,7 +143,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
       </div>
 
       <div className="card pad col bk-card">
-        <h3>Backups & your data</h3>
+        <h3>Backups & Your Data</h3>
         <div className="muted" style={{ fontSize: 13 }}>Nothing leaves this computer – the app makes no network connections. Data is saved automatically in this browser{sv.mode === 'file' ? ' and to your data file' : ''}. A backup file holds everything (Bank Transactions, SAP Documents, matches, notes, Journal Entries, clearing, coding rules and settings) and opens in this and every future version of the app.</div>
         <div className="bk-grid">
           <section className="bk-sec">

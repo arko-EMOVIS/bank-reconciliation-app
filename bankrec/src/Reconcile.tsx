@@ -28,14 +28,14 @@ const confRank = (r: Row) => (r.sug && !r.txn.sapIds.length && r.carried !== 'ou
 const isDone = (r: Row) => r.status === 'matched' || r.status === 'netzero' || r.status === 'ignored';
 const MAINS: { id: Main; label: string; hint: string; test: (r: Row) => boolean }[] = [
   { id: 'all', label: 'All', hint: 'Every Bank Transaction this month', test: () => true },
-  { id: 'open', label: 'Still to match', hint: 'Not matched to an SAP Document yet – includes Journal Entries and Payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
+  { id: 'open', label: 'Still to Match', hint: 'Not matched to an SAP Document yet – includes Journal Entries and Payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
   { id: 'done', label: 'Matched', hint: 'Matched to SAP Documents, netted to $0 or ignored', test: isDone },
 ];
 const SUBS: { id: Sub; label: string; hint: string; test: (r: Row) => boolean }[] = [
-  { id: 'todo', label: 'To sort', hint: 'Not sorted yet, or a suggested match to confirm', test: r => TODO.includes(r.status) },
+  { id: 'todo', label: 'To Sort', hint: 'Not sorted yet, or a suggested match to confirm', test: r => TODO.includes(r.status) },
   { id: 'je', label: 'Journal Entry', hint: 'Sorted as needing a Journal Entry – fill them in on the Journal Entries tab', test: r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(r.status) },
   { id: 'pay', label: 'Payments', hint: 'Recorded (or likely) as a vendor or customer payment', test: r => ['pay_suggested', 'pay_ready', 'pay_posted'].includes(r.status) || !!r.txn.payment },
-  { id: 'carried', label: 'Next month', hint: 'On this statement but recorded next month (or carried in)', test: r => !!r.carried },
+  { id: 'carried', label: 'Next Month', hint: 'On this statement but recorded next month (or carried in)', test: r => !!r.carried },
 ];
 
 export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, toast, openUnmatched, openJe }: {
@@ -43,8 +43,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   entity: string; ym: string; data: EntityData; focusId?: string; setFocusId: (id?: string) => void; toast: Toast; openUnmatched: (person?: string) => void;
 }) {
   const s = useStore();
-  // opened on a row the default filter would hide (from Tie-out, the General Ledger, undo…): start on All, so the filter pill doesn't slide over on arrival
-  const [main, setMain] = useState<Main>(() => { const r = focusId ? data.rows.find(x => x.txn.id === focusId) : undefined; return r && !MAINS.find(x => x.id === 'open')!.test(r) ? 'all' : 'open'; });
+  const [main, setMain] = useState<Main>('all'); // every tab starts on All and only changes when clicked (#108)
+  const [hiddenId, setHiddenId] = useState<string | undefined>(); // a jump landed on a row the chosen view hides
   const mainRef = useRef<HTMLSpanElement>(null);
   useSlider(mainRef, '.fchip.on', main);
   const [sub, setSub] = useState<Sub>('');
@@ -69,11 +69,12 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
     setSelId(focusId);
     const r = rows.find(x => x.txn.id === focusId);
     const shownNow = r && MAINS.find(x => x.id === main)!.test(r) && (!sub || SUBS.find(x => x.id === sub)!.test(r)) && !q && (!who || (who === '-' ? !r.txn.responsible : r.txn.responsible === who));
-    if (!shownNow) { setMain('all'); setSub(''); setQ(''); setWho(''); }
+    setHiddenId(shownNow ? undefined : focusId);
     setTimeout(() => document.getElementById('row-' + focusId)?.scrollIntoView({ block: 'center' }), 0);
   }, [focusId, focusTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { nav.patch({ txnId: selId }); }, [selId]);
 
+  const showAll = () => { setMain('all'); setSub(''); setQ(''); setWho(''); setHiddenId(undefined); };
   const mainTest = MAINS.find(x => x.id === main)!.test;
   const mainCounts = useMemo(() => Object.fromEntries(MAINS.map(f => [f.id, rows.filter(r => f.test(r)).length])) as Record<Main, number>, [rows]);
   const subCounts = useMemo(() => Object.fromEntries(SUBS.map(f => [f.id, rows.filter(r => mainTest(r) && f.test(r)).length])) as Record<Sub, number>, [rows, main]);
@@ -115,7 +116,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
     const i = list.findIndex(r => r.txn.id === selId);
     const order = [...list.slice(i + 1), ...list.slice(0, i + 1)];
     const n = order.find(r => ATTENTION.includes(r.status));
-    if (n) { if (!visible.some(v => v.txn.id === n.txn.id)) { setMain('all'); setSub(''); } setSelId(n.txn.id); setTimeout(() => document.getElementById('row-' + n.txn.id)?.scrollIntoView({ block: 'nearest' }), 0); }
+    if (n) { setHiddenId(visible.some(v => v.txn.id === n.txn.id) ? undefined : n.txn.id); setSelId(n.txn.id); setTimeout(() => document.getElementById('row-' + n.txn.id)?.scrollIntoView({ block: 'nearest' }), 0); }
     else toast('Nothing left that needs attention 🎉');
   };
 
@@ -150,6 +151,9 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint" style={{ fontSize: 12 }}>Narrow to</span>
           {SUBS.filter(f => subCounts[f.id] > 0 || sub === f.id).map(f => <button key={f.id} title={f.hint} className={`fchip ${sub === f.id ? 'on' : ''}`} aria-pressed={sub === f.id} onClick={() => setSub(sub === f.id ? '' : f.id)}>{f.label}<span className="n">{subCounts[f.id]}</span></button>)}
         </div>
+        {hiddenId && hiddenId === selId && !visible.some(v => v.txn.id === hiddenId) && (
+          <div className="hidden-note" role="status">This transaction is hidden by the current filter <button className="btn sm" onClick={showAll}>Show all</button></div>
+        )}
         {(true) && (
           <div className="quick">
             <Icon name="spark" size={14} duo />

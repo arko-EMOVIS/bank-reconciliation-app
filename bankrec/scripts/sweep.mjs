@@ -38,7 +38,7 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   };
   const nav = async (n) => { await p.locator('nav').getByRole('button', { name: new RegExp('^' + n) }).click(); };
   await nav('Dashboard'); await check('dashboard');
-  await nav('Reconcile'); await row('HONDA').locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await check('reconcile-je');
+  await nav('Bank Transactions'); await row('HONDA').locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Journal Entry/ }).click(); await check('reconcile-je');
   await p.locator('.ptabs .ptab', { hasText: /^Payment/ }).click(); await check('reconcile-pay');
   await p.locator('.ptabs .ptab', { hasText: /^Other/ }).click(); await check('reconcile-other');
   await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await check('reconcile-match');
@@ -48,9 +48,9 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   await p.getByLabel(/Offset GL Account/).fill('62270000'); await p.getByLabel(/^Cost Center/).fill('1279100'); await p.getByRole('button', { name: /Save entry/ }).click(); await check('jes-ready');
   await nav('Payments'); await check('payments');
   await nav('Clearing'); await check('clearing');
-  await nav('Tie-out'); await check('tieout');
+  await nav('Month End'); await check('tieout');
   await nav('General Ledger'); await check('gl');
-  await nav('Coding Rules'); await check('rules');
+  await nav('Rules'); await check('rules');
   await nav('Settings'); await check('settings');
   if (errs.length) { issues += errs.length; console.log(`  ✗ ${W}x${H} ${sc} errors: ${errs.join(' | ')}`); }
   console.log(`  ${W}x${H} ${sc}: ${shots.length} screens`);

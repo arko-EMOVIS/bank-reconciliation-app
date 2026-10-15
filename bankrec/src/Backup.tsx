@@ -95,7 +95,7 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
   return (
     <div className="scrim" role="presentation">
       <div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="bk-req-t" aria-describedby="bk-req-d">
-        <header><h2 id="bk-req-t">Time for a backup</h2></header>
+        <header><h2 id="bk-req-t">Time for a Backup</h2></header>
         <div className="body">
           <p id="bk-req-d">You've made <b>{b.changes} changes</b> since {b.lastAt ? `your last backup (${when(b.lastAt)})` : 'you started'}. Save a backup to keep working – it's one file with all your data and settings, and you can restore it in any version of the app.</p>
           <p className="faint" style={{ fontSize: 12.5 }}>Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
