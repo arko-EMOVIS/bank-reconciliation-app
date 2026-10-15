@@ -1042,3 +1042,61 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .bk-sec { padding: 16px; gap: 12px; }
 .bk-sel { gap: 12px 16px; }
 .bk-sec .row { gap: 8px; }
+
+/* ===== Batch #55–#65 ===== */
+:root { --soft-ring: color-mix(in srgb, var(--btn) 34%, transparent); --soft-fill: color-mix(in srgb, var(--btn) 13%, transparent); }
+
+/* #57 – outlines: soft pink at most, no green "copied" ring, no double rings */
+.copycell:hover, .amt:hover, .t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { border-color: var(--soft-ring); background: var(--soft-fill); }
+.copycell.done, .amt.done, .t .copycell.done, .t .amt.done { border-color: transparent !important; background: color-mix(in srgb, var(--ok) 14%, transparent) !important; box-shadow: none !important; }
+.pp:hover { border-color: var(--soft-ring); }
+.pp.on, .pp.on:hover { background: var(--soft-fill); border-color: var(--soft-ring); color: var(--accent); }
+.pp.hint { border-color: var(--soft-ring); }
+.qb.on, .who.on { border-color: var(--soft-ring) !important; box-shadow: none !important; }
+:root[data-theme="dark"] .fchip[aria-pressed="true"], :root[data-theme="dark"] .qb.on { border-color: var(--soft-ring) !important; box-shadow: none !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fchip[aria-pressed="true"], :root:not([data-theme="light"]) .qb.on { border-color: var(--soft-ring) !important; box-shadow: none !important; } }
+.fchip[aria-pressed="true"] { border-color: var(--soft-ring); }
+
+/* #56 – Other menu: solid surface, even padding; the tile gets its own fill while the menu is open */
+.ptabs .ptab-wrap .ptab-menu, :root[data-theme="dark"] .ptabs .ptab-wrap .ptab-menu, :root:not([data-theme="light"]) .ptabs .ptab-wrap .ptab-menu { padding: 6px; background: #fff !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 14px; }
+:root[data-theme="dark"] .ptabs .ptab-wrap .ptab-menu { background: #1d181c !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptabs .ptab-wrap .ptab-menu { background: #1d181c !important; } }
+.ptab-menu [role=menuitem] { padding: 10px 12px; gap: 3px; border-radius: 9px; }
+.ptab-menu [role=menuitem] + [role=menuitem] { margin-top: 2px; }
+.ptabs .ptab-other.open:not(.on) { background: var(--fill2); border-color: transparent; color: var(--text); }
+.ptab-wrap { display: flex; } .ptab-wrap > .ptab { flex: 1; }
+
+/* #58 – Backup count chip */
+.btn .pill { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 26px; padding: 0 8px; margin: 0 2px 0 8px; line-height: 1; }
+.btn .pill + svg { margin-left: 4px; }
+
+/* #59 – segmented filter: even inset, concentric radius */
+.mainseg { padding: 4px; border-radius: 20px; }
+.mainseg.has-slide::before { left: 0; top: 0; border-radius: 16px; }
+.mainseg .fchip { padding: 4px 14px; border-radius: 16px; }
+
+/* #61 – subtitle wraps instead of cutting off */
+.ttl .sub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; max-width: 60ch; }
+
+/* #62 / #63 – empty value placeholder + dashboard header */
+.amt-empty { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 3px 10px; border: 1px dashed var(--border2); border-radius: 7px; color: var(--text3); font-size: 13px; line-height: 1.4; }
+.co-diff.faint { font-size: 24px; color: var(--text3); font-weight: 500; }
+.dash-head .bar { max-width: none; }
+.dash-head .sub { font-size: 12.5px; margin-top: 2px; }
+.dash-head > div:first-child { flex: none; }
+
+/* #64 – Tax Jurisdiction input same size as the rest */
+table.t input.mono { font-size: inherit; padding: inherit; min-height: 0; }
+
+/* #55 – phone: read-only Dashboard overview */
+@media (max-width: 980px) { .split { grid-template-columns: 1fr !important; } }
+.phone-note { display: none; }
+.app.phone { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.app.phone .nav { display: none; }
+.app.phone .topbar { padding: 10px 14px; gap: 8px; }
+.app.phone .topbar .ttl .sub { display: none; }
+.app.phone .topbar .grow { display: block; flex: 1; }
+.app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--bg3); color: var(--text2); font-size: 13px; }
+.app.phone .content { padding: 14px; }
+.app.phone .todo { pointer-events: none; }
+.num > .amt-empty, td > .amt-empty { display: flex; width: fit-content; margin-left: auto; }
