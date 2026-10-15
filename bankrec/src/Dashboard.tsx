@@ -100,7 +100,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
             <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
           </>}
           <div className="co-row"><span>Rec exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
-          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Bank Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
+          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
         </div>}
       </>)}
     </div>

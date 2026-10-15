@@ -59,8 +59,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
 
       <div className="card pad col tie-bal">
         <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{t.label}</span></div>
-        <div className="tie-bal-body">
-        <div className="col tie-bal-l" style={{ gap: 14 }}>
         <div className="tie-inputs">
           <MoneyInput id="tie-begin" label="Bank beginning balance" hint={`1st of ${monthLabel(ym)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank ending balance" warn={t.endStale} hint={t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`} value={t.bankEnd}
@@ -74,7 +72,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP bank balance</button>
           </div>
         )}
-        </div>
         <div className={`tie-complete ${t.complete ? 'on' : ''}`}>
           <label className="chk"><input type="checkbox" checked={t.complete} disabled={!t.txnCount}
             onChange={e => set({ stmtComplete: e.target.checked && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })} />
@@ -84,7 +81,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             : t.complete ? `Confirmed with ${t.txnCount} transactions through ${last}.`
               : `${t.txnCount} transaction${t.txnCount === 1 ? '' : 's'} imported${last ? `, the last on ${last}` : ''}. Pending items can still post on the last day – confirm once the statement is final.`}</span>
           {t.endStale && <span className="warn-t tie-complete-sub">Transactions through {last} came in after you entered the ending balance. Enter the balance as of {last}.</span>}
-        </div>
         </div>
       </div>
 
