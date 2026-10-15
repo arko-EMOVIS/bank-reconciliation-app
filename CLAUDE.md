@@ -30,5 +30,5 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 - There is no deploy workflow; delivery is the artifact below.
 
 ## Delivery (Claude artifact)
-- Live review link (private, owner-only): https://claude.ai/artifact/CMAv2MGsJkZudZvcnW9CLF
+- Live review link (private, owner-only): https://claude.ai/artifact/ENNutahrqVAvHovd1wK2bY
 - To update: `npm run build` in `bankrec/`, copy `dist/index.html` to the scratchpad replacing any raw U+FFFD with the `\ufffd` escape (the bundled libs contain 9 raw ones inside JS template strings and the publisher rejects them), then call Artifact publish with `url` set to the link above, that scratchpad file, and `capabilities: {downloads: true}` (needed so Backup/Export work in the viewer; the app saves through `src/saveFile.ts`). Don't republish `dist/` directly.
