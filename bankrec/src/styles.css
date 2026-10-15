@@ -187,13 +187,15 @@ label.f input, label.f select, label.f textarea { width: 100%; }
 .banner.backup svg { color: var(--accent); flex: none; }
 
 /* clearing */
-.clr { display: flex; flex-direction: column; gap: 14px; max-width: 1250px; }
+.clr { display: flex; flex-direction: column; gap: 14px; }
 .clr .grow { flex: 1; }
-.clr-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
+.clr-grid { display: grid; grid-template-columns: clamp(250px, 20vw, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .clr-grid > * { min-width: 0; }
 .clr-step .badge { white-space: normal; flex-wrap: wrap; }
 .clr-days { display: flex; flex-direction: column; padding: 6px; max-height: calc(100vh - 230px); overflow: auto; }
-.clr-day { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border: 0; background: transparent; border-radius: 6px; cursor: pointer; text-align: left; }
+.clr-day { display: flex; gap: 8px; align-items: center; padding: 4px 8px 4px 0; border-radius: 6px; }
+.clr-pick { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center; padding: 4px 0 4px 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; border-radius: 6px; }
+.clr-day .cc-btn { flex: none; }
 .clr-day:hover { background: var(--bg-hover); }
 .clr-day.on { background: var(--bg-sel); font-weight: 600; }
 .clr-day .d { display: flex; flex-direction: column; } .clr-day small { font-weight: 400; color: var(--text3); font-size: 11.5px; }
@@ -207,7 +209,7 @@ table.sheet .gap { width: 14px; min-width: 14px; padding: 0; background: var(--b
 table.sheet .docc { color: var(--text3); border-right: 2px solid var(--border); white-space: nowrap; }
 table.sheet tr.tot td { font-weight: 600; border-top: 2px solid var(--border2); }
 .clr-actions { gap: 10px; padding-top: 4px; }
-@media (max-width: 980px) { .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 170px; } }
+@media (max-width: 980px) { .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 220px; } }
 
 /* tie-out */
 .tie-inputs { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 12px; grid-auto-rows: auto; align-items: end; }
@@ -536,14 +538,14 @@ input.bad { border-color: var(--bad) !important; }
 .chk.big small { display: block; color: var(--text3); font-size: 12px; font-weight: 400; margin-top: 1px; }
 .je-opt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--border2); border-radius: 10px; opacity: .55; transition: opacity .15s; }
 .je-opt:focus-within, .je-opt.has { opacity: 1; }
-.doc-in input { width: 130px; }
+.doc-in input { width: 136px; }
 .chip-bad { border-color: var(--bad); color: var(--bad); }
 .txt-cell .copycell { max-width: 220px; }
 .copycell.icon-only { padding: 6px; justify-content: center; } .copycell.icon-only.disabled { opacity: .35; cursor: default; }
 .date-cc.block { display: inline-flex; width: auto; padding: 1px 7px; align-items: center; }
 .date-cc.block > svg { margin-top: 0; }
-.in-copy { display: inline-flex; align-items: center; gap: 5px; }
-.pay-text input { width: 230px; } .pay-id input { width: 110px; }
+.in-copy { display: inline-flex; align-items: center; gap: 8px; }
+.pay-text input { width: 230px; } .pay-id input { width: 120px; }
 td.row-acts { white-space: nowrap; text-align: right; }
 .block-modal { width: min(520px, 100%); } .scrim:has(.block-modal) { z-index: 200; }
 
@@ -632,7 +634,7 @@ td.row-acts { white-space: nowrap; text-align: right; }
 }
 
 /* Journal Entries table: fit 1080p */
-@media (max-width: 2100px) { .je-split { grid-template-columns: minmax(0, 1fr) clamp(380px, 27vw, 520px); } .je-tbl .desc { max-width: 150px !important; } .je-tbl .txt-cell .copycell { max-width: 160px; } .je-tbl .doc-in input { width: 105px; } .je-tbl td, .je-tbl th .th-sort, .je-tbl th:not(.sortable) { padding-left: 7px; padding-right: 7px; } }
+@media (max-width: 2100px) { .je-split { grid-template-columns: minmax(0, 1fr) clamp(380px, 27vw, 520px); } .je-tbl .desc { max-width: 150px !important; } .je-tbl .txt-cell .copycell { max-width: 160px; } .je-tbl .doc-in input { width: 128px; } .je-tbl td, .je-tbl th .th-sort, .je-tbl th:not(.sortable) { padding-left: 7px; padding-right: 7px; } }
 .copycell.block { align-items: flex-start; } .copycell.block > table { flex: 1; min-width: 0; }
 .co-card .co-figs { align-items: start; } .dash-grid { align-items: start; }
 .je-prev-wrap { flex: 1; min-width: 0; overflow-x: auto; } .je-prev-wrap .je-prev { width: 100%; }
@@ -905,7 +907,8 @@ svg.ic { flex: none; }
 .t .copycell:not(.cc-btn):hover > svg, .t .copycell:not(.cc-btn):focus-visible > svg, .t .amt:hover .ci, .t .amt:focus-visible .ci { opacity: 1; color: var(--accent); }
 .t .copycell.done, .t .amt.done { border-color: var(--ok); background: var(--ok-bg); }
 .t .copycell.done > svg, .t .amt.done .ci { opacity: 1; color: var(--ok); }
-.t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .55; }
+.t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .8; }
+.t .copycell.icon-only { padding: 7px; }
 .amt { border-color: var(--border2); }
 :root[data-theme="dark"] .t .copycell:not(.cc-btn):not(:hover):not(.done), :root[data-theme="dark"] .t .amt:not(:hover):not(.done) { background: transparent; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .t .copycell:not(.cc-btn):not(:hover):not(.done), :root:not([data-theme="light"]) .t .amt:not(:hover):not(.done) { background: transparent; } }
@@ -947,7 +950,7 @@ svg.ic { flex: none; }
   --focus-ring: color-mix(in srgb, var(--text) 42%, transparent); --ease: cubic-bezier(.2, .8, .2, 1); }
 
 /* #49 – focus: inputs get a slightly brighter fill and a thin neutral border (no pink ring); keyboard focus on buttons is a thin neutral outline */
-input:focus, select:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important;
+input:not([type=checkbox]):focus, select:focus, textarea:focus, input:not([type=checkbox]):focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important;
   border-color: color-mix(in srgb, var(--text) 40%, transparent) !important; background-color: color-mix(in srgb, var(--text) 6%, var(--bg2)) !important; }
 .btn:focus-visible, button:focus-visible, .copycell:focus-visible, .amt:focus-visible, .qb:focus-visible, .pp:focus-visible, .todo:focus-visible,
 .co-toggle:focus-visible, .ptabs .ptab:focus-visible, th .th-sort:focus-visible, .fchip:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: 1px; }
@@ -1086,7 +1089,9 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .dash-head > div:first-child { flex: none; }
 
 /* #64 – Tax Jurisdiction input same size as the rest */
-table.t input.mono { font-size: inherit; padding: inherit; min-height: 0; }
+table.t input.mono { font-size: inherit; min-height: 0; }
+/* #68 – inputs inside tables (SAP Document, Vendor / Customer ID, text) keep the normal inner padding and height */
+table.t input[type=text] { padding: 6px 10px; line-height: 1.35; }
 
 /* #55 – phone: read-only Dashboard overview */
 @media (max-width: 980px) { .split { grid-template-columns: 1fr !important; } }
@@ -1100,3 +1105,37 @@ table.t input.mono { font-size: inherit; padding: inherit; min-height: 0; }
 .app.phone .content { padding: 14px; }
 .app.phone .todo { pointer-events: none; }
 .num > .amt-empty, td > .amt-empty { display: flex; width: fit-content; margin-left: auto; }
+
+/* #67 – the "copied" look wins over hover/focus everywhere (tables included), so it shows at once while the pointer is still on the box */
+.copycell.done, .copycell.done:hover, .copycell.done:focus-visible, .amt.done, .amt.done:hover, .amt.done:focus-visible,
+.t .copycell.done, .t .amt.done, .t .copycell.done:not(.cc-btn):hover, .t .copycell.done:not(.cc-btn):focus-visible, .t .amt.done:hover, .t .amt.done:focus-visible {
+  border-color: transparent !important; background: color-mix(in srgb, var(--ok) 14%, transparent) !important; box-shadow: none !important; }
+.copycell.done > svg, .amt.done .ci, .t .copycell.done:not(.cc-btn):hover > svg, .t .copycell.done:not(.cc-btn):focus-visible > svg, .t .amt.done:hover .ci, .t .amt.done:focus-visible .ci { opacity: 1 !important; color: var(--ok) !important; }
+
+/* #74 – segmented filters: a little space between options, and the text colour switches about halfway through the pill's slide
+   (in light mode the text goes dark ↔ white, so switching it at the start flashed white text on the light background) */
+.mainseg { gap: 4px; }
+.mainseg .fchip { transition: color .1s linear .06s, background-color .15s; }
+.mainseg:not(.slide-ready) .fchip { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mainseg .fchip { transition: none; } }
+
+/* #75 – checkboxes: soft rounded square, solid pink with a rounded tick when ticked (option A) */
+input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; display: inline-grid; place-items: center; vertical-align: middle; cursor: pointer;
+  background: var(--bg2); border: 1.5px solid var(--border2); border-radius: 6px; transition: background-color .15s, border-color .15s; }
+input[type=checkbox]::after { content: ""; width: 11px; height: 11px; background: var(--btn-fg); transform: scale(0); transition: transform .15s var(--ease, ease);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+input[type=checkbox]:checked { background: var(--btn); border-color: var(--btn); }
+input[type=checkbox]:checked::after { transform: scale(1); }
+input[type=checkbox]:not(:checked):not(:disabled):hover, label:hover > input[type=checkbox]:not(:checked):not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+.chk input[type=checkbox], .gl-row input[type=checkbox] { width: 18px; height: 18px; }
+.gl-row input[type=checkbox] { margin-top: 1px; }
+:root[data-theme="dark"] input[type=checkbox]:not(:checked) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.22); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) input[type=checkbox]:not(:checked) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.22); } }
+:root[data-theme="dark"] input[type=checkbox]:not(:checked):not(:disabled):hover, :root[data-theme="dark"] label:hover > input[type=checkbox]:not(:checked):not(:disabled) { border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) input[type=checkbox]:not(:checked):not(:disabled):hover, :root:not([data-theme="light"]) label:hover > input[type=checkbox]:not(:checked):not(:disabled) { border-color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { input[type=checkbox], input[type=checkbox]::after { transition: none; } }
+
+/* #69 – count chips: Inter's digits sit above the centre of a line-height:1 box, so nudge the text down 1px (measured by scripts/chip_check.mjs) */
+.btn .pill, .nav .count { padding-top: 2px; padding-bottom: 0; }

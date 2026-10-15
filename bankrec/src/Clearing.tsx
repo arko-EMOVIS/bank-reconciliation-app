@@ -3,7 +3,7 @@ import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { CLEARING_COLS, clearedGL, clearingDays, clearingLines, clearingTsv, DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { copyText, Icon, Money } from './ui';
+import { copyText, CopyCell, Icon, Money } from './ui';
 import { fmtDate, monthLabel } from './core/util';
 
 export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity: string; ym: string; data: EntityData; toast: (m: string) => void; go: (v: string) => void }) {
@@ -57,11 +57,14 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
       <div className="clr-grid">
         <div className="card clr-days" role="list" aria-label="Clearing days">
           {days.map((d, k) => (
-            <button key={d.date} role="listitem" className={`clr-day ${k === i ? 'on' : ''} ${d.pending.length ? '' : 'done'}`} onClick={() => setI(k)}>
-              <span className="st">{d.pending.length ? <span className="dot" style={{ background: d.done.length ? 'var(--warn)' : 'var(--border2)' }} /> : <Icon name="check" size={14} />}</span>
-              <span className="d">{fmtDate(d.date)}<small>{d.lines.length} line{d.lines.length === 1 ? '' : 's'}{d.rolledIn.length ? ' · incl. earlier' : ''}</small></span>
-              <Money c={d.allCents} />
-            </button>))}
+            <div key={d.date} role="listitem" className={`clr-day ${k === i ? 'on' : ''} ${d.pending.length ? '' : 'done'}`}>
+              <button type="button" className="clr-pick" aria-current={k === i ? 'true' : undefined} onClick={() => setI(k)}>
+                <span className="st">{d.pending.length ? <span className="dot" style={{ background: d.done.length ? 'var(--warn)' : 'var(--border2)' }} /> : <Icon name="check" size={14} />}</span>
+                <span className="d">{fmtDate(d.date)}<small>{d.lines.length} line{d.lines.length === 1 ? '' : 's'}{d.rolledIn.length ? ' · incl. earlier' : ''}</small></span>
+              </button>
+              {/* same lines as "Copy for SAP" inside the day; copying never marks the day as entered */}
+              <CopyCell value={clearingTsv(clearingLines(d.pending.length ? d.pending : d.lines, ent, text))} label={`the clearing entry for ${fmtDate(d.date)}`} className="cc-btn" title={`Copy the ${fmtDate(d.date)} clearing entry for SAP`}><span className="v">Copy JE</span></CopyCell>
+            </div>))}
         </div>
 
         <div className="card pad col clr-step">

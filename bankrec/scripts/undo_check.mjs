@@ -73,16 +73,39 @@ ok(await p.locator('.hist-menu .hm-redo').count() === 2, 'the two undone steps s
 await p.screenshot({ path: ensure(P_SCREENS + 'v8-history-menu.png') });
 await p.keyboard.press('Escape');
 
-// 6) undo an accepted batch of matches
-const matchAll = p.locator('button', { hasText: /^Match \d+ sure things/ });
-if (await matchAll.count()) {
+// 6) no bulk "Match N sure things" any more; accept one suggestion (Enter) and undo it
+ok(await p.locator('button', { hasText: /sure thing/ }).count() === 0, 'no bulk match button');
+{
   const n0 = +(await p.locator('button.mainf', { hasText: /^Matched/ }).locator('.n').innerText());
-  await matchAll.click(); await p.waitForTimeout(500);
+  await p.locator('tr.r.st-suggested').first().locator('.desc').click(); await p.waitForTimeout(150);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   const n1 = +(await p.locator('button.mainf', { hasText: /^Matched/ }).locator('.n').innerText());
   await p.locator('body').click({ position: { x: 5, y: 5 } });
   await p.keyboard.press('Control+z'); await p.waitForTimeout(600);
   const n2 = +(await p.locator('button.mainf', { hasText: /^Matched/ }).locator('.n').innerText());
-  ok(n1 > n0 && n2 === n0, `batch match ${n0}→${n1}, undo → ${n2}`);
+  ok(n1 === n0 + 1 && n2 === n0, `accept one suggestion ${n0}→${n1}, undo → ${n2}`);
+}
+
+// 7) #71 – flag a suggested row as a Payment, then click Match in the panel: flag off, suggestion back, one undo step restores the flag
+{
+  await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
+  const r = p.locator('tr.r.st-suggested').first(); const rid = await r.getAttribute('id');
+  await r.locator('.desc').click(); await p.waitForTimeout(150);
+  await p.locator('.panel .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(200);
+  ok(await p.locator(`#${rid} .qb.on`, { hasText: 'Pay' }).count() === 1, 'flagged as a Payment from the panel');
+  await p.locator('.panel .ptab', { hasText: 'Match' }).click(); await p.waitForTimeout(250);
+  ok(await p.locator(`#${rid} .qb.on`).count() === 0 && await p.locator('.panel .ptab.flag').count() === 0, 'Match in the panel removes the Payment flag (no flag dot)');
+  ok(await p.locator('.panel .sug').count() === 1, 'the Suggested match card is back');
+  { const tt = await p.locator('.toast').allInnerTexts(); ok(tt.some(x => /Unflagged Payment/.test(x)), 'toast says "Unflagged Payment": ' + tt.join(' / ').replace(/\n/g, ' ')); }
+  await p.locator('body').click({ position: { x: 5, y: 5 } });
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(600);
+  ok(await p.locator(`#${rid} .qb.on`, { hasText: 'Pay' }).count() === 1, 'one undo puts the Payment flag back');
+  // the Sort-column Match never matches by itself
+  const n0 = +(await p.locator('button.mainf', { hasText: /^Matched/ }).locator('.n').innerText());
+  await p.locator(`#${rid} .qb`, { hasText: 'Match' }).click(); await p.waitForTimeout(300);
+  const n1 = +(await p.locator('button.mainf', { hasText: /^Matched/ }).locator('.n').innerText());
+  ok(n1 === n0 && await p.locator(`#${rid}.st-suggested`).count() === 1, 'Sort-column Match unflags but does not accept the suggestion');
+  ok(await p.locator('.panel .ptab.on', { hasText: 'Match' }).count() === 1 && await p.locator(`#${rid}.sel`).count() === 1, 'it opens the row on the Match tab');
 }
 ok(!errs.length, 'no page errors ' + errs.join(';'));
 await b.close(); process.exit(fail ? 1 : 0);

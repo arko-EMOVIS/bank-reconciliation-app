@@ -4,7 +4,6 @@ import type { Store } from './core/types';
 import type { Row } from './core/derive';
 import { STATUS_LABEL } from './core/derive';
 import { saveFile } from './saveFile';
-import { buildJe, JE_HEADER, jeToSheetRow } from './core/je';
 import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
 import { fmtDate, monthEnd, monthLabel, monthOf } from './core/util';
@@ -14,43 +13,6 @@ const fileBase = (store: Store, entity: string, ym: string) => {
   const e = store.entities.find(x => x.code === entity)!;
   return `${ym.slice(5, 7)}_${ym.slice(0, 4)}_${e.name.replace(/[^A-Za-z0-9]+/g, '_')}`;
 };
-
-export function jeRowsFor(store: Store, entity: string, rows: Row[]) {
-  const e = store.entities.find(x => x.code === entity)!;
-  const lines = [];
-  for (const r of rows) {
-    if (r.carried === 'out' || !r.txn.coding || r.txn.sapIds.length) continue;
-    const je = buildJe(r.txn, e);
-    if (je) lines.push(...je);
-  }
-  return lines;
-}
-
-/** JE upload sheet in the same A..AC layout (no date column) as the "JE Tool" tab, plus a readable review sheet. */
-export async function exportJe(store: Store, entity: string, ym: string, rows: Row[], onlyIds?: string[]): Promise<number> {
-  const pick = onlyIds ? rows.filter(r => onlyIds.includes(r.txn.id)) : rows;
-  const lines = jeRowsFor(store, entity, pick);
-  const wb = new ExcelJS.Workbook(); wb.creator = 'Bank Reconciliation';
-  const ws = wb.addWorksheet('JE Tool', { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.addRow(JE_HEADER);
-  const widths = [10, 4, 4, 12, 4, 4, 15, 4, 24, 4, 28, 4, 13, 4, 4, 4, 4, 12, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 14];
-  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  for (const l of lines) {
-    const r = ws.addRow(jeToSheetRow(l));
-    r.getCell(4).numFmt = '#,##0.00';
-  }
-  header(ws, 1, JE_HEADER as string[]);
-  const ws2 = wb.addWorksheet('JE Review', { views: [{ state: 'frozen', ySplit: 1 }] });
-  header(ws2, 1, ['Debit / Credit', 'Posting Date', 'GL', 'Amount', 'Assignment', 'Text', 'Company Code', 'Cost Center', 'WBS Element', 'Bank Transaction'], [12, 12, 10, 12, 24, 28, 12, 12, 14, 60]);
-  for (const l of lines) {
-    const t = store.bank.find(b => b.id === l.txnId);
-    const r = ws2.addRow([l.side, l.date ? utc(l.date) : '', num(l.gl), l.cents / 100, l.assignment, l.text, Number(l.company), l.costCenter, l.wbs, t ? `${t.date}  ${t.desc || t.type}` : '']);
-    r.getCell(2).numFmt = DATE; r.getCell(4).numFmt = MONEY;
-  }
-  applyFont(wb);
-  await download(await xlsxBuffer(wb), `${fileBase(store, entity, ym)}_JEs.xlsx`);
-  return lines.length / 2;
-}
 
 /* ===================================================================================================== */
 /* Full rec workbook – what an auditor opens. Same tabs as the team's own rec file, with live formulas.   */
