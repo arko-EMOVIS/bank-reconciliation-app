@@ -4,7 +4,7 @@ import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
 import { monthLabel, monthName, monthOf, recMonth } from './core/util';
 void monthName;
-import { Icon, useToast, Select, useSlider } from './ui';
+import { DescTip, Icon, useToast, Select, useSlider } from './ui';
 import { Dashboard } from './Dashboard';
 import { Reconcile } from './Reconcile';
 import { Jes } from './Jes';
@@ -22,11 +22,11 @@ import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
 type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Reconcile', ledger: 'GL', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Tie-out', rules: 'Coding Rules', settings: 'Settings' };
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Reconcile', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Tie-out', rules: 'Coding Rules', settings: 'Settings' };
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
   reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',
-  ledger: 'Everything on the books for this company, and what hasn\'t hit the bank yet.',
+  ledger: 'Everything on the books, and what isn\'t matched to a Bank Transaction yet.',
   jes: 'Entries for Bank Transactions that aren\'t in SAP yet.',
   payments: 'Vendor and customer payments to enter in SAP – click a value to copy it.',
   clearing: 'Month-end clearing entries, one posting date at a time.',
@@ -76,6 +76,10 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const navRef = useRef<HTMLElement>(null);
+  // #91 – jumping to another screen from a row or link remembers where you were; "Back" returns there (screen, company, month, row, scroll)
+  const [back, setBack] = useState<{ view: View; entity: string; ym: string; scroll: number; txnId?: string }[]>([]);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const pendingScroll = useRef<number | null>(null);
   useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0'));
   const [theme, setTheme] = useTheme(s.prefs.theme);
   const isDark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -142,10 +146,35 @@ export default function App() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // after Back, put the scroll position back once the screen has drawn
+  useEffect(() => {
+    const y = pendingScroll.current; if (y === null) return;
+    pendingScroll.current = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (contentRef.current) contentRef.current.scrollTop = y; }));
+  }, [view, epoch]);
+  // Alt+← goes back too (like a browser)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.altKey && e.key === 'ArrowLeft' && back.length) { e.preventDefault(); goBack(); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!ready) return <div className="empty">Loading…</div>;
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
-  const openTxn = (e: string, id: string) => { setEntity(e); setFocusId(id); setView('reconcile'); };
+  const pushBack = () => setBack(b => [...b.slice(-9), { view, entity, ym, scroll: contentRef.current?.scrollTop ?? 0, txnId: nav.get().txnId }]);
+  function goBack() {
+    const b = back[back.length - 1]; if (!b) return;
+    setBack(x => x.slice(0, -1));
+    setEntity(b.entity); setYm(b.ym);
+    if (b.view === 'reconcile' && b.txnId) { setFocusId(b.txnId); setFocusTick(x => x + 1); } else setFocusId(undefined);
+    if (b.view === 'jes') setJeFocus(b.txnId);
+    pendingScroll.current = b.scroll;
+    setView(b.view);
+  }
+  /** a jump from one screen to another (not the left menu): remember where we were */
+  const jump = (v: View) => { pushBack(); setView(v); };
+  const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
+  const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
   const doExport = async () => {
     if (!data) return;
@@ -155,7 +184,7 @@ export default function App() {
     finally { setBusy(false); }
   };
   const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
-    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => setView(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} duo /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
+    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} duo /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
   );
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
@@ -181,6 +210,7 @@ export default function App() {
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         <div className="topbar">
+          {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
           <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
           {PER_ENTITY.includes(view) && (
             <Select value={entity} onChange={e => setEntity(e.target.value)} aria-label="Company">{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select>
@@ -197,14 +227,14 @@ export default function App() {
           {!phone && <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>}
         </div>
         {phone && <div className="phone-note">Overview only on a phone. Open this on a computer to reconcile.</div>}
-        <div key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
-          {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => setView(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
-          {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { setJeFocus(id); setView('jes'); }} />}
+        <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
+          {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
+          {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
           {view === 'payments' && data && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'jes' && data && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
-          {view === 'clearing' && data && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => setView(v as View)} />}
+          {view === 'clearing' && data && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
           {view === 'tieout' && data && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
           {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty">Import a bank export first.</div>}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
@@ -217,6 +247,7 @@ export default function App() {
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
       {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
       {toast.node}
+      {!phone && <DescTip />}
     </div>
   );
 }

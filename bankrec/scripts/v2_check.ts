@@ -105,7 +105,14 @@ const allIds = days.flatMap(d => d.lines.map(l => l.id));
 st.sap = st.sap.map(x => (allIds.includes(x.id) ? { ...x, clearedInApp: { at: new Date().toISOString() } } : x));
 sep = computeEntity(st, '1279', '2026-09');
 t = tieOut(st, '1279', '2026-09', sep.rows);
-ok(t.expectedCleared === 12410011 && t.diffCleared === 0 && t.state === 'ok', `after clearing: expected cleared ${t.expectedCleared! / 100} = SAP cleared 124,100.11 → ${t.label}`);
+ok(t.expectedCleared === 12410011 && t.diffCleared === 0 && t.state === 'na' && !t.complete, `after clearing: expected cleared ${t.expectedCleared! / 100} = SAP cleared 124,100.11, statement not confirmed → ${t.label}`);
+// #95 – confirming the full statement makes it tie out; another transaction imported afterwards undoes the confirmation
+st.meta[k] = { ...st.meta[k], stmtComplete: { through: t.lastTxnDate!, count: t.txnCount, at: new Date().toISOString() } };
+t = tieOut(st, '1279', '2026-09', sep.rows);
+ok(t.complete && t.state === 'ok' && t.label === '✓ Ties out', `statement confirmed complete → ${t.label}`);
+const lateTxn = { ...st.bank.find(b => b.entity === '1279' && b.date === t.lastTxnDate)!, id: 'late-pending-item' };
+const t2 = tieOut({ ...st, bank: [...st.bank, lateTxn] }, '1279', '2026-09', sep.rows);
+ok(!t2.complete && t2.completeLost && t2.state !== 'ok', `a transaction imported after confirming undoes it → ${t2.label}`);
 
 /* 3. Excel export */
 console.log('3. rec workbook export');

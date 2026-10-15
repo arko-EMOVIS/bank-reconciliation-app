@@ -138,8 +138,11 @@ await page.click('nav >> text=Tie-out'); await page.waitForTimeout(300);
 for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], ['tie-sapclr', '124,100.11']]) { await page.fill('#' + id, v); await page.press('#' + id, 'Tab'); await page.waitForTimeout(150); }
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
+const label0 = (await page.locator('.tie .badge').first().innerText()).trim();
+ok(/not confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
+await page.locator('.tie-complete input[type=checkbox]').check(); await page.waitForTimeout(200);
 const label = (await page.locator('.tie .badge').first().innerText()).trim();
-ok(label === '✓ Ties out', 'tie-out: ' + label);
+ok(label === '✓ Ties out', 'tie-out after confirming the full statement: ' + label);
 await page.click('button.lnk:has-text("Bank items not in SAP yet")').catch(() => {}); await page.waitForTimeout(150);
 await shot('06-tieout');
 

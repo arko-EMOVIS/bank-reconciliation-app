@@ -8,6 +8,12 @@ export interface TieItem { id: string; date: string; desc: string; cents: number
 export interface TieOut {
   ym: string; ent: Entity; clears: boolean;
   begin?: number; bankEnd?: number; bankEndDate?: string;
+  /** last Bank Transaction date this month, how many there are, and the date the ending balance is shown as of */
+  lastTxnDate?: string; txnCount: number; asOf?: string;
+  /** balance entered before later transactions came in */
+  endStale: boolean;
+  /** the full statement is confirmed in (and nothing was imported since); `completeLost` = confirmed earlier, then more came in */
+  complete: boolean; completeLost: boolean;
   activity: number; activityItems: number; calcEnd?: number; bankCheck?: number;
   carriedOut: TieItem[]; carriedOutCents: number; carriedOutTo: string;
   carriedIn: TieItem[]; carriedInCents: number;
@@ -27,7 +33,7 @@ const sum = (xs: { cents: number }[]) => xs.reduce((a, x) => a + x.cents, 0);
  * Month-end tie-out.
  *   Bank:    beginning + this month's bank activity = ending balance           (is the export complete?)
  *   Cleared: ending − next-month items − Bank Transactions not in SAP − differences − matched lines not cleared yet = SAP cleared balance (5129…)
- *   Book:    ending − next-month items − Bank Transactions not in SAP − differences + SAP Documents not on the bank yet = SAP bank balance
+ *   Book:    ending − next-month items − Bank Transactions not in SAP − differences + SAP Documents not matched yet = SAP bank balance
  * Companies that don't clear (1280) only have the book tie, against the current SAP balance.
  */
 export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): TieOut {
@@ -35,6 +41,13 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const m = store.meta[periodKey(entity, ym)] ?? {};
   const end = monthEnd(ym);
   const through = m.bankEndDate && monthOf(m.bankEndDate) === ym ? m.bankEndDate : end;
+  const monthTxns = store.bank.filter(b => b.entity === entity && monthOf(b.date) === ym);
+  const lastTxnDate = monthTxns.reduce((a, b) => (b.date > a ? b.date : a), '') || undefined;
+  // the ending balance is as of the last transaction day it covers (an older entry dated month end still reads as of the last transaction)
+  const asOf = m.bankEndCents === undefined ? lastTxnDate : lastTxnDate && lastTxnDate < through ? lastTxnDate : through;
+  const endStale = m.bankEndCents !== undefined && !!lastTxnDate && lastTxnDate > through;
+  const sc = m.stmtComplete;
+  const complete = !!sc && sc.count === monthTxns.length && sc.through === (lastTxnDate ?? '');
   const inMonth = store.bank.filter(b => b.entity === entity && monthOf(b.date) === ym && b.date <= through);
   const activity = inMonth.reduce((a, b) => a + b.cents, 0);
   const calcEnd = m.beginCents !== undefined ? m.beginCents + activity : undefined;
@@ -60,6 +73,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
 
   const t: TieOut = {
     ym, ent, clears: ent.clears, begin: m.beginCents, bankEnd: m.bankEndCents, bankEndDate: m.bankEndDate,
+    lastTxnDate, txnCount: monthTxns.length, asOf, endStale, complete, completeLost: !!sc && !complete,
     activity, activityItems: inMonth.length, calcEnd, bankCheck,
     carriedOut, carriedOutCents: sum(carriedOut), carriedOutTo: rows.find(r => r.carried === 'out')?.txn.carryTo ?? nextYm(ym),
     carriedIn, carriedInCents: sum(carriedIn),
@@ -78,7 +92,8 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const primary = ent.clears ? (t.diffCleared ?? t.diffBook) : t.diffBook;
   if (primary !== undefined) {
     t.state = primary === 0 && (t.bankCheck ?? 0) === 0 ? 'ok' : 'bad';
-    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · bank off ${fmtMoney(t.bankCheck)}` : '✓ Ties out') : `Off by ${fmtMoney(primary)}`;
+    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · bank off ${fmtMoney(t.bankCheck)}` : complete ? '✓ Ties out' : 'Ties · statement not confirmed complete') : `Off by ${fmtMoney(primary)}`;
+    if (t.state === 'ok' && !complete) t.state = 'na';
   } else if (bankCheck !== undefined) {
     t.state = bankCheck === 0 ? 'ok' : 'bad';
     t.label = bankCheck === 0 ? '✓ Bank activity ties · add SAP balance' : `Bank activity off by ${fmtMoney(bankCheck)}`;

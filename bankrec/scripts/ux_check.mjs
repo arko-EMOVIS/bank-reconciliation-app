@@ -64,11 +64,11 @@ ok(await jr.locator('.copycell.done', { hasText: 'Copy JE' }).count() === 0, 'â€
 await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.done, .copycell.copied').count() === 0, 'no copy box stays highlighted after leaving the tab');
-await jr.locator('.copycell', { hasText: '9/23/2026' }).click(); await p.waitForTimeout(100);
+await jr.locator('.copycell.date-cc').first().click(); await p.waitForTimeout(100);
 ok((await p.evaluate(() => navigator.clipboard.readText())) === '9/23/2026', 'date in the table copies as 9/23/2026');
 const din = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).getByLabel('SAP Document', { exact: true });
 await din.fill('100000999'); await din.press('Enter'); await p.waitForTimeout(250);
-ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).count() === 0 || await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.badge', { hasText: /posted/i }).count() === 1, 'typing the SAP Document in the row marks it posted');
+ok(await p.locator('.je-tbl tbody tr.entered', { hasText: 'Check Paid' }).count() === 1, 'typing the SAP Document in the row (Enter) marks it posted â€“ it stays in the list, at the bottom');
 await p.screenshot({ path: O + `m-je-table-${sc}.png` });
 // Reconcile JE checkbox + optional details saved as you go (partial details are fine)
 await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
@@ -80,7 +80,7 @@ ok(await p.locator('tr.r', { hasText: 'AMAZON WEB' }).first().locator('.badge', 
 // sorting on other tabs (first sort two lines as payments so the tab has a table)
 await p.locator('nav').getByRole('button', { name: /^Reconcile/ }).click(); await p.waitForTimeout(200);
 for (const [row, name] of [['FEDERAL EXPRESS', 'FedEx'], ['AMERIFLEX', 'Ameriflex']]) { await p.locator('tr.r', { hasText: row }).first().locator('.desc').click(); await p.locator('.ptabs .ptab', { hasText: /^Payment/ }).click(); await p.waitForTimeout(120); await p.getByLabel(/Vendor \/ Customer Name/).fill(name); await p.getByLabel(/Vendor \/ Customer Name/).press('Enter'); await p.waitForTimeout(200); }
-for (const [nav, col] of [['Payments', 'Text'], ['GL', 'Text'], ['Tie-out', null], ['Coding Rules', 'Offset GL'], ['Settings', 'Name']]) {
+for (const [nav, col] of [['Payments', 'Text'], ['General Ledger', 'Text'], ['Tie-out', null], ['Coding Rules', 'Offset GL'], ['Settings', 'Name']]) {
   await p.locator('nav').getByRole('button', { name: new RegExp('^' + nav) }).click(); await p.waitForTimeout(250);
   if (nav === 'Tie-out') { const hs = p.locator('.tie-head'); for (let i = 0; i < await hs.count() && !(await p.locator('th.sortable').count()); i++) { await hs.nth(i).click(); await p.waitForTimeout(150); } }
   const n = await p.locator('th.sortable').count(); ok(n > 0, `${nav}: ${n} sortable headers`);

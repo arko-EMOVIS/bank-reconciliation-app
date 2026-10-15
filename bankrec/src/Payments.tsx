@@ -3,7 +3,7 @@ import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import type { Row } from './core/derive';
 import { store } from './store';
-import { CopyCell, Icon, Money, useSort, fmtSapDate } from './ui';
+import { CopyCell, FoldCard, Icon, Money, SegFilter, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
 import { noteKey } from './core/rules';
 import { monthLabel } from './core/util';
@@ -16,9 +16,9 @@ export const payAmount = (cents: number) => (Math.abs(cents) / 100).toLocaleStri
 export const partyOf = (p: Payment): 'vendor' | 'customer' => p.party ?? (p.kind === 'out' ? 'vendor' : 'customer');
 const prefix = (p: Payment) => `Payment ${p.kind === 'out' ? 'to' : 'from'} `;
 /** The text that goes into SAP: what you typed on the Payments tab, else "Payment to/from NAME". */
-export const payText = (p: Payment) => (p.text?.trim() ? p.text.trim() : p.batch ? 'Batch payment' : p.name.trim() ? prefix(p) + p.name.trim() : '');
-/** "Payment to FedEx" -> "FedEx" (so the payee and their ID are remembered for next time). */
-const nameFrom = (text: string) => text.replace(/^\s*payment\s+(to|from)\s+/i, '').trim();
+export const payText = (p: Payment) => (p.text?.trim() ? p.text.trim() : p.batch ? 'Batch payment' : nameFrom(p.name) ? prefix(p) + nameFrom(p.name) : '');
+/** "Payment to FedEx" -> "FedEx" (so the payee and their ID are remembered for next time). A bare "Payment to" is no name at all. */
+const nameFrom = (text: string) => text.replace(/^\s*payment\s+(to|from)(\s+|$)/i, '').trim();
 
 /** Every payee used so far: name -> payment (from remembered payees and recorded payments). */
 export function knownParties(s: Store): Map<string, Payment> {
@@ -91,18 +91,33 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
   </>);
 }
 
+type PayF = 'all' | 'open' | 'done';
+/** filter and folded sections, kept while you jump to Reconcile and come back */
+const mem: { f: PayF; folded: Set<string> } = { f: 'all', folded: new Set() };
+const isEntered = (r: Row) => r.status !== 'pay_ready';
+/** entered payments (SAP Document typed, or already matched) sink to the bottom instead of leaving the list */
+const enteredLast = (rows: Row[]) => [...rows.filter(r => !isEntered(r)), ...rows.filter(isEntered)];
+
 export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; entity: string; ym: string; data: EntityData; openTxn: (id: string) => void; toast: (m: string) => void }) {
   const ent = s.entities.find(e => e.code === entity)!;
-  const [showPosted, setShowPosted] = useState(false);
+  const [f, setFRaw] = useState<PayF>(mem.f);
+  const setF = (v: PayF) => { mem.f = v; setFRaw(v); };
+  const [folded, setFolded] = useState(() => new Set(mem.folded));
+  const fold = (k: string) => setFolded(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); mem.folded = n; return n; });
   const live = data.rows.filter(r => r.carried !== 'out');
   const suggested = live.filter(r => r.status === 'pay_suggested');
-  const pays = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || showPosted));
+  const all = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'matched'));
+  const pays = all.filter(r => f === 'all' || (f === 'open') !== isEntered(r));
   const parties = useMemo(() => knownParties(s), [s]);
+  const nOpen = all.filter(r => !isEntered(r)).length;
   return (
     <div className="col" style={{ gap: 16 }}>
       <div className="row wrap">
-        <span className="muted">Click any value to copy it into SAP, then type the SAP Document and press Enter. It matches itself on the next GL import.</span>
-        <label className="chk" style={{ marginLeft: 'auto' }}><input type="checkbox" checked={showPosted} onChange={e => setShowPosted(e.target.checked)} /> show matched ones too</label>
+        <SegFilter value={f} onChange={setF} options={[
+          { id: 'all', label: 'All', n: all.length, hint: 'Every payment this month – entered ones at the bottom' },
+          { id: 'open', label: 'To enter', n: nOpen, hint: 'No SAP Document yet' },
+          { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP Document saved, or already matched in SAP' }]} />
+        <span className="muted" style={{ fontSize: 13 }}>Click a value to copy it into SAP, then type the SAP Document and Save. It matches itself on the next GL import.</span>
       </div>
       {suggested.length > 0 && (
         <div className="sug" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -110,67 +125,62 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
           <button className="btn primary sm" onClick={() => { store.applyRememberedPayments(suggested.map(r => r.txn.id)); toast(`Added ${suggested.length} payment${suggested.length === 1 ? '' : 's'}`); }}>Add {suggested.length} to the list</button>
         </div>
       )}
-      {(['out', 'in'] as const).map(kind => <PaySection key={kind} kind={kind} list={pays.filter(r => r.txn.payment!.kind === kind && !r.txn.payment!.batch)} ent={ent} ym={ym} parties={parties} toast={toast} openTxn={openTxn} />)}
-      <BatchSection list={pays.filter(r => r.txn.payment!.batch)} ent={ent} toast={toast} openTxn={openTxn} />
+      {(['out', 'in'] as const).map(kind => <PaySection key={kind} kind={kind} f={f} all={all.filter(r => r.txn.payment!.kind === kind && !r.txn.payment!.batch)} list={pays.filter(r => r.txn.payment!.kind === kind && !r.txn.payment!.batch)} ent={ent} ym={ym} parties={parties} toast={toast} openTxn={openTxn} open={!folded.has(kind)} onToggle={() => fold(kind)} />)}
+      <BatchSection list={pays.filter(r => r.txn.payment!.batch)} ent={ent} toast={toast} openTxn={openTxn} open={!folded.has('batch')} onToggle={() => fold('batch')} />
     </div>
   );
 }
 
-function PaySection({ kind, list, ent, ym, parties, toast, openTxn }: { kind: 'out' | 'in'; list: Row[]; ent: Entity; ym: string; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void }) {
+const SAY: Record<PayF, string> = { all: '', open: ' to enter', done: ' entered' };
+
+function PaySection({ kind, f, all, list, ent, ym, parties, toast, openTxn, open, onToggle }: { kind: 'out' | 'in'; f: PayF; all: Row[]; list: Row[]; ent: Entity; ym: string; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
     const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), text: r => payText(r.txn.payment!).toLowerCase(), id: r => r.txn.payment!.partyId, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
-    const open = list.filter(r => r.status === 'pay_ready');
+    const toEnter = all.filter(r => !isEntered(r));
     return (
-      <div className="card">
-        <div className="pad sec-head">
-          <h3>{kind === 'out' ? 'Outgoing payments' : 'Incoming payments'}</h3>
-          <div className="sec-sub">{open.length} to enter · <Money c={open.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /></div>
-        </div>
+      <FoldCard open={open} onToggle={onToggle} title={kind === 'out' ? 'Outgoing payments' : 'Incoming payments'}
+        sub={<>{toEnter.length} to enter · <Money c={toEnter.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} copy={false} />{all.length > toEnter.length && <> · {all.length - toEnter.length} entered</>}</>}>
         {list.length ? <div className="tbl-wrap"><table className="t paytbl">
-          <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('desc', 'Bank description')}{th('doc', 'SAP Document')}<th /></tr></thead>
-          <tbody>{sorted.map(r => {
+          <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('desc', 'Bank description', 'dcol')}{th('doc', 'SAP Document')}<th /></tr></thead>
+          <tbody>{enteredLast(sorted).map(r => {
             const t = r.txn;
             const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); };
             return <PayRow key={t.id} r={r} ent={ent} mark={mark} parties={parties} toast={toast} openTxn={openTxn} />;
           })}</tbody></table></div>
-          : <div className="muted pad sec-empty">{kind === 'out' ? 'No outgoing payments' : 'No incoming payments'} to enter for {monthLabel(ym)}.</div>}
-      </div>
+          : <div className="muted pad sec-empty">No {kind === 'out' ? 'outgoing' : 'incoming'} payments{SAY[f]} for {monthLabel(ym)}.</div>}
+      </FoldCard>
     );
 }
 
-function BatchSection({ list, ent, toast, openTxn }: { list: Row[]; ent: Entity; toast: (m: string) => void; openTxn: (id: string) => void }) {
+function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row[]; ent: Entity; toast: (m: string) => void; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
         const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
         if (!list.length) return null;
         return (
-          <div className="card">
-            <div className="pad sec-head">
-              <h3>Batch payments</h3>
-              <div className="sec-sub">{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} /> · Importing the batch file (one line per vendor) is coming next.</div>
-            </div>
+          <FoldCard open={open} onToggle={onToggle} title="Batch payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} copy={false} /> · Importing the batch file (one line per vendor) is coming next.</>}>
             <div className="tbl-wrap"><table className="t paytbl">
-              <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
-              <tbody>{sorted.map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
-                <tr key={t.id} data-txn={t.id}>
+              <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
+              <tbody>{enteredLast(sorted).map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
+                <tr key={t.id} data-txn={t.id} className={isEntered(r) ? 'entered' : ''}>
                   <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
-                  <td className="muted"><div className="desc">{t.desc || t.type}</div></td>
+                  <td className="muted dcol"><div className="desc">{t.desc || t.type}</div></td>
                   <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
                   <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
-                  <td style={{ minWidth: 150 }}><PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} /></td>
-                  <td><button className="btn subtle sm" onClick={() => openTxn(t.id)}>Open</button></td>
+                  <td>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
+                  <td className="row-acts"><button className="btn subtle sm" onClick={() => openTxn(t.id)}>Open</button></td>
                 </tr>); })}</tbody></table></div>
-          </div>
+          </FoldCard>
         );
 }
 
 function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity; mark: () => void; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void }) {
   const t = r.txn;
-  const done = r.status === 'pay_posted' || r.status === 'matched';
+  const done = isEntered(r);
   return (
-    <tr data-txn={t.id} className={done ? 'st-matched' : ''}>
+    <tr data-txn={t.id} className={done ? 'entered' : ''}>
       <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
-      <td className="muted"><div className="desc" title={t.desc || t.type} style={{ maxWidth: 220 }}>{t.desc || t.type}{t.desc && <small>{t.type}</small>}</div></td>
-      <td style={{ minWidth: 140 }}>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
-      <td className="row-acts"><button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>
+      <td className="muted dcol"><div className="desc">{t.desc || t.type}{t.desc && <small>{t.type}</small>}</div></td>
+      <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
+      <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
         <button className="btn subtle sm" title={t.desc || t.type} onClick={() => openTxn(t.id)}>Open</button></td>
     </tr>
   );
