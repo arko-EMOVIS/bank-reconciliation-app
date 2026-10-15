@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENTION, STATUS_LABEL, isTheirs, meOf, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
-import { Badge, Icon, Money, Select, useSort, DateCopy } from './ui';
+import { Badge, Icon, Money, Select, useSort, DateCopy, useSlider } from './ui';
 import { GlPane } from './GlPane';
 import { PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
@@ -40,6 +40,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
 }) {
   const s = useStore();
   const [main, setMain] = useState<Main>('open');
+  const mainRef = useRef<HTMLSpanElement>(null);
+  useSlider(mainRef, '.fchip.on', main);
   const [sub, setSub] = useState<Sub>('');
   const [q, setQ] = useState('');
   const [who, setWho] = useState<string>(''); // '' everyone · person · '-' unassigned
@@ -124,7 +126,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
     <div className="split">
       <div className="left">
         <div className="filters">
-          <span className="mainseg" role="group" aria-label="Show">{MAINS.map(f => <button key={f.id} title={f.hint} className={`fchip mainf ${main === f.id ? 'on' : ''}`} onClick={() => { setMain(f.id); setSub(''); }}>{f.label}<span className="n">{mainCounts[f.id]}</span></button>)}</span>
+          <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{MAINS.map(f => <button key={f.id} title={f.hint} className={`fchip mainf ${main === f.id ? 'on' : ''}`} onClick={() => { setMain(f.id); setSub(''); }}>{f.label}<span className="n">{mainCounts[f.id]}</span></button>)}</span>
           <span style={{ marginLeft: 'auto' }} /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose transactions">
             <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
@@ -230,7 +232,9 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   const jeish = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(row.status);
   const netSug = row.sug?.kind === 'net-zero' && !t.netZero ? row.sug : undefined;
   const payish = !!t.payment || row.status === 'pay_suggested';
+  const ptabsRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>(netSug ? 'other' : row.sug && row.status === 'suggested' ? 'match' : payish ? 'pay' : jeish ? 'je' : 'match');
+  useSlider(ptabsRef, '.ptab.on', mode + row.status);
   void ent;
   const jeOn = t.route === 'je' || !!t.coding;
   const payOn = !!t.payment;
@@ -260,7 +264,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         </div>
         <div className="bigamt num"><Money c={t.cents} plus /></div>
         <div className="ph-desc">{t.desc || t.type}</div>
-        <div className="faint" style={{ fontSize: 12 }}>{t.desc ? t.type : ''}{t.balanceCents !== undefined && <>{t.desc ? ' · ' : ''}balance <Money c={t.balanceCents} /></>}</div>
+        {t.desc && t.type && <div className="faint" style={{ fontSize: 12 }}>{t.type}</div>}
         <div className="grid ph-meta">
           <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis Tech US" /></label>
           <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{st.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
@@ -284,7 +288,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
             <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book it on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
           </div>
         </>) : (<>
-          <div className="ptabs" role="group" aria-label="How to resolve this transaction">
+          <div ref={ptabsRef} className="ptabs slider" role="group" aria-label="How to resolve this transaction">
             <button type="button" title="Match it to SAP Documents (Enter accepts the suggestion)" aria-pressed={mode === 'match'} className={`ptab ${mode === 'match' ? 'on' : ''}`} onClick={() => setMode('match')}><Icon name="link" size={22} duo /><span>Match</span></button>
             <button type="button" title={jeOn ? (mode === 'je' ? 'Flagged for a Journal Entry – click again to unflag' : 'Flagged for a Journal Entry') : 'Flag it for a Journal Entry (shortcut J)'} aria-pressed={jeOn} className={`ptab ${mode === 'je' ? 'on' : ''} ${jeOn ? 'flag' : ''}`} onClick={clickJe}><Icon name="je" size={22} duo /><span>Journal Entry</span></button>
             <button type="button" title={payOn ? (mode === 'pay' ? 'Flagged as a Payment – click again to unflag' : 'Flagged as a Payment') : 'Flag it as a vendor or customer Payment (shortcut P)'} aria-pressed={payOn} className={`ptab ${mode === 'pay' ? 'on' : ''} ${payOn ? 'flag' : ''}`} onClick={clickPay}><Icon name="pay" size={22} duo /><span>Payment</span></button>

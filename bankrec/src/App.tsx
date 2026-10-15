@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
 import { monthLabel, monthName, monthOf, recMonth } from './core/util';
 void monthName;
-import { Icon, useToast, Select } from './ui';
+import { Icon, useToast, Select, useSlider } from './ui';
 import { Dashboard } from './Dashboard';
 import { Reconcile } from './Reconcile';
 import { Jes } from './Jes';
@@ -71,6 +71,8 @@ export default function App() {
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0'));
   const [theme, setTheme] = useTheme(s.prefs.theme);
   const isDark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const toast = useToast();
@@ -155,7 +157,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <nav className="nav" aria-label="Main">
+      <nav ref={navRef} className="nav slider" aria-label="Main">
         <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
         <NavItem v="dashboard" icon="dash" />
         <div className="nav-h">Month end</div>
@@ -190,7 +192,7 @@ export default function App() {
           <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>
           <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
         </div>
-        <div key={epoch} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
+        <div key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
           {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => setView(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
           {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import files</button></div>}

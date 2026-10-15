@@ -98,6 +98,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const restoreRef = useRef<HTMLInputElement>(null);
   const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
+  const [askDelete, setAskDelete] = useState(false);
   const hasFSA = typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
   return (
     <div className="col" style={{ gap: 18, maxWidth: 1250 }}>
@@ -183,9 +184,17 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
         <div className="row wrap bk-foot">
           <label className="f" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>Theme
             <Select value={theme} aria-label="Theme" onChange={e => setTheme(e.target.value)}><option value="auto">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></Select></label>
-          <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => { if (confirm('Delete ALL data in this app (Bank Transactions, SAP Documents, rules)? Download a backup first if unsure.')) { store.reset(); toast('All data cleared'); } }}>Delete all data</button>
+          <button className="btn danger" style={{ marginLeft: 'auto' }} onClick={() => setAskDelete(true)}>Delete all data</button>
         </div>
       </div>
+      {askDelete && (
+        <Modal title="Delete all data?" onClose={() => setAskDelete(false)}
+          footer={<><button className="btn" onClick={() => setAskDelete(false)}>Cancel</button>
+            <button className="btn danger-fill" onClick={() => { store.reset(); setAskDelete(false); toast('All data cleared – you can undo this'); }}>Delete everything</button></>}>
+          <p style={{ margin: 0 }}>This removes <b>{s.bank.length} Bank Transactions</b>, <b>{s.sap.length} SAP Documents</b>, <b>{s.rules.length} coding rules</b> and everything you entered on them (matches, Journal Entries, Payments, notes, owners).</p>
+          <p style={{ margin: '10px 0 0' }}>You can undo it right after with Undo, but it's safest to download a backup first.</p>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup first</button></div>
+        </Modal>)}
     </div>
   );
 }

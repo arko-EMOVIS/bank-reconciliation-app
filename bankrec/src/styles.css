@@ -940,3 +940,105 @@ svg.ic { flex: none; }
 .bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: anywhere; }
 .bk-sel { display: grid; grid-template-columns: max-content minmax(0, 150px); gap: 8px 12px; align-items: center; font-size: 13px; color: var(--text2); white-space: nowrap; }
 .bk-foot { padding-top: 4px; border-top: 1px solid var(--border); }
+
+/* ---------- v9.1 (#46–#53): filled look, hover states, motion, spacing ---------- */
+:root { --fill: color-mix(in srgb, var(--btn) 12%, transparent); --fill2: color-mix(in srgb, var(--btn) 18%, transparent);
+  --hov: color-mix(in srgb, var(--text) 9%, transparent); --press: color-mix(in srgb, var(--text) 15%, transparent);
+  --focus-ring: color-mix(in srgb, var(--text) 42%, transparent); --ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* #49 – focus: inputs get a slightly brighter fill and a thin neutral border (no pink ring); keyboard focus on buttons is a thin neutral outline */
+input:focus, select:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; box-shadow: none !important;
+  border-color: color-mix(in srgb, var(--text) 40%, transparent) !important; background-color: color-mix(in srgb, var(--text) 6%, var(--bg2)) !important; }
+.btn:focus-visible, button:focus-visible, .copycell:focus-visible, .amt:focus-visible, .qb:focus-visible, .pp:focus-visible, .todo:focus-visible,
+.co-toggle:focus-visible, .ptabs .ptab:focus-visible, th .th-sort:focus-visible, .fchip:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: 1px; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: 2px; box-shadow: none !important; }
+
+/* #49 – hover / selected = soft fill, not a pink outline */
+.copycell:hover, .copycell:focus-visible, .amt:hover, .amt:focus-visible,
+.t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { background: var(--fill) !important; }
+.copycell:hover, .amt:hover { border-color: var(--border2); }
+.t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { border-color: transparent; }
+.ptabs .ptab.on { border-color: transparent; box-shadow: none; background: var(--fill2); }
+:root[data-theme="dark"] .ptabs .ptab.on { border-color: transparent; box-shadow: none; background: rgba(255,0,110,.20); }
+:root[data-theme="dark"] .ptabs .ptab:not(.on):hover { background: rgba(255,255,255,.08); }
+.qb.on { border-color: transparent; background: var(--fill2); }
+.qb:hover:not(:disabled):not(.on) { border-color: var(--border2); background: var(--hov); }
+.fchip[aria-pressed="true"], :root[data-theme="dark"] .fchip[aria-pressed="true"] { border-color: transparent; box-shadow: none; background: var(--fill2); }
+.fchip:not(.on):not([aria-pressed="true"]):hover { background: var(--hov); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptabs .ptab.on { border-color: transparent; box-shadow: none; background: rgba(255,0,110,.20); } :root:not([data-theme="light"]) .ptabs .ptab:not(.on):hover { background: rgba(255,255,255,.08); } :root:not([data-theme="light"]) .fchip[aria-pressed="true"] { border-color: transparent; box-shadow: none; background: var(--fill2); } }
+
+/* #48 – icon buttons: clear hover / focus / pressed fills */
+.btn.subtle:hover:not(:disabled), .btn.icon:hover:not(:disabled), .btn.subtle:focus-visible { background: var(--hov) !important; }
+.btn.subtle:active:not(:disabled), .btn.icon:active:not(:disabled) { background: var(--press) !important; }
+.btn.subtle.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent) !important; }
+.btn.icon, .btn.subtle { transition: background-color .15s var(--ease), color .15s; }
+
+/* #46 – Other menu uses the same surface as the themed drop-down */
+.ptab-menu { background: rgba(255,255,255,.9); color: #24141c; border-color: var(--border2); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); box-shadow: 0 18px 50px rgba(40,10,30,.28); }
+:root[data-theme="dark"] .ptab-menu { background: rgba(26,22,25,.78) !important; color: #f2f2f2; border-color: rgba(255,255,255,.16); box-shadow: 0 18px 50px rgba(0,0,0,.6); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptab-menu { background: rgba(26,22,25,.78) !important; color: #f2f2f2; border-color: rgba(255,255,255,.16); box-shadow: 0 18px 50px rgba(0,0,0,.6); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); } }
+.ptab-menu [role=menuitem] { color: inherit; }
+
+/* #53 – count chips: same size everywhere, digits centred */
+.btn .pill, .nav .count { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 20px; min-width: 24px; padding: 0 7px; line-height: 1; font-size: 11.5px; font-weight: 700; border-radius: 10px; font-variant-numeric: tabular-nums; flex: none; }
+.btn .pill { margin: 0 3px 0 5px; }
+.nav .count { margin-left: auto; }
+.btn.due .pill { height: 20px; }
+
+/* danger confirm button (#51) */
+.btn.danger-fill { background: var(--bad) !important; border-color: var(--bad) !important; color: #fff !important; font-weight: 600; box-shadow: none; }
+.btn.danger-fill:hover { filter: brightness(1.08); } .btn.danger-fill:active { filter: brightness(.94); }
+
+/* #50 – sliding selection: one indicator, measured from the active option by useSlider() */
+.slider { position: relative; }
+.slider::before { content: ""; position: absolute; left: 0; top: 0; width: var(--sw, 0); height: var(--sh, 0); transform: translate(var(--sx, 0), var(--sy, 0)); opacity: 0; pointer-events: none; z-index: 0; }
+.slider.has-slide::before { opacity: 1; }
+.slider.slide-ready::before { transition: transform .24s var(--ease), width .24s var(--ease), height .24s var(--ease); }
+.slider > * { position: relative; z-index: 1; }
+/* nav */
+.nav.has-slide::before { border-radius: 12px; background: linear-gradient(150deg, #d9005b 0%, #b5006f 55%, #8a0069 100%); box-shadow: 0 8px 22px -14px rgba(206,0,87,.45); }
+:root[data-theme="dark"] .nav.has-slide::before { background: linear-gradient(150deg, #e3005f 0%, #b8007a 55%, #8f0075 100%); box-shadow: 0 0 14px rgba(255,0,110,.13); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nav.has-slide::before { background: linear-gradient(150deg, #e3005f 0%, #b8007a 55%, #8f0075 100%); box-shadow: 0 0 14px rgba(255,0,110,.13); } }
+.nav.has-slide button.item.active, :root[data-theme="dark"] .nav.has-slide button.item.active { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+.nav.has-slide button.item.active:hover { background: transparent !important; }
+.nav button.item { transition: color .2s, background-color .15s; }
+/* filter segments */
+.mainseg.has-slide::before { border-radius: 16px; background: var(--btn); box-shadow: 0 2px 14px rgba(255,0,110,.20); left: 2px; top: 2px; }
+.mainseg.has-slide .fchip.on, :root[data-theme="dark"] .mainseg.has-slide .fchip.on { background: transparent !important; box-shadow: none !important; }
+.mainseg.has-slide .fchip.on::before { display: none !important; }
+.mainseg .fchip { transition: color .2s, background-color .15s; }
+/* match-panel buttons */
+.ptabs.has-slide::before { border-radius: 12px; background: var(--fill2); }
+:root[data-theme="dark"] .ptabs.has-slide::before { background: rgba(255,0,110,.20); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptabs.has-slide::before { background: rgba(255,0,110,.20); } }
+.ptabs.has-slide .ptab.on, :root[data-theme="dark"] .ptabs.has-slide .ptab.on { background: transparent !important; }
+.ptabs .ptab { transition: color .2s, background-color .15s; }
+.ptabs { position: relative; }
+
+/* #50 – small entrances (CSS only) */
+@keyframes vin { from { opacity: 0; translate: 0 6px; } }
+@keyframes pop { from { opacity: 0; scale: .97; translate: 0 -4px; } }
+@keyframes fadein { from { opacity: 0; } }
+@keyframes toastin { from { opacity: 0; translate: 0 8px; } }
+@keyframes foldin { from { opacity: 0; translate: 0 -6px; } }
+.content { animation: vin .22s var(--ease); }
+.panel.rside .ph, .panel.rside .pbody { animation: fadein .18s ease-out; }
+.ptabs ~ * { animation: fadein .18s ease-out; }
+.menu, .sel-list, .ptab-menu { animation: pop .14s var(--ease); transform-origin: top right; }
+.sel-list { transform-origin: top left; }
+.scrim { animation: fadein .15s ease-out; } .modal { animation: vin .2s var(--ease); }
+.toast:not(.undo-pop) { animation: toastin .2s var(--ease); }
+.step:not(.folded) .step-b > :not(.step-t):not(.step-tog) { animation: foldin .2s var(--ease); }
+.btn, .qb, .pp, .copycell, .amt, .fchip { transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
+
+/* #52 – spacing & alignment (8 / 12 / 16 / 24 scale) */
+.bk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding: 16px 0 0; }
+.bk-foot > * { margin: 0; }
+.bk-foot label.f { display: inline-flex; flex-direction: row; align-items: center; gap: 10px; }
+.bk-foot .btn { margin-left: auto; }
+.bk-sec { padding: 16px; gap: 12px; }
+.bk-sel { gap: 12px 16px; }
+.bk-sec .row { gap: 8px; }

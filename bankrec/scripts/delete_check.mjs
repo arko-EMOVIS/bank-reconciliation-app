@@ -1,0 +1,44 @@
+import { APP_URL, P_SAMPLE, launchOpts } from './paths.mjs';
+// "Delete all data" uses the app's own dialog (browser confirm() is blocked in the artifact viewer): cancel keeps the data, confirm clears it, undo brings it back.
+// Also: the selection pill slides (one indicator, moves with the selection) and icon buttons show a hover fill.
+import { chromium } from 'playwright-core';
+const b = await chromium.launch(launchOpts());
+const c = await b.newContext({ viewport: { width: 1920, height: 1080 } });
+const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const D = P_SAMPLE; let fail = 0;
+const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
+let dialogs = 0; p.on('dialog', d => { dialogs++; d.dismiss(); }); // a native confirm() would be dismissed, like in the artifact viewer
+await p.goto(APP_URL);
+await p.getByRole('button', { name: 'Import files' }).first().click();
+await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
+await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2200);
+
+// sliding nav indicator follows the active item
+const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--sx'), y: e.style.getPropertyValue('--sy'), h: e.style.getPropertyValue('--sh') } : null; }, sel);
+const before = await box('nav.nav');
+await p.locator('.nav button.item', { hasText: 'Tie-out' }).click(); await p.waitForTimeout(400);
+const after = await box('nav.nav');
+ok(before && after && before.y !== after.y && after.h && /px$/.test(after.y), `nav pill moved (${before?.y} → ${after?.y})`);
+await p.locator('.nav button.item', { hasText: 'Reconcile' }).click(); await p.waitForTimeout(400);
+const seg0 = await box('.mainseg'); await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg');
+ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);
+
+// icon button hover has a visible fill
+const bg = async () => p.locator('.topbar button[aria-label*="dark mode"], .topbar button[aria-label*="light mode"]').first().evaluate(e => getComputedStyle(e).backgroundColor);
+const b0 = await bg(); await p.locator('.topbar button[aria-label*="mode"]').first().hover(); await p.waitForTimeout(300); const b1 = await bg();
+ok(b0 !== b1 && b1 !== 'rgba(0, 0, 0, 0)', `theme button hover fill (${b0} → ${b1})`);
+
+// delete all data
+await p.locator('.nav button.item', { hasText: 'Settings' }).click(); await p.waitForTimeout(300);
+const del = p.getByRole('button', { name: 'Delete all data' });
+await del.click(); await p.waitForTimeout(250);
+ok(await p.getByRole('dialog', { name: 'Delete all data?' }).count() === 1, 'the app\'s own dialog opens (no native confirm)');
+ok(dialogs === 0, 'no native dialog was used');
+await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(200);
+ok(await p.getByRole('dialog').count() === 0 && /[1-9]\d* Bank Transactions/.test(await p.locator('.bk-kv').innerText()), 'Cancel keeps the data');
+await del.click(); await p.getByRole('button', { name: 'Delete everything' }).click(); await p.waitForTimeout(400);
+ok(/^0 Bank Transactions/.test((await p.locator('.bk-kv dd').nth(2).innerText()).trim()), 'Delete everything clears the data: ' + (await p.locator('.bk-kv dd').nth(2).innerText()));
+await p.keyboard.press('Control+z'); await p.waitForTimeout(500);
+ok(/^[1-9]\d* Bank Transactions/.test((await p.locator('.bk-kv dd').nth(2).innerText()).trim()), 'Undo brings the data back');
+ok(!errs.length, 'no page errors ' + errs.join('|'));
+await b.close(); console.log(fail ? `${fail} failed` : 'delete check passed'); process.exit(fail ? 1 : 0);
