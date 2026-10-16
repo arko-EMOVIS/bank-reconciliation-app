@@ -9,7 +9,7 @@ How the app works now and how to check it. Per-version detail (file/function/CSS
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
 - Delivery: no hosted site; the owner reviews a private Claude artifact rebuilt after every merge (see `CLAUDE.md` → Delivery). Work is tracked as GitHub issues and done in batches.
-- Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` (import), tsx for scripts, playwright-core for browser checks.
+- Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` 0.20.3 from cdn.sheetjs.com (import), tsx for scripts, playwright-core for browser checks.
 
 ## What exists
 Single-file offline web app (React + TypeScript + Vite), named **Bank Reconciliation** (~2 MB incl. ExcelJS and the embedded Inter font, no network calls). Data lives in the browser (IndexedDB), in downloaded backup files (`Bank-Reconciliation-backup-….json`), and optionally in a linked JSON data file. Tauri/.exe wrapper NOT built yet. emovis theme: logo, buttons #ce0057 with a solid darker border and pink glow, plain light / monochrome dark background, themed dropdowns. App font: Inter (embedded, SIL OFL) with open digits (ss01) + flat-top 3 (cv09) and tabular figures on all numbers. All Excel output in Aptos Narrow.
