@@ -6,7 +6,7 @@ import { STATUS_LABEL } from './core/derive';
 import { saveFile } from './saveFile';
 import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
-import { fmtDate, monthEnd, monthLabel, monthOf } from './core/util';
+import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf } from './core/util';
 import { UNASSIGNED, unmatchedFor } from './core/unmatched';
 
 const fileBase = (store: Store, entity: string, ym: string) => {
@@ -147,6 +147,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     { key: 'out', title: `To Be Recorded in ${monthLabel(t.carriedOutTo)} (on this statement, books already closed)`, items: t.carriedOut },
     { key: 'unrec', title: 'Bank Transactions Not in SAP Yet', items: t.unrecorded },
     { key: 'diff', title: 'Amount Differences (bank minus matched SAP Documents)', items: t.diffs },
+    { key: 'ign', title: 'Ignored / Nets to $0 (not in SAP – part of a difference unless the Nets to $0 rows add up to 0.00)', items: t.ignoredNz },
     ...(e.clears ? [{ key: 'pend', title: 'Matched SAP Documents – Clearing Not Entered Yet', items: t.pendingClear }] : []),
     { key: 'open', title: `SAP Documents Not Matched Yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
     ...(t.carriedIn.length ? [{ key: 'in', title: `Carried In from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
@@ -164,6 +165,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const tr = wsT.getRow(rr); tr.getCell(4).value = 'Total'; tr.getCell(5).value = { formula: L.items.length ? `SUM(E${r0 + 2}:E${rr - 1})` : '0', result: L.items.reduce((a, x) => a + x.cents, 0) / 100 }; tr.font = { bold: true };
     tr.getCell(5).border = { top: { style: 'thin' } };
     subtotal[L.key] = `E${rr}`;
+    if (L.key === 'ign' && t.netZeroCents !== 0) { rr++; wsT.getCell(`B${rr}`).value = `The Nets to $0 transactions add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.`; wsT.getCell(`B${rr}`).font = { bold: true, color: { argb: 'FF9C0006' } }; }
     r0 = rr + 2;
   }
   for (let r = summaryRows + 2; r < r0; r++) { wsT.getCell(`A${r}`).numFmt = DATE; wsT.getCell(`E${r}`).numFmt = MONEY; }

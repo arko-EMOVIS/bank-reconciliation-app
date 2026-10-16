@@ -11,7 +11,7 @@ let dialogs = 0; p.on('dialog', d => { dialogs++; d.dismiss(); }); // a native c
 await p.goto(APP_URL);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(2200);
+await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2200);
 
 // sliding nav indicator follows the active item
 const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--sx'), y: e.style.getPropertyValue('--sy'), h: e.style.getPropertyValue('--sh') } : null; }, sel);

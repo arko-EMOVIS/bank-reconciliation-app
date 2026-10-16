@@ -8,7 +8,7 @@ const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail+
 await p.goto(APP_URL);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 // signed copy
 const neg = p.locator('tr.r .amt.neg').first(); const shown = (await neg.locator('.v').innerText()).trim();
 await neg.click(); const cp = await p.evaluate(() => navigator.clipboard.readText());

@@ -24,6 +24,15 @@ function findHeader(grid: Grid, mustHave: string[], maxRows = 400): number {
   return -1;
 }
 const colIndex = (hdr: unknown[], name: string) => hdr.map(norm).indexOf(name.toLowerCase());
+/** The row as text, for "couldn't be read" lists. */
+const rowText = (r: unknown[]) => r.map(str).filter(Boolean).join(' · ').slice(0, 160);
+/** A row that has something in its date or amount column(s) but couldn't be read as a transaction. */
+const unreadable = (r: unknown[], cols: number[]) => cols.some(i => i >= 0 && str(r[i]) !== '');
+/** Same key twice in one file = two identical transactions (two $25 fees on one day): number the repeats (#2, #3…). */
+function numberRepeats(txns: RawTxn[]) {
+  const seen = new Map<string, number>();
+  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); if (n > 1) t.srcKey += `#${n}`; }
+}
 
 /* ------------------------------------------------------------------ */
 /* Bank exports                                                        */
@@ -32,17 +41,19 @@ const colIndex = (hdr: unknown[], name: string) => hdr.map(norm).indexOf(name.to
 function parseSantander(grid: Grid, hi: number): ImportResult {
   const h = grid[hi];
   const iAcct = colIndex(h, 'AccountID'), iDate = colIndex(h, 'Date'), iTx = colIndex(h, 'Transaction'),
-    iDesc = colIndex(h, 'Description'), iAmt = colIndex(h, 'DebitCredit'), iBal = colIndex(h, 'Balance');
+    iDesc = colIndex(h, 'Description'), iAmt = colIndex(h, 'DebitCredit'), iBal = colIndex(h, 'Balance'), iNick = colIndex(h, 'AccountNickname');
   const txns: RawTxn[] = [];
   const warnings: string[] = [];
-  let account = '';
+  const skipped: string[] = [];
+  let account = '', accountName = '';
   let first: { bal: number; date: string } | undefined;
   let last: { bal: number; amt: number } | undefined;
   for (const r of grid.slice(hi + 1)) {
     const date = toIsoDate(r[iDate]);
     const amt = parseMoney(r[iAmt]);
-    if (!date || amt === null) continue;
+    if (!date || amt === null) { if (unreadable(r, [iDate, iAmt])) skipped.push(rowText(r)); continue; }
     account = account || str(r[iAcct]);
+    accountName = accountName || (iNick >= 0 ? str(r[iNick]) : '');
     const type = str(r[iTx]);
     let desc = str(r[iDesc]).replace(/\s+/g, ' ');
     const bal = iBal >= 0 ? parseMoney(r[iBal]) : null;
@@ -53,10 +64,8 @@ function parseSantander(grid: Grid, hi: number): ImportResult {
       last = { bal, amt };
     }
   }
-  // duplicate keys inside one file (same date/amount/balance can't repeat legitimately, but be safe)
-  const seen = new Map<string, number>();
-  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); if (n > 1) t.srcKey += `#${n}`; }
-  const res: ImportResult = { kind: 'santander', account, txns, sap: [], warnings };
+  numberRepeats(txns);
+  const res: ImportResult = { kind: 'santander', account, accountName: accountName || undefined, txns, sap: [], warnings, skipped };
   void first; void last;
   const chain = reconstructChain(txns);
   res.openingCents = chain.openingCents; res.closingCents = chain.closingCents; res.closingDate = chain.closingDate;
@@ -119,17 +128,19 @@ function parseRbc(grid: Grid, hi: number): ImportResult {
   const h = grid[hi];
   const iPost = colIndex(h, 'Posted Date'), iAcct = colIndex(h, 'Account Number'), iW = colIndex(h, 'Withdrawals'),
     iD = colIndex(h, 'Deposits'), iBal = colIndex(h, 'Balance'), iPayee = colIndex(h, 'Payee');
-  const d1 = colIndex(h, 'Description 1'), d2 = colIndex(h, 'Description 2'), d3 = colIndex(h, 'Description 3');
+  const d1 = colIndex(h, 'Description 1'), d2 = colIndex(h, 'Description 2'), d3 = colIndex(h, 'Description 3'), iCo = colIndex(h, 'Company Name');
   const txns: RawTxn[] = [];
-  let account = '', opening: number | undefined;
+  const skipped: string[] = [];
+  let account = '', accountName = '', opening: number | undefined;
   let closing: { c: number; d: string } | undefined;
   for (const r of grid.slice(hi + 1)) {
     const d1s = str(r[d1]);
     if (/^opening balance/i.test(d1s)) { opening = parseMoney(r[iBal]) ?? undefined; account = account || str(r[iAcct]); continue; }
     const date = toIsoDate(r[iPost]);
     const w = parseMoney(r[iW]), dep = parseMoney(r[iD]);
-    if (!date || (w === null && dep === null)) continue;
+    if (!date || (w === null && dep === null)) { if (unreadable(r, [iPost, iW, iD])) skipped.push(rowText(r)); continue; }
     account = account || str(r[iAcct]);
+    accountName = accountName || (iCo >= 0 ? str(r[iCo]) : '');
     const cents = (dep ?? 0) - (w ?? 0);
     // the user's rec sheet builds the description as  =TRIM(Desc1 & Desc2 & Desc3 & Payee)
     const desc = [d1s, str(r[d2]), str(r[d3]), iPayee >= 0 ? str(r[iPayee]) : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
@@ -137,12 +148,11 @@ function parseRbc(grid: Grid, hi: number): ImportResult {
     if (!closing && bal !== null) closing = { c: bal, d: date };
     txns.push({ date, type: w !== null ? 'Withdrawal' : 'Deposit', desc, cents, balanceCents: bal ?? undefined, srcKey: `R||${date}|${cents}|${desc}` });
   }
-  const seen = new Map<string, number>();
-  for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); if (n > 1) t.srcKey += `#${n}`; }
+  numberRepeats(txns);
   const chain = reconstructChain(txns);
   const warnings: string[] = [];
   if (chain.breaks > 0) warnings.push(`Running balance does not tie on ${chain.breaks} of ${chain.checked} rows – the export may be missing transactions.`);
-  return { kind: 'rbc', account, txns, sap: [], warnings, openingCents: opening ?? chain.openingCents, closingCents: closing?.c ?? chain.closingCents, closingDate: closing?.d ?? chain.closingDate };
+  return { kind: 'rbc', account, accountName: accountName || undefined, txns, sap: [], warnings, skipped, openingCents: opening ?? chain.openingCents, closingCents: closing?.c ?? chain.closingCents, closingDate: closing?.d ?? chain.closingDate };
 }
 
 function parseBai(grid: Grid, hi: number): ImportResult {
@@ -150,16 +160,18 @@ function parseBai(grid: Grid, hi: number): ImportResult {
   // the BAI export comes in two layouts: "Post Date" + "Text" (with Summary rows first), or "Post" + "Detail" (transactions only)
   const iAcct = colIndex(h, 'Account Number'), iDate = Math.max(colIndex(h, 'Post Date'), colIndex(h, 'Post')), iDesc = colIndex(h, 'BAI Description'),
     iText = Math.max(colIndex(h, 'Text'), colIndex(h, 'Detail')), iAmt = colIndex(h, 'Transaction Amount'), iSrc = colIndex(h, 'Data Source'),
-    iSum = colIndex(h, 'Summary');
+    iSum = colIndex(h, 'Summary'), iName = colIndex(h, 'Account Name');
   const txns: RawTxn[] = [];
-  let account = '';
+  const skipped: string[] = [];
+  let account = '', accountName = '';
   const closings: { d: string; c: number }[] = [];
   let intraday = 0;
   let current: { d: string; c: number } | undefined;
   for (const r of grid.slice(hi + 1)) {
     const date = toIsoDate(r[iDate]);
-    if (!date) continue;
+    if (!date) { if (unreadable(r, [iDate, iAmt])) skipped.push(rowText(r)); continue; }
     account = account || str(r[iAcct]);
+    accountName = accountName || (iName >= 0 ? str(r[iName]) : '');
     const src = str(r[iSrc]);
     const bai = str(r[iDesc]);
     if (/summary/i.test(src)) {
@@ -171,7 +183,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
       continue;
     }
     const amt = parseMoney(r[iAmt]);
-    if (amt === null) continue;
+    if (amt === null) { if (unreadable(r, [iAmt])) skipped.push(rowText(r)); continue; }
     const text = str(r[iText]).replace(/\s+/g, ' ');
     if (/^intra/i.test(src)) intraday++;
     txns.push({ date, type: bai, desc: text, cents: amt, srcKey: `B||${date}|${amt}|${text}` });
@@ -180,7 +192,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
   for (const t of txns) { const n = (seen.get(t.srcKey) ?? 0) + 1; seen.set(t.srcKey, n); t.srcKey += `#${n}`; }
   closings.sort((a, b) => a.d.localeCompare(b.d));
   const lastClose = closings[closings.length - 1];
-  const res: ImportResult = { kind: 'bai', account, txns, sap: [], warnings: [] };
+  const res: ImportResult = { kind: 'bai', account, accountName: accountName || undefined, txns, sap: [], warnings: [], skipped };
   if (intraday) res.warnings.push(`${intraday} intraday transaction${intraday === 1 ? '' : 's'} (not final yet) included – re-import after the bank posts them.`);
   if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; }
   if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${current.d} present – using last closing ledger balance instead.`);
@@ -278,19 +290,21 @@ function parseSimpleTable(grid: Grid): ImportResult | null {
   const find = (...names: string[]) => h.findIndex(x => names.includes(x));
   const iD = find('date', 'posting date', 'post date'), iA = find('amount'), iDesc = find('description', 'desc', 'details', 'memo'), iT = find('transaction', 'type', 'transaction type');
   const iW = h.findIndex(x => /^(withdrawals?|debits?)$/.test(x)), iDep = h.findIndex(x => /^(deposits?|credits?)$/.test(x));
-  const txns: RawTxn[] = []; const warnings: string[] = [];
+  const txns: RawTxn[] = []; const warnings: string[] = []; const skipped: string[] = [];
   for (const r of grid.slice(hi + 1)) {
+    if (!r.some(c => str(c) !== '')) continue;
     const date = toIsoDate(r[iD]);
     let cents: number | null = null;
     if (iA >= 0) cents = parseMoney(r[iA]);
     else { const w = parseMoney(r[iW]), d = parseMoney(r[iDep]); cents = w !== null && w !== 0 ? -Math.abs(w) : d !== null ? Math.abs(d) : null; }
-    if (!date || cents === null) continue;
+    if (!date || cents === null) { if (!/^(sub)?total\b/i.test(str(r[0]))) skipped.push(rowText(r)); continue; }
     const desc = str(r[iDesc] ?? '').replace(/\s+/g, ' ').trim(), type = str(iT >= 0 ? r[iT] : '').trim();
     txns.push({ date, type, desc, cents, srcKey: `T||${date}|${cents}|${desc}|${type}` });
   }
   if (!txns.length) return null;
+  numberRepeats(txns); // two identical pasted rows are two transactions, as in the bank files
   warnings.push('Read as a plain bank table (Date / Description / Amount). Pick the company below.');
-  return { kind: 'table', txns, sap: [], warnings };
+  return { kind: 'table', txns, sap: [], warnings, skipped };
 }
 
 /* ------------------------------------------------------------------ */

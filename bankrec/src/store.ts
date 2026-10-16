@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
-import type { BankTxn, Coding, Entity, ImportResult, Payment, PeriodMeta, Prefs, Rule, SapItem, Store } from './core/types';
-import { applyImport, type ImportReport } from './core/apply';
+import type { BankTxn, Coding, Entity, ImportResult, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
+import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile } from './saveFile';
 import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { subsetSums, type Suggestion } from './core/match';
 import { hash, monthOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
-import { descKey } from './core/normalize';
 import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
+import { holdsLock } from './single';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
 
@@ -17,7 +17,7 @@ function cloneStore(s: Store): Store {
   return {
     ...s,
     entities: s.entities.map(e => ({ ...e })),
-    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], people: [...s.people],
+    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
     meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
     vendor: Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, { ...v }])),
   };
@@ -26,24 +26,72 @@ function cloneStore(s: Store): Store {
 /* ------------------------------ persistence ------------------------------ */
 
 const DB = 'bankrec', KV = 'kv';
+let dbP: Promise<IDBDatabase> | undefined;
+let dbNow: IDBDatabase | undefined;
+/** One connection for the life of the tab, so a save started while the tab closes doesn't wait for a new one. */
 function idb(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
+  return (dbP ??= new Promise<IDBDatabase>((res, rej) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(KV);
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { dbNow = r.result; res(r.result); };
     r.onerror = () => rej(r.error);
-  });
+  }).catch(e => { dbP = undefined; throw e; }));
 }
 async function idbGet<T>(k: string): Promise<T | undefined> {
   try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction(KV).objectStore(KV).get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error); }); } catch { return undefined; }
 }
 async function idbSet(k: string, v: unknown): Promise<void> {
-  try { const db = await idb(); await new Promise<void>((res, rej) => { const tx = db.transaction(KV, 'readwrite'); tx.objectStore(KV).put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); } catch { /* storage blocked – app still works in memory */ }
+  try { await idbPut([[k, v]]); } catch { /* storage blocked – app still works in memory */ }
+}
+/** Write several keys in one transaction (all or nothing). Throws when the browser refuses (storage full or blocked). */
+async function idbPut(entries: [string, unknown][]): Promise<void> {
+  const db = await idb();
+  await new Promise<void>((res, rej) => {
+    const tx = db.transaction(KV, 'readwrite');
+    try { for (const [k, v] of entries) tx.objectStore(KV).put(v, k); } catch (e) { tx.abort(); rej(e); return; }
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error ?? new Error('Saving was cancelled by the browser'));
+  });
+}
+/** Save the data unless storage holds newer data than `ours` (#138) – the check and the write are one transaction.
+ *  Resolves with the stamp written, or 'stale' when another tab saved since. Throws when the browser refuses. */
+async function idbSaveIfCurrent(state: Store, ours: string | undefined): Promise<string | 'stale'> {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(KV, 'readwrite'); const os = tx.objectStore(KV);
+    let out: string | 'stale' = 'stale';
+    let err: unknown;
+    const put = (cur: string | undefined) => {
+      if ((cur ?? '') > (ours ?? '')) return;
+      let updated = new Date().toISOString();
+      if (cur && updated <= cur) updated = new Date(Date.parse(cur) + 1).toISOString();
+      try {
+        os.put({ ...state, updated }, 'store'); os.put(updated, 'stamp'); out = updated;
+        (tx as IDBTransaction & { commit?: () => void }).commit?.();
+      } catch (e) { err = e; tx.abort(); }
+    };
+    const q = os.get('stamp');
+    q.onsuccess = () => {
+      if (q.result !== undefined) return put(q.result as string);
+      const q2 = os.get('store'); // data saved before the stamp existed
+      q2.onsuccess = () => put((q2.result as Store | undefined)?.updated);
+    };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(err ?? tx.error); tx.onabort = () => rej(err ?? tx.error ?? new Error('Saving was cancelled by the browser'));
+  });
 }
 async function idbDel(k: string) { try { const db = await idb(); db.transaction(KV, 'readwrite').objectStore(KV).delete(k); } catch { /* ignore */ } }
 
 type FileHandle = { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>; queryPermission?(o: { mode: string }): Promise<string>; requestPermission?(o: { mode: string }): Promise<string> };
-export type SaveState = { mode: 'browser' | 'file'; fileName?: string; needsPermission?: boolean; lastSaved?: string; error?: string };
+export type SaveState = {
+  mode: 'browser' | 'file'; fileName?: string; needsPermission?: boolean; lastSaved?: string; error?: string;
+  /** the last save failed (storage full or blocked) – the changes are only in this tab */
+  failed?: string;
+  /** newer data was saved by another tab or computer – this tab stopped saving so it doesn't overwrite it */
+  conflict?: boolean;
+  /** "Use It Here" was clicked in another tab – this one handed over and stopped saving */
+  stopped?: boolean;
+  /** navigator.storage.persisted(): the browser won't clear the data under storage pressure */
+  persisted?: boolean;
+};
 /** Changes since the last downloaded backup (kept outside the data so a backup never carries its own counter).
  *  With a baseline (a copy of the data at the last backup) `changes` is the number of items that differ from it, so
  *  turning something on and back off is 0. Without one (data from before this version) it counts clicks until the next backup.
@@ -71,6 +119,13 @@ class AppStore {
   private future: Step[] = [];
   private handle?: FileHandle;
   private timer?: ReturnType<typeof setTimeout>;
+  /** the `updated` stamp of the data this tab last loaded or saved – a newer one in storage means another tab saved (#138) */
+  private stamp?: string;
+  /** the linked data file's lastModified when this tab last read or wrote it */
+  private fileStamp?: number;
+  private saving: Promise<void> = Promise.resolve();
+  /** edits still being typed (a note) – committed before every save */
+  private beforeSave = new Set<() => void>();
   version = 0;
 
   subscribe = (f: () => void) => { this.listeners.add(f); return () => this.listeners.delete(f); };
@@ -102,6 +157,7 @@ class AppStore {
         const perm = await h.queryPermission?.({ mode: 'readwrite' });
         if (perm === 'granted') {
           const f = await h.getFile();
+          this.fileStamp = f.lastModified;
           const txt = await f.text();
           if (txt.trim()) {
             const fromFile = loadAny(txt).store;
@@ -110,6 +166,14 @@ class AppStore {
         } else this.save.needsPermission = true;
       } catch { this.save.needsPermission = true; }
     }
+    // what's in storage right now is what this tab starts from
+    this.stamp = (await idbGet<string>('stamp')) ?? raw?.updated;
+    if (this.state.updated && (this.stamp ?? '') < this.state.updated) this.stamp = this.state.updated;
+    // #139 – save right away when the tab is closed or hidden, and ask the browser not to clear the data
+    const now = () => { for (const f of [...this.beforeSave]) f(); if (this.timer) this.saveNow(); };
+    window.addEventListener('pagehide', now);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') now(); });
+    void this.protect();
     this.loaded = true;
     if (this.base) this.recount(true);
     this.emit();
@@ -119,18 +183,71 @@ class AppStore {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), 350);
   }
-  async flush() {
-    this.state = { ...this.state, updated: new Date().toISOString() };
-    await idbSet('store', this.state);
-    if (this.handle && !this.save.needsPermission) {
+  /** Ask the browser to keep the data even under storage pressure (Chrome decides; Settings shows the answer). */
+  private async protect() {
+    try {
+      const st = navigator.storage;
+      if (!st?.persisted) return;
+      let p = await st.persisted();
+      if (!p && st.persist) p = await st.persist();
+      this.save = { ...this.save, persisted: p }; this.emit();
+    } catch { /* not available here */ }
+  }
+  /** A typed-but-not-committed edit (a note) registers itself so it is saved with the next save, also when the tab closes. */
+  onBeforeSave(f: () => void) { this.beforeSave.add(f); return () => { this.beforeSave.delete(f); }; }
+  /** Save now. Saves run one after another; a tab that handed over or saw newer data elsewhere never writes again. */
+  flush(): Promise<void> {
+    this.saving = this.saving.then(() => this.write(), () => this.write());
+    return this.saving;
+  }
+  private async write() {
+    for (const f of [...this.beforeSave]) f();
+    if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
+    if (this.save.stopped || this.save.conflict) return;
+    // #138 – never save over newer data written by another tab (or another computer, through the data file)
+    const fileOk = this.handle && !this.save.needsPermission;
+    try {
+      if (fileOk && this.fileStamp !== undefined && (await this.handle!.getFile()).lastModified !== this.fileStamp) return this.refuse();
+    } catch { /* can't read the file – the write below reports it */ }
+    try {
+      const r = await idbSaveIfCurrent(this.state, this.stamp);
+      if (r === 'stale') return this.refuse();
+      if (!this.stamp || r > this.stamp) { this.stamp = r; this.state = { ...this.state, updated: r }; } // a close-time save may have written a newer one meanwhile
+      this.save = { ...this.save, failed: undefined };
+    } catch (e) {
+      this.save = { ...this.save, failed: String((e as Error)?.message || e || 'Storage refused') };
+    }
+    if (fileOk) {
       try {
-        const w = await this.handle.createWritable();
+        const w = await this.handle!.createWritable();
         await w.write(JSON.stringify(this.state));
         await w.close();
+        try { this.fileStamp = (await this.handle!.getFile()).lastModified; } catch { this.fileStamp = undefined; }
         this.save = { ...this.save, lastSaved: new Date().toISOString(), error: undefined };
       } catch (e) { this.save = { ...this.save, needsPermission: true, error: String(e) }; }
-    } else this.save = { ...this.save, lastSaved: new Date().toISOString() };
+    } else if (!this.save.failed) this.save = { ...this.save, lastSaved: new Date().toISOString() };
     this.emit();
+  }
+  /** The tab is closing: callbacks may never run again, so write in this very task. Safe without reading the stamp
+   *  first only while this tab holds the editor lock (no other tab can save); otherwise the normal guarded save. */
+  private saveNow() {
+    if (!holdsLock() || !dbNow || this.handle || this.save.stopped || this.save.conflict) { void this.flush(); return; }
+    if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
+    let updated = new Date().toISOString();
+    if (this.stamp && updated <= this.stamp) updated = new Date(Date.parse(this.stamp) + 1).toISOString();
+    try {
+      const tx = dbNow.transaction(KV, 'readwrite');
+      tx.objectStore(KV).put({ ...this.state, updated }, 'store'); tx.objectStore(KV).put(updated, 'stamp');
+      this.stamp = updated; this.state = { ...this.state, updated };
+      tx.onerror = tx.onabort = () => { this.save = { ...this.save, failed: String(tx.error?.message || 'Storage refused') }; this.emit(); };
+      (tx as IDBTransaction & { commit?: () => void }).commit?.(); // commit now – a transaction still open when the tab goes away is dropped
+    } catch (e) { this.save = { ...this.save, failed: String((e as Error)?.message || e) }; this.emit(); }
+  }
+  private refuse() { this.save = { ...this.save, conflict: true }; this.emit(); }
+  /** "Use It Here" in another tab: save what's pending, then stop saving for good (the page asks to reload). */
+  async handOver() {
+    await this.flush();
+    this.save = { ...this.save, stopped: true }; this.emit();
   }
 
   private set(next: Store, opts: { history?: boolean; count?: boolean; label?: string } = {}) {
@@ -215,16 +332,18 @@ class AppStore {
     const w = window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileHandle> };
     if (!w.showSaveFilePicker) return false;
     const h = await w.showSaveFilePicker({ suggestedName: 'Bank-Reconciliation-data.json', types: [{ description: 'Bank Reconciliation data', accept: { 'application/json': ['.json'] } }] });
-    this.handle = h; this.save = { mode: 'file', fileName: h.name };
+    this.handle = h; this.save = { ...this.save, mode: 'file', fileName: h.name }; this.fileStamp = undefined;
     await idbSet('handle', h); await this.flush(); this.linkedBase(); return true;
   }
   async openDataFile(): Promise<boolean> {
     const w = window as unknown as { showOpenFilePicker?: (o: unknown) => Promise<FileHandle[]> };
     if (!w.showOpenFilePicker) return false;
     const [h] = await w.showOpenFilePicker({ types: [{ description: 'Bank Reconciliation data', accept: { 'application/json': ['.json'] } }] });
-    const txt = await (await h.getFile()).text();
+    const file = await h.getFile();
+    const txt = await file.text();
+    this.fileStamp = file.lastModified;
     const data = loadAny(txt).store;
-    this.handle = h; this.save = { mode: 'file', fileName: h.name };
+    this.handle = h; this.save = { ...this.save, mode: 'file', fileName: h.name };
     await idbSet('handle', h);
     this.set(data, { count: false });
     await this.flush(); this.linkedBase(); return true;
@@ -234,9 +353,20 @@ class AppStore {
   async reconnect(): Promise<void> {
     if (!this.handle) return;
     const perm = await this.handle.requestPermission?.({ mode: 'readwrite' });
-    if (perm === 'granted') { this.save = { ...this.save, needsPermission: false }; await this.flush(); }
+    if (perm !== 'granted') return;
+    this.save = { ...this.save, needsPermission: false };
+    // the file may have been saved from another computer since: the newer copy wins, as at start-up
+    try {
+      const f = await this.handle.getFile(); const txt = await f.text();
+      this.fileStamp = f.lastModified;
+      if (txt.trim()) {
+        const fromFile = loadAny(txt).store;
+        if ((fromFile.updated ?? '') > (this.state.updated ?? '')) { this.state = fromFile; this.past = []; this.future = []; this.emit(); return; }
+      }
+    } catch { /* unreadable – overwrite it with this copy */ }
+    await this.flush();
   }
-  async unlinkFile() { this.handle = undefined; this.save = { mode: 'browser' }; await idbDel('handle'); this.emit(); }
+  async unlinkFile() { this.handle = undefined; this.fileStamp = undefined; this.save = { ...this.save, mode: 'browser', fileName: undefined, needsPermission: false, error: undefined }; await idbDel('handle'); this.emit(); }
   exportJson(): string { return JSON.stringify({ ...this.state, updated: new Date().toISOString() }); }
   /** Download the full backup (all data + settings) and reset the reminder. */
   async downloadBackup(): Promise<string | null> {
@@ -275,48 +405,51 @@ class AppStore {
     const reps = items.map(i => applyImport(w, i.result, i.fileName, i.entity));
     const linked = linkJeDocs(w);
     if (reps.length) reps[0].jeLinked = linked;
-    if (reps.some(r => r.addedTxns || r.addedSap || r.updatedTxns) || linked) this.set(w);
+    if (reps.some(r => r.addedTxns || r.addedSap || r.updatedTxns || r.updatedSap) || linked || w.prefs !== this.state.prefs) this.set(w);
     return reps;
   }
 
   /** Learn from (and load) a completed rec workbook from a previous month. */
-  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string): { entity?: string; txns: number; sap: number; vendorNotes: number; rules: number; matched: number } {
+  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string): { entity?: string; txns: number; sap: number; vendorNotes: number; rules: number; matched: number; kept: number } {
     const rw = parseRecWorkbook(buf);
     const w = cloneStore(this.state);
     const ent = w.entities.find(e => e.code === rw.company) ?? w.entities.find(e => fileName.includes(e.code));
-    if (!ent) return { txns: 0, sap: 0, vendorNotes: 0, rules: 0, matched: 0 };
+    if (!ent) return { txns: 0, sap: 0, vendorNotes: 0, rules: 0, matched: 0, kept: 0 };
     const sum = learnFromRecWorkbook(w, rw, ent);
-    // history: add bank + SAP with the matches the accountant made
-    const sapIdByKey = new Map<string, SapItem>();
+    // history: add bank + SAP with the matches the accountant made. SAP lines already in the app (from a GL export) are
+    // the same lines – found by company, document, date, amount and GL (#147), never added twice.
+    const ids = new Set(w.sap.map(x => x.id));
+    const found = findSapLines(w, ent.code, rw.sap as RawSap[]);
     const seenKey = new Map<string, number>();
     const added: SapItem[] = [];
-    for (const s of rw.sap) {
+    const lines: SapItem[] = [];
+    rw.sap.forEach((s, i) => {
       const base = `${ent.code}|${s.doc}|${s.cents}|${s.date}|${s.gl}|${s.text}`;
       const n = (seenKey.get(base) ?? 0) + 1; seenKey.set(base, n);
-      const id = 's_' + hash(base + '#' + n);
-      const item: SapItem = { id, entity: ent.code, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
-      if (!w.sap.some(x => x.id === id)) { w.sap.push(item); added.push(item); }
-      sapIdByKey.set(id, item);
-    }
+      if (found[i]) { lines.push(found[i]!); return; }
+      const item: SapItem = { id: newSapId(base, n, ids), entity: ent.code, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
+      w.sap.push(item); added.push(item); lines.push(item);
+    });
     const linesByDoc = new Map<string, SapItem[]>();
-    for (const s of sapIdByKey.values()) (linesByDoc.get(s.doc) ?? linesByDoc.set(s.doc, []).get(s.doc)!).push(s);
+    for (const s of lines) (linesByDoc.get(s.doc) ?? linesByDoc.set(s.doc, []).get(s.doc)!).push(s);
     const usedLine = new Set<string>();
-    let txns = 0, matched = 0;
+    let txns = 0, matched = 0, kept = 0;
     const occ = new Map<string, number>();
+    // #145 – a Bank Transaction already in the app (imported from the bank export) with the same date and amount is the
+    // same transaction: never added again; its note / owner / match are learned only where it has none.
+    const claimed = new Set<string>();
+    const existing = w.bank.filter(b => b.entity === ent.code);
     for (const b of rw.bank) {
       const base = `H|${ent.code}|${b.date}|${b.cents}|${b.desc}`;
       const n = (occ.get(base) ?? 0) + 1; occ.set(base, n);
-      const t: BankTxn = {
-        id: 'b_' + hash(base + '#' + n), entity: ent.code, date: b.date, type: b.type, desc: b.desc, cents: b.cents, srcKey: `${base}#${n}`,
-        source: fileName, sapIds: [], note: b.note, responsible: b.responsible, reviewed: true,
-      };
-      if (w.bank.some(x => x.id === t.id)) continue;
+      const id = 'b_' + hash(base + '#' + n);
+      if (w.bank.some(x => x.id === id)) { claimed.add(id); continue; }
       // resolve which SAP Documents the accountant meant
-      const lines = b.docs.flatMap(d => linesByDoc.get(d) ?? []);
-      if (lines.length) {
-        const same = lines.filter(l => Math.sign(l.cents) === Math.sign(b.cents) && !usedLine.has(l.id));
+      let pick: SapItem[] = [];
+      const docLines = b.docs.flatMap(d => linesByDoc.get(d) ?? []);
+      if (docLines.length) {
+        const same = docLines.filter(l => Math.sign(l.cents) === Math.sign(b.cents) && !usedLine.has(l.id));
         const exact = same.filter(l => l.cents === b.cents);
-        let pick: SapItem[] = [];
         if (exact.length && b.docs.length === 1) pick = [exact[0]];
         else {
           const sols = same.length <= 30 ? subsetSums(same.map(l => l.cents), b.cents, 1) : [];
@@ -324,17 +457,32 @@ class AppStore {
           else if (exact.length) pick = [exact[0]];
           else if (b.override) {
             // one SAP Document shared by several bank rows (e.g. State of Florida): attach the lump line
-            const lump = lines.find(l => Math.sign(l.cents) === Math.sign(b.cents) && Math.abs(l.cents) > Math.abs(b.cents));
+            const lump = docLines.find(l => Math.sign(l.cents) === Math.sign(b.cents) && Math.abs(l.cents) > Math.abs(b.cents));
             if (lump) pick = [lump];
           }
         }
-        t.sapIds = pick.map(p => p.id); pick.forEach(p => { if (pick.length > 1 || exact.length) usedLine.add(p.id); });
-        if (t.sapIds.length) { t.matchedBy = 'user'; matched++; }
+        pick.forEach(p => { if (pick.length > 1 || exact.length) usedLine.add(p.id); });
       }
+      const mine = existing.find(x => !claimed.has(x.id) && x.date === b.date && x.cents === b.cents && !x.srcKey.startsWith('H|'));
+      if (mine) {
+        claimed.add(mine.id); kept++;
+        const i = w.bank.indexOf(mine);
+        const untouched = !mine.sapIds.length && !mine.coding && !mine.payment && !mine.netZero && !mine.ignore && !mine.route;
+        const pickFree = pick.filter(p => !w.bank.some(x => x.sapIds.includes(p.id)));
+        w.bank[i] = {
+          ...mine, note: mine.note || b.note, responsible: mine.responsible || b.responsible,
+          ...(untouched && pickFree.length && pickFree.length === pick.length ? { sapIds: pick.map(p => p.id), matchedBy: 'user' as const } : {}),
+        };
+        if (untouched && pickFree.length && pickFree.length === pick.length) matched++;
+        continue;
+      }
+      const t: BankTxn = {
+        id, entity: ent.code, date: b.date, type: b.type, desc: b.desc, cents: b.cents, srcKey: `${base}#${n}`,
+        source: fileName, sapIds: pick.map(p => p.id), note: b.note, responsible: b.responsible, reviewed: true,
+      };
+      if (t.sapIds.length) { t.matchedBy = 'user'; matched++; }
       if (!t.sapIds.length && (b.override || (!b.docs.length && /(?:transfer|check)/i.test(b.desc + b.type)))) t.netZero = !b.docs.length && b.override ? true : undefined;
-      w.bank.push(t); txns++;
-      // remember the doc lines => vendor memory of SAP wording
-      void descKey;
+      w.bank.push(t); txns++; claimed.add(id);
     }
     // rec proof numbers
     const months = [...new Set(rw.bank.map(b => monthOf(b.date)))].sort();
@@ -348,7 +496,7 @@ class AppStore {
       w.meta[k] = m;
     }
     this.set(w);
-    return { entity: ent.code, txns, sap: added.length, vendorNotes: sum.vendorNotes, rules: sum.rules, matched };
+    return { entity: ent.code, txns, sap: added.length, vendorNotes: sum.vendorNotes, rules: sum.rules, matched, kept };
   }
 
   /* ---- transaction edits ---- */
@@ -389,7 +537,29 @@ class AppStore {
     });
   }
   setMatch(id: string, sapIds: string[]) { this.patchTxn(id, { sapIds, matchedBy: sapIds.length ? 'user' : undefined, netZero: false, coding: undefined, jeState: undefined }); }
-  clearMatch(id: string) { this.patchTxn(id, { sapIds: [], matchedBy: undefined, netZero: false, ignore: false }); }
+  /** Unmatch. `undoClearing`: the clearing entered from the app for its SAP Documents is undone in the same step (#146). */
+  clearMatch(id: string, undoClearing = false) {
+    const t = this.state.bank.find(b => b.id === id); if (!t) return;
+    const S = new Set(undoClearing ? t.sapIds : []);
+    this.set({
+      ...this.state,
+      bank: this.state.bank.map(b => (b.id === id ? { ...b, sapIds: [], matchedBy: undefined, netZero: false, ignore: false } : b)),
+      sap: S.size ? this.state.sap.map(x => (S.has(x.id) ? { ...x, clearedInApp: undefined } : x)) : this.state.sap,
+    });
+  }
+  /** A Bank Transaction can be removed only while nothing hangs on it (no match, JE, payment or posted document). */
+  canRemove(t: BankTxn) { return !t.sapIds.length && !t.coding && !t.payment && !t.jeDoc && !t.route; }
+  /** "Remove – Duplicate Import" (#144): drops the row (undo-able); its key is kept so the same export doesn't bring it back. */
+  removeDuplicate(id: string): boolean {
+    const t = this.state.bank.find(b => b.id === id);
+    if (!t || !this.canRemove(t)) return false;
+    const removed = [...(this.state.removed ?? []), { entity: t.entity, srcKey: t.srcKey, date: t.date, cents: t.cents, desc: t.desc || t.type, at: new Date().toISOString() }];
+    this.set({ ...this.state, removed, bank: this.state.bank.filter(b => b.id !== id).map(b => (b.possibleDupOf === id ? { ...b, possibleDupOf: undefined } : b)) },
+      { label: `Remove duplicate – ${(t.desc || t.type).slice(0, 40)}` });
+    return true;
+  }
+  /** Not a duplicate after all: keep both rows. */
+  keepBoth(id: string) { this.patchTxn(id, { possibleDupOf: undefined }); }
   setCoding(id: string, coding: Coding | undefined, remember?: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
     let rules = this.state.rules;

@@ -3,6 +3,7 @@ import type { Store } from './core/types';
 import { Icon, Money, useSort, DateCopy, useSlider } from './ui';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
 import { sameText } from './core/normalize';
+import { store } from './store';
 
 type F = 'open' | 'matched' | 'cleared' | 'all';
 type Kind = 'open' | 'matched' | 'cleared';
@@ -21,7 +22,8 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
     for (const b of s.bank) if (b.entity === entity) for (const id of b.sapIds) if (!bankBy.has(id)) bankBy.set(id, { id: b.id, date: b.date, desc: b.desc || b.type });
     return s.sap.filter(x => x.entity === entity && x.date <= end).map(x => {
       const bank = bankBy.get(x.id);
-      const kind: Kind = x.cleared || x.clearedInApp ? 'cleared' : bank ? 'matched' : 'open';
+      // a clearing entered from the app for a line that is no longer matched to anything is still Unmatched (#146)
+      const kind: Kind = x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank ? 'matched' : 'open';
       return { x, bank, kind, age: Math.max(0, daysBetween(x.date, end)) };
     });
   }, [s.sap, s.bank, entity, end]);
@@ -70,7 +72,9 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                   <td className="muted hide-sm">{x.user}</td>
                   <td className="r"><Money c={x.cents} /></td>
                   <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>
-                  <td>{kind === 'open' ? <span className="badge b-warn">Unmatched</span>
+                  <td>{kind === 'open' && x.clearedInApp ? <span className="row nw gap-1"><span className="badge b-warn">Unmatched</span><span className="badge b-bad" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it`}>Clearing Entered</span>
+                    <button className="btn sm" onClick={e => { e.stopPropagation(); store.unmarkCleared([x.id]); }}>Undo Entered</button></span>
+                    : kind === 'open' ? <span className="badge b-warn">Unmatched</span>
                     : kind === 'matched' ? <span className="badge b-ok" title={bank?.desc}>Matched {fmtDate(bank!.date)}</span>
                       : <span className="badge b-mute">Cleared</span>}</td>
                 </tr>

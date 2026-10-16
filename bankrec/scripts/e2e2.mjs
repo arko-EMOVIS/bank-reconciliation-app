@@ -51,7 +51,7 @@ await page.waitForSelector('.modal table.t tbody tr >> nth=3');
 await pick(page, 'aria-label=Company', '1279');
 const preview = await page.locator('.modal table.t tbody').innerText();
 ok(/Pasted Bank Rows/.test(preview), 'pasted rows recognised as bank rows');
-await page.click('text=/Import \\d+ Files?/');
+await page.click('text=/Import \\d+ Files?/'); await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForTimeout(700);
 console.log('  toast:', await toast());
 
@@ -226,7 +226,7 @@ await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
 await page.waitForSelector('text=Replace My Current Data');
 const peek = await page.locator('.modal').innerText();
-ok(/version 1\b/.test(peek) && !/older|newer/.test(peek), 'seeded backup recognised as the current format');
+ok(/version 1\b/.test(peek) && !/version 1 \((older|newer)/.test(peek), 'seeded backup recognised as the current format');
 await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
 ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');

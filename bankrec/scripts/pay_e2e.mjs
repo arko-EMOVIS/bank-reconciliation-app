@@ -8,7 +8,7 @@ const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'Import Files'}).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.waitForTimeout(2500);
+await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2500);
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.desc').click(); await p.waitForTimeout(200);
 await p.locator('.ptabs .ptab', { hasText: /Payment/ }).click(); await p.waitForTimeout(150);
 await p.waitForTimeout(150); // clicking the Payment tab flags it
@@ -41,9 +41,10 @@ await p.locator('.paytbl tr', { hasText: '793.44' }).getByLabel('SAP Document', 
 await p.screenshot({ path: out + `g-payments-${process.argv[2] || 'dark'}.png` });
 await p.getByRole('button',{name:'Import', exact: true}).click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.waitForTimeout(1500);
-const toast = await p.locator('.toast').innerText().catch(() => '');
-ok(/1 posted entry matched by SAP Document/.test(toast), 'GL import matched the payment by its SAP Document: ' + toast);
+await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.waitForTimeout(800);
+const toast = await p.getByTestId('import-summary').innerText().catch(() => '');
+await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1000);
+ok(/1 posted entry matched by SAP Document/.test(toast), 'GL import matched the payment by its SAP Document (import summary): ' + toast.split('\n').pop());
 await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(300);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('tr.r', { hasText: '793.44' }).locator('.badge', { hasText: 'Matched' }).count() === 1, 'FedEx 793.44 now Matched');

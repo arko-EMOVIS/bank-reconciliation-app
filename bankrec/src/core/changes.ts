@@ -69,8 +69,14 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       const c = txnChange(a, b);
       add(c.group, txnItem(b, c.extra));
     }
+    // rows removed as duplicate imports (#144) are listed one by one; anything else gone is a deleted month
+    const dup = new Set((cur.removed ?? []).map(x => `${x.entity}|${x.srcKey}`));
     const gone = new Map<string, BankTxn>();
-    for (const a of base.bank) if (!now.has(a.id)) { const k = `${a.entity}|${recMonth(a)}`; if (!gone.has(k)) gone.set(k, a); }
+    for (const a of base.bank) {
+      if (now.has(a.id)) continue;
+      if (dup.has(`${a.entity}|${a.srcKey}`)) { add('Duplicates removed', { text: short(a.desc || a.type), detail: `${a.entity} · ${a.date}`, go: { view: 'reconcile', entity: a.entity, ym: recMonth(a) } }); continue; }
+      const k = `${a.entity}|${recMonth(a)}`; if (!gone.has(k)) gone.set(k, a);
+    }
     for (const [k, a] of gone) { const ym = k.split('|')[1]; add('Months deleted', { text: `${a.entity} · ${monthLabel(ym)}`, detail: 'Bank Transactions removed', go: { view: 'reconcile', entity: a.entity, ym } }); }
   }
   for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b) } });

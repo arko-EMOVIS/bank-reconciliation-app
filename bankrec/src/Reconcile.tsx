@@ -8,6 +8,7 @@ import { GlPane } from './GlPane';
 import { PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
+import { unmatch } from './Unmatch';
 import type { Store } from './core/types';
 import { noteKey, respKey } from './core/rules';
 import { subType } from './core/normalize';
@@ -26,11 +27,12 @@ type Sub = '' | 'todo' | 'je' | 'pay' | 'carried';
 const TODO: string[] = ['unsorted', 'suggested', 'near', 'diff', 'pay_suggested'];
 /** suggestion confidence for the "Review suggestions" order: high 0 · medium 1 · low 2 · no open suggestion 3 */
 const confRank = (r: Row) => (r.sug && !r.txn.sapIds.length && r.carried !== 'out' && (r.status === 'suggested' || r.status === 'near') ? ({ high: 0, medium: 1, low: 2 } as const)[r.sug.conf] ?? 2 : 3);
-const isDone = (r: Row) => r.status === 'matched' || r.status === 'netzero' || r.status === 'ignored';
+/** done = matched or netted to $0. Ignored is left out on purpose (#150): it isn't in SAP, so it stays under "Still to Match" and on Month End. */
+const isDone = (r: Row) => r.status === 'matched' || r.status === 'netzero';
 const MAINS: { id: Main; label: string; hint: string; test: (r: Row) => boolean }[] = [
   { id: 'all', label: 'All', hint: 'Every Bank Transaction this month', test: () => true },
   { id: 'open', label: 'Still to Match', hint: 'Not matched to an SAP Document yet – includes Journal Entries and Payments waiting to show up in SAP', test: r => !isDone(r) && r.carried !== 'out' },
-  { id: 'done', label: 'Matched', hint: 'Matched to SAP Documents, netted to $0 or ignored', test: isDone },
+  { id: 'done', label: 'Matched', hint: 'Matched to SAP Documents or netted to $0', test: isDone },
 ];
 const SUBS: { id: Sub; label: string; hint: string; test: (r: Row) => boolean }[] = [
   { id: 'todo', label: 'To Sort', hint: 'Not sorted yet, or a suggested match to confirm', test: r => TODO.includes(r.status) },
@@ -199,7 +201,7 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
         })}</span>
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
-      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}</td>
+      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
         {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip bs-dashed c-text2" title="Suggested SAP Document">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
@@ -254,7 +256,20 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   const t = row.txn;
   const ent = st.entities.find(e => e.code === entity)!;
   const [note, setNote] = useState(t.note);
+  // #139 – the note is saved while typing (after a short pause), when leaving the box, and before the tab closes
+  const noteRef = useRef(note); noteRef.current = note;
+  useEffect(() => {
+    const commit = () => { const cur = store.state.bank.find(b => b.id === t.id); if (cur && noteRef.current !== cur.note) store.setNote(t.id, noteRef.current); };
+    const off = store.onBeforeSave(commit);
+    return () => { commit(); off(); };
+  }, [t.id]);
+  useEffect(() => {
+    if (note === t.note) return;
+    const h = setTimeout(() => store.setNote(t.id, note), 600);
+    return () => clearTimeout(h);
+  }, [note]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = ['matched', 'netzero', 'ignored'].includes(row.status);
+  const dupOf = t.possibleDupOf ? st.bank.find(b => b.id === t.possibleDupOf) : undefined;
   const jeish = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted'].includes(row.status);
   const netSug = row.sug?.kind === 'net-zero' && !t.netZero ? row.sug : undefined;
   const payish = !!t.payment || row.status === 'pay_suggested';
@@ -298,20 +313,29 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
       </div>
 
       <div className="pbody">
+        {t.possibleDupOf && (
+          <div className="sect dup-box" data-testid="dup-box">
+            <h4>Possible Duplicate</h4>
+            <div className="fs-13">{dupOf ? <>Same date and amount as <b>{fmtDate(dupOf.date)} · {dupOf.desc || dupOf.type}</b> ({fmtMoney(dupOf.cents)}), already in the app.</> : 'Imported with the same date and amount as another Bank Transaction.'} If the bank re-worded it, remove this one; if they are two transactions, keep both.</div>
+            <div className="row wrap">
+              <button className="btn sm" onClick={() => { store.keepBoth(t.id); toast('Kept both'); }}>Keep Both</button>
+              {store.canRemove(t) && <button className="btn sm" onClick={() => { store.removeDuplicate(t.id); toast('Removed as a duplicate import', { label: 'Undo', run: () => doUndo(toast) }); onClose(); }}>Remove – Duplicate Import</button>}
+            </div>
+          </div>)}
         {row.carried ? <CarrySection row={row} ym={data.ym} toast={toast} /> : null}
         {row.carried === 'out' ? null : done ? (
           <div className="sect done-box">
             <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – No SAP Document Needed' : 'Ignored'}</h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
             {row.status === 'matched' && t.jeDoc && <div className="faint fs-12">Matched through the Journal Entry you posted (SAP Document {t.jeDoc}).</div>}
-            <div><button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Undone'); }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
+            <div><button className="btn sm" onClick={() => { if (row.status === 'matched') unmatch(t, toast); else { store.clearMatch(t.id); toast('Undone'); } }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
           </div>
         ) : row.status === 'diff' ? (<>
           <div className="sect">
             <h4 className="c-bad">Matched, but the amount is off by <Money c={t.cents - sapSum} /></h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
             <div className="faint fs-12_5">Book the difference as a Journal Entry on the Journal Entries tab (it is already listed there), or unmatch and pick other SAP Documents.</div>
-            <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book It on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
+            <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book It on Journal Entries</button><button className="btn sm" onClick={() => unmatch(t, toast)}>Unmatch</button></div>
           </div>
         </>) : (<>
           <div ref={ptabsRef} className="ptabs slider" role="group" aria-label="How to resolve this transaction">
@@ -334,7 +358,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   );
 }
 
-type OtherChoice = 'pair' | 'netzero' | 'next' | 'ignore' | 'clear';
+type OtherChoice = 'pair' | 'netzero' | 'next' | 'ignore' | 'clear' | 'remove';
 function otherChoices(row: Row, data: EntityData, netSug?: Row['sug']) {
   const t = row.txn; const nm = nextYm(data.ym);
   const pair = netSug?.pairId ? data.rows.find(r => r.txn.id === netSug.pairId) : undefined;
@@ -345,11 +369,12 @@ function otherChoices(row: Row, data: EntityData, netSug?: Row['sug']) {
   if (monthOf(t.date) === data.ym) list.push({ id: 'next', label: `Record It in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
   list.push({ id: 'ignore', label: 'Ignore – Leave It Out of the Rec', help: 'Leave it out of the rec entirely. Use rarely.' });
   if (cur) list.push({ id: 'clear', label: 'Back to Sorting', help: 'Undo the choice above.' });
+  if (store.canRemove(t)) list.push({ id: 'remove', label: 'Remove – Duplicate Import', help: 'Imported twice (e.g. the bank re-dated it): remove this copy. It no longer counts in bank activity, and the same export won\'t bring it back. Undo-able.' });
   return { list, cur, nm };
 }
 
 /** The "Other" panel tab is itself the drop-down: it opens the choices right under the button. */
-function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row; data: EntityData; toast: (m: string) => void; onNext: () => void; netSug?: Row['sug']; on: boolean; onPick: () => void }) {
+function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row; data: EntityData; toast: Toast; onNext: () => void; netSug?: Row['sug']; on: boolean; onPick: () => void }) {
   const t = row.txn;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -369,6 +394,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
     else if (v === 'next') { store.carry([t.id], nm); toast(`Moved to ${monthLabel(nm)}`); }
     else if (v === 'ignore') { store.patchTxn(t.id, { ignore: true, coding: undefined, jeState: undefined, route: undefined, payment: undefined }); toast('Ignored'); }
     else if (v === 'clear') { store.patchTxn(t.id, { netZero: false, ignore: false }); toast('Back to sorting'); }
+    else if (v === 'remove') { store.removeDuplicate(t.id); toast('Removed as a duplicate import', { label: 'Undo', run: () => doUndo(toast) }); }
   };
   const move = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -379,7 +405,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
   const curLabel = cur === 'netzero' ? 'Nets to $0' : cur === 'ignore' ? 'Ignored' : 'Other';
   return (
     <div className="ptab-wrap" ref={wrap}>
-      <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, or ignore" onClick={() => setOpen(o => !o)}>
+      <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, ignore, or remove a duplicate import" onClick={() => setOpen(o => !o)}>
         <Icon name="more" size={22} duo /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
       {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
         {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{bracketText(o.help)}</small></button>)}

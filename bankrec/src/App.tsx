@@ -18,6 +18,7 @@ import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
 import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
 import { UnmatchedDialog } from './Unmatched';
+import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
@@ -97,6 +98,14 @@ export default function App() {
   const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse(), [s.bank]);
   useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]);
 
+  // #149 – switching company goes to a month that company has: the same month if it has it, otherwise its latest
+  const prevEntity = useRef(entity);
+  useEffect(() => {
+    if (prevEntity.current === entity) return;
+    prevEntity.current = entity;
+    const ps = periods(s, entity);
+    if (ps.length && !ps.includes(ym)) setYm(ps[0]);
+  }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
   const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
   const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
@@ -163,6 +172,8 @@ export default function App() {
   if (!ready) return <div className="empty">Loading…</div>;
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
+  // the Month box always shows the month that's on screen
+  const monthOpts = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
   const pushBack = () => setBack(b => [...b.slice(-9), { view, entity, ym, scroll: contentRef.current?.scrollTop ?? 0, txnId: nav.get().txnId }]);
   function goBack() {
     const b = back[back.length - 1]; if (!b) return;
@@ -206,10 +217,12 @@ export default function App() {
         <NavItem v="rules" icon="rules" />
         <NavItem v="settings" icon="gear" />
         <div className="sp" />
-        <div className="foot">{sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
+        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
       </nav>
       <main className="main">
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
+        {sv.conflict && <div className="banner bad" role="alert"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved. <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
+        {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – download a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Download Backup</button></div>}
         {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
@@ -219,7 +232,7 @@ export default function App() {
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
-            <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{(view === 'dashboard' ? allMonths : (entPeriods.length ? entPeriods : allMonths)).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+            <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
           )}
           <span className="grow" />
           {!phone && <UndoBar toast={toast.show} />}
@@ -244,7 +257,13 @@ export default function App() {
         </div>
       </main>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
-        onDone={(m, e, month) => { toast.show(m); setImportOpen(false); if (e) setEntity(e); if (month) setYm(month); setView('reconcile'); }} />}
+        onDone={(e, month) => { setImportOpen(false); if (e) { prevEntity.current = e; setEntity(e); } if (month) setYm(month); setView('reconcile'); }}
+        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t)); } openTxn(e, id); }} />}
+      <UnmatchConfirm toast={toast.show} />
+      {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
+        <header><h2 id="stop-t">Opened in Another Tab</h2></header>
+        <div className="body"><p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p></div>
+        <footer><button className="btn primary" onClick={() => location.reload()}>Reload</button></footer></div></div>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
       {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}

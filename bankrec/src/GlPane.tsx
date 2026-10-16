@@ -4,6 +4,7 @@ import { store, useStore } from './store';
 import { Badge, Icon, Money } from './ui';
 import type { SapItem } from './core/types';
 import { daysBetween, fmtDate, parseMoney } from './core/util';
+import { unmatch } from './Unmatch';
 
 /**
  * The GL side of Reconcile: every open SAP Document for the company, ranked for the selected Bank Transaction –
@@ -26,7 +27,10 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
     return m;
   }, [st.bank, t.id]);
 
-  const all = useMemo(() => st.sap.filter(x => x.entity === entity && !x.cleared && !x.clearedInApp), [st.sap, entity]);
+  // a clearing entered from the app normally takes a line off the list – unless nothing is matched to it any more (#146):
+  // then it's offered again, marked "Clearing Entered", so it can be matched (or its clearing undone on the General Ledger)
+  const matchedAnywhere = useMemo(() => new Set(st.bank.flatMap(b => b.sapIds)), [st.bank]);
+  const all = useMemo(() => st.sap.filter(x => x.entity === entity && !x.cleared && (!x.clearedInApp || !matchedAnywhere.has(x.id) || t.sapIds.includes(x.id))), [st.sap, entity, matchedAnywhere, t.sapIds]);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase(); const cents = parseMoney(q);
     const hit = (x: SapItem) => !needle || (cents !== null && Math.abs(x.cents) === Math.abs(cents)) || `${x.doc} ${x.text} ${x.header} ${x.assignment} ${x.user}`.toLowerCase().includes(needle);
@@ -66,7 +70,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
         {t.sapIds.length > 0 && (
           <div className="row wrap jc-between">
             <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">Ties</span> : <span className="badge b-bad">Off by <Money c={t.cents - attachedSum} /></span>}</span>
-            <button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Match removed'); }}>Unmatch</button>
+            <button className="btn sm" onClick={() => unmatch(t, toast)}>Unmatch</button>
           </div>
         )}
         {carriedOut && <div className="muted fs-13">This one is recorded next month – match it on that month's rec.</div>}
@@ -96,6 +100,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                     {isSug && <span className="badge b-info">Suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
                     {other && <span className="badge b-mute" title={other}>On Another Transaction</span>}
+                    {x.clearedInApp && <span className="badge b-warn" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''}`}>Clearing Entered</span>}
                   </span>
                 </span>
               </label>

@@ -9,25 +9,38 @@ export function fmtMoney(c: number | undefined, opts: { plus?: boolean; sym?: bo
   return neg ? `(${body})` : (opts.plus && c > 0 ? '+' : '') + body;
 }
 
-/** "($1,234.50)" "-12.3" "$15,559.23 " 12.5  ->  cents (null when not a number) */
+/** "($1,234.50)" "-12.3" "$15,559.23 " 12.5 "$-1,234.56" "USD 1,234.56" "1,234.56 DR" "−1,234.56" "1."  ->  cents (null when not a number).
+ *  A DR suffix is a withdrawal (negative), CR a deposit – the bank's view, as on a statement. */
 export function parseMoney(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null;
   if (typeof v === 'number') return Number.isFinite(v) ? toCents(v) : null;
-  let s = String(v).trim();
+  let s = String(v).trim().replace(/[\u2212\u2012\u2013\u2014\uFE63\uFF0D]/g, '-').replace(/\u00a0/g, ' ');
   if (!s) return null;
   let neg = false;
-  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  const drcr = s.match(/\s*\b(DR|CR)\.?$/i);
+  if (drcr) { if (drcr[1].toUpperCase() === 'DR') neg = !neg; s = s.slice(0, drcr.index).trim(); }
+  if (/^\(.*\)$/.test(s)) { neg = !neg; s = s.slice(1, -1).trim(); }
+  s = s.replace(/^(USD|CAD|US\$|C\$|CA\$)\s*/i, '');
+  if (s.startsWith('-')) { neg = !neg; s = s.slice(1).trim(); }
+  s = s.replace(/^\$\s*/, '');
   if (s.startsWith('-')) { neg = !neg; s = s.slice(1); }
+  s = s.replace(/^(USD|CAD)\s*/i, '');
   s = s.replace(/[$,\s]/g, '');
   if (s.endsWith('-')) { neg = !neg; s = s.slice(0, -1); }
-  if (!/^\d*\.?\d+$/.test(s)) return null;
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
   const n = toCents(parseFloat(s));
   return neg ? -n : n;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Excel serial | Date | "m/d/yyyy" | "yyyy-mm-dd..." -> ISO date or null. Time-zone safe. */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthNo = (name: string) => { const i = MONTHS.indexOf(name.slice(0, 3).toLowerCase()); return i < 0 ? 0 : i + 1; };
+const yr = (y: string) => (y.length === 2 ? `20${y}` : y);
+const iso = (y: string, m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${yr(y)}-${pad(m)}-${pad(d)}` : null);
+
+/** Excel serial | Date | "m/d/yyyy" | "yyyy-mm-dd..." | "yyyy/mm/dd" | "dd.mm.yyyy" | "Sep 3, 2026" | "September 3, 2026" | "03-Sep-2026" | "3-Sep-26"
+ *  -> ISO date or null. Time-zone safe. Slashes are month first (US); dots are day first. */
 export function toIsoDate(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null;
   if (v instanceof Date) return `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
@@ -38,12 +51,19 @@ export function toIsoDate(v: unknown): string | null {
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   }
   const s = String(v).trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m) return iso(m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return `${m[3]}-${pad(+m[1])}-${pad(+m[2])}`;
+  if (m) return iso(m[3], +m[1], +m[2]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})\b/);
-  if (m) return `20${m[3]}-${pad(+m[1])}-${pad(+m[2])}`;
+  if (m) return iso(m[3], +m[1], +m[2]);
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b/);
+  if (m) return iso(m[3], +m[2], +m[1]);
+  // month names: "Sep 3, 2026", "September 3 2026", "03-Sep-2026", "3 Sep 26"
+  m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4}|\d{2})\b/);
+  if (m && monthNo(m[1])) return iso(m[3], monthNo(m[1]), +m[2]);
+  m = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3,9})\.?[-\s,]+(\d{4}|\d{2})\b/);
+  if (m && monthNo(m[2])) return iso(m[3], monthNo(m[2]), +m[1]);
   return null;
 }
 
