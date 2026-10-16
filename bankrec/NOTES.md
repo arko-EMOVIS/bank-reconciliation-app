@@ -1,0 +1,47 @@
+# Bank Reconciliation – project notes (current: v9.4, 2026-10-15)
+
+How the app works now and how to check it. Per-version detail (file/function/CSS names for each feature) is in `CHANGELOG.md`; open items are in `OPEN-ITEMS.md`.
+
+## Start here (v9.4)
+- `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-15): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 12 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
+- Open / unconfirmed decisions: `OPEN-ITEMS.md`.
+- CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
+- Delivery: no hosted site; the owner reviews a private Claude artifact rebuilt after every merge (see `CLAUDE.md` → Delivery). Work is tracked as GitHub issues and done in batches.
+- Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` (import), tsx for scripts, playwright-core for browser checks.
+
+## What exists
+Single-file offline web app (React + TypeScript + Vite), named **Bank Reconciliation** (~2 MB incl. ExcelJS and the embedded Inter font, no network calls). Data lives in the browser (IndexedDB), in downloaded backup files (`Bank-Reconciliation-backup-….json`), and optionally in a linked JSON data file. Tauri/.exe wrapper NOT built yet. emovis theme: logo, buttons #ce0057 with a solid darker border and pink glow, plain light / monochrome dark background, themed dropdowns. App font: Inter (embedded, SIL OFL) with open digits (ss01) + flat-top 3 (cv09) and tabular figures on all numbers. All Excel output in Aptos Narrow.
+
+## The month-end workflow (v4, matches how the user works)
+1. **Import** bank + SAP GL exports.
+2. **Transactions = go down the list** (menu item "Transactions" since v9.3, view id `reconcile`; no typing needed). Each row has:
+   - **Owner pills** (one per person, e.g. Arko | Steve) – click to assign; keys 1, 2… assign the selected row and move down. The owner remembered for the same description is shown dashed as a suggestion; "Assign N suggested owners" accepts them all. Imports no longer fill owners silently.
+   - **Match / JE / Pay** buttons – Match accepts the suggested SAP match (also Enter); JE flags it for the Journal Entries tab (J); Pay flags it as a payment (P) – the payee is filled from memory if known, otherwise the name is typed on the Payments tab.
+   - Owner filter (Everyone / each person / Unassigned) and "<person>'s open items" Excel export to send someone their list.
+   - Lines assigned to someone else (Settings → "This copy of the app is used by") get status "<Name>'s": they drop off my To sort count (their entry, e.g. Steve's payroll/insurance) and only need matching once their entry shows up in SAP.
+   - Variances ("Differs") are never booked on Reconcile – "Book it on Journal Entries" jumps there.
+3. **Journal Entries** tab: fill in GL/text/WBS/cost center/assignment, copy for SAP (29-column SAP FB50 layout A–AC, confirmed 2026-10-12; see OPEN-ITEMS item 1), type posted doc # → auto-matches on next GL import.
+4. **Payments** tab: Outgoing payments / Incoming payments (direction from the bank amount sign; party Vendor or Customer, so vendor refunds read "Payment from NAME" with a Vendor ID). Click-to-copy date, amount, bank GL, text, ID; posted doc # auto-matches.
+5. **Clearing** (clearing companies only), 6. **Tie-out** (bank balance vs books), 7. **Export** rec workbook.
+Dashboard checklist follows this exact order: Import → Assign → Match → Flag → Make JEs → Record payments → Clearing → Check balances → Export.
+
+## Other UI
+- Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
+- Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
+- Top bar: Backup menu (Save a backup / Restore from a backup… / changes since the last backup, grouped – v9.4), Export rec, Import.
+- Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
+- Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
+
+## Workflow details (unchanged)
+Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from file-name code; bank account numbers never stored), auto-matching (1:1, batch, split, net-zero, near), carry-over to next month, clearing (one JE per posting date, D..N copy block), tie-out (1280 ties to current SAP balance, bank GL 51193303), rec export, versioned backups (DATA_VERSION 1 since v9 – see below).
+
+## Validation
+- Replay of 376 historical bank lines: 356 same SAP docs as the accountant; all 319 high-confidence correct.
+- `npm run check:data`: `replay.ts`, `drcr_check.ts`, `je_check.ts`, `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `sep_check.ts`, `sample_check.ts`, `bai_check.ts`, `backup_count_check.ts`.
+- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`.
+- User reviews screenshots at 2560×1440 (1440p monitor).
+
+## Open items
+See `OPEN-ITEMS.md` (JE paste format, JE sign convention, date formats, not-yet-built features).

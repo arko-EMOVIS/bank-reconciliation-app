@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] || exit 0; cd \"$CLAUDE_PROJECT_DIR/bankrec\" && { [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null 2>&1; } ; exit 0",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

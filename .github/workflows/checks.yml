@@ -1,0 +1,47 @@
+name: Checks
+
+# Build + data checks + browser checks on every PR and every push to main.
+# Runs on GitHub Actions minutes, not Claude usage.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bankrec/package-lock.json
+      - run: npm ci
+      - name: Build (typecheck + bundle)
+        run: npm run build
+      - name: Data checks
+        run: npm run check:data
+      # The runner image ships Google Chrome; scripts/paths.mjs falls back to it.
+      - name: Browser checks
+        run: npm run check:ui
+      - name: Upload screenshots and exports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-output
+          path: bankrec/out/
+          retention-days: 7
+          if-no-files-found: ignore
