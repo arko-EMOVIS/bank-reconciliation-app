@@ -1,10 +1,10 @@
-# Bank Reconciliation – project notes (current: v9.4, 2026-10-15)
+# Bank Reconciliation – project notes (current: v9.5, 2026-10-16)
 
 How the app works now and how to check it. Per-version detail (file/function/CSS names for each feature) is in `CHANGELOG.md`; open items are in `OPEN-ITEMS.md`.
 
-## Start here (v9.4)
+## Start here (v9.5)
 - `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-15): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 12 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-15): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 12 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 4 sizes). `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
@@ -27,6 +27,12 @@ Single-file offline web app (React + TypeScript + Vite), named **Bank Reconcilia
 5. **Clearing** (clearing companies only), 6. **Tie-out** (bank balance vs books), 7. **Export** rec workbook.
 Dashboard checklist follows this exact order: Import → Assign → Match → Flag → Make JEs → Record payments → Clearing → Check balances → Export.
 
+## Styling rules (v9.5, #122)
+- Dark mode lives in one place: the `:root[data-theme="dark"]` token block in `src/styles.css`. `data-theme` is always "light" or "dark" (App.tsx `useTheme` + the inline script in `index.html`). Never add `prefers-color-scheme` rules or `[data-theme="dark"] .x` overrides – add a token to both blocks.
+- Use tokens, not literals: colours, radii (`--r-*`) and spacing (`--s-*`). One rule per control type; no `!important`.
+- Text must meet WCAG AA: faint text is `--text3`; pink text on a pink fill is `--accent-ink`; in dark mode pink is for fills only (`--accent-text` = text colour).
+- Before/after screenshots: `TAG=before npm run qa:grid` on main, `TAG=after npm run qa:grid` on the branch, then `npm run qa:diff before after`. `visual_check.mjs` (in `check:ui`) guards theme parity, contrast and overflow.
+
 ## Other UI
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
@@ -40,7 +46,7 @@ Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from file-nam
 ## Validation
 - Replay of 376 historical bank lines: 356 same SAP docs as the accountant; all 319 high-confidence correct.
 - `npm run check:data`: `replay.ts`, `drcr_check.ts`, `je_check.ts`, `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `sep_check.ts`, `sample_check.ts`, `bai_check.ts`, `backup_count_check.ts`.
-- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`.
+- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`, `visual_check`.
 - User reviews screenshots at 2560×1440 (1440p monitor).
 
 ## Open items

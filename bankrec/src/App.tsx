@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
@@ -36,14 +36,17 @@ const SUB: Record<View, string> = {
 };
 const PER_ENTITY: View[] = ['reconcile', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
 
+/** The theme setting (auto = follow Windows) and whether the app is dark right now.
+ *  #122 – the stylesheet only knows data-theme="light" | "dark", so "auto" is resolved here and follows the OS while it changes.
+ *  index.html sets the same attribute before the first paint, from the copy of the setting kept in localStorage. */
 function useTheme(pref: string | undefined) {
   const theme = pref ?? (() => { try { return localStorage.getItem('br-theme') || 'auto'; } catch { return 'auto'; } })();
-  useEffect(() => {
-    const r = document.documentElement;
-    if (theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', theme);
-    try { localStorage.setItem('br-theme', theme); } catch { /* storage unavailable */ }
-  }, [theme]);
-  return [theme, (t: string) => store.setPrefs({ theme: t as 'auto' | 'light' | 'dark' })] as const;
+  const [osDark, setOsDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => { const m = window.matchMedia('(prefers-color-scheme: dark)'); const f = () => setOsDark(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  const dark = theme === 'dark' || (theme === 'auto' && osDark);
+  useLayoutEffect(() => { document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); }, [dark]);
+  useEffect(() => { try { localStorage.setItem('br-theme', theme); } catch { /* storage unavailable */ } }, [theme]);
+  return [theme, (t: string) => store.setPrefs({ theme: t as 'auto' | 'light' | 'dark' }), dark] as const;
 }
 
 /** Excel mark drawn in the Solar Bold Duotone style: solid front tile + faded sheet behind. */
@@ -81,8 +84,7 @@ export default function App() {
   const contentRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<number | null>(null);
   useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0'));
-  const [theme, setTheme] = useTheme(s.prefs.theme);
-  const isDark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
   const toast = useToast();
 
   useEffect(() => { void store.init().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
