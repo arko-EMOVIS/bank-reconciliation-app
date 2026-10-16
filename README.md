@@ -32,9 +32,9 @@ npm ci
 npm run dev      # local dev server
 npm run build    # typecheck + build to dist/index.html
 npm run check:data   # data checks (replay against past recs, JE/import/backup-counter checks)
-npm run check:ui     # browser checks (needs dist/ built and a Chromium; see CLAUDE.md)
+npm run check:ui     # browser checks (needs dist/ built and Chrome/Chromium)
 ```
 
-There is no hosted site; the built `dist/index.html` is the deliverable.
+There is no hosted site; the built `dist/index.html` is the deliverable. GitHub Actions runs the build and all checks on every PR (`.github/workflows/checks.yml`).
 
-More detail: `bankrec/HANDOFF.md` (features and workflow), `bankrec/OPEN-ITEMS.md` (unconfirmed items), `CLAUDE.md` (project notes).
+More detail: `bankrec/NOTES.md` (how it works), `bankrec/CHANGELOG.md` (version history), `bankrec/OPEN-ITEMS.md` (unconfirmed items), `CLAUDE.md` (project notes).

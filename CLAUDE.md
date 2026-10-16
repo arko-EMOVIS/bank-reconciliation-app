@@ -11,22 +11,24 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 - `src/core/` – pure logic (matching, rules, importers, JE generation, tie-out, clearing, migrations). Keep UI out of here.
 - `src/*.tsx` – screens/components; `store.ts` – app state; `history.ts` – undo.
 - `scripts/` – data checks (`npm run check:data`, incl. `npm test` = replay) and browser checks (`npm run check:ui`; need `dist/` built). Paths come from `scripts/paths.mjs`.
-- `bankrec/testdata/` **is committed** (masked copies of real company financial data; the owner approved this on 2026-10-12 because the repo is private). **The repo must stay private** – if it is ever public, remove `testdata/` from it first. Everything the checks need is already here (see `testdata/README.md`); do not ask the owner to upload anything. In the cloud sandbox set `CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome` for `npm run check:ui`. `seed.mjs` rewrites `testdata/deliver/BankRec-data.json`; don't commit that churn unless data really changed.
+- `bankrec/testdata/` **is committed** (masked copies of real company financial data; the owner approved this on 2026-10-12 because the repo is private). **The repo must stay private, permanently**: the data is in the git history, so deleting `testdata/` later would not remove it. To publish the code, make a fresh repo without this history. Everything the checks need is already here (see `testdata/README.md`); do not ask the owner to upload anything. `scripts/paths.mjs` finds the cloud sandbox's Chromium automatically. `seed.mjs` rewrites `testdata/deliver/BankRec-data.json`; don't commit that churn unless data really changed.
 
 ## Notes
 - `dist/` is not committed; rebuild it.
-- Develop on the branch assigned to the session. Open PRs when the owner asks.
+- CI: `.github/workflows/checks.yml` runs `npm run build`, `check:data` and `check:ui` on every PR and push to `main` (GitHub Actions, not Claude usage). Open a PR, let CI go green, then merge; if CI fails, fix it before merging. Locally, run `build` + `check:data`; leave the full browser suite to CI unless you are debugging UI.
+- Cloud sessions run `npm ci` automatically at start (`.claude/settings.json` SessionStart hook).
+- Develop on the branch assigned to the session (or a new `claude/…` branch). Merge to `main` through a PR so CI runs on it.
 - Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands. The repo is private and there is no hosted site (GitHub Pages is disabled). After every change that is merged, rebuild and republish the Claude artifact (see "Delivery" below) and give them its link. Do not send the .html file unless asked: the owner mostly reviews on a phone, where a downloaded HTML file shows only a blank gradient (iOS preview doesn't run JavaScript). Merge small verified changes to `main` yourself.
 
 ## Backlog (usage-conscious workflow)
 - The owner is on a Pro plan and wants to batch work. Requests and bugs are logged as **GitHub issues** (labels `bug` / `enhancement`) and are NOT implemented until the owner says to ("go", "do the batch", or similar).
 - When the owner describes a change while in "log only" mode: create an issue (one per request), reply with the issue links, and stop. Do not build, test or screenshot.
-- When told to go: list open issues, implement them together in one branch/PR, run the checks once, merge, close the issues, republish the artifact, and give the link.
+- When told to go: list open issues, implement them together in one branch/PR, run the checks once, wait for CI to pass, merge, close the issues, republish the artifact, and give the link.
 - Keep replies short; avoid re-reading large files or running the full browser suite unless code changed.
 
 ## More context
-- Read `bankrec/HANDOFF.md` before changing behavior.
-- `bankrec/HANDOFF.md` (latest, v9.4) and `bankrec/OPEN-ITEMS.md` – unconfirmed SAP paste format, JE sign convention, date formats; ask the owner before changing those. `docs/HANDOFF-v6.md` is the older copy.
+- Read `bankrec/NOTES.md` (how the app works now, expected check results) before changing behavior. `bankrec/CHANGELOG.md` has the per-version detail (search it for a feature; don't read it whole). Add a short entry there for each batch, and update `NOTES.md` when current behaviour changes.
+- `bankrec/OPEN-ITEMS.md` – unconfirmed SAP paste format, JE sign convention, date formats; ask the owner before changing those.
 - There is no deploy workflow; delivery is the artifact below.
 
 ## Delivery (Claude artifact)
