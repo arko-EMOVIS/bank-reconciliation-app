@@ -54,14 +54,14 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
     else { flagPayment(t, s, true, nm); toast('Flagged as a payment'); }
   };
   return (
-    <div className="col" style={{ gap: 10 }}>
-      <div className="faint" style={{ fontSize: 12.5 }}>{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'}</div>
-      {remembered && <div className="sug" style={{ padding: '7px 10px', fontSize: 13 }}><span><Icon name="spark" size={13} duo /> Same description as a Payment {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b> before – click Payment to use that.</span></div>}
+    <div className="col gap-10px">
+      <div className="faint fs-12_5">{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'}</div>
+      {remembered && <div className="sug p-7px-10px fs-13"><span><Icon name="spark" size={13} duo /> Same description as a Payment {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b> before – click Payment to use that.</span></div>}
       <div className={`je-opt ${name ? 'has' : ''}`}>
         <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
           <input type="text" list={listId} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" /></label>
         <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} />)}</datalist>
-        {on && payText(t.payment!) && <span className="faint" style={{ fontSize: 12 }}>SAP text: “{payText(t.payment!)}”</span>}
+        {on && payText(t.payment!) && <span className="faint fs-12">SAP text: “{payText(t.payment!)}”</span>}
       </div>
     </div>
   );
@@ -111,16 +111,16 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
   const parties = useMemo(() => knownParties(s), [s]);
   const nOpen = all.filter(r => !isEntered(r)).length;
   return (
-    <div className="col" style={{ gap: 16 }}>
+    <div className="col gap-4">
       <div className="row wrap">
         <SegFilter value={f} onChange={setF} options={[
           { id: 'all', label: 'All', n: all.length, hint: 'Every payment this month – entered ones at the bottom' },
           { id: 'open', label: 'To Enter', n: nOpen, hint: 'No SAP Document yet' },
           { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP Document saved, or already matched in SAP' }]} />
-        <span className="muted" style={{ fontSize: 13 }}>Click a value to copy it into SAP, then type the SAP Document and Save. It matches itself on the next GL import.</span>
+        <span className="muted fs-13">Click a value to copy it into SAP, then type the SAP Document and Save. It matches itself on the next GL import.</span>
       </div>
       {suggested.length > 0 && (
-        <div className="sug" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="sug fd-row fw-wrap ai-center jc-between">
           <span><Icon name="spark" size={14} duo /> {suggested.length} transaction{suggested.length === 1 ? ' looks' : 's look'} like payments to/from payees you've used before.</span>
           <button className="btn primary sm" onClick={() => { store.applyRememberedPayments(suggested.map(r => r.txn.id)); toast(`Added ${suggested.length} payment${suggested.length === 1 ? '' : 's'}`); }}>Add {suggested.length} to the list</button>
         </div>

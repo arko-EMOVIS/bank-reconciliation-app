@@ -41,7 +41,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
   const open = (code: string, v: string) => { setEntity(code); go(v); };
 
   return (
-    <div className="col dash" style={{ gap: 18 }}>
+    <div className="col dash gap-18px">
       <div className="dash-head card pad">
         <div><div className="k">{monthLabel(ym)} month end</div><div className="big">{closed} of {active.length} {active.length === 1 ? 'company' : 'companies'} reconciled</div>{cos.length > active.length && <div className="sub faint">{cos.length - active.length} more with no data this month</div>}</div>
         <StackBar parts={[{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }]} />
@@ -72,7 +72,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
         <div><div className="co-name">{e.name}</div><div className="faint co-code">{e.code} · {e.currency}</div></div>
         <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {st.label}</span>
       </div>
-      {none ? <div className="muted" style={{ fontSize: 13 }}>No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
+      {none ? <div className="muted fs-13">No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
         <div className="co-hero">
           <span className="k">Difference</span>
           {c.diff !== undefined ? <span className={`co-diff ${c.diff === 0 ? 'ok-t' : 'bad-t'}`}>{c.diff === 0 ? '0.00 ✓' : <Money c={c.diff} />}</span> : <span className="co-diff faint">–</span>}
@@ -84,7 +84,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
         </div>
         <div className="co-prog">
           <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: total - done, cls: 'seg-mute', title: 'Open' }]} />
-          <span className="faint" style={{ fontSize: 12 }}>{done} of {total} transactions matched</span>
+          <span className="faint fs-12">{done} of {total} transactions matched</span>
         </div>
         <div className="co-todo">
           {todo.map(([label, n, v]) => <button key={v} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
@@ -110,10 +110,10 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
 function Welcome({ openImport, askRestore }: { openImport: () => void; askRestore: (f: File) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <div className="empty" style={{ maxWidth: 640, margin: '0 auto', textAlign: 'left' }}>
-      <h2 style={{ fontSize: 24 }}>Welcome to Bank Reconciliation</h2>
+    <div className="empty maxw-640 mx-auto ta-left">
+      <h2 className="fs-24">Welcome to Bank Reconciliation</h2>
       <p>Everything stays on this computer. Start by bringing in the month's data:</p>
-      <ol style={{ lineHeight: 1.9 }}>
+      <ol className="lh-1_9">
         <li>Drop the <b>bank export</b> for each company (Santander / RBC).</li>
         <li>Drop the <b>SAP GL export</b> for the outstanding-bank GL.</li>
         <li>Optional: drop last month's <b>completed rec workbooks</b> so it learns your notes, owners and coding.</li>
@@ -123,7 +123,7 @@ function Welcome({ openImport, askRestore }: { openImport: () => void; askRestor
         <button className="btn" onClick={() => ref.current?.click()}><Icon name="save" duo /> Restore from a backup…</button>
         <input ref={ref} type="file" accept=".json,application/json" hidden data-testid="welcome-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
       </div>
-      <p className="faint" style={{ fontSize: 13 }}>Picking up where you left off on another computer or browser? Restore your latest backup file – it brings back all data, matches, notes and settings.</p>
+      <p className="faint fs-13">Picking up where you left off on another computer or browser? Restore your latest backup file – it brings back all data, matches, notes and settings.</p>
     </div>
   );
 }

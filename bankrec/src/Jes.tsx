@@ -43,7 +43,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
   const ordered = [...shown.filter(r => stageOf(r) !== 'posted'), ...shown.filter(r => stageOf(r) === 'posted')];
 
   return (
-    <div className="col" style={{ gap: 14 }}>
+    <div className="col gap-14px">
       <div className="row wrap">
         <SegFilter value={f} onChange={setF} options={[
           { id: 'all', label: 'All', n: rows.length, hint: 'Every Journal Entry this month – posted ones at the bottom' },
@@ -53,10 +53,10 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
         {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from coding rules</button>}
       </div>
       {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show all</button></div>}
-      {!postingGL(ent) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
-      {!rows.length ? <div className="card empty" style={{ padding: 40 }}><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
+      {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
+      {!rows.length ? <div className="card empty p-40px"><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
-          <div className="card" style={{ alignSelf: 'start' }}><div className="tbl-wrap"><table className="t je-tbl">
+          <div className="card as-start"><div className="tbl-wrap"><table className="t je-tbl">
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description', 'dcol')}{th('amt', 'Amount', 'r')}{th('gl', 'GL', 'lo-col')}{th('text', 'Text', 'lo-col')}<th className="lo-col">SAP entry</th>{th('doc', 'SAP Document')}</tr></thead>
             <tbody>{ordered.map(r => {
               const t = r.txn;
@@ -69,18 +69,18 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   <td className="lo-col">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}</td>
                   <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}</td>
                   <td className="lo-col">{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" className="cc-btn" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">Copy JE</span></CopyCell>
-                    : <span className="faint" style={{ fontSize: 12 }}>fill in first</span>}</td>
+                    : <span className="faint fs-12">fill in first</span>}</td>
                   <td>{je || t.jeDoc ? <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} /> : <span className="faint">—</span>}</td>
                 </tr>);
             })}
-              {!ordered.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 30 }}>Nothing {f === 'fill' ? 'to fill in' : f === 'enter' ? 'to enter in SAP' : 'posted'} yet.</div></td></tr>}</tbody></table></div></div>
+              {!ordered.length && <tr><td colSpan={7}><div className="empty p-30px">Nothing {f === 'fill' ? 'to fill in' : f === 'enter' ? 'to enter in SAP' : 'posted'} yet.</div></td></tr>}</tbody></table></div></div>
           {sel ? (
             <div className="card je-panel">
               <div className="je-head">
                 <div className="row"><Badge status={sel.status} label={STATUS_LABEL[sel.status]} /><span className="muted">{fmtDate(sel.txn.date)}</span><span className="grow" />
                   <button className="btn sm" onClick={next}>Next to fill in <Icon name="next" size={14} /></button></div>
                 <div className="je-head-l2"><span className="bigamt num"><Money c={sel.txn.cents} plus /></span><span className="je-head-desc" title={sel.txn.desc || sel.txn.type}>{sel.txn.desc || sel.txn.type}</span></div>
-                <div className="row wrap faint" style={{ fontSize: 12.5 }}>{sel.txn.note && <span>Note: {sel.txn.note}</span>}
+                <div className="row wrap faint fs-12_5">{sel.txn.note && <span>Note: {sel.txn.note}</span>}
                   <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Reconcile</button>
                   {sel.status !== 'diff' && <button className="lnk" onClick={() => { store.markForJe([sel.txn.id], false); toast('Moved back to Reconcile to sort'); }}>Not a JE</button>}</div>
               </div>

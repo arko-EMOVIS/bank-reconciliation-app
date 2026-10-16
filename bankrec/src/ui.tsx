@@ -39,13 +39,13 @@ export function Money({ c, bold, plus, copy = true }: { c: number | undefined; b
   const [done, tick, flash] = useCopied();
   const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
-  if (!copy || c === undefined) return <span className={cls} style={bold ? { fontWeight: 600 } : undefined}>{bracketed(text)}</span>;
+  if (!copy || c === undefined) return <span className={`${cls} ${bold ? 'fw-600' : ''}`}>{bracketed(text)}</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); }); };
   // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
   const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     // a span (not a <button>) so it can sit inside rows, labels and buttons; it copies and does nothing else
-    <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''}`} style={bold ? { fontWeight: 600 } : undefined} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
+    <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''} ${bold ? 'fw-600' : ''}`} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
       <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[tick ? 'check' : 'copy'] }} />
       <span className="v">{bracketed(text)}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
@@ -57,7 +57,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
   return (
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal" role="dialog" aria-label={title} style={wide ? { width: 'min(1000px,100%)' } : undefined}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
         <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
         <div className="body">{children}</div>
         {footer && <footer>{footer}</footer>}

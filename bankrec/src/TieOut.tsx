@@ -21,7 +21,7 @@ function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number
 const Line = ({ k, v, sum, strong, sign, onClick, n }: { k: string; v?: number; sum?: boolean; strong?: boolean; sign?: '−' | '+'; onClick?: () => void; n?: number }) => (
   <>
     <span className={`k ${sum ? 'sum' : ''}`}>{sign && <span className="sgn">{sign}</span>}{onClick ? <button className="lnk" onClick={onClick}>{k}{n !== undefined ? ` (${n})` : ''}</button> : <>{k}{n !== undefined ? ` (${n})` : ''}</>}</span>
-    <span className={`num ${sum ? 'sum' : ''}`} style={strong ? { fontWeight: 700 } : undefined}>{v === undefined ? <span className="amt-empty">–</span> : <Money c={v} />}</span>
+    <span className={`num ${sum ? 'sum' : ''} ${strong ? 'fw-700' : ''}`}>{v === undefined ? <span className="amt-empty">–</span> : <Money c={v} />}</span>
   </>
 );
 
@@ -52,13 +52,13 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
   const last = t.lastTxnDate ? fmtDate(t.lastTxnDate) : '';
 
   return (
-    <div className="col tie" style={{ gap: 16 }}>
-      <div className="row wrap" style={{ justifyContent: 'space-between' }}>
+    <div className="col tie gap-4">
+      <div className="row wrap jc-between">
         <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
       </div>
 
       <div className="card pad col tie-bal">
-        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{bracketText(t.label)}</span></div>
+        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 p-1-3 badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
           <MoneyInput id="tie-begin" label="Bank beginning balance" hint={`1st of ${monthLabel(ym)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank ending balance" warn={t.endStale} hint={t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`} value={t.bankEnd}
@@ -67,7 +67,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
           {t.clears && <MoneyInput id="tie-sapclr" label="SAP cleared bank balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
         </div>
         {glTotal !== undefined && t.sapBank !== glTotal && (
-          <div className="row wrap muted" style={{ fontSize: 13 }}>
+          <div className="row wrap muted fs-13">
             The SAP Documents you imported for {monthLabel(ym)} add up to <b><Money c={glTotal} /></b>.
             <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP bank balance</button>
           </div>
@@ -86,7 +86,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
 
       <div className="tie-checks">
         <div className="card pad col">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h3>Bank Statement</h3><Check d={t.bankCheck} ok="ties" bad="off by" /></div>
+          <div className="row jc-between"><h3>Bank Statement</h3><Check d={t.bankCheck} ok="ties" bad="off by" /></div>
           <div className="kv">
             <Line k="Beginning balance" v={t.begin} />
             <Line k={`Bank activity through ${asOf}`} n={t.activityItems} v={t.activity} sign="+" />
@@ -99,7 +99,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
 
         {t.clears ? (
           <div className="card pad col">
-            <div className="row" style={{ justifyContent: 'space-between' }}><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="ties" bad="off by" /></div>
+            <div className="row jc-between"><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="ties" bad="off by" /></div>
             <div className="kv">
               <Line k="Bank ending balance" v={t.bankEnd} />
               <Line k={`To be recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
@@ -115,7 +115,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         ) : null}
 
         <div className="card pad col">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h3>{t.clears ? 'SAP bank balance (book)' : 'Current SAP balance'}</h3><Check d={t.diffBook} ok="ties" bad="off by" /></div>
+          <div className="row jc-between"><h3>{t.clears ? 'SAP bank balance (book)' : 'Current SAP balance'}</h3><Check d={t.diffBook} ok="ties" bad="off by" /></div>
           <div className="kv">
             <Line k="Bank ending balance" v={t.bankEnd} />
             <Line k={`To be recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />

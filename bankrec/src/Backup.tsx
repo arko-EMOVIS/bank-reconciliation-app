@@ -57,7 +57,7 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
   return (<>
     <button ref={btn} className={`btn ${due ? 'due' : ''}`} title={last} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
       <Icon name="save" /> <span className="hide-sm">Backup</span>{b.changes > 0 && <span className="pill">{b.changes > 99 ? '99+' : b.changes}</span>}
-      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style={{ opacity: .6 }}><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <svg className="o-60" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
     <input ref={file} type="file" accept=".json,application/json" hidden data-testid="topbar-restore" onChange={e => { const f = e.target.files?.[0]; if (f) onRestore(f); e.target.value = ''; }} />
     {open && createPortal(
@@ -95,7 +95,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
     <Modal title="Restore backup" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
         {peek.ok && <button className="btn primary" onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace my current data</button>}</>}>
-      {!peek.ok && <div className="badge b-bad" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>{peek.err}</div>}
+      {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
         const months = [...new Set(d.bank.map(recMonth))].sort();
@@ -109,8 +109,8 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
             <span className="k">Months</span><span>{months.length ? `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}` : '—'}</span>
             <span className="k">Format</span><span>version {peek.r.from}{peek.r.from < DATA_VERSION ? ' (older – upgraded automatically)' : peek.r.newer ? ' (newer than this app)' : ''}</span>
           </div>
-          {peek.r.notes.map((n, i) => <div key={i} className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>{n}</div>)}
-          {cur.bank.length > 0 && <div className="faint" style={{ fontSize: 12.5 }}>This replaces the {cur.bank.length} Bank Transactions currently in the app. You can undo it right after with the undo button.</div>}
+          {peek.r.notes.map((n, i) => <div key={i} className="badge b-warn ws-normal p-2-3">{n}</div>)}
+          {cur.bank.length > 0 && <div className="faint fs-12_5">This replaces the {cur.bank.length} Bank Transactions currently in the app. You can undo it right after with the undo button.</div>}
         </>);
       })()}
     </Modal>
@@ -128,7 +128,7 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
         <div className="body">
           <p id="bk-req-d">You've made <b>{b.changes} changes</b> since {b.lastAt ? `your last backup (${when(b.lastAt)})` : 'you started'}. Save a backup to keep working – it's one file with all your data and settings, and you can restore it in any version of the app.</p>
           <ChangeList />
-          <p className="faint" style={{ fontSize: 12.5 }}>Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
+          <p className="faint fs-12_5">Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
         </div>
         <footer><button className="btn primary" autoFocus onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" size={16} /> Save a backup and continue</button></footer>
       </div>

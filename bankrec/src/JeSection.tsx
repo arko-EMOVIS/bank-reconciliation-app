@@ -32,7 +32,7 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
   return (
     <div className="posted-doc">
       <div className="row">{input}{btn}</div>
-      <span className="faint" style={{ fontSize: 12 }}>{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>
+      <span className="faint fs-12">{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>
     </div>
   );
 }
@@ -53,7 +53,7 @@ function JeFields({ c, set, t, showErrors, onBlur }: { c: Coding; set: (k: keyof
       <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', e.target.value)} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
       <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', e.target.value)} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
-      {need && !op && <span className="faint span2" style={{ fontSize: 11.5, marginTop: -4 }}>This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
+      {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );
 }
@@ -142,16 +142,16 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   return (
     <div className="je-acc">
       {(diff !== undefined || (t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
-        {diff !== undefined && <div className="muted" style={{ fontSize: 13 }}>Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
-        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL accounts); it will paste blank.</div>}
-        {missingGL && <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
+        {diff !== undefined && <div className="muted fs-13">Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
+        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL accounts); it will paste blank.</div>}
+        {missingGL && <div className="badge b-warn ws-normal">Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
       </div>}
 
       <AccStep n={1} title="Fill in the entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
-        {rule && !t.coding && <div className="sug" style={{ padding: '7px 10px' }}><span style={{ fontSize: 13 }}><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
+        {rule && !t.coding && <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
         <JeFields c={c} set={set} t={t} showErrors={tried} />
         {remember && (
-          <div className="col" style={{ gap: 8, paddingLeft: 26 }}>
+          <div className="col gap-2 pl-26px">
             <label className="f">When the bank description contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
             <div className="row wrap">
               <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any company</option><option value="entity">Only {ent.name}</option></Select>
@@ -168,7 +168,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
       </AccStep>
 
       <AccStep n={2} wide title="Copy it into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={copied ? 'copied' : undefined}>
-        {dirty ? <div className="badge b-warn" style={{ whiteSpace: 'normal' }}>You changed the details – press “Update entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
+        {dirty ? <div className="badge b-warn ws-normal">You changed the details – press “Update entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
         <div className="acc-foot">
           <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit for line 1, Credit for line 2.</span>
           <span className="grow" />
@@ -211,12 +211,12 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
     if (!on) toast('Flagged for Journal Entries');
   };
   return (
-    <div className="col je-quick" style={{ gap: 10 }}>
+    <div className="col je-quick gap-10px">
       <div className={`je-opt ${any ? 'has' : ''}`}>
-        {rule && !touched ? <div className="sug" style={{ padding: '7px 10px' }}><span style={{ fontSize: 13 }}><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
-          : <div className="faint" style={{ fontSize: 12 }}>Details – optional, fill in now or later</div>}
+        {rule && !touched ? <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
+          : <div className="faint fs-12">Details – optional, fill in now or later</div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} />
-        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready" style={{ alignSelf: 'flex-start' }}>Ready to copy on Journal Entries</span>}
+        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to copy on Journal Entries</span>}
       </div>
     </div>
   );
