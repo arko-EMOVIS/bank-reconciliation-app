@@ -6,9 +6,9 @@ let fails = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if 
 const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage();
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
-await p.getByRole('button',{name:'Import files'}).first().click();
+await p.getByRole('button',{name:'Import Files'}).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(2500);
+await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.waitForTimeout(2500);
 await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).first().locator('.desc').click(); await p.waitForTimeout(200);
 await p.locator('.ptabs .ptab', { hasText: /Payment/ }).click(); await p.waitForTimeout(150);
 await p.waitForTimeout(150); // clicking the Payment tab flags it
@@ -19,15 +19,15 @@ ok(await p.locator('.panel', { hasText: 'Payment to FedEx' }).count() === 1, 'Re
 ok(await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).nth(1).locator('.badge', { hasText: 'Payment?' }).count() === 1, 'the other FedEx line is flagged "Payment?" from the remembered payee');
 await p.screenshot({ path: out + `f-reconcile-payment-${process.argv[2] || 'dark'}.png` });
 await p.locator('nav').getByRole('button',{name:/^Payments/}).click(); await p.waitForTimeout(300);
-await p.getByRole('button',{name:/Add \d+ to the list/}).click(); await p.waitForTimeout(300);
+await p.getByRole('button',{name:/Add \d+ to the List/}).click(); await p.waitForTimeout(300);
 const idBox = p.locator('.paytbl tr', { hasText: '793.44' }).getByLabel('Vendor / Customer ID');
 await idBox.fill('100245'); await idBox.press('Enter'); await p.waitForTimeout(300);
 const fr = p.locator('.paytbl tr', { hasText: '793.44' });
 const texts = await fr.locator('.copycell').allInnerTexts();
-const tv = await fr.getByLabel('SAP text').inputValue(), iv = await fr.getByLabel('Vendor / Customer ID').inputValue();
+const tv = await fr.getByLabel('SAP Text').inputValue(), iv = await fr.getByLabel('Vendor / Customer ID').inputValue();
 ok(texts.includes('9/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
 // typing a custom text keeps it; the copy button next to it copies exactly that
-await fr.getByLabel('SAP text').fill('Payment to FedEx inv 4471'); await fr.getByLabel('SAP text').press('Enter'); await p.waitForTimeout(250);
+await fr.getByLabel('SAP Text').fill('Payment to FedEx inv 4471'); await fr.getByLabel('SAP Text').press('Enter'); await p.waitForTimeout(250);
 await p.locator('.paytbl tr', { hasText: '793.44' }).locator('.pay-text .copycell').click(); await p.waitForTimeout(150);
 ok((await p.evaluate(() => navigator.clipboard.readText())) === 'Payment to FedEx inv 4471', 'custom text saved and its copy button copies it');
 // leaving the doc # box empty does NOT mark it posted
@@ -41,7 +41,7 @@ await p.locator('.paytbl tr', { hasText: '793.44' }).getByLabel('SAP Document', 
 await p.screenshot({ path: out + `g-payments-${process.argv[2] || 'dark'}.png` });
 await p.getByRole('button',{name:'Import', exact: true}).click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D+'1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 file/}).click(); await p.waitForTimeout(1500);
+await p.waitForTimeout(500); await p.getByRole('button',{name:/Import 1 File/}).click(); await p.waitForTimeout(1500);
 const toast = await p.locator('.toast').innerText().catch(() => '');
 ok(/1 posted entry matched by SAP Document/.test(toast), 'GL import matched the payment by its SAP Document: ' + toast);
 await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(300);

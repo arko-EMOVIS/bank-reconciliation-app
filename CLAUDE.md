@@ -16,6 +16,7 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 ## Notes
 - `dist/` is not committed; rebuild it.
 - CI: `.github/workflows/checks.yml` runs `npm run build`, `check:data` and `check:ui` on every PR and push to `main` (GitHub Actions, not Claude usage). Open a PR, let CI go green, then merge; if CI fails, fix it before merging. Locally, run `build` + `check:data`; leave the full browser suite to CI unless you are debugging UI.
+- Labels are Title Case (rule in `bankrec/NOTES.md` → Styling rules). Any change to app labels or wording must also be made in the Excel export (`src/exporters.ts`) and in the `scripts/` checks that look that text up.
 - Cloud sessions run `npm ci` automatically at start (`.claude/settings.json` SessionStart hook).
 - Develop on the branch assigned to the session (or a new `claude/…` branch). Merge to `main` through a PR so CI runs on it.
 - Working style: the owner acts as product manager (describes features/changes), Claude does all implementation, build checks, commits and pushes, and reports what was done without being prompted. Avoid asking them to run commands. The repo is private and there is no hosted site (GitHub Pages is disabled). After every change that is merged, rebuild and republish the Claude artifact (see "Delivery" below) and give them its link. Do not send the .html file unless asked: the owner mostly reviews on a phone, where a downloaded HTML file shows only a blank gradient (iOS preview doesn't run JavaScript). Merge small verified changes to `main` yourself.

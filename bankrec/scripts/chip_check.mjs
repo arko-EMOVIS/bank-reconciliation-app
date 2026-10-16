@@ -7,9 +7,9 @@ for (const [sc, w, h] of [['light', 1920, 1080], ['dark', 2560, 1440]]) {
   const c = await b.newContext({ colorScheme: sc, viewport: { width: w, height: h } });
   const p = await c.newPage();
   await p.goto(APP_URL);
-  await p.getByRole('button', { name: 'Import files' }).first().click();
+  await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([P_SAMPLE + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', P_SAMPLE + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-  await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2200);
+  await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(2200);
   await p.evaluate(() => document.fonts.ready);
   const res = await p.evaluate(() => [...document.querySelectorAll('.nav .count, .btn .pill')].filter(el => el.offsetParent).map(el => {
     const cs = getComputedStyle(el), box = el.getBoundingClientRect();

@@ -26,7 +26,7 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
     toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
   };
   const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="SAP Document" aria-label="SAP Document" />;
-  const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as posted';
+  const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as Posted';
   const btn = <button type="button" className={`btn ${compact ? 'sm' : ''} ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={!dirty && saved ? 'Saved' : undefined}>{!dirty && saved && <Icon name="check" size={14} />}{compact && !dirty && saved ? null : label}</button>;
   if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}{btn}</span>;
   return (
@@ -76,7 +76,7 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
     <div className="je-copy">
       <div><span className="k">Date</span><CopyCell value={fmtSapDate(t.date)} label="date" /></div>
       <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
-      <div className="full"><span className="k">SAP entry</span>
+      <div className="full"><span className="k">SAP Entry</span>
         <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); onCopied?.(); }}><JeTable t={t} ent={ent} /></CopyCell></div>
     </div>
   );
@@ -143,36 +143,36 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
     <div className="je-acc">
       {(diff !== undefined || (t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
         {diff !== undefined && <div className="muted fs-13">Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
-        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL accounts); it will paste blank.</div>}
+        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
         {missingGL && <div className="badge b-warn ws-normal">Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
       </div>}
 
-      <AccStep n={1} title="Fill in the entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
+      <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
         <JeFields c={c} set={set} t={t} showErrors={tried} />
         {remember && (
           <div className="col gap-2 pl-26px">
-            <label className="f">When the bank description contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
+            <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
             <div className="row wrap">
-              <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any company</option><option value="entity">Only {ent.name}</option></Select>
-              <label className="chk"><input type="checkbox" checked={useAmt} onChange={e => setUseAmt(e.target.checked)} /> only when the amount is {fmtMoney(Math.abs(t.cents))}</label>
+              <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {ent.name}</option></Select>
+              <label className="chk"><input type="checkbox" checked={useAmt} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
             </div>
           </div>
         )}
         <div className="acc-foot">
-          <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember this</b> – use it automatically next time</span></label>
+          <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember This</b> – use it automatically next time</span></label>
           <span className="grow" />
-          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear details</button>}
-          <button className="btn primary" onClick={save} disabled={ready && !dirty && !remember}>{ready ? 'Update entry' : 'Save entry'} <Icon name="next" size={14} /></button>
+          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear Details</button>}
+          <button className="btn primary" onClick={save} disabled={ready && !dirty && !remember}>{ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
         </div>
       </AccStep>
 
-      <AccStep n={2} wide title="Copy it into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={copied ? 'copied' : undefined}>
-        {dirty ? <div className="badge b-warn ws-normal">You changed the details – press “Update entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
+      <AccStep n={2} wide title="Copy It into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={copied ? 'Copied' : undefined}>
+        {dirty ? <div className="badge b-warn ws-normal">You changed the details – press “Update Entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
         <div className="acc-foot">
           <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit for line 1, Credit for line 2.</span>
           <span className="grow" />
-          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP entry <Icon name="next" size={14} /></button>
+          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP Entry <Icon name="next" size={14} /></button>
         </div>
       </AccStep>
 
@@ -184,7 +184,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
         <div className="je-done">
           <span><Icon name="check" size={14} /> Posted – SAP Document {t.jeDoc} matches on the next GL import.</span>
           <span className="grow" />
-          <button className="btn primary sm" onClick={onNext}>Next to fill in <Icon name="next" size={14} /></button>
+          <button className="btn primary sm" onClick={onNext}>Next to Fill In <Icon name="next" size={14} /></button>
         </div>
       )}
     </div>
@@ -216,7 +216,7 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
         {rule && !touched ? <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} />
-        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to copy on Journal Entries</span>}
+        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
       </div>
     </div>
   );

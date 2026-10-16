@@ -7,23 +7,23 @@ const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e
 const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
 await p.goto(APP_URL); await p.waitForTimeout(300);
-await p.getByRole('button', { name: 'Import files' }).first().click();
+await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(2000);
 // nav label
 ok(await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).count() === 1, 'nav says "Journal Entries"');
 // backup menu
 await p.getByRole('button', { name: /^Backup/ }).click(); await p.waitForTimeout(150);
 const items = await p.getByRole('menuitem').allInnerTexts();
-ok(items.length === 2 && /Save a backup/.test(items[0]) && /Restore from a backup/.test(items[1]), 'Backup menu has Save + Restore');
+ok(items.length === 2 && /Save a Backup/.test(items[0]) && /Restore from a Backup/.test(items[1]), 'Backup menu has Save + Restore');
 await p.screenshot({ path: O + `m-backup-menu-${sc}.png`, clip: { x: 700, y: 0, width: 740, height: 260 } });
-const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a backup/ }).click()]);
+const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a Backup/ }).click()]);
 const path = O + '../_bk.json'; await dl.saveAs(path);
 ok(/\.json$/.test(dl.suggestedFilename()), 'Save a backup downloads ' + dl.suggestedFilename());
 await p.getByRole('button', { name: /^Backup/ }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
 ok(await p.getByRole('menu').count() === 0, 'Escape closes the menu');
 await p.setInputFiles('[data-testid=topbar-restore]', path); await p.waitForTimeout(300);
-ok(await p.getByRole('heading', { name: 'Restore backup' }).count() === 1 || await p.getByText('Replace my current data').count() === 1, 'Restore from a backup opens the restore preview');
+ok(await p.getByRole('heading', { name: 'Restore Backup' }).count() === 1 || await p.getByText('Replace My Current Data').count() === 1, 'Restore from a backup opens the restore preview');
 await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(150);
 // sorting the reconcile list by amount
 const amts = async () => (await p.locator('tbody tr.r td:nth-child(3) .amt .v').allInnerTexts()).map(t => { const n = parseFloat(t.replace(/[(),+]/g, '')); return t.includes('(') ? -n : n; });
@@ -46,12 +46,12 @@ const panel = p.locator('.panel');
 ok(await panel.getByText(/Matched, but the amount is off by/).count() === 1, 'variance shows on Reconcile');
 ok(await panel.getByLabel(/Offset GL Account/).count() === 0 && await panel.locator('input[type=text]').filter({ hasNot: p.locator('[placeholder*=ADT]') }).count() <= 1, 'no JE fields to type in on Reconcile');
 await p.screenshot({ path: O + `m-variance-${sc}.png` });
-await panel.getByRole('button', { name: /Book it on Journal Entries/ }).click(); await p.waitForTimeout(300);
+await panel.getByRole('button', { name: /Book It on Journal Entries/ }).click(); await p.waitForTimeout(300);
 ok(await p.locator('h1', { hasText: 'Journal Entries' }).count() === 1, 'button jumps to the Journal Entries tab');
 ok(await p.getByText(/Books the difference of/).count() === 1 && await p.getByLabel(/Offset GL Account/).count() === 1, 'that variance is open there, ready to fill in');
 await p.getByLabel(/Offset GL Account/).fill('52270000'); await p.getByLabel(/^Text/).fill('Check variance Sep 26');
 await p.screenshot({ path: O + `m-je-variance-${sc}.png` });
-await p.getByLabel(/Remember this/).check(); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(250);
+await p.getByLabel(/Remember This/).check(); await p.getByRole('button', { name: /Save Entry/ }).click(); await p.waitForTimeout(250);
 await p.screenshot({ path: O + `m-je-made-${sc}.png` });
 // batch work from the table: copy the JE, it stays pink, then type the doc # right in the row
 const jr = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' });
