@@ -146,7 +146,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .muted { color: var(--text2); } .faint { color: var(--text3); }
 .neg { color: var(--text); } .pos { color: var(--ok); }
 .warn-t { color: var(--warn); }
-.brk { position: relative; top: .06em; } /* #102 – brackets of negative amounts sit a little lower */
+/* #102 – brackets of negative amounts sit a little lower. #125: moved with a transform, not `top` – a fractional `top` is pixel-snapped
+   separately from the digits, so the brackets landed 0–2 device pixels lower from row to row (worst at 150% Windows scaling). */
+.brk { display: inline-block; transform: translateY(.06em); }
 svg.ic { flex: none; }
 .xl { flex: none; } .xl .xl-back { opacity: var(--xl-back); }
 hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
@@ -211,6 +213,7 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .btn.subtle:hover:not(:disabled), .btn.icon:hover:not(:disabled), .btn.subtle:focus-visible { background: var(--hov); }
 .btn.subtle:active:not(:disabled), .btn.icon:active:not(:disabled) { background: var(--press); }
 .btn.danger { color: var(--bad); }
+.btn.on { background: var(--fill2); border-color: var(--soft-ring); color: var(--accent-ink); font-weight: 600; } /* a toggle that is switched on (#127 Lock) – same look as .qb.on */
 .btn.subtle.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .btn.primary { position: relative; background: var(--btn); color: var(--btn-fg); border-color: var(--pri-line); font-weight: 600; box-shadow: var(--pri-shadow); }
 .btn.primary:hover:not(:disabled) { background: var(--btn-hover); box-shadow: var(--pri-shadow-hover); }
@@ -245,6 +248,9 @@ input.bad, input.bad:focus { border-color: var(--bad); }
 input[type=search].search { width: clamp(260px, 21vw, 380px); padding: 7px 12px; } /* #84 */
 select option, select optgroup { background-color: var(--pop-bg); color: var(--text); }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text2); }
+.card-h { justify-content: space-between; } /* a card title with a control on the right */
+/* #127 – locked settings read as plain values: same label, the value as text */
+.f.locked-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text2); } .locked-f > span { font-size: 14px; color: var(--text); }
 label.f input, label.f select, label.f textarea { width: 100%; font-size: 14px; color: var(--text); }
 .f .err { color: var(--bad); font-size: 11.5px; font-weight: 500; }
 table.t input.mono { font-size: inherit; min-height: 0; } /* #64 */
@@ -329,7 +335,7 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .t .copycell:not(.cc-btn):hover > svg, .t .copycell:not(.cc-btn):focus-visible > svg, .t .amt:hover .ci, .t .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
 .copycell.done, .amt.done, .t .copycell.done, .t .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
 .copycell.done > svg, .amt.done .ci, .t .copycell.done > svg, .t .amt.done .ci { opacity: 1; color: var(--ok); }
-.copycell.mono .v { font-family: var(--mono); font-size: 12.5px; }
+.copycell.mono .v { font-family: var(--mono); font-size: 12.5px; } .t .copycell.mono .v { font-size: inherit; }
 .copycell.block { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: 8px 10px; }
 .copycell.block > svg { margin-top: 2px; }
 .copycell.block > table { flex: 1; min-width: 0; }
@@ -407,7 +413,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .sec-head { align-items: flex-start; } /* a .row.pad card header: title + count/total underneath */
 .sec-head h3 { line-height: 1.3; }
 .sec-sub { font-size: 12.5px; font-weight: 400; color: var(--text3); }
-.stat { display: flex; flex-direction: column; } .stat b { font-size: 22px; font-weight: 600; letter-spacing: -.4px; } .stat span { font-size: 12px; color: var(--text2); }
+.stat { display: flex; flex-direction: column; } .stat b { font-size: 22px; font-weight: 600; letter-spacing: -.4px; } .stat > span { font-size: 12px; color: var(--text2); } /* #126 – direct children only: the amount chip inside <b> keeps the 22px size */
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: 13.5px; } .kv .k { color: var(--text2); }
 .kv .sum { border-top: 1px solid var(--border2); padding-top: 6px; font-weight: 600; }
 .tie .kv > .num { justify-self: end; } /* amounts line up on the right in every Month End card */
@@ -465,13 +471,16 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 table.t { width: 100%; border-collapse: collapse; }
 table.t th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; text-align: left; font-size: 12px; font-weight: 600; color: var(--text2); white-space: nowrap;
   background: var(--th-bg); border-bottom: 1px solid var(--border); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
-table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
+/* #126 – one text size in table cells: every value (text, dates, amounts, GL numbers, SAP Document chips) at 14px, sub-lines 12px (.desc small),
+   headers 12px, status badges 11.5px. Controls (buttons, owner pills) keep their own size. */
+table.t td .mono, table.t td.mono, table.t td .chip { font-size: inherit; }
 table.t tr.r { cursor: pointer; } table.t tr.r:hover td { background: var(--bg-hover); }
 table.t tr.sel td { background: var(--row-sel); } /* #103 – selected row: neutral, the status bar stays */
 table.t td.r, table.t th.r { text-align: right; }
 table.t tfoot td { border-top: 2px solid var(--border2); background: var(--bg3); }
 .desc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.desc small { display: block; color: var(--text3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.desc small { display: block; color: var(--text3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 /* #83 – the description column takes whatever width is left; longer descriptions get a hover tooltip (DescTip) */
 table.t th.dcol { width: 100%; }
 table.t td.dcol { width: 100%; max-width: 0; min-width: 160px; }
@@ -506,7 +515,7 @@ td.row-acts { text-align: right; }
 .rec-tbl td, .rec-tbl th .th-sort, .rec-tbl th:not(.sortable) { padding-left: 8px; padding-right: 8px; }
 .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 12px; }
 .rec-tbl .desc { max-width: 260px; }
-.rec-tbl .badge { font-size: 11px; padding: 1px 7px; }
+.rec-tbl .badge { padding: 1px 7px; }
 .panel { display: flex; flex-direction: column; gap: 14px; padding: var(--s-4); overflow: auto; overflow-x: hidden; background: var(--panel-bg); }
 .rside { padding: 0; gap: 0; }
 .ph { display: flex; flex-direction: column; gap: 4px; padding: 14px var(--s-4) var(--s-3); border-bottom: 1px solid var(--border); background: var(--glass); }
@@ -646,7 +655,6 @@ table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
 .clr-day .d { display: flex; flex-direction: column; } .clr-day small { font-weight: 400; color: var(--text3); font-size: 11.5px; }
 .clr-day .st { display: grid; place-items: center; color: var(--ok); }
 .clr-sheet { border: 1px solid var(--border); border-radius: var(--r-xs); }
-table.sheet th { font-size: 11.5px; color: var(--text3); }
 table.sheet th.r { text-align: right; }
 table.sheet td, table.sheet th { padding: 6px 10px; }
 table.sheet .gap { width: 14px; min-width: 14px; padding: 0; background: var(--bg3); }
@@ -666,10 +674,11 @@ label.f.clr-doc { width: 200px; flex: none; }
 .tie-bal-h { justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .tie-bal-h h3 { margin: 0; }
 /* #104 – the four balances run across the card; label, hint and input each on their own row, so every input lines up */
-.tie-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px var(--s-6); grid-auto-rows: auto; align-items: start; }
-.tie-in { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 4px; align-content: end; }
+/* #124 – label beside a compact box, hint after it; Bank pair in the first column, SAP pair in the second */
+.tie-inputs { display: grid; grid-template-columns: repeat(2, max-content 11rem minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; gap: var(--s-2) var(--s-3); align-items: center; }
+label.f.tie-in { display: grid; grid-template-columns: subgrid; grid-column: span 3; align-items: center; gap: var(--s-3); }
 .tie-in .tie-l { font-weight: 500; }
-.tie-in .tie-h { font-size: 12px; min-width: 0; }
+.tie-in .tie-h { font-size: 12px; min-width: 0; padding-right: var(--s-4); }
 .tie-in input { width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
 .tie .kv .sgn { display: inline-block; width: 14px; color: var(--text3); }
 .tie table.t td.nw { white-space: nowrap; }
@@ -831,6 +840,7 @@ label.f.clr-doc { width: 200px; flex: none; }
   .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } .split .panel.hidden { display: none; }
   .only-narrow, .btn.only-narrow { display: inline-flex; }
   .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 220px; }
+  .tie-inputs { grid-template-columns: max-content minmax(0, 11rem) minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } /* #124 – one label/box pair per line */
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }

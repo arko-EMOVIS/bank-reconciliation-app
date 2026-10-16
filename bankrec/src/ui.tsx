@@ -27,6 +27,12 @@ function useCopied(): [boolean, boolean, () => void] {
 
 /** "(1,234.56)" with the two brackets dropped a touch (.brk) so the comma no longer stands out next to them (#102). */
 const bracketed = (t: string): ReactNode => (/^\(.*\)$/.test(t) ? <><span className="brk">(</span>{t.slice(1, -1)}<span className="brk">)</span></> : t);
+/** #125 – the same brackets for negative amounts inside running text ("Off by (1,234.56)", "$-amounts in the change list"), so every amount on screen looks alike. */
+export function bracketText(t: string | undefined): ReactNode {
+  if (!t) return t;
+  const parts = t.split(/(\(\$?[\d,]+\.\d\d\))/);
+  return parts.length === 1 ? t : parts.map((x, i) => (i % 2 ? <span key={i}>{bracketed(x)}</span> : x));
+}
 
 /** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
 export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {

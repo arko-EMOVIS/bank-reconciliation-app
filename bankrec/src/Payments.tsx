@@ -138,7 +138,7 @@ function PaySection({ kind, f, all, list, ent, ym, parties, toast, openTxn, open
     const toEnter = all.filter(r => !isEntered(r));
     return (
       <FoldCard open={open} onToggle={onToggle} title={kind === 'out' ? 'Outgoing payments' : 'Incoming payments'}
-        sub={<>{toEnter.length} to enter · <Money c={toEnter.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} copy={false} />{all.length > toEnter.length && <> · {all.length - toEnter.length} entered</>}</>}>
+        sub={<>{toEnter.length} to enter · <Money c={toEnter.reduce((a, r) => a + r.txn.cents, 0)} copy={false} />{all.length > toEnter.length && <> · {all.length - toEnter.length} entered</>}</>}>
         {list.length ? <div className="tbl-wrap"><table className="t paytbl">
           <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('desc', 'Bank description', 'dcol')}{th('doc', 'SAP Document')}<th /></tr></thead>
           <tbody>{enteredLast(sorted).map(r => {
@@ -155,7 +155,7 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
         const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
         if (!list.length) return null;
         return (
-          <FoldCard open={open} onToggle={onToggle} title="Batch payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + Math.abs(r.txn.cents), 0)} copy={false} /> · Importing the batch file (one line per vendor) is coming next.</>}>
+          <FoldCard open={open} onToggle={onToggle} title="Batch payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · Importing the batch file (one line per vendor) is coming next.</>}>
             <div className="tbl-wrap"><table className="t paytbl">
               <thead><tr>{th('date', 'Date')}{th('desc', 'Bank description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
               <tbody>{enteredLast(sorted).map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (

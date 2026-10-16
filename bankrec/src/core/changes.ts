@@ -80,14 +80,24 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     const before = new Map(base.sap.map(s => [s.id, s]));
     const now = new Set<string>();
     const newFor = new Map<string, number>();
+    const clearings = new Map<string, { g: string; entity: string; day: string; n: number; doc?: string }>();
     for (const s of cur.sap) {
       now.add(s.id);
       let a = before.get(s.id);
       if (!a) { newFor.set(s.entity, (newFor.get(s.entity) ?? 0) + 1); a = imp.sap.get(s.id); if (!a) continue; }
       if (a === s || same(a, s)) continue;
-      const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Marked cleared' : 'Unmarked cleared') : 'Clearing details edited';
-      add(g, { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
+      if (!same(a.clearedInApp, s.clearedInApp) && same({ ...a, clearedInApp: undefined }, { ...s, clearedInApp: undefined })) {
+        // #119 – a clearing is one change however many lines it covers: lines marked together share clearedInApp.at.
+        // Unmarking it is one change too; entering or editing its SAP Document is part of the same item.
+        const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Marked cleared' : 'Unmarked cleared') : 'Clearing details edited';
+        const k = `${g}|${s.entity}|${(s.clearedInApp ?? a.clearedInApp)!.at}`;
+        const c = clearings.get(k);
+        if (c) { c.n++; if (s.date > c.day) c.day = s.date; } else clearings.set(k, { g, entity: s.entity, day: s.date, n: 1, doc: s.clearedInApp?.doc });
+        continue;
+      }
+      add('Clearing details edited', { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
     }
+    for (const c of clearings.values()) add(c.g, { text: `${c.entity} · ${fmtDate(c.day)} · ${c.n} line${c.n === 1 ? '' : 's'}`, detail: c.doc ? `SAP Document ${c.doc}` : '', go: { view: 'clearing', entity: c.entity, ym: '' } });
     for (const [e, n] of newFor) add('Imports', { text: `SAP line items · ${e}`, detail: `${n} new`, go: { view: 'ledger', entity: e, ym: '' } });
     const goneFor = new Map<string, number>();
     for (const a of base.sap) if (!now.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState } from './store';
 import { DATA_VERSION } from './core/migrate';
-import { Icon, Modal } from './ui';
+import { Icon, Modal, bracketText } from './ui';
 import { monthLabel, recMonth } from './core/util';
 import { goTo } from './history';
 import type { ChangeGo } from './core/changes';
@@ -29,8 +29,8 @@ export function ChangeList({ onGo }: { onGo?: (g: ChangeGo) => void }) {
           <summary><span>{g.label}</span><span className="pill num">{g.items.length}</span></summary>
           <ul>{g.items.slice(0, 50).map((it, i) => (
             <li key={i}>{onGo && it.go
-              ? <button type="button" onClick={() => onGo(it.go!)}><span>{it.text}</span>{it.detail && <small>{it.detail}</small>}</button>
-              : <div><span>{it.text}</span>{it.detail && <small>{it.detail}</small>}</div>}</li>))}
+              ? <button type="button" onClick={() => onGo(it.go!)}><span>{it.text}</span>{it.detail && <small>{bracketText(it.detail)}</small>}</button>
+              : <div><span>{it.text}</span>{it.detail && <small>{bracketText(it.detail)}</small>}</div>}</li>))}
             {g.items.length > 50 && <li className="faint more">+{g.items.length - 50} more</li>}
           </ul>
         </details>))}

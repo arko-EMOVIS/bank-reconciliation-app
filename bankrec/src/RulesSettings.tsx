@@ -92,6 +92,10 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
   );
 }
 
+/** #127 – the Companies & GL Accounts card can be locked against accidental edits (no password; remembered in this browser). */
+const LOCK_KEY = 'br-lock-companies';
+const readLock = () => { try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; } };
+
 export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: (m: string) => void; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
   const sv = useSaveState();
   const bk = useBackupState();
@@ -99,14 +103,23 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
   const [askDelete, setAskDelete] = useState(false);
+  const [locked, setLockedRaw] = useState(readLock);
+  const setLocked = (v: boolean) => { setLockedRaw(v); try { localStorage.setItem(LOCK_KEY, v ? '1' : ''); } catch { /* storage unavailable */ } };
   const hasFSA = typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
   return (
     <div className="col" style={{ gap: 18, maxWidth: 1250 }}>
       <div className="card pad col">
-        <h3>Companies & GL Accounts</h3>
+        <div className="row card-h"><h3>Companies & GL Accounts</h3>
+          <button className={`btn sm ${locked ? 'on' : ''}`} aria-pressed={locked} title={locked ? 'Unlock to edit the companies and GL accounts' : 'Lock so these settings can\'t be changed by accident'} onClick={() => setLocked(!locked)}>
+            <Icon name={locked ? 'lock' : 'unlock'} size={15} /> {locked ? 'Locked' : 'Lock'}</button></div>
         <div className="muted" style={{ fontSize: 13 }}>Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
         <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at month end')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
-          <tbody>{entSorted.map(e => (
+          <tbody>{entSorted.map(e => locked ? (
+            <tr key={e.code} className="locked">
+              <td><b>{e.code}</b></td><td>{e.name}</td><td>{e.currency}</td><td>{e.clears ? 'Yes' : 'No'}</td>
+              <td>{e.clears ? <span className="mono">{e.outstandingGL || '—'}</span> : <span className="faint">—</span>}</td>
+              <td><span className="mono">{e.bankGL || '—'}</span></td><td><span className="mono">{e.taxJurisdiction || <span className="faint">none</span>}</span></td>
+            </tr>) : (
             <tr key={e.code}>
               <td><b>{e.code}</b></td>
               <td><input type="text" defaultValue={e.name} onBlur={ev => store.updateEntity(e.code, { name: ev.target.value })} aria-label={`Name ${e.code}`} style={{ width: 210 }} /></td>
@@ -118,8 +131,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             </tr>))}</tbody></table></div>
         {s.entities.some(e => (e.clears ? !e.outstandingGL : !e.bankGL)) && <div className="badge b-warn" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>Fill in the GL account for {s.entities.filter(e => (e.clears ? !e.outstandingGL : !e.bankGL)).map(e => e.code).join(', ')} so JEs can be built.</div>}
         <div className="faint" style={{ fontSize: 12.5 }}>Bank account numbers are never saved. Imports are matched to a company by the company code in the file name (e.g. <span className="mono">1279_Bank_Transactions…</span>); otherwise you pick the company when importing.</div>
-        <label className="f" style={{ maxWidth: 420 }}>Text on Clearing Lines
-          <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>
+        {locked ? <div className="f locked-f">Text on Clearing Lines<span>{s.prefs.clearingText || DEFAULT_CLEARING_TEXT}</span></div> : <label className="f" style={{ maxWidth: 420 }}>Text on Clearing Lines
+          <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>}
       </div>
 
       <div className="card pad col">

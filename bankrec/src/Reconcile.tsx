@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENTION, STATUS_LABEL, isTheirs, meOf, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
-import { Badge, Icon, Money, Select, useSort, DateCopy, useSlider } from './ui';
+import { Badge, Icon, Money, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
 import { GlPane } from './GlPane';
 import { PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
@@ -381,7 +381,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
       <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, or ignore" onClick={() => setOpen(o => !o)}>
         <Icon name="more" size={22} duo /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
       {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
-        {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{o.help}</small></button>)}
+        {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{bracketText(o.help)}</small></button>)}
       </div>}
     </div>
   );

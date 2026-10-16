@@ -5,7 +5,7 @@ import { store } from './store';
 import { periodKey } from './core/derive';
 import { tieOut, type TieItem, type TieOut } from './core/tieout';
 import { fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
-import { Icon, Money, useSort, DateCopy } from './ui';
+import { Icon, Money, useSort, DateCopy, bracketText } from './ui';
 
 function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean }) {
   return (
@@ -58,7 +58,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
 
       <div className="card pad col tie-bal">
-        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{t.label}</span></div>
+        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} style={{ fontSize: 13, padding: '4px 12px' }}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
           <MoneyInput id="tie-begin" label="Bank beginning balance" hint={`1st of ${monthLabel(ym)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank ending balance" warn={t.endStale} hint={t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`} value={t.bankEnd}
