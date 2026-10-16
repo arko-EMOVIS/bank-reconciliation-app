@@ -63,11 +63,11 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
     {open && createPortal(
       <div ref={menu} className="menu" role="menu" style={{ top: pos.top, right: pos.right }}>
         <button role="menuitem" onClick={async () => { setOpen(false); const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n} – keep it in OneDrive and restore it any time` : 'Backup not saved'); }}>
-          <Icon name="down" size={16} /><span><b>Save a backup</b><small>{last}</small></span></button>
+          <Icon name="down" size={16} /><span><b>Save a Backup</b><small>{last}</small></span></button>
         <button role="menuitem" onClick={() => { setOpen(false); file.current?.click(); }}>
-          <Icon name="upload" size={16} /><span><b>Restore from a backup…</b><small>Pick a saved .json file – you see what's in it before anything changes</small></span></button>
+          <Icon name="upload" size={16} /><span><b>Restore from a Backup…</b><small>Pick a saved .json file – you see what's in it before anything changes</small></span></button>
         <div className="menu-sec" role="group" aria-label="Changes since your last backup">
-          <div className="menu-h">Changes since {b.lastAt ? 'your last backup' : 'you started'}</div>
+          <div className="menu-h">Changes Since {b.lastAt ? 'Your Last Backup' : 'You Started'}</div>
           <ChangeList onGo={g => { setOpen(false); goTo({ ...g }); }} />
         </div>
       </div>, document.body)}
@@ -81,7 +81,7 @@ export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRE
     <div className="banner backup" role="status">
       <Icon name="save" size={16} />
       <span><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Download a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
-      <button className="btn sm primary" onClick={() => store.downloadBackup()}>Download backup</button>
+      <button className="btn sm primary" onClick={() => store.downloadBackup()}>Download Backup</button>
       <button className="btn sm subtle" onClick={() => store.snoozeBackup()}>Later</button>
     </div>
   );
@@ -92,9 +92,9 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
   const peek = useMemo(() => { try { return { ok: true as const, r: store.peekBackup(text) }; } catch (e) { return { ok: false as const, err: String((e as Error).message || e) }; } }, [text]);
   const cur = store.state;
   return (
-    <Modal title="Restore backup" onClose={onClose}
+    <Modal title="Restore Backup" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        {peek.ok && <button className="btn primary" onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace my current data</button>}</>}>
+        {peek.ok && <button className="btn primary" onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace My Current Data</button>}</>}>
       {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
@@ -105,7 +105,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
             <span className="k">Saved</span><span>{d.updated ? new Date(d.updated).toLocaleString() : 'unknown'}</span>
             <span className="k">Bank Transactions</span><span className="num">{d.bank.length}</span>
             <span className="k">SAP Documents</span><span className="num">{d.sap.length}</span>
-            <span className="k">Coding rules</span><span className="num">{d.rules.length} rules</span>
+            <span className="k">Coding Rules</span><span className="num">{d.rules.length} rules</span>
             <span className="k">Months</span><span>{months.length ? `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}` : '—'}</span>
             <span className="k">Format</span><span>version {peek.r.from}{peek.r.from < DATA_VERSION ? ' (older – upgraded automatically)' : peek.r.newer ? ' (newer than this app)' : ''}</span>
           </div>
@@ -130,7 +130,7 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
           <ChangeList />
           <p className="faint fs-12_5">Keep it somewhere safe, like OneDrive. You can change how often this comes up in Settings.</p>
         </div>
-        <footer><button className="btn primary" autoFocus onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" size={16} /> Save a backup and continue</button></footer>
+        <footer><button className="btn primary" autoFocus onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" size={16} /> Save a Backup and Continue</button></footer>
       </div>
     </div>
   );

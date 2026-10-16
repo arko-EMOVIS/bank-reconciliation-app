@@ -9,9 +9,9 @@ for (const sc of ['light', 'dark']) {
   const c = await b.newContext({ colorScheme: sc, viewport: { width: 1920, height: 1080 } });
   const p = await c.newPage();
   await p.goto(APP_URL);
-  await p.getByRole('button', { name: 'Import files' }).first().click();
+  await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([P_SAMPLE + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', P_SAMPLE + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-  await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(2200);
+  await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(2200);
   await p.mouse.move(5, 1000);
   const cdp = await c.newCDPSession(p); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
   const seg = p.locator('.mainseg').first(); const box = await seg.boundingBox();

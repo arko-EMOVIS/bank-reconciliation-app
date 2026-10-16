@@ -8,7 +8,7 @@ import { fmtDate } from './core/util';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; }
 let seq = 1;
-const KIND: Record<string, string> = { santander: 'Santander export', rbc: 'RBC export', bai: 'Santander PR (BAI) export', table: 'Pasted bank rows', sap: 'SAP GL export', unknown: 'Not recognised' };
+const KIND: Record<string, string> = { santander: 'Santander Export', rbc: 'RBC Export', bai: 'Santander PR (BAI) Export', table: 'Pasted Bank Rows', sap: 'SAP GL Export', unknown: 'Not Recognised' };
 
 export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => void; onDone: (msg: string, entity?: string, ym?: string) => void; askRestore: (f: File) => void }) {
   const s = useStore();
@@ -50,7 +50,7 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
   function addPaste() {
     if (!paste.trim()) return;
     const r = parsePastedText(paste);
-    setItems(x => [...x, { id: seq++, name: 'Pasted data', result: r, entity: guessEntity(r, '') }]);
+    setItems(x => [...x, { id: seq++, name: 'Pasted Data', result: r, entity: guessEntity(r, '') }]);
     setPaste('');
   }
   const { sorted: sortedItems, th } = useSort(items, { file: i => i.name.toLowerCase(), kind: i => KIND[i.result.kind], rows: i => (i.result.kind === 'sap' ? i.result.sap.length : i.result.txns.length), co: i => i.entity });
@@ -76,14 +76,14 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
 
   return (
     <Modal title="Import" onClose={onClose} wide
-      footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={!ready.length} onClick={doImport}><Icon name="down" /> Import {ready.length || ''} file{ready.length === 1 ? '' : 's'}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={!ready.length} onClick={doImport}><Icon name="down" /> Import {ready.length || ''} File{ready.length === 1 ? '' : 's'}</button></>}>
       <div className={`drop ${over ? 'over' : ''}`} tabIndex={0}
         onPaste={e => { const it = Array.from(e.clipboardData?.items ?? []); if (it.some(x => x.type.startsWith('image/'))) { e.preventDefault(); setImgNote(true); } else if (e.clipboardData?.files?.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }}
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); void addFiles(e.dataTransfer.files); }}>
         <div className="fs-15 c-text mb-6px">Drop bank exports and SAP GL exports here</div>
         <div className="muted mb-3">Santander (US, Tech, Puerto Rico) · RBC (Quebec) · SAP GL export. Overlapping exports are fine – duplicates are skipped. A backup file (.json) dropped here is restored.</div>
-        <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" /> Choose files…</button>
+        <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" /> Choose Files…</button>
         {imgNote && <div className="badge b-warn mt-3 ws-normal p-6px-3">Screenshots can't be read in this version. Drop the Excel/CSV export instead, or select the rows in Excel and paste them into the box below.</div>}
         <input ref={fileRef} type="file" multiple accept=".xlsx,.xls,.csv,.txt,.json" hidden data-testid="file-input" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
       </div>
@@ -92,7 +92,7 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
         <label className="f">…or paste rows copied from Excel (with the header row)
           <textarea rows={3} value={paste} onChange={e => setPaste(e.target.value)} placeholder="Date	Transaction	Description	Amount …" />
         </label>
-        <div className="row"><button className="btn sm" disabled={!paste.trim()} onClick={addPaste}>Read pasted data</button>
+        <div className="row"><button className="btn sm" disabled={!paste.trim()} onClick={addPaste}>Read Pasted Data</button>
           <span className="faint fs-12">Screenshots: not supported in this version – paste from Excel or drop the export file.</span></div>
       </div>
 
@@ -108,7 +108,7 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
                 <tr key={i.id}>
                   <td className="maxw-260 of-hidden ellipsis" title={i.name}>{i.name}</td>
                   <td>{KIND[r.kind]}{range && <div className="faint fs-12">{range}</div>}
-                    {r.closingCents !== undefined && <div className="faint fs-12">Ending balance <Money c={r.closingCents} /></div>}
+                    {r.closingCents !== undefined && <div className="faint fs-12">Ending Balance <Money c={r.closingCents} /></div>}
                     {r.warnings.map((w, k) => <div className="fs-12 c-warn" key={k}>{w}</div>)}</td>
                   <td className="r num">{rows}</td>
                   <td>{r.kind === 'unknown' ? '' : (
@@ -124,9 +124,9 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
 
       <hr className="sep" />
       <div className="col gap-2">
-        <div className="fw-600">Teach it from past months</div>
+        <div className="fw-600">Teach It from Past Months</div>
         <div className="muted">Drop your completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs). The app loads them as history and learns your notes, owners, SAP wording and any JE coding, so next month starts pre-filled.</div>
-        <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" duo /> {busy || 'Choose past rec workbooks…'}</button>
+        <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" duo /> {busy || 'Choose Past Rec Workbooks…'}</button>
           <input ref={teachRef} type="file" multiple accept=".xlsx" hidden data-testid="teach-input" onChange={e => { if (e.target.files) void teach(e.target.files); e.target.value = ''; }} /></div>
         {teachLog.map((l, i) => <div key={i} className="muted fs-12_5">✓ {l}</div>)}
       </div>

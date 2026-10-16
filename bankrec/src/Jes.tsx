@@ -51,14 +51,14 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           { id: 'fill', label: 'To Fill In', n: counts.fill, hint: 'GL, text or other details still missing' },
           { id: 'enter', label: 'To Enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
           { id: 'posted', label: 'Posted', n: counts.posted, hint: 'SAP Document typed – matches itself on the next GL import' }]} />
-        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from coding rules</button>}
+        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from Coding Rules</button>}
       </div>
-      {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show all</button></div>}
+      {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show All</button></div>}
       {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
       {!rows.length ? <div className="card empty p-40px"><h2>No Journal Entries to make</h2><div>On Reconcile, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
           <div className="card as-start"><div className="tbl-wrap"><table className="t je-tbl">
-            <thead><tr>{th('date', 'Date')}{th('desc', 'Description', 'dcol')}{th('amt', 'Amount', 'r')}{th('gl', 'GL', 'lo-col')}{th('text', 'Text', 'lo-col')}<th className="lo-col">SAP entry</th>{th('doc', 'SAP Document')}</tr></thead>
+            <thead><tr>{th('date', 'Date')}{th('desc', 'Description', 'dcol')}{th('amt', 'Amount', 'r')}{th('gl', 'GL', 'lo-col')}{th('text', 'Text', 'lo-col')}<th className="lo-col">SAP Entry</th>{th('doc', 'SAP Document')}</tr></thead>
             <tbody>{ordered.map(r => {
               const t = r.txn;
               const je = codingComplete(t.coding, t.cents) ? buildJe(t, ent) : null;
@@ -79,7 +79,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
             <div className="card je-panel">
               <div className="je-head">
                 <div className="row"><Badge status={sel.status} label={STATUS_LABEL[sel.status]} /><span className="muted">{fmtDate(sel.txn.date)}</span><span className="grow" />
-                  <button className="btn sm" onClick={next}>Next to fill in <Icon name="next" size={14} /></button></div>
+                  <button className="btn sm" onClick={next}>Next to Fill In <Icon name="next" size={14} /></button></div>
                 <div className="je-head-l2"><span className="bigamt num"><Money c={sel.txn.cents} plus /></span><span className="je-head-desc" title={sel.txn.desc || sel.txn.type}>{sel.txn.desc || sel.txn.type}</span></div>
                 <div className="row wrap faint fs-12_5">{sel.txn.note && <span>Note: {sel.txn.note}</span>}
                   <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Reconcile</button>

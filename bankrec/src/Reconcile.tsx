@@ -143,26 +143,26 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
       <div className="left">
         <div className="filters">
           <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{MAINS.map(f => <button key={f.id} title={f.hint} className={`fchip mainf ${main === f.id ? 'on' : ''}`} onClick={() => { setMain(f.id); setSub(''); }}>{f.label}<span className="n">{mainCounts[f.id]}</span></button>)}</span>
-          <span className="ml-auto" /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose transactions">
+          <span className="ml-auto" /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Transactions">
             <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
           <input type="search" className="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
-          <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s open items` : 'Open items'}</button>
+          <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s Open Items` : 'Open Items'}</button>
         </div>
         <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint fs-12">Narrow to</span>
           {SUBS.filter(f => subCounts[f.id] > 0 || sub === f.id).map(f => <button key={f.id} title={f.hint} className={`fchip ${sub === f.id ? 'on' : ''}`} aria-pressed={sub === f.id} onClick={() => setSub(sub === f.id ? '' : f.id)}>{f.label}<span className="n">{subCounts[f.id]}</span></button>)}
         </div>
         {hiddenId && hiddenId === selId && !visible.some(v => v.txn.id === hiddenId) && (
-          <div className="hidden-note" role="status">This transaction is hidden by the current filter <button className="btn sm" onClick={showAll}>Show all</button></div>
+          <div className="hidden-note" role="status">This transaction is hidden by the current filter <button className="btn sm" onClick={showAll}>Show All</button></div>
         )}
         {(true) && (
           <div className="quick">
             <Icon name="spark" size={14} duo />
-            {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} suggested owner{ownerSugs.length === 1 ? '' : 's'}</button>}
-            {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to date order' : `Review ${sugCount} suggestion${sugCount === 1 ? '' : 's'}`}</button>}
+            {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
+            {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
             {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
-            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>payment</span><span className="kh"><kbd className="kbd">N</kbd>next</span></span>
+            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
           </div>
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef}>
@@ -286,7 +286,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
       <div className="ph">
         <div className="row jc-between">
           <div className="row"><Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? `Recorded in ${monthLabel(t.carryTo!)}` : undefined} /><span className="muted">{fmtDate(t.date)}</span></div>
-          <div className="row"><button className="btn sm" onClick={onNext} title="Next transaction that still needs something (N)">Next to do <Icon name="next" size={14} /></button><button onClick={onClose} aria-label="Close panel" className="btn subtle sm only-narrow"><Icon name="x" size={14} /></button></div>
+          <div className="row"><button className="btn sm" onClick={onNext} title="Next transaction that still needs something (N)">Next to Do <Icon name="next" size={14} /></button><button onClick={onClose} aria-label="Close panel" className="btn subtle sm only-narrow"><Icon name="x" size={14} /></button></div>
         </div>
         <div className="bigamt num"><Money c={t.cents} plus /></div>
         <div className="ph-desc">{t.desc || t.type}</div>
@@ -301,7 +301,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         {row.carried ? <CarrySection row={row} ym={data.ym} toast={toast} /> : null}
         {row.carried === 'out' ? null : done ? (
           <div className="sect done-box">
-            <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – no SAP Document needed' : 'Ignored'}</h4>
+            <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – No SAP Document Needed' : 'Ignored'}</h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
             {row.status === 'matched' && t.jeDoc && <div className="faint fs-12">Matched through the Journal Entry you posted (SAP Document {t.jeDoc}).</div>}
             <div><button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Undone'); }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
@@ -311,7 +311,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
             <h4 className="c-bad">Matched, but the amount is off by <Money c={t.cents - sapSum} /></h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
             <div className="faint fs-12_5">Book the difference as a Journal Entry on the Journal Entries tab (it is already listed there), or unmatch and pick other SAP Documents.</div>
-            <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book it on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
+            <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book It on Journal Entries</button><button className="btn sm" onClick={() => store.clearMatch(t.id)}>Unmatch</button></div>
           </div>
         </>) : (<>
           <div ref={ptabsRef} className="ptabs slider" role="group" aria-label="How to resolve this transaction">
@@ -340,11 +340,11 @@ function otherChoices(row: Row, data: EntityData, netSug?: Row['sug']) {
   const pair = netSug?.pairId ? data.rows.find(r => r.txn.id === netSug.pairId) : undefined;
   const cur = t.netZero ? 'netzero' : t.ignore ? 'ignore' : '';
   const list: { id: OtherChoice; label: string; help: string }[] = [];
-  if (netSug) list.push({ id: 'pair', label: 'Nets to $0 with the other transaction', help: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug.reason ?? '' });
-  list.push({ id: 'netzero', label: 'Nets to $0 – no SAP Document needed', help: 'A deposit and withdrawal that cancel out (e.g. a voided check). No SAP entry needed.' });
-  if (monthOf(t.date) === data.ym) list.push({ id: 'next', label: `Record it in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
-  list.push({ id: 'ignore', label: 'Ignore – leave it out of the rec', help: 'Leave it out of the rec entirely. Use rarely.' });
-  if (cur) list.push({ id: 'clear', label: 'Back to sorting', help: 'Undo the choice above.' });
+  if (netSug) list.push({ id: 'pair', label: 'Nets to $0 with the Other Transaction', help: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug.reason ?? '' });
+  list.push({ id: 'netzero', label: 'Nets to $0 – No SAP Document Needed', help: 'A deposit and withdrawal that cancel out (e.g. a voided check). No SAP entry needed.' });
+  if (monthOf(t.date) === data.ym) list.push({ id: 'next', label: `Record It in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
+  list.push({ id: 'ignore', label: 'Ignore – Leave It Out of the Rec', help: 'Leave it out of the rec entirely. Use rarely.' });
+  if (cur) list.push({ id: 'clear', label: 'Back to Sorting', help: 'Undo the choice above.' });
   return { list, cur, nm };
 }
 
@@ -401,12 +401,12 @@ function CarrySection({ row, ym, toast }: { row: Row; ym: string; toast: (m: str
     <div className="sect carry">
       <h4>Recorded in {monthLabel(t.carryTo!)}</h4>
       <div className="muted fs-13">On the {monthLabel(own)} bank statement, but the books were closed – it's worked on the {monthLabel(t.carryTo!)} rec and shows on this month's tie-out as “to be recorded in {monthLabel(t.carryTo!)}”.</div>
-      <div className="row"><button className="btn sm" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Keep it in {monthLabel(own)} instead</button></div>
+      <div className="row"><button className="btn sm" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Keep It in {monthLabel(own)} Instead</button></div>
     </div>
   );
   if (row.carried === 'in') return (
-    <div className="row wrap carry-in"><span className="badge b-info">Carried over from {monthLabel(own)}</span>
-      <button className="btn sm subtle" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Move back to {monthLabel(own)}</button></div>
+    <div className="row wrap carry-in"><span className="badge b-info">Carried Over from {monthLabel(own)}</span>
+      <button className="btn sm subtle" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Move Back to {monthLabel(own)}</button></div>
   );
   return null;
 }

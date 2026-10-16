@@ -6,9 +6,9 @@ const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e
 const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 await p.goto(APP_URL);
-await p.getByRole('button', { name: 'Import files' }).first().click();
+await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 1 file/ }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.waitForTimeout(2000);
 // signed copy
 const neg = p.locator('tr.r .amt.neg').first(); const shown = (await neg.locator('.v').innerText()).trim();
 await neg.click(); const cp = await p.evaluate(() => navigator.clipboard.readText());
@@ -28,7 +28,7 @@ ok(await n(done) + await n(open) <= all && await n(open) > 0, `All ${all} ≥ Ma
 // copy JE doesn't make row vanish
 await p.locator('#' + id + ' .qb', { hasText: 'JE' }).click();
 await p.getByRole('button', { name: /^Journal Entries/ }).first().click(); await p.waitForTimeout(300);
-await p.getByLabel(/Offset GL/).fill('52270000'); await p.getByLabel(/^Text/).fill('Test text'); await p.getByRole('button', { name: /Save entry/ }).click(); await p.waitForTimeout(300);
+await p.getByLabel(/Offset GL/).fill('52270000'); await p.getByLabel(/^Text/).fill('Test text'); await p.getByRole('button', { name: /Save Entry/ }).click(); await p.waitForTimeout(300);
 const before = await p.locator('table.je-tbl tbody tr').count();
 await p.locator('table.je-tbl .copycell', { hasText: 'Copy JE' }).first().click(); await p.waitForTimeout(300);
 ok(before > 0 && await p.locator('table.je-tbl tbody tr').count() === before, 'row stays in the JE list after Copy JE (' + before + ')');

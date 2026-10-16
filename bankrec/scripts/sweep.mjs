@@ -10,9 +10,9 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   const c = await b.newContext({ colorScheme: sc, viewport: { width: W, height: H }, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(APP_URL); await p.waitForTimeout(300);
-  await p.getByRole('button', { name: 'Import files' }).first().click();
+  await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-  await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(1800);
+  await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(1800);
   // some state: flag 2 JEs (one with full details), 2 payments, assign owners
   const row = t => p.locator('tr.r', { hasText: t }).first();
   await row('AMERIFLEX LLC PPDFUNDING2609').locator('.qb', { hasText: 'JE' }).click();
@@ -44,8 +44,8 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await check('reconcile-match');
   await nav('Journal Entries'); await p.locator('tbody tr.r').first().locator('.desc').click();
   await p.getByLabel(/Offset GL Account/).fill('6227000'); await p.getByLabel(/^Text/).fill('Ameriflex funding Sep 26');
-  await p.getByRole('button', { name: /Save entry/ }).click(); await check('jes-glerror');
-  await p.getByLabel(/Offset GL Account/).fill('62270000'); await p.getByLabel(/^Cost Center/).fill('1279100'); await p.getByRole('button', { name: /Save entry/ }).click(); await check('jes-ready');
+  await p.getByRole('button', { name: /Save Entry/ }).click(); await check('jes-glerror');
+  await p.getByLabel(/Offset GL Account/).fill('62270000'); await p.getByLabel(/^Cost Center/).fill('1279100'); await p.getByRole('button', { name: /Save Entry/ }).click(); await check('jes-ready');
   await nav('Payments'); await check('payments');
   await nav('Clearing'); await check('clearing');
   await nav('Month End'); await check('tieout');

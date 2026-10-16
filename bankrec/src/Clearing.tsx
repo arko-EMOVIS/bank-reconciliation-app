@@ -24,7 +24,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
       <div className="mt-14px"><button className="btn primary" onClick={() => go('tieout')}>Open Month End</button></div>
     </div>
   );
-  if (!ent.outstandingGL) return <div className="empty"><h2>Add the GL accounts for {ent.code}</h2><div>Settings → Companies & GL accounts.</div></div>;
+  if (!ent.outstandingGL) return <div className="empty"><h2>Add the GL accounts for {ent.code}</h2><div>Settings → Companies & GL Accounts.</div></div>;
 
   const unmatched = data.rows.filter(r => r.carried !== 'out' && !r.sapLines.length && r.status !== 'netzero' && r.status !== 'ignored').length;
   const entered = days.filter(d => !d.pending.length).length;
@@ -43,7 +43,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
     <div className="clr">
       <div className="card pad row wrap gap-4">
         <div className="col gap-2px">
-          <b className="fs-15">{monthLabel(ym)} clearing · {ent.name}</b>
+          <b className="fs-15">{monthLabel(ym)} Clearing · {ent.name}</b>
           <span className="muted fs-12_5">Matched SAP Documents come out of <span className="mono">{ent.outstandingGL}</span> and each day's total goes to <span className="mono">{clearedGL(ent)}</span> – one JE per posting date.</span>
         </div>
         <div className="grow" />
@@ -68,7 +68,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
         </div>
 
         <div className="card pad col clr-step">
-          {allDone && <div className="badge b-ok as-start p-6px-3"><Icon name="check" size={13} /> All {days.length} clearing entries for {monthLabel(ym)} are entered. <button className="btn sm ml-2" onClick={() => go('tieout')}>Go to tie-out</button></div>}
+          {allDone && <div className="badge b-ok as-start p-6px-3"><Icon name="check" size={13} /> All {days.length} clearing entries for {monthLabel(ym)} are entered. <button className="btn sm ml-2" onClick={() => go('tieout')}>Go to Tie-Out</button></div>}
           <div className="row wrap jc-between">
             <div>
               <div className="muted fs-12_5">Step {i + 1} of {days.length}</div>
@@ -76,7 +76,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
             </div>
             <div className="row">
               <button className="btn sm" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button>
-              <button className="btn sm" disabled={i >= days.length - 1} onClick={() => setI(i + 1)}>Next day</button>
+              <button className="btn sm" disabled={i >= days.length - 1} onClick={() => setI(i + 1)}>Next Day</button>
             </div>
           </div>
           {day.rolledIn.length > 0 && <div className="badge b-info ws-normal p-6px-3 as-start">Includes {day.rolledIn.length} line{day.rolledIn.length === 1 ? '' : 's'} posted {[...new Set(day.rolledIn.map(l => fmtDate(l.date)))].join(', ')} that never cleared – rolled into the first clearing entry of {monthLabel(ym)}.</div>}
@@ -101,14 +101,14 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
               <div className="col gap-3px minw-0">
                 <span className="row wrap gap-2 fs-13">
                   <span className="muted">Debits <Money c={dr} copy={false} /> · Credits <Money c={cr} copy={false} /></span>
-                  {dr === cr ? <span className="badge b-ok">balanced</span> : <span className="badge b-bad">out of balance</span>}
+                  {dr === cr ? <span className="badge b-ok">Balanced</span> : <span className="badge b-bad">Out of Balance</span>}
                 </span>
                 <span className="faint clr-help" title="Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.">Debit/Credit is left blank – pick it in SAP.</span>
               </div>
               {day.pending.length > 0
                 ? <button className={`btn ${copied ? '' : 'primary'}`} onClick={() => void copyText(tsv).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
-                    <Icon name="copy" /> {copied ? 'Copied – copy again' : 'Copy for SAP'}</button>
-                : <button className="btn" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy again</button>}
+                    <Icon name="copy" /> {copied ? 'Copied – Copy Again' : 'Copy for SAP'}</button>
+                : <button className="btn" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy Again</button>}
             </div>
 
             {day.pending.length > 0 ? (
@@ -116,15 +116,15 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                 <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span><input type="text" inputMode="numeric" className="mono" value={doc} onChange={e => setDoc(e.target.value)} placeholder="e.g. 1500012345" /></label>
                 <div className="grow" />
                 <button className={`btn ${copied ? 'primary' : ''}`} title={copied ? undefined : 'Copy the entry and post it in SAP first'} onClick={() => { store.markCleared(day.pending.map(l => l.id), doc.trim()); toast(`Clearing for ${fmtDate(day.date)} marked entered`); goNext(); }}>
-                  <Icon name="check" /> Mark as entered – next</button>
+                  <Icon name="check" /> Mark as Entered – Next</button>
               </div>
             ) : (
               <div className="clr-enter">
                 <ClearedDoc key={day.date + (day.done[0].clearedInApp?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
                 <span className="badge b-ok clr-entered"><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                 <div className="grow" />
-                <button className="btn" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “entered”</button>
-                {!allDone && <button className="btn primary" onClick={goNext}>Next to enter <Icon name="next" size={14} /></button>}
+                <button className="btn" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “Entered”</button>
+                {!allDone && <button className="btn primary" onClick={goNext}>Next to Enter <Icon name="next" size={14} /></button>}
               </div>
             )}
           </div>
