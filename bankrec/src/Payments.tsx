@@ -176,7 +176,7 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
   const done = isEntered(r);
   return (
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
-      <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
+      <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
       <td className="muted dcol"><div className="desc">{t.desc || t.type}{t.desc && <small>{t.type}</small>}</div></td>
       <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>

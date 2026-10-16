@@ -9,7 +9,7 @@ import { THEMES, openApp, importSample, someState, nav, dumpStyles } from './qa_
 import { chromium } from 'playwright-core';
 void APP_URL;
 
-const SIZES = (process.env.SIZES || '1920x1080,2560x1440,1366x768,390x844').split(',').map(x => x.split('x').map(Number));
+const SIZES = (process.env.SIZES || '1920x1080,2560x1440,1366x768,1280x800,390x844').split(',').map(x => x.split('x').map(Number));
 const ONLY = process.env.SCREENS ? new RegExp(process.env.SCREENS) : null;
 const b = await chromium.launch(launchOpts());
 let fail = 0; const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };

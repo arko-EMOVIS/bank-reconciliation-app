@@ -3,11 +3,11 @@ import { APP_URL, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
 // #122 – QA screenshot grid: every screen, menu and dialog, plus hover / keyboard-focus crops of the main control types,
 // at several sizes and in all four theme set-ups (OS light/dark × app auto/toggled).
 // Output: out/qa/<TAG>/<size>-<theme>/<nn-state>.png   (TAG defaults to "now"; keep the first full run as "before")
-// Env: TAG, SIZES (1920x1080,2560x1440,1366x768,390x844), THEMES (light-auto,dark-auto,dark-toggle,light-toggle), ONLY (regex on state names)
+// Env: TAG, SIZES (1920x1080,2560x1440,1366x768,1280x800,390x844), THEMES (light-auto,dark-auto,dark-toggle,light-toggle), ONLY (regex on state names)
 import { chromium } from 'playwright-core';
 
 const TAG = process.env.TAG || 'now';
-const SIZES = (process.env.SIZES || '1920x1080,2560x1440,1366x768,390x844').split(',').map(x => x.split('x').map(Number));
+const SIZES = (process.env.SIZES || '1920x1080,2560x1440,1366x768,1280x800,390x844').split(',').map(x => x.split('x').map(Number));
 /** theme set-ups: the OS colour scheme and the app's own theme setting */
 export const THEMES = { 'light-auto': ['light', 'auto'], 'dark-auto': ['dark', 'auto'], 'dark-toggle': ['light', 'dark'], 'light-toggle': ['dark', 'light'] };
 const themes = (process.env.THEMES || Object.keys(THEMES).join(',')).split(',');

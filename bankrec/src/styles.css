@@ -625,7 +625,7 @@ td.row-acts { text-align: right; }
 
 /* Payments */
 table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
-.paytbl .desc { max-width: 260px; }
+.paytbl .desc { max-width: 260px; } .paytbl .pay-desc-n { display: none; }
 .pay-text input { width: clamp(220px, 16vw, 340px); } .pay-id input { width: 120px; }
 /* folding cards (#88) */
 .fold-head { display: flex; align-items: center; gap: 10px; padding: var(--s-3) 14px; }
@@ -674,12 +674,12 @@ label.f.clr-doc { width: 200px; flex: none; }
 .tie-bal-h { justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .tie-bal-h h3 { margin: 0; }
 /* #104 – the four balances run across the card; label, hint and input each on their own row, so every input lines up */
-/* #124 – label beside a compact box, hint after it; Bank pair in the first column, SAP pair in the second */
-.tie-inputs { display: grid; grid-template-columns: repeat(2, max-content 11rem minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; gap: var(--s-2) var(--s-3); align-items: center; }
-label.f.tie-in { display: grid; grid-template-columns: subgrid; grid-column: span 3; align-items: center; gap: var(--s-3); }
-.tie-in .tie-l { font-weight: 500; }
-.tie-in .tie-h { font-size: 12px; min-width: 0; padding-right: var(--s-4); }
-.tie-in input { width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
+/* #124 – the four balances in one row: title with its subtext stacked to the left of a compact box (owner's sketch); two per row when narrow */
+.tie-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: center; }
+label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; grid-template-areas: "l box" "h box"; column-gap: var(--s-3); row-gap: 2px; align-items: center; }
+.tie-in .tie-l { grid-area: l; align-self: end; font-weight: 500; }
+.tie-in .tie-h { grid-area: h; align-self: start; font-size: 12px; min-width: 0; }
+.tie-in input { grid-area: box; width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
 .tie .kv .sgn { display: inline-block; width: 14px; color: var(--text3); }
 .tie table.t td.nw { white-space: nowrap; }
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -833,6 +833,18 @@ label.f.tie-in { display: grid; grid-template-columns: subgrid; grid-column: spa
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   .pay-text input { width: 100px; } .pay-id input { width: 84px; } .paytbl .doc-in input { width: 96px; } table.paytbl td.dcol { min-width: 110px; } .paytbl th .th-sort { white-space: normal; }
   .paytbl td.row-acts .btn.sm { padding: 0 8px; }
+  .tie-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* #124 – two balances per row */
+}
+@media (max-width: 1300px) {
+  /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
+  .app { grid-template-columns: 200px 1fr; } .nav { padding-left: var(--s-2); padding-right: var(--s-2); } .nav button.item { gap: var(--s-2); padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+  .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 160px; } /* Import stays on the first line */
+  .split { grid-template-columns: minmax(0, 1fr) 346px; }
+  .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
+  .je-tbl .lo-col { display: none; } /* Journal Entries keeps its 420px panel (the SAP entry preview needs it); the list drops GL, Text and SAP entry, which the panel shows */
+  .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: 12px; } /* the bank description moves under the date */
+  .pay-text input { width: 130px; } .paytbl .doc-in input { width: 110px; }
+  table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .je-split { grid-template-columns: 1fr; } }
@@ -840,7 +852,6 @@ label.f.tie-in { display: grid; grid-template-columns: subgrid; grid-column: spa
   .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } .split .panel.hidden { display: none; }
   .only-narrow, .btn.only-narrow { display: inline-flex; }
   .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 220px; }
-  .tie-inputs { grid-template-columns: max-content minmax(0, 11rem) minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } /* #124 – one label/box pair per line */
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
@@ -853,6 +864,7 @@ label.f.tie-in { display: grid; grid-template-columns: subgrid; grid-column: spa
   .modal .body table.t th:not(.sortable), .modal .body table.t td { padding: 6px 8px; } .modal .body table.t td:first-child { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   label.f.clr-doc { width: 100%; } .clr-enter > .grow { display: none; }
+  .tie-inputs { grid-template-columns: minmax(0, 1fr); }
 }
 /* #55 – phone: read-only Dashboard overview */
 .phone-note { display: none; }
