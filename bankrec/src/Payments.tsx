@@ -7,6 +7,7 @@ import { CopyCell, FoldCard, Icon, Money, SegFilter, useSort, fmtSapDate } from 
 import { postingGL } from './core/je';
 import { noteKey } from './core/rules';
 import { monthLabel } from './core/util';
+import { subType } from './core/normalize';
 import { PostedDoc } from './JeSection';
 export { CopyCell } from './ui';
 
@@ -178,7 +179,7 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
       <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
-      <td className="muted dcol"><div className="desc">{t.desc || t.type}{t.desc && <small>{t.type}</small>}</div></td>
+      <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
       <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
       <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
         <button className="btn subtle sm" title={t.desc || t.type} onClick={() => openTxn(t.id)}>Open</button></td>

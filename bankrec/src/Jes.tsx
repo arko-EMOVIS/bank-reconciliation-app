@@ -7,6 +7,7 @@ import { store } from './store';
 import { Badge, CopyCell, DateCopy, Icon, Money, SegFilter, useSort } from './ui';
 import { buildJe, codingComplete, glProblem, postingGL } from './core/je';
 import { fmtDate } from './core/util';
+import { subType } from './core/normalize';
 import { JeSection, PostedDoc, jeCopyText } from './JeSection';
 
 const JE_ST = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted', 'diff'];
@@ -64,7 +65,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
               return (
                 <tr key={t.id} data-txn={t.id} className={`r st-${r.status} ${t.id === selId ? 'sel' : ''} ${stageOf(r) === 'posted' ? 'entered' : ''}`} onClick={() => setSelId(t.id)}>
                   <td><DateCopy iso={t.date} short /></td>
-                  <td className="dcol"><div className="desc">{t.desc || t.type}<small>{t.desc ? t.type : ''}</small></div></td>
+                  <td className="dcol"><div className="desc">{t.desc || t.type}<small>{subType(t)}</small></div></td>
                   <td className="r"><Money c={jeAmt(r)} /></td>
                   <td className="lo-col">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}</td>
                   <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}</td>

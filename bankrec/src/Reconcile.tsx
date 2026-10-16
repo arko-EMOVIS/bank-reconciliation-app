@@ -10,6 +10,7 @@ import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import type { Store } from './core/types';
 import { noteKey, respKey } from './core/rules';
+import { subType } from './core/normalize';
 import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm } from './core/util';
 
 function useWide(): boolean {
@@ -189,7 +190,7 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
   return (
     <tr id={'row-' + t.id} className={`r ${selected ? 'sel' : ''} st-${r.carried === 'out' ? 'carried' : r.status}`} onClick={onSelect}>
       <td><DateCopy iso={t.date} short /></td>
-      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && <small>{t.note ? `${t.type} · ${t.note}` : t.type}</small>}</div></td>
+      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && (subType(t) || t.note) && <small>{[subType(t), t.note].filter(Boolean).join(' · ')}</small>}</div></td>
       <td className="r"><Money c={t.cents} /></td>
       <td className="own-col" onClick={e => e.stopPropagation()}>
         {people.length <= 4 ? <span className="pp-row" role="group" aria-label="Owner">{people.map((p, i) => {
@@ -289,7 +290,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         </div>
         <div className="bigamt num"><Money c={t.cents} plus /></div>
         <div className="ph-desc">{t.desc || t.type}</div>
-        {t.desc && t.type && <div className="faint fs-12">{t.type}</div>}
+        {subType(t) && <div className="faint fs-12">{subType(t)}</div>}
         <div className="grid ph-meta">
           <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis" /></label>
           <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{st.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>

@@ -47,6 +47,10 @@ export function tokenOverlap(a: string[], b: string[]): number {
 export function isTransfer(desc: string): boolean { return /\bTRANSFER\b/i.test(desc || ''); }
 
 export const displayDesc = (t: Pick<BankTxn, 'desc' | 'type'>) => t.desc || t.type || '';
+/** Same wording once whitespace and case are ignored ("Check Paid  0000010041" = "CHECK PAID 0000010041"). */
+export const sameText = (a?: string, b?: string) => (a ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === (b ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** #133 – the transaction type for the grey sub-line under the description; '' when there is no separate description or it would just repeat it (checks). */
+export const subType = (t: Pick<BankTxn, 'desc' | 'type'>) => t.desc && t.type && !sameText(t.desc, t.type) ? t.type : '';
 
 const GENERIC = new Set(['ACH', 'PAY', 'WIRE', 'TRANSFER', 'TREAS.LINK', 'OUTGOI', 'NG', 'OUTGOING', 'DOMESTIC', 'TREASU', 'RY', 'LINK', 'INT', 'L', 'USD', 'FX', 'TO', 'FROM',
   'ACCT', 'BUSINESS', 'BANKING', 'BALANCE', '/CHEC', 'CHECK', 'PAID', 'DEPOSIT', 'ATM', 'MISC', 'MISCELLANEOUS', 'CREDIT', 'DEBIT', 'PRE-AUTHORIZED', 'PAYMENT', 'WEB', 'PMTS', 'IN', 'FUNDS', 'FEE']);

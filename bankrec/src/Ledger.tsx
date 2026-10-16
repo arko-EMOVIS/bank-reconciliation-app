@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Store } from './core/types';
 import { Icon, Money, useSort, DateCopy, useSlider } from './ui';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
+import { sameText } from './core/normalize';
 
 type F = 'open' | 'matched' | 'cleared' | 'all';
 type Kind = 'open' | 'matched' | 'cleared';
@@ -65,7 +66,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                 <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}>
                   <td><DateCopy iso={x.date} /></td>
                   <td><span className="chip">{x.doc}</span></td>
-                  <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && x.header !== x.text && <small>{x.header}</small>}</div></td>
+                  <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</div></td>
                   <td className="muted hide-sm">{x.user}</td>
                   <td className="r"><Money c={x.cents} /></td>
                   <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>
