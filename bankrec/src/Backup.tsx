@@ -87,14 +87,22 @@ export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRE
   );
 }
 
-/** Confirm before replacing everything with a backup file. */
+/** Confirm before replacing everything with a backup file. Shows how the backup compares with the current data and,
+ *  when there are changes in no backup, makes saving them the first step (#152). */
 export function RestoreModal({ text, name, onClose, toast }: { text: string; name: string; onClose: () => void; toast: (m: string) => void }) {
   const peek = useMemo(() => { try { return { ok: true as const, r: store.peekBackup(text) }; } catch (e) { return { ok: false as const, err: String((e as Error).message || e) }; } }, [text]);
+  const b = useBackupState();
   const cur = store.state;
+  const [savedFirst, setSavedFirst] = useState(false);
+  const [dontNeed, setDontNeed] = useState(false);
+  const hasData = cur.bank.length > 0 || cur.sap.length > 0;
+  const unsaved = hasData && b.changes > 0 && !savedFirst;
+  const blocked = unsaved && !dontNeed;
+  const older = peek.ok && !!peek.r.store.updated && !!cur.updated && peek.r.store.updated < cur.updated;
   return (
     <Modal title="Restore Backup" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        {peek.ok && <button className="btn primary" onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace My Current Data</button>}</>}>
+        {peek.ok && <button className="btn primary" disabled={blocked} title={blocked ? 'Download a backup of your current data first, or tick that you don\'t need it' : undefined} onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace My Current Data</button>}</>}>
       {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
@@ -110,7 +118,18 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
             <span className="k">Format</span><span>version {peek.r.from}{peek.r.from < DATA_VERSION ? ' (older – upgraded automatically)' : peek.r.newer ? ' (newer than this app)' : ''}</span>
           </div>
           {peek.r.notes.map((n, i) => <div key={i} className="badge b-warn ws-normal p-2-3">{n}</div>)}
-          {cur.bank.length > 0 && <div className="faint fs-12_5">This replaces the {cur.bank.length} Bank Transactions currently in the app. You can undo it right after with the undo button.</div>}
+          {hasData && <div className={`fs-13 ${older ? 'c-bad' : ''}`} data-testid="restore-compare">
+            This backup was saved {d.updated ? when(d.updated) : 'at an unknown time'}. Your current data was last changed {cur.updated ? when(cur.updated) : 'just now'}{b.changes > 0 ? <> and has <b>{b.changes} change{b.changes === 1 ? '' : 's'}</b> not in any backup</> : ''}.
+            {older && <> <b>The backup is older than your current data</b> – everything since then would be replaced.</>}
+          </div>}
+          {hasData && <div className="col gap-2">
+            <div className="row wrap">
+              <button className={`btn ${unsaved ? 'primary' : ''}`} onClick={async () => { const n = await store.downloadBackup(); if (n) setSavedFirst(true); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download a Backup of My Current Data First</button>
+              {savedFirst && <span className="c-ok fs-13">✓ Saved</span>}
+            </div>
+            {unsaved && <label className="chk fs-13"><input type="checkbox" checked={dontNeed} onChange={e => setDontNeed(e.target.checked)} /> I don't need my current data</label>}
+          </div>}
+          {cur.bank.length > 0 && <div className="faint fs-12_5">This replaces the {cur.bank.length} Bank Transactions currently in the app. You can undo it right after with the undo button, until the page is reloaded.</div>}
         </>);
       })()}
     </Modal>

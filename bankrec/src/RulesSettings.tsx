@@ -165,7 +165,10 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
               <dt>Last Backup</dt><dd>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
               <dt>Saving To</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
               <dt>Contents</dt><dd>{s.bank.length} Bank Transactions · {s.sap.length} SAP Documents · {s.rules.length} rules</dd>
+              <dt>Where It Lives</dt><dd>In this browser on this computer{sv.mode === 'file' ? ', and in the data file' : ''}{sv.failed ? <b className="c-bad"> · the last save failed</b> : ''}</dd>
+              <dt>Protected by the Browser</dt><dd data-testid="storage-protected">{sv.persisted === undefined ? 'Unknown in this browser' : sv.persisted ? 'Yes – the browser won\'t clear it to free up space' : <span className="c-warn">No – the browser may clear it if the computer runs low on space. Keep backups, or save to a data file.</span>}</dd>
             </dl>
+            <div className="faint fs-12_5">Someone filling in for you needs the latest backup file (or the data file) to pick up where you left off.</div>
             <div className="row wrap">
               <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download Backup</button>
               <button className="btn" onClick={() => restoreRef.current?.click()}>Restore Backup…</button>
@@ -183,8 +186,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             <div className="faint fs-12_5">After the reminder you can keep going; at the requirement the app pauses until you save a backup. Only changes to your data count – not the theme, filters, exports or copying.</div>
           </section>
           <section className="bk-sec">
-            <h4>Data File <span className="faint fw-400">optional</span></h4>
-            <div className="faint fs-12_5">Edge and Chrome can also save continuously to a file you choose (in OneDrive, say).</div>
+            <h4>Data File <span className="c-text2 fw-400">recommended</span></h4>
+            <div className="faint fs-12_5">Edge and Chrome can also save continuously to a file you choose (in OneDrive, say). It's the easiest hand-over to someone filling in, and it survives the browser clearing its data. Only one computer should have it open at a time – the app stops saving if the file was changed elsewhere.</div>
             <div className="row wrap">
               {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a Data File…</button>}
               {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a Data File…</button>}

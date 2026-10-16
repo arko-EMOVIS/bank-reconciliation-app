@@ -1,10 +1,10 @@
-# Bank Reconciliation – project notes (current: v9.6, 2026-10-16)
+# Bank Reconciliation – project notes (current: v9.9, 2026-10-16)
 
 How the app works now and how to check it. Per-version detail (file/function/CSS names for each feature) is in `CHANGELOG.md`; open items are in `OPEN-ITEMS.md`.
 
-## Start here (v9.6)
+## Start here (v9.9)
 - `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800). `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; qa_batch_check 38 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800); qa_batch_ui 38 ✓. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
@@ -27,6 +27,12 @@ Single-file offline web app (React + TypeScript + Vite), named **Bank Reconcilia
 5. **Clearing** (clearing companies only), 6. **Tie-out** (bank balance vs books), 7. **Export** rec workbook.
 Dashboard checklist follows this exact order: Import → Assign → Match → Flag → Make JEs → Record payments → Clearing → Check balances → Export.
 
+## Data safety and imports (v9.9, #138–#152)
+- **One editor**: a tab holds a Web Lock while the app is open; a second tab shows "Already Open in Another Tab" with Use It Here (the first tab saves, stops and asks to reload). Every save also checks the `stamp` key in IndexedDB (and the data file's `lastModified`) and refuses to overwrite newer data (red banner + Reload). Closing/hiding the tab saves at once; the Note box saves while typing. A refused save shows a red "NOT saved" banner. Settings → Backups shows whether the browser protects the data (`navigator.storage.persist()`); the data file is the recommended hand-over.
+- **Imports**: company comes from the account name in the bank file (then the file-name code). Same date + amount merges only from a bank file that covers the whole day; otherwise the row is added as a "Possible Duplicate" (Keep Both / Remove – Duplicate Import). Pasted identical rows are both kept; unreadable rows are listed. SAP lines are identified without their text, so a re-import updates text and the cleared flag; lines on another company's GL are left out. After Import the dialog shows a per-file summary until Done. Teaching a past workbook never re-adds a Bank Transaction already in the app.
+- **Remove – Duplicate Import** (Other menu) removes one Bank Transaction with nothing on it; its key is remembered (`Store.removed`) so the export doesn't bring it back.
+- Unmatching a row whose clearing was entered asks whether to undo the clearing; an orphaned cleared SAP Document stays matchable ("Clearing Entered") and can be un-entered from the General Ledger. Month End lists Ignored / Nets to $0 (red note when Nets to $0 doesn't add up to 0.00); Ignored isn't "Matched". Restore asks for a backup of the current data first when it has unsaved changes.
+
 ## Styling rules (v9.5, #122)
 - Wording (#131): labels are Title Case – field labels, card/section/panel/dialog headings, table column headers, buttons, stat-card labels, tabs, menu items and badges. Capitalise major words; a, an, the, and, or, to, of, in, on, for, as, by stay lowercase unless first (a particle that ends the label or belongs to the verb is capitalised: "To Fill In", "Full Statement In"). Acronyms stay (SAP, GL, JE). Sentence case stays for empty-state headings that read as sentences, question-style dialog titles ("Delete all data?"), tooltips, hints/helper text, explanatory paragraphs, toasts and Excel status descriptions.
 - **Any change to app labels or wording must be made in the Excel export too** (`src/exporters.ts`: Month End sheet, column headers, sheet names) and in the checks in `scripts/` that find elements or export cells by that text.
@@ -47,12 +53,12 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 
 ## Workflow details (unchanged)
-Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from file-name code; bank account numbers never stored), auto-matching (1:1, batch, split, net-zero, near), carry-over to next month, clearing (one JE per posting date, D..N copy block), tie-out (1280 ties to current SAP balance, bank GL 51193303), rec export, versioned backups (DATA_VERSION 1 since v9 – see below).
+Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from the account name in the file or the file-name code; bank account numbers never stored), auto-matching (1:1, batch, split, net-zero, near), carry-over to next month, clearing (one JE per posting date, D..N copy block), tie-out (1280 ties to current SAP balance, bank GL 51193303), rec export, versioned backups (DATA_VERSION 1 since v9 – see below).
 
 ## Validation
 - Replay of 376 historical bank lines: 356 same SAP docs as the accountant; all 319 high-confidence correct.
-- `npm run check:data`: `replay.ts`, `drcr_check.ts`, `je_check.ts`, `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `sep_check.ts`, `sample_check.ts`, `bai_check.ts`, `backup_count_check.ts`.
-- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`, `visual_check`.
+- `npm run check:data`: `replay.ts`, `drcr_check.ts`, `je_check.ts`, `v2_check.ts`, `jedoc_check.ts`, `rules_kw_check.ts`, `sep_check.ts`, `sample_check.ts`, `bai_check.ts`, `backup_count_check.ts`, `desc_check.ts`, `qa_batch_check.ts`.
+- `npm run check:ui` (needs `dist/` built): `undo_check`, `delete_check`, `e2e2`, `v6_check`, `ux_check`, `flow_check` (assign/match/flag workflow + forced backup; run with W=2560 H=1440 for 1440p screenshots), `pay_e2e`, `font_check`, `chip_check`, `sweep`, `seg_trail_check`, `visual_check`, `qa_batch_ui` (two tabs, saving on close, failed save, pasted rows, possible duplicate, re-dated row, month box, clearing + unmatch, missing company, restore, teach after import).
 - User reviews screenshots at 2560×1440 (1440p monitor).
 
 ## Open items

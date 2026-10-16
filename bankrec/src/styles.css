@@ -977,3 +977,19 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg3); color: var(--text2); font-size: 13px; }
 .app.phone .content { padding: 14px; }
 .app.phone .todo { pointer-events: none; }
+
+/* v9.9 – QA batch (#138–#152) */
+.banner.bad { background: var(--bad-bg); color: var(--bad); }
+.sel.need { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad-bg); }
+.grow-1 { flex: 1 1 0; min-width: 0; }
+.imp-backup { padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--warn-bg); color: var(--text); font-size: 13px; }
+.imp-list { margin: var(--s-1) 0 0; padding-left: var(--s-5); font-size: 12.5px; }
+.imp-list li { overflow-wrap: anywhere; }
+.imp-list.plain { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.imp-go { gap: var(--s-3); font-size: 13px; }
+.imp-counts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; }
+.imp-counts div { display: flex; flex-direction: column; }
+.imp-counts dt { font-size: 12px; color: var(--text2); }
+.imp-counts dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.imp-total { gap: var(--s-2) var(--s-5); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.dup-box { border-left: 3px solid var(--warn); }

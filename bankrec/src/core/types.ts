@@ -54,7 +54,12 @@ export interface BankTxn {
   reviewed?: boolean;
   /** Worked in a later month's rec (books closed early – e.g. 9/29–9/30 activity recorded in October). 'yyyy-mm' */
   carryTo?: string;
+  /** imported with the same date and amount as this other Bank Transaction – the user keeps both or removes one */
+  possibleDupOf?: string;
 }
+
+/** A Bank Transaction removed as a duplicate import – its key stays so the same export doesn't bring it back. */
+export interface RemovedTxn { entity: string; srcKey: string; date: string; cents: number; desc: string; at: string }
 
 export interface Payment { /** direction, always taken from the bank amount sign: out = money left the bank */ kind: 'out' | 'in'; /** who it is with (a vendor can refund us; a customer can be refunded). Older data: out→vendor, in→customer */ party?: 'vendor' | 'customer'; /** the SAP text as typed on the Payments tab; blank = "Payment to/from NAME" */ text?: string; name: string; partyId: string; /** part of a batch payment run (batch file import comes later) */ batch?: boolean }
 
@@ -113,6 +118,8 @@ export interface Prefs {
   clearingText?: string;     // text on clearing lines
   sapUserOwner?: Record<string, string>;   // SAP user name -> person (overrides what's learned from past matches)
   me?: string;               // which person in the people list is using this copy of the app (default: the first one)
+  /** company name printed in bank exports (normalised, see accountNameKey) -> company code, learned on import */
+  accountNames?: Record<string, string>;
 }
 
 export interface Store {
@@ -125,6 +132,8 @@ export interface Store {
   people: string[];
   vendor: Record<string, { note?: string; responsible?: string; payment?: Payment }>;   // normalized desc (or AMT:entity:cents) -> remembered note / owner
   prefs: Prefs;
+  /** Bank Transactions removed as duplicate imports */
+  removed?: RemovedTxn[];
   updated?: string;
   [extra: string]: unknown;  // fields written by newer versions are kept, never dropped
 }
@@ -144,6 +153,10 @@ export interface RawSap {
 export interface ImportResult {
   kind: 'santander' | 'rbc' | 'bai' | 'table' | 'sap' | 'unknown';
   account?: string;
+  /** the company name the bank prints on every row (Santander AccountNickname, RBC Company Name, BAI Account Name) – a name, never an account number */
+  accountName?: string;
+  /** non-blank rows that look like transactions but whose date or amount couldn't be read (the row's text) */
+  skipped?: string[];
   entityHint?: string;
   txns: RawTxn[];
   sap: RawSap[];

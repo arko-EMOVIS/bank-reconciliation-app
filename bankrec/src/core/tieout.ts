@@ -18,6 +18,8 @@ export interface TieOut {
   carriedOut: TieItem[]; carriedOutCents: number; carriedOutTo: string;
   carriedIn: TieItem[]; carriedInCents: number;
   unrecorded: TieItem[]; unrecordedCents: number;
+  /** Ignored rows and rows marked Nets to $0 – not in SAP, so they explain a difference unless the Nets to $0 rows add up to 0.00 */
+  ignoredNz: TieItem[]; ignoredNzCents: number; netZeroCents: number;
   diffs: TieItem[]; diffCents: number;
   sapOpen: TieItem[]; sapOpenCents: number;
   pendingClear: TieItem[]; pendingClearCents: number;
@@ -59,6 +61,8 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const carriedIn = rows.filter(r => r.carried === 'in').map(r => item(r));
   const unrecorded = live.filter(r => !r.sapLines.length && r.status !== 'netzero' && r.status !== 'ignored')
     .map(r => ({ ...item(r), extra: r.status === 'suggested' || r.status === 'near' ? 'Suggested match not confirmed yet' : r.txn.payment ? (r.txn.jeState === 'posted' ? 'Payment posted – re-import SAP to match it' : `Payment ${r.txn.payment.kind === 'out' ? 'to' : 'from'} ${r.txn.payment.name} not entered yet`) : r.txn.jeState === 'posted' ? 'JE posted – re-import SAP to match it' : r.txn.coding ? 'JE drafted' : r.status === 'unsorted' ? 'Not sorted yet' : 'Needs a JE' }));
+  const ignoredNz = live.filter(r => r.status === 'netzero' || r.status === 'ignored').map(r => ({ ...item(r), extra: r.status === 'ignored' ? 'Ignored' : 'Nets to $0' }));
+  const netZeroCents = sum(ignoredNz.filter(x => x.extra === 'Nets to $0'));
   const diffs = live.filter(r => r.sapLines.length && r.status !== 'matched')
     .map(r => item(r, r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)))
     .filter(x => x.cents !== 0);
@@ -77,7 +81,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     activity, activityItems: inMonth.length, calcEnd, bankCheck,
     carriedOut, carriedOutCents: sum(carriedOut), carriedOutTo: rows.find(r => r.carried === 'out')?.txn.carryTo ?? nextYm(ym),
     carriedIn, carriedInCents: sum(carriedIn),
-    unrecorded, unrecordedCents: sum(unrecorded), diffs, diffCents: sum(diffs),
+    unrecorded, unrecordedCents: sum(unrecorded), ignoredNz, ignoredNzCents: sum(ignoredNz), netZeroCents, diffs, diffCents: sum(diffs),
     sapOpen, sapOpenCents: sum(sapOpen), pendingClear, pendingClearCents: sum(pendingClear),
     sapBank: m.sapBankCents, sapCleared: ent.clears ? m.sapClearedCents : undefined,
     state: 'na', label: 'Enter month-end balances',

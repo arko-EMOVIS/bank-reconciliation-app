@@ -2,17 +2,35 @@ import { useRef, useState } from 'react';
 import { Icon, Modal, Select, Money, useSort } from './ui';
 import { store, useStore } from './store';
 import { parseFileBuffer, parsePastedText } from './core/importers';
-import { resolveEntity, entityByGL } from './core/apply';
-import type { ImportResult } from './core/types';
-import { fmtDate } from './core/util';
+import { resolveEntity, entityByGL, entityByAccountName, sapOtherCompany, type ImportReport } from './core/apply';
+import type { ImportResult, Store } from './core/types';
+import { fmtDate, fmtMoney } from './core/util';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; }
 let seq = 1;
 const KIND: Record<string, string> = { santander: 'Santander Export', rbc: 'RBC Export', bai: 'Santander PR (BAI) Export', table: 'Pasted Bank Rows', sap: 'SAP GL Export', unknown: 'Not Recognised' };
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const entName = (s: Store, code?: string) => { const e = s.entities.find(x => x.code === code); return e ? `${e.code} · ${e.name}` : code ?? ''; };
 
-export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => void; onDone: (msg: string, entity?: string, ym?: string) => void; askRestore: (f: File) => void }) {
+/** Red warnings for a listed file before it is imported: wrong company for the name in the file (#143), lines on another
+ *  company's GL (#148), rows that couldn't be read (#141). */
+function itemProblems(s: Store, i: Item): string[] {
+  const r = i.result; const out: string[] = [];
+  const byName = entityByAccountName(s, r.accountName);
+  if (i.entity && byName && byName !== i.entity) out.push(`The file says “${r.accountName}”, which is ${entName(s, byName)} – not ${entName(s, i.entity)}. Check the company.`);
+  if (r.kind === 'sap' && i.entity) {
+    const other = sapOtherCompany(s, r.sap, i.entity);
+    const n = other.reduce((a, x) => a + x.count, 0);
+    if (n === r.sap.length) out.push(`Every line is on another company's GL (${other.map(x => `${x.gl} – ${entName(s, x.entity)}`).join(', ')}). Pick that company – nothing would be imported under ${entName(s, i.entity)}.`);
+    else for (const x of other) out.push(`${plural(x.count, 'line is', 'lines are')} on GL ${x.gl} – ${entName(s, x.entity)}. They won't be imported under ${entName(s, i.entity)}.`);
+  }
+  return out;
+}
+
+export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose: () => void; onDone: (entity?: string, ym?: string) => void; onGoTo: (entity: string, txnId: string) => void; askRestore: (f: File) => void }) {
   const s = useStore();
   const [items, setItems] = useState<Item[]>([]);
+  const [backups, setBackups] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   const [paste, setPaste] = useState('');
   const [busy, setBusy] = useState('');
@@ -20,6 +38,7 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
   const teachRef = useRef<HTMLInputElement>(null);
   const [teachLog, setTeachLog] = useState<string[]>([]);
   const [imgNote, setImgNote] = useState(false);
+  const [summary, setSummary] = useState<{ reps: ImportReport[]; left: Item[]; entity?: string; ym?: string } | null>(null);
 
   const guessEntity = (r: ImportResult, name: string): string | undefined => {
     if (r.kind === 'sap') return r.sap.length ? entityByGL(s, r.sap[0].gl) : undefined;
@@ -27,9 +46,13 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
   };
 
   async function addFiles(files: FileList | File[]) {
+    const all = Array.from(files);
+    const json = all.filter(f => /\.json$/i.test(f.name));
+    // a backup file alone is restored; dropped with exports, the exports stay listed and the restore is offered separately (#142)
+    if (json.length && json.length === all.length && !items.length) { askRestore(json[0]); return; }
+    if (json.length) setBackups(b => [...b, ...json]);
     const out: Item[] = [];
-    for (const f of Array.from(files)) {
-      if (/\.json$/i.test(f.name)) { askRestore(f); return; }   // a backup file – restore instead of import
+    for (const f of all.filter(f => !/\.json$/i.test(f.name))) {
       try {
         const buf = await f.arrayBuffer();
         for (const r of parseFileBuffer(f.name, new Uint8Array(buf))) out.push({ id: seq++, name: f.name, result: r, entity: guessEntity(r, f.name) });
@@ -40,9 +63,10 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
     setItems(x => fillFromBatch([...x, ...out]));
   }
   // a file with no company code in its name takes the company of the other files of the same bank format in this batch
+  // (only when the file doesn't print a company name of its own)
   function fillFromBatch(list: Item[]): Item[] {
     return list.map(i => {
-      if (i.entity || i.result.kind === 'unknown' || i.result.kind === 'sap') return i;
+      if (i.entity || i.result.kind === 'unknown' || i.result.kind === 'sap' || i.result.accountName) return i;
       const same = new Set(list.filter(o => o !== i && o.result.kind === i.result.kind && o.entity).map(o => o.entity));
       return same.size === 1 ? { ...i, entity: [...same][0] } : i;
     });
@@ -54,29 +78,36 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
     setPaste('');
   }
   const { sorted: sortedItems, th } = useSort(items, { file: i => i.name.toLowerCase(), kind: i => KIND[i.result.kind], rows: i => (i.result.kind === 'sap' ? i.result.sap.length : i.result.txns.length), co: i => i.entity });
-  const ready = items.filter(i => i.result.kind !== 'unknown' && i.entity);
-  function doImport() {
-    const reps = store.importResults(ready.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));
-    const tx = reps.reduce((a, r) => a + r.addedTxns, 0), dup = reps.reduce((a, r) => a + r.dupTxns, 0), upd = reps.reduce((a, r) => a + r.updatedTxns, 0);
-    const sp = reps.reduce((a, r) => a + r.addedSap, 0);
-    const ent = ready.find(i => i.result.txns.length)?.entity;
-    const last = ready.flatMap(i => i.result.txns.map(t => t.date)).sort().pop();
-    onDone(`Imported ${tx} Bank Transactions${sp ? ` and ${sp} SAP Documents` : ''}${dup ? ` (${dup} duplicates skipped)` : ''}${upd ? `, ${upd} updated where the bank re-worded a transaction` : ''}${reps[0]?.jeLinked ? ` · ${reps[0].jeLinked} posted entr${reps[0].jeLinked === 1 ? 'y' : 'ies'} matched by SAP Document` : ''}`, ent, last?.slice(0, 7));
+  const known = items.filter(i => i.result.kind !== 'unknown');
+  const ready = known.filter(i => i.entity);
+  const missing = known.filter(i => !i.entity);
+  function doImport(list: Item[]) {
+    const reps = store.importResults(list.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));
+    const ent = list.find(i => i.result.txns.length)?.entity;
+    const last = list.flatMap(i => i.result.txns.map(t => t.date)).sort().pop();
+    setSummary({ reps, left: [...known.filter(i => !list.includes(i)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7) });
   }
   async function teach(files: FileList) {
     setBusy('Learning…'); const log: string[] = [];
     for (const f of Array.from(files)) {
       try {
         const r = store.learnWorkbook(new Uint8Array(await f.arrayBuffer()), f.name);
-        log.push(r.entity ? `${f.name.replace(/^\d\d_2026_/, m => m)}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${r.rules} coding rules, ${r.vendorNotes} vendor notes` : `${f.name}: could not identify the entity`);
+        log.push(r.entity ? `${f.name}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${r.rules} coding rules, ${r.vendorNotes} vendor notes${r.kept ? ` · ${r.kept} already in the app – kept yours` : ''}` : `${f.name}: could not identify the entity`);
       } catch (e) { log.push(`${f.name}: ${String(e)}`); }
     }
     setTeachLog(log); setBusy('');
   }
 
+  if (summary) return <ImportSummary s={s} {...summary} onDone={() => onDone(summary.entity, summary.ym)} onGoTo={onGoTo} />;
+
+  const label = missing.length
+    ? `Pick the Company for ${plural(missing.length, 'File')}`
+    : `Import ${ready.length || ''} File${ready.length === 1 ? '' : 's'}`;
   return (
     <Modal title="Import" onClose={onClose} wide
-      footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={!ready.length} onClick={doImport}><Icon name="down" /> Import {ready.length || ''} File{ready.length === 1 ? '' : 's'}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Close</button>
+        {missing.length > 0 && ready.length > 0 && <button className="btn" onClick={() => doImport(ready)} title={`${plural(missing.length, 'file has', 'files have')} no company and won't be imported`}>Import the Other {ready.length} Anyway</button>}
+        <button className="btn primary" disabled={!ready.length || missing.length > 0} onClick={() => doImport(ready)}><Icon name="down" /> {label}</button></>}>
       <div className={`drop ${over ? 'over' : ''}`} tabIndex={0}
         onPaste={e => { const it = Array.from(e.clipboardData?.items ?? []); if (it.some(x => x.type.startsWith('image/'))) { e.preventDefault(); setImgNote(true); } else if (e.clipboardData?.files?.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }}
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -87,6 +118,13 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
         {imgNote && <div className="badge b-warn mt-3 ws-normal p-6px-3">Screenshots can't be read in this version. Drop the Excel/CSV export instead, or select the rows in Excel and paste them into the box below.</div>}
         <input ref={fileRef} type="file" multiple accept=".xlsx,.xls,.csv,.txt,.json" hidden data-testid="file-input" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
       </div>
+
+      {backups.map((f, k) => (
+        <div key={k} className="row wrap imp-backup" data-testid="backup-offer">
+          <Icon name="save" size={16} /><span className="grow-1"><b>{f.name}</b> is a backup file. Restoring it replaces all your data – it isn't imported with the exports.</span>
+          <button className="btn sm" onClick={() => askRestore(f)}>Restore This Backup…</button>
+          <button className="btn subtle sm" onClick={() => setBackups(b => b.filter(x => x !== f))} aria-label="Remove"><Icon name="x" size={14} /></button>
+        </div>))}
 
       <div className="col gap-6px">
         <label className="f">…or paste rows copied from Excel (with the header row)
@@ -103,18 +141,26 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
             <tbody>{sortedItems.map(i => {
               const r = i.result;
               const rows = r.kind === 'sap' ? r.sap.length : r.txns.length;
-              const range = r.txns.length ? `${fmtDate(r.txns.map(t => t.date).sort()[0])} – ${fmtDate(r.txns.map(t => t.date).sort().pop()!)}` : '';
+              const dates = (r.kind === 'sap' ? r.sap.map(x => x.date) : r.txns.map(t => t.date)).sort();
+              const range = dates.length ? `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : '';
+              const problems = itemProblems(s, i);
+              const skipped = r.skipped ?? [];
               return (
-                <tr key={i.id}>
+                <tr key={i.id} data-testid="import-item">
                   <td className="maxw-260 of-hidden ellipsis" title={i.name}>{i.name}</td>
                   <td>{KIND[r.kind]}{range && <div className="faint fs-12">{range}</div>}
+                    {r.accountName && <div className="faint fs-12">{r.accountName}</div>}
                     {r.closingCents !== undefined && <div className="faint fs-12">Ending Balance <Money c={r.closingCents} /></div>}
-                    {r.warnings.map((w, k) => <div className="fs-12 c-warn" key={k}>{w}</div>)}</td>
+                    {r.warnings.map((w, k) => <div className="fs-12 c-warn" key={k}>{w}</div>)}
+                    {problems.map((w, k) => <div className="fs-12 c-bad" key={'p' + k}>{w}</div>)}
+                    {skipped.length > 0 && <div className="fs-12 c-bad" data-testid="skipped-note">{plural(skipped.length, "row couldn't", "rows couldn't")} be read and won't be imported:
+                      <ul className="imp-list">{skipped.slice(0, 8).map((x, k) => <li key={k}>{x}</li>)}{skipped.length > 8 && <li>+{skipped.length - 8} more</li>}</ul></div>}</td>
                   <td className="r num">{rows}</td>
-                  <td>{r.kind === 'unknown' ? '' : (
-                    <Select value={i.entity ?? ''} onChange={e => setItems(x => x.map(y => (y.id === i.id ? { ...y, entity: e.target.value || undefined } : y)))} aria-label="Company">
+                  <td>{r.kind === 'unknown' ? '' : (<>
+                    <Select className={!i.entity ? 'need' : undefined} value={i.entity ?? ''} onChange={e => setItems(x => x.map(y => (y.id === i.id ? { ...y, entity: e.target.value || undefined } : y)))} aria-label="Company">
                       <option value="">Choose…</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}
-                    </Select>)}</td>
+                    </Select>
+                    {!i.entity && <div className="fs-12 c-bad">Pick the company</div>}</>)}</td>
                   <td><button className="btn subtle sm" onClick={() => setItems(x => x.filter(y => y.id !== i.id))} aria-label="Remove"><Icon name="x" size={14} /></button></td>
                 </tr>);
             })}</tbody>
@@ -125,10 +171,78 @@ export function ImportDialog({ onClose, onDone, askRestore }: { onClose: () => v
       <hr className="sep" />
       <div className="col gap-2">
         <div className="fw-600">Teach It from Past Months</div>
-        <div className="muted">Drop your completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs). The app loads them as history and learns your notes, owners, SAP wording and any JE coding, so next month starts pre-filled.</div>
+        <div className="muted">Drop your completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs). The app loads them as history and learns your notes, owners, SAP wording and any JE coding, so next month starts pre-filled. Bank Transactions already in the app are kept as they are.</div>
         <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" duo /> {busy || 'Choose Past Rec Workbooks…'}</button>
           <input ref={teachRef} type="file" multiple accept=".xlsx" hidden data-testid="teach-input" onChange={e => { if (e.target.files) void teach(e.target.files); e.target.value = ''; }} /></div>
-        {teachLog.map((l, i) => <div key={i} className="muted fs-12_5">✓ {l}</div>)}
+        {teachLog.map((l, i) => <div key={i} className="muted fs-12_5" data-testid="teach-log">✓ {l}</div>)}
+      </div>
+    </Modal>
+  );
+}
+
+/** #151 – what each file did, until the user closes it: rows in the file, new, already in, re-worded, skipped, warnings. */
+function ImportSummary({ s, reps, left, onDone, onGoTo }: { s: Store; reps: ImportReport[]; left: Item[]; onDone: () => void; onGoTo: (entity: string, txnId: string) => void }) {
+  const byId = new Map(s.bank.map(b => [b.id, b]));
+  const tot = (f: (r: ImportReport) => number) => reps.reduce((a, r) => a + f(r), 0);
+  const jeLinked = reps[0]?.jeLinked ?? 0;
+  const goRow = (id: string, why?: string) => {
+    const t = byId.get(id); if (!t) return null;
+    return (
+      <li key={id} className="row wrap imp-go">
+        <span className="num">{fmtDate(t.date)}</span><span className="num">{fmtMoney(t.cents)}</span><span className="grow-1">{t.desc || t.type}{why ? <span className="faint"> · {why}</span> : null}</span>
+        <button className="btn sm" onClick={() => onGoTo(t.entity, t.id)}>Go to</button>
+      </li>);
+  };
+  return (
+    <Modal title="Import Summary" onClose={onDone} wide footer={<button className="btn primary" autoFocus onClick={onDone}>Done</button>}>
+      <div className="col gap-3" data-testid="import-summary">
+        {reps.map((r, k) => {
+          const bank = r.kind !== 'sap';
+          const left = r.otherCompany.reduce((a, x) => a + x.count, 0);
+          return (
+            <div key={k} className="card pad col gap-2 imp-file" data-testid="summary-file">
+              <div className="row wrap jc-between"><b className="ellipsis maxw-260" title={r.file}>{r.file}</b>
+                <span className="muted fs-13">{KIND[r.kind]}{r.entity ? ` · ${entName(s, r.entity)}` : ''}{r.from ? ` · ${fmtDate(r.from)} – ${fmtDate(r.to!)}` : ''}</span></div>
+              {r.needsEntity && <div className="c-bad fs-13">Not imported – no company picked.</div>}
+              <dl className="imp-counts">
+                {bank ? (<>
+                  <div><dt>Rows in the File</dt><dd>{r.rows}</dd></div>
+                  <div><dt>New</dt><dd>{r.addedTxns}</dd></div>
+                  <div><dt>Already in the App</dt><dd>{r.dupTxns}</dd></div>
+                  <div><dt>Re-Worded</dt><dd>{r.updatedTxns}</dd></div>
+                  <div className={r.skipped.length ? 'c-bad' : ''}><dt>Skipped</dt><dd>{r.skipped.length}</dd></div>
+                  {r.removedSkipped > 0 && <div><dt>Removed Earlier</dt><dd>{r.removedSkipped}</dd></div>}
+                </>) : (<>
+                  <div><dt>Lines Read</dt><dd>{r.rows}</dd></div>
+                  <div><dt>New</dt><dd>{r.addedSap}</dd></div>
+                  <div><dt>Already in the App</dt><dd>{r.dupSap}</dd></div>
+                  <div><dt>Updated</dt><dd>{r.updatedSap}</dd></div>
+                  <div className={left ? 'c-bad' : ''}><dt>Left Out</dt><dd>{left}</dd></div>
+                  {r.skipped.length > 0 && <div className="c-bad"><dt>Skipped</dt><dd>{r.skipped.length}</dd></div>}
+                </>)}
+              </dl>
+              {r.merged.length > 0 && <div className="fs-13"><b>Re-worded by the bank</b> (merged into the transaction already in the app):
+                <ul className="imp-list">{r.merged.map(m => <li key={m.id}>{m.from} → {m.to}</li>)}</ul></div>}
+              {r.skipped.length > 0 && <div className="fs-13 c-bad"><b>Couldn't be read</b> (not imported):<ul className="imp-list">{r.skipped.slice(0, 20).map((x, i) => <li key={i}>{x}</li>)}{r.skipped.length > 20 && <li>+{r.skipped.length - 20} more</li>}</ul></div>}
+              {r.warnings.map((w, i) => <div key={i} className="fs-13 c-warn">{w}</div>)}
+              {r.vanished.length > 0 && <ul className="imp-list plain" data-testid="vanished-list">{r.vanished.map(id => goRow(id, 'not in this export'))}</ul>}
+              {r.possibleDups.length > 0 && <ul className="imp-list plain" data-testid="possible-dup-list">{r.possibleDups.map(id => goRow(id, 'possible duplicate'))}</ul>}
+            </div>);
+        })}
+        {left.map(i => (
+          <div key={i.id} className="card pad col gap-1 imp-file">
+            <b className="ellipsis" title={i.name}>{i.name}</b>
+            <div className="c-bad fs-13">{i.result.kind === 'unknown' ? 'Not imported – not recognised.' : 'Not imported – no company picked.'}</div>
+          </div>))}
+        <div className="row wrap imp-total fs-13">
+          <b>Total</b>
+          <span>{plural(tot(r => r.addedTxns), 'new Bank Transaction')}</span>
+          <span>{plural(tot(r => r.addedSap), 'new SAP Document line')}</span>
+          {tot(r => r.updatedTxns) > 0 && <span>{tot(r => r.updatedTxns)} re-worded</span>}
+          {tot(r => r.updatedSap) > 0 && <span>{tot(r => r.updatedSap)} SAP lines updated</span>}
+          {tot(r => r.skipped.length) > 0 && <span className="c-bad">{tot(r => r.skipped.length)} skipped</span>}
+          {jeLinked > 0 && <span>{plural(jeLinked, 'posted entry', 'posted entries')} matched by SAP Document</span>}
+        </div>
       </div>
     </Modal>
   );

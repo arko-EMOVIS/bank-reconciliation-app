@@ -30,7 +30,7 @@ export async function openApp(b, { W, H, os, pref }) {
 export async function importSample(p) {
   await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(FILES);
-  await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(1800);
+  await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1800);
   await p.keyboard.press('Escape').catch(() => {});
 }
 

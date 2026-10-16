@@ -4,7 +4,7 @@ import type { EntityData } from './compute';
 import { store } from './store';
 import { periodKey } from './core/derive';
 import { tieOut, type TieItem, type TieOut } from './core/tieout';
-import { fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
+import { fmtDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
 import { Icon, Money, useSort, DateCopy, bracketText } from './ui';
 
 function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean }) {
@@ -134,6 +134,8 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         <h3 className="tie-items-h">Reconciling Items <span className="faint">click a list to open it, click a Bank Transaction to see it on Reconcile</span></h3>
         <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
         <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions Not in SAP Yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
+        {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
+          note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
         {t.clears && <ItemsCard id="pend" open={open} toggle={toggle} title="Matched, Clearing Not Entered Yet" sub="Enter these on the Clearing tab." items={t.pendingClear} />}
         <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(monthEnd(ym))} with no Bank Transaction.`} items={t.sapOpen} />
@@ -143,7 +145,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
   );
 }
 
-function ItemsCard({ id, open, toggle, title, sub, items, openTxn }: { id: string; open: string | null; toggle: (k: string) => void; title: string; sub: string; items: TieItem[]; openTxn?: (id: string) => void }) {
+function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note }: { id: string; open: string | null; toggle: (k: string) => void; title: string; sub: string; items: TieItem[]; openTxn?: (id: string) => void; note?: string }) {
   const isOpen = open === id;
   const total = items.reduce((a, x) => a + x.cents, 0);
   const { sorted, th } = useSort(items, { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
@@ -152,6 +154,7 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn }: { id: strin
       <button className="tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
         <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
         {isOpen && <span className="faint tie-sub">{sub}</span>}
+        {note && <span className="c-bad tie-sub fs-13" data-testid="netzero-note">{bracketText(note)}</span>}
       </button>
       {isOpen && (<>
         {items.length ? (

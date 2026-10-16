@@ -9,15 +9,59 @@ export interface ImportReport {
   addedTxns: number; dupTxns: number; updatedTxns: number; addedSap: number; dupSap: number; warnings: string[]; needsEntity?: boolean;
   /** posted JEs matched by their SAP Document during this import */
   jeLinked?: number;
+  /** rows (bank) or lines (SAP) read from the file, and the dates they cover */
+  rows: number; from?: string; to?: string;
+  /** re-worded by the bank: merged into the existing Bank Transaction (old wording → new) */
+  merged: { id: string; from: string; to: string }[];
+  /** added, but another Bank Transaction has the same date and amount – the user confirms or removes it */
+  possibleDups: string[];
+  /** imported earlier, in this export's date range, but not in it (reversed or re-dated by the bank) */
+  vanished: string[];
+  /** rows removed earlier as duplicate imports – not brought back */
+  removedSkipped: number;
+  /** rows that couldn't be read (their text) */
+  skipped: string[];
+  /** SAP lines already in the app whose text / cleared flag changed in SAP */
+  updatedSap: number;
+  /** SAP lines the app had as open that now come in cleared (they drop off Clearing) */
+  nowCleared: string[];
+  /** SAP lines on another company's GL – left out */
+  otherCompany: { gl: string; entity: string; count: number }[];
 }
 
-/** Which company an export belongs to. Bank account numbers are never stored, so this uses the company code in the
- *  file name ("1279_Bank_Transactions_…"), then a bank format only one company uses. Otherwise the user picks. */
+export const emptyReport = (file: string, kind: string, warnings: string[] = []): ImportReport => ({
+  file, kind, addedTxns: 0, dupTxns: 0, updatedTxns: 0, addedSap: 0, dupSap: 0, warnings: [...warnings], rows: 0,
+  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [],
+});
+
+/** The company names the banks print on every row (#143), confirmed from exports with the company code in their name.
+ *  Names the user confirms on import are added to `prefs.accountNames`. */
+export const DEFAULT_ACCOUNT_NAMES: Record<string, string> = {
+  'EMOVIS US INC': '1391',
+  'EMOVIS TECHNOLOGIES US INC': '1279',
+  'EMOVIS OPERATIONS PUERTO RICO INC': '1280',
+  '9320-9351 QUEBEC INC': '1320',
+};
+export const accountNameKey = (n: string) => n.toUpperCase().replace(/[^A-Z0-9-]+/g, ' ').trim();
+/** The company a bank export's account name belongs to (undefined: name unknown or not in the file). */
+export function entityByAccountName(store: Store, name?: string): string | undefined {
+  if (!name) return undefined;
+  const k = accountNameKey(name);
+  const code = store.prefs.accountNames?.[k] ?? DEFAULT_ACCOUNT_NAMES[k];
+  return code && store.entities.some(e => e.code === code) ? code : undefined;
+}
+
+/** Which company an export belongs to. Bank account numbers are never stored, so this uses the company name the bank
+ *  prints on every row, then the company code in the file name ("1279_Bank_Transactions_…"), then (only for a file with
+ *  no company name in it) a bank format only one company uses. Otherwise the user picks. */
 export function resolveEntity(store: Store, r: ImportResult, fileName: string, chosen?: string): string | undefined {
   if (chosen) return chosen;
+  const byName = entityByAccountName(store, r.accountName);
+  if (byName) return byName;
   const codes = store.entities.map(e => e.code).join('|');
   const m = codes ? fileName.match(new RegExp(`(?:^|[^\\d])(${codes})(?:[^\\d]|$)`)) : null;
   if (m) return m[1];
+  if (r.accountName) return undefined; // a name we don't know yet: ask once, then it's remembered
   // a bank format only one company has used before (e.g. the Santander PR file is always 1280)
   const prefix = ({ santander: 'S', rbc: 'R', bai: 'B' } as Record<string, string>)[r.kind];
   if (prefix) {
@@ -28,48 +72,116 @@ export function resolveEntity(store: Store, r: ImportResult, fileName: string, c
   return undefined;
 }
 
+/** SAP lines whose GL belongs to a different company than the one picked (#148). */
+export function sapOtherCompany(store: Store, sap: RawSap[], chosen?: string): { gl: string; entity: string; count: number }[] {
+  if (!chosen) return [];
+  const by = new Map<string, { gl: string; entity: string; count: number }>();
+  for (const s of sap) {
+    const e = entityByGL(store, s.gl);
+    if (!e || e === chosen) continue;
+    const x = by.get(s.gl) ?? by.set(s.gl, { gl: s.gl, entity: e, count: 0 }).get(s.gl)!;
+    x.count++;
+  }
+  return [...by.values()];
+}
+
+/** The old SAP line key (text included) – existing IDs are hashes of it and are kept as they are. */
 const sapKey = (s: RawSap, entity: string) => `${entity}|${s.doc}|${s.cents}|${s.date}|${s.gl}|${s.text}`;
+/** What identifies an SAP line (#147): company, document, posting date, amount and GL – plus its occurrence number. Not its text. */
+const sapIdentity = (s: { doc: string; date: string; cents: number; gl: string }, entity: string) => `${entity}|${s.doc}|${s.date}|${s.cents}|${s.gl}`;
+
+/** For each incoming line, the SAP line already in the app that it is (same identity; same text first, then in order), or undefined. */
+export function findSapLines(store: Store, entity: string, lines: RawSap[]): (SapItem | undefined)[] {
+  const pool = new Map<string, SapItem[]>();
+  for (const x of store.sap) if (x.entity === entity) (pool.get(sapIdentity(x, entity)) ?? pool.set(sapIdentity(x, entity), []).get(sapIdentity(x, entity))!).push(x);
+  const out: (SapItem | undefined)[] = lines.map(() => undefined);
+  const used = new Set<string>();
+  // pass 1: same identity and same text
+  lines.forEach((l, i) => { const x = pool.get(sapIdentity(l, entity))?.find(c => !used.has(c.id) && c.text === l.text); if (x) { used.add(x.id); out[i] = x; } });
+  // pass 2: same identity, text changed in SAP – pair the rest in order
+  lines.forEach((l, i) => { if (out[i]) return; const x = pool.get(sapIdentity(l, entity))?.find(c => !used.has(c.id)); if (x) { used.add(x.id); out[i] = x; } });
+  return out;
+}
+
+/** A new SAP line's ID: the same hash as always (old key + occurrence), never one already in use. */
+export function newSapId(base: string, n: number, ids: Set<string>): string {
+  let id = 's_' + hash(base + '#' + n);
+  while (ids.has(id)) id = 's_' + hash(base + '#' + ++n);
+  ids.add(id);
+  return id;
+}
+
+const fmt = (t: { desc: string; type: string }) => t.desc || t.type;
 
 /** Merge one parsed file into the store (mutates `store` – callers pass a working copy). */
 export function applyImport(store: Store, r: ImportResult, fileName: string, entityChoice?: string): ImportReport {
-  const rep: ImportReport = { file: fileName, kind: r.kind, addedTxns: 0, dupTxns: 0, updatedTxns: 0, addedSap: 0, dupSap: 0, warnings: [...r.warnings] };
+  const rep = emptyReport(fileName, r.kind, r.warnings);
+  rep.skipped = [...(r.skipped ?? [])];
   if (r.kind === 'unknown') return rep;
 
   if (r.txns.length) {
+    rep.rows = r.txns.length;
     const ent = resolveEntity(store, r, fileName, entityChoice);
     rep.entity = ent;
     if (!ent) { rep.needsEntity = true; return rep; }
     const E = store.entities.find(e => e.code === ent)!;
+    // remember the company name in the file once it's confirmed (#143)
+    if (r.accountName && !entityByAccountName(store, r.accountName)) store.prefs = { ...store.prefs, accountNames: { ...store.prefs.accountNames, [accountNameKey(r.accountName)]: ent } };
+    const removed = new Set((store.removed ?? []).filter(x => x.entity === ent).map(x => x.srcKey));
     const have = new Set(store.bank.filter(b => b.entity === ent).map(b => b.srcKey));
     const inKeys = new Set(r.txns.map(t => t.srcKey));
     const dates = r.txns.map(t => t.date).sort();
+    rep.from = dates[0]; rep.to = dates[dates.length - 1];
     const asOf = r.closingDate && r.closingDate > dates[dates.length - 1] ? r.closingDate : dates[dates.length - 1];
+    const prefix = r.txns[0].srcKey.split('|')[0];
+    const isBankFile = prefix === 'S' || prefix === 'R' || prefix === 'B';
+    // a bank file can stand in for rows of the same format, taught history (H) and pasted rows (T)
+    const mergeable = (b: BankTxn) => { const p = b.srcKey.split('|')[0]; return p === prefix || p === 'H' || p === 'T'; };
+    const fileDay = new Map<string, number>();
+    for (const t of r.txns) fileDay.set(t.date, (fileDay.get(t.date) ?? 0) + 1);
+    const appDay = new Map<string, number>();
+    for (const b of store.bank) if (b.entity === ent && !inKeys.has(b.srcKey) && mergeable(b)) appDay.set(b.date, (appDay.get(b.date) ?? 0) + 1);
     const claimed = new Set<string>();
     for (const t of r.txns) {
       if (have.has(t.srcKey)) { rep.dupTxns++; continue; }
+      if (removed.has(t.srcKey)) { rep.removedSkipped++; continue; }
       // The bank re-words a transaction between an early-in-the-day export and the final one (e.g. a wire reference
-      // becomes "WIRE TRANSFER OUTGOING …"). Same date + amount and not present in this file's keys => same transaction.
+      // becomes "WIRE TRANSFER OUTGOING …"). Same date + amount, not in this file's keys => the same transaction – but
+      // only when it's safe (#140): a bank file (never pasted rows) that covers the whole day, i.e. it has at least as
+      // many rows that day as the app has. Otherwise add it and flag it as a possible duplicate for the user to decide.
       const idx = store.bank.findIndex(b => b.entity === ent && !inKeys.has(b.srcKey) && !claimed.has(b.id) && b.date === t.date && b.cents === t.cents);
       if (idx >= 0) {
-        const old = store.bank[idx]; claimed.add(old.id);
-        if (asOf >= (old.asOf ?? '')) { store.bank[idx] = { ...old, desc: t.desc || old.desc, type: t.type || old.type, srcKey: t.srcKey, balanceCents: t.balanceCents ?? old.balanceCents, source: fileName, asOf }; rep.updatedTxns++; }
-        else rep.dupTxns++;
-        have.add(t.srcKey);
-        continue;
+        const old = store.bank[idx];
+        const safe = isBankFile && mergeable(old) && (fileDay.get(t.date) ?? 0) >= (appDay.get(t.date) ?? 0);
+        if (safe) {
+          claimed.add(old.id);
+          if (asOf >= (old.asOf ?? '')) {
+            store.bank[idx] = { ...old, desc: t.desc || old.desc, type: t.type || old.type, srcKey: t.srcKey, balanceCents: t.balanceCents ?? old.balanceCents, source: fileName, asOf };
+            rep.updatedTxns++;
+            if (fmt(old) !== fmt(store.bank[idx])) rep.merged.push({ id: old.id, from: fmt(old), to: fmt(store.bank[idx]) });
+          } else rep.dupTxns++;
+          have.add(t.srcKey);
+          continue;
+        }
       }
       have.add(t.srcKey);
       const txn: BankTxn = {
         id: 'b_' + hash(ent + t.srcKey), entity: ent, date: t.date, type: t.type, desc: t.desc, cents: t.cents, balanceCents: t.balanceCents,
         srcKey: t.srcKey, source: fileName, asOf, sapIds: [], note: '', responsible: '',
       };
+      if (idx >= 0) { txn.possibleDupOf = store.bank[idx].id; rep.possibleDups.push(txn.id); }
       const vn = store.vendor[noteKey(txn)], vr = store.vendor[respKey(txn)];
       if (vn?.note) txn.note = vn.note;
       void vr; // the remembered owner is offered as a suggestion on Reconcile (one click to accept), not filled in silently
       store.bank.push(txn); rep.addedTxns++;
       if (!txn.note) pairTransfer(store, txn, E);
     }
-    const vanished = store.bank.filter(b => b.entity === ent && !b.srcKey.startsWith('H|') && !inKeys.has(b.srcKey) && !claimed.has(b.id) && b.date >= dates[0] && b.date <= dates[dates.length - 1] && (b.asOf ?? '') < asOf && b.source !== fileName).length;
-    if (vanished) rep.warnings.push(`${vanished} transaction${vanished === 1 ? '' : 's'} imported earlier ${vanished === 1 ? 'is' : 'are'} not in this export (dates ${dates[0]} – ${dates[dates.length - 1]}). The bank may have reversed or re-dated ${vanished === 1 ? 'it' : 'them'}.`);
+    if (isBankFile) {
+      rep.vanished = store.bank.filter(b => b.entity === ent && b.srcKey.split('|')[0] === prefix && !inKeys.has(b.srcKey) && !claimed.has(b.id) && b.date >= dates[0] && b.date <= dates[dates.length - 1] && (b.asOf ?? '') < asOf && b.source !== fileName).map(b => b.id);
+      const vanished = rep.vanished.length;
+      if (vanished) rep.warnings.push(`${vanished} transaction${vanished === 1 ? '' : 's'} imported earlier ${vanished === 1 ? 'is' : 'are'} not in this export (dates ${dates[0]} – ${dates[dates.length - 1]}). The bank may have reversed or re-dated ${vanished === 1 ? 'it' : 'them'}.`);
+    }
+    if (rep.possibleDups.length) rep.warnings.push(`${rep.possibleDups.length} transaction${rep.possibleDups.length === 1 ? ' has' : 's have'} the same date and amount as one already in the app – added and marked “Possible Duplicate”. Keep both or remove the duplicate.`);
     // balances for the rec proof
     if (r.closingDate) {
       const ym = monthOf(r.closingDate);
@@ -84,27 +196,52 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
   }
 
   if (r.sap.length) {
+    rep.rows = r.sap.length;
+    const ds = r.sap.map(s => s.date).sort(); rep.from = ds[0]; rep.to = ds[ds.length - 1];
     const E = resolveSapEntity(store, r.sap, entityChoice);
-    const seen = new Map<string, number>();
-    const have = new Set(store.sap.map(s => s.id));
+    // lines on another company's GL are left out, never filed under the picked company (#148)
+    rep.otherCompany = sapOtherCompany(store, r.sap, entityChoice);
+    const byEnt = new Map<string, RawSap[]>();
     for (const s of r.sap) {
-      const ent = entityChoice ?? entityByGL(store, s.gl) ?? E;
+      const glEnt = entityByGL(store, s.gl);
+      if (entityChoice && glEnt && glEnt !== entityChoice) continue;
+      const ent = entityChoice ?? glEnt ?? E;
       if (!ent) { rep.needsEntity = true; continue; }
-      const base = sapKey(s, ent);
-      const n = (seen.get(base) ?? 0) + 1; seen.set(base, n);
-      const id = 's_' + hash(base + '#' + n);
-      if (have.has(id)) { rep.dupSap++; continue; }
-      have.add(id);
-      const item: SapItem = { id, entity: ent, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
-      store.sap.push(item); rep.addedSap++;
+      (byEnt.get(ent) ?? byEnt.set(ent, []).get(ent)!).push(s);
+    }
+    const ids = new Set(store.sap.map(x => x.id));
+    for (const [ent, lines] of byEnt) {
+      const found = findSapLines(store, ent, lines);
+      const seen = new Map<string, number>();
+      lines.forEach((s, i) => {
+        const base = sapKey(s, ent);
+        const n = (seen.get(base) ?? 0) + 1; seen.set(base, n);
+        const x = found[i];
+        if (x) {
+          // already in the app: keep its ID (and matches), take what changed in SAP (#147)
+          const upd = { text: s.text, header: s.header, assignment: s.assignment, ref: s.ref, user: s.user, cleared: s.cleared };
+          const changed = (Object.keys(upd) as (keyof typeof upd)[]).some(k => x[k] !== upd[k]);
+          if (!changed) { rep.dupSap++; return; }
+          if (s.cleared && !x.cleared && !x.clearedInApp) rep.nowCleared.push(x.id);
+          store.sap[store.sap.indexOf(x)] = { ...x, ...upd };
+          rep.updatedSap++;
+          return;
+        }
+        const item: SapItem = { id: newSapId(base, n, ids), entity: ent, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
+        store.sap.push(item); rep.addedSap++;
+      });
       rep.entity = rep.entity ?? ent;
     }
+    const left = rep.otherCompany.reduce((a, x) => a + x.count, 0);
+    if (left) rep.warnings.push(`${left} line${left === 1 ? '' : 's'} left out – on another company's GL (${rep.otherCompany.map(x => `${x.gl} – ${x.entity}`).join(', ')}).`);
+    if (rep.nowCleared.length) rep.warnings.push(`${rep.nowCleared.length} SAP Document line${rep.nowCleared.length === 1 ? ' was' : 's were'} cleared in SAP since the last import – no longer on Clearing.`);
   }
   return rep;
 }
 
 export function entityByGL(store: Store, gl: string): string | undefined {
-  return store.entities.find(e => e.outstandingGL && (e.outstandingGL === gl || e.bankGL === gl))?.code;
+  if (!gl) return undefined;
+  return store.entities.find(e => (!!e.outstandingGL && e.outstandingGL === gl) || (!!e.bankGL && e.bankGL === gl))?.code;
 }
 function resolveSapEntity(store: Store, sap: RawSap[], chosen?: string): string | undefined {
   if (chosen) return chosen;
