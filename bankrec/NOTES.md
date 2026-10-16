@@ -32,7 +32,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Use tokens, not literals: colours, radii (`--r-*`) and spacing (`--s-*`). One rule per control type; no `!important`.
 - Text must meet WCAG AA: faint text is `--text3`; pink text on a pink fill is `--accent-ink`; in dark mode pink is for fills only (`--accent-text` = text colour).
 - Utilities instead of inline styles (#129): `gap-*`, `mt-*`, `fs-*`, `c-*`… in the utilities section at the end of `styles.css` (spacing on `--s-*`). `style={{…}}` only for values measured at run time.
-- Table cells: one text size (14px values, 12px sub-lines and headers, 11.5px badges – #126). Negative brackets come from `Money` / `bracketText()` (`.brk`, moved with a transform – #125).
+- Table cells: one text size (14px values, 12px sub-lines and headers, 11.5px badges – #126). Negative brackets come from `Money` / `bracketText()` (`.brk`, moved with a `translateY(.03em)` transform – #125).
 - Narrow screens: `max-width` media rules only, so 1920/2560 never change. ≤1500px (1366×768) and ≤1300px (the owner's laptop, 1920×1200 at 150% = 1280×800, #128).
 - Before/after screenshots: `TAG=before npm run qa:grid` on main, `TAG=after npm run qa:grid` on the branch, then `npm run qa:diff before after`. `visual_check.mjs` (in `check:ui`) guards theme parity, contrast and overflow.
 

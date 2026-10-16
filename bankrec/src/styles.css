@@ -148,7 +148,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .warn-t { color: var(--warn); }
 /* #102 – brackets of negative amounts sit a little lower. #125: moved with a transform, not `top` – a fractional `top` is pixel-snapped
    separately from the digits, so the brackets landed 0–2 device pixels lower from row to row (worst at 150% Windows scaling). */
-.brk { display: inline-block; transform: translateY(.06em); }
+.brk { display: inline-block; transform: translateY(.03em); } /* .03em with a transform looks like the old .06em `top` did in the tables (owner, 2026-10-16) */
 svg.ic { flex: none; }
 .xl { flex: none; } .xl .xl-back { opacity: var(--xl-back); }
 hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
