@@ -23,6 +23,7 @@ Single-page app in `bankrec/` (Vite + React 19 + TypeScript), built to one self-
 ## Backlog (usage-conscious workflow)
 - The owner is on a Pro plan and wants to batch work. Requests and bugs are logged as **GitHub issues** (labels `bug` / `enhancement`) and are NOT implemented until the owner says to ("go", "do the batch", or similar).
 - When the owner describes a change while in "log only" mode: create an issue (one per request), reply with the issue links, and stop. Do not build, test or screenshot.
+- Issue images matter (they show which screen/spot is meant). Images attached to issues in this private repo can't be downloaded from a cloud session (403). Before building, check every issue for images; if any can't be opened, stop and tell the owner which issues are affected and ask them to paste the images into the chat. Don't build image-dependent issues from the text alone.
 - When told to go: list open issues, implement them together in one branch/PR, run the checks once, wait for CI to pass, merge, close the issues, republish the artifact, and give the link.
 - Keep replies short; avoid re-reading large files or running the full browser suite unless code changed.
 

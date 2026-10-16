@@ -45,16 +45,16 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
     { id: 'cleared', label: 'Cleared', hint: 'Cleared in SAP or with a clearing entry from the app', n: count('cleared') },
   ];
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="grid g-ent" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+    <div className="col gap-14px">
+      <div className="grid g-ent g-stats">
         <div className="card pad stat"><span>On the books, unmatched</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
         <div className="card pad stat"><span>Matched, not cleared yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
         <div className="card pad stat"><span>All uncleared (the GL export total)</span><b><Money c={sum('notcleared')} /></b><span>what to enter as the SAP bank balance</span></div>
       </div>
-      <div className="card" style={{ overflow: 'clip' }}>
-        <div className="filters" style={{ borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit' }}>
+      <div className="card of-clip">
+        <div className="filters r-top-inherit">
           <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
-          <input type="search" className="search" placeholder="Search SAP Document, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} style={{ marginLeft: 'auto' }} aria-label="Search the General Ledger" />
+          <input type="search" className="search ml-auto" placeholder="Search SAP Document, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" />
           <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
         </div>
         <div className="tbl-wrap">
@@ -68,19 +68,19 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                   <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && x.header !== x.text && <small>{x.header}</small>}</div></td>
                   <td className="muted hide-sm">{x.user}</td>
                   <td className="r"><Money c={x.cents} /></td>
-                  <td className="r hide-sm num" style={{ color: kind === 'open' && age > 30 ? 'var(--warn)' : 'var(--text2)' }} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>
+                  <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>
                   <td>{kind === 'open' ? <span className="badge b-warn">Unmatched</span>
                     : kind === 'matched' ? <span className="badge b-ok" title={bank?.desc}>Matched {fmtDate(bank!.date)}</span>
                       : <span className="badge b-mute">Cleared</span>}</td>
                 </tr>
               ))}
-              {!filtered.length && <tr><td colSpan={7}><div className="empty" style={{ padding: 40 }}>{f === 'open' && !q ? <><h2>Everything on the books is matched</h2><div>Nothing is waiting on a Bank Transaction.</div></> : 'No SAP Documents match.'}</div></td></tr>}
+              {!filtered.length && <tr><td colSpan={7}><div className="empty p-40px">{f === 'open' && !q ? <><h2>Everything on the books is matched</h2><div>Nothing is waiting on a Bank Transaction.</div></> : 'No SAP Documents match.'}</div></td></tr>}
             </tbody>
-            {filtered.length > 0 && <tfoot><tr><td colSpan={4} style={{ fontWeight: 600, padding: '8px 10px' }}>{filtered.length} SAP Document{filtered.length === 1 ? '' : 's'} shown</td><td className="r" style={{ fontWeight: 600, padding: '8px 10px' }}><Money c={shownTotal} /></td><td colSpan={2} /></tr></tfoot>}
+            {filtered.length > 0 && <tfoot><tr><td className="gl-foot" colSpan={4}>{filtered.length} SAP Document{filtered.length === 1 ? '' : 's'} shown</td><td className="r gl-foot"><Money c={shownTotal} /></td><td colSpan={2} /></tr></tfoot>}
           </table>
         </div>
       </div>
-      <div className="faint" style={{ fontSize: 12.5 }}>{monthLabel(ym)} · click a matched SAP Document to jump to its Bank Transaction · “Age” is days from posting to month end.</div>
+      <div className="faint fs-12_5">{monthLabel(ym)} · click a matched SAP Document to jump to its Bank Transaction · “Age” is days from posting to month end.</div>
     </div>
   );
 }

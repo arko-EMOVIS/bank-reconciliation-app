@@ -1,10 +1,10 @@
-# Bank Reconciliation – project notes (current: v9.5, 2026-10-16)
+# Bank Reconciliation – project notes (current: v9.6, 2026-10-16)
 
 How the app works now and how to check it. Per-version detail (file/function/CSS names for each feature) is in `CHANGELOG.md`; open items are in `OPEN-ITEMS.md`.
 
-## Start here (v9.5)
+## Start here (v9.6)
 - `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-15): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 12 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 4 sizes). `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800). `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
@@ -31,12 +31,16 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Dark mode lives in one place: the `:root[data-theme="dark"]` token block in `src/styles.css`. `data-theme` is always "light" or "dark" (App.tsx `useTheme` + the inline script in `index.html`). Never add `prefers-color-scheme` rules or `[data-theme="dark"] .x` overrides – add a token to both blocks.
 - Use tokens, not literals: colours, radii (`--r-*`) and spacing (`--s-*`). One rule per control type; no `!important`.
 - Text must meet WCAG AA: faint text is `--text3`; pink text on a pink fill is `--accent-ink`; in dark mode pink is for fills only (`--accent-text` = text colour).
+- Utilities instead of inline styles (#129): `gap-*`, `mt-*`, `fs-*`, `c-*`… in the utilities section at the end of `styles.css` (spacing on `--s-*`). `style={{…}}` only for values measured at run time.
+- Table cells: one text size (14px values, 12px sub-lines and headers, 11.5px badges – #126). Negative brackets come from `Money` / `bracketText()` (`.brk`, moved with a transform – #125).
+- Narrow screens: `max-width` media rules only, so 1920/2560 never change. ≤1500px (1366×768) and ≤1300px (the owner's laptop, 1920×1200 at 150% = 1280×800, #128).
 - Before/after screenshots: `TAG=before npm run qa:grid` on main, `TAG=after npm run qa:grid` on the branch, then `npm run qa:diff before after`. `visual_check.mjs` (in `check:ui`) guards theme parity, contrast and overflow.
 
 ## Other UI
+- Settings → Companies & GL Accounts has a Lock toggle (#127): locked shows plain values so nothing is changed by accident; no password, remembered per browser.
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
-- Top bar: Backup menu (Save a backup / Restore from a backup… / changes since the last backup, grouped – v9.4), Export rec, Import.
+- Top bar: Backup menu (Save a backup / Restore from a backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import.
 - Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 

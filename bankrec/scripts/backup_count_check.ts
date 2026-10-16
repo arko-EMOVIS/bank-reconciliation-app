@@ -1,6 +1,6 @@
 import { diffSince } from '../src/core/changes';
 import { emptyStore } from '../src/core/migrate';
-import type { BankTxn, Store } from '../src/core/types';
+import type { BankTxn, SapItem, Store } from '../src/core/types';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
 const row = (id: string, source: string, p: Partial<BankTxn> = {}): BankTxn => ({ id, entity: '1279', date: '2026-09-10', type: 'ACH', desc: 'VENDOR ' + id, cents: -100, srcKey: id, source, note: '', responsible: '', sapIds: [], ...p });
 const base = emptyStore(); base.bank = [row('a', 'aug.xlsx'), row('b', 'aug.xlsx')];
@@ -34,5 +34,20 @@ s = { ...base, bank: base.bank.filter(b => b.id !== 'a') };
 ok(n(s) === 1 && diffSince(base, s).groups[0].label === 'Months deleted', 'deleting a month → 1');
 s = { ...base, entities: base.entities.map((e, i) => (i ? e : { ...e, name: 'New name' })), people: [...base.people, 'Zed'], prefs: { clearingText: 'x' } };
 ok(n(s) === 3, 'company edit, new person, clearing text → 3');
+// #119 – a clearing counts once, however many SAP lines it covers
+const sap = (id: string, date: string): SapItem => ({ id, entity: '1279', doc: '1000' + id, date, cents: -100, text: 'x', header: '', assignment: '', gl: '51193301', ref: '', user: 'U', cleared: false });
+const sbase: Store = { ...base, sap: Array.from({ length: 50 }, (_, i) => sap('s' + i, i < 49 ? '2026-09-29' : '2026-09-30')) };
+const sn = (s: Store) => diffSince(sbase, s).count;
+const mark = (s: Store, ids: (id: string) => boolean, c: SapItem['clearedInApp']): Store => ({ ...s, sap: s.sap.map(x => (ids(x.id) ? { ...x, clearedInApp: c } : x)) });
+let cs = mark(sbase, () => true, { at: 't1' });
+const cg = diffSince(sbase, cs).groups;
+ok(sn(cs) === 1 && cg[0].label === 'Marked cleared' && cg[0].items[0].text === '1279 · 9/30/2026 · 50 lines' && cg[0].items[0].go?.view === 'clearing', 'marking a clearing of 50 lines → 1 ("1279 · 9/30/2026 · 50 lines", opens Clearing)');
+cs = mark(cs, () => true, { at: 't1', doc: '1500000001' });
+ok(sn(cs) === 1, 'entering its SAP Document is part of the same change → 1');
+cs = mark(cs, id => id === 's0' || id === 's1', { at: 't2' });
+ok(sn(cs) === 2, 'two clearings → 2');
+const sb2 = mark(sbase, () => true, { at: 't0' }), un = diffSince(sb2, mark(sb2, () => true, undefined));
+ok(un.count === 1 && un.groups[0].label === 'Unmarked cleared', 'unmarking a clearing → 1');
+ok(sn(mark(cs, () => true, undefined)) === 0, 'marked and unmarked again → 0');
 console.log(fails ? `${fails} FAILED` : 'all backup counter checks passed');
 process.exit(fails ? 1 : 0);

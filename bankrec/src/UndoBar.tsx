@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { store, useStore } from './store';
 import { whereLabel, type Step } from './history';
-import { Icon } from './ui';
+import { Icon, bracketText } from './ui';
 
 export type ToastFn = (m: string, action?: { label: string; run: () => void }) => void;
 
@@ -65,11 +65,11 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
         <div className="hm-list">
           {[...redos].reverse().map((st, i) => (
             <button key={'r' + i} role="menuitem" className="hm-redo" onClick={() => { setOpen(false); doRedo(toast, redos.length - i); }}>
-              <span className="hm-dot" /><span><b>{st.label}</b>{st.detail && <small>{st.detail}</small>}<small className="hm-where">{whereLabel(st.loc)}</small></span><span className="hm-t">undone</span></button>))}
+              <span className="hm-dot" /><span><b>{st.label}</b>{st.detail && <small>{bracketText(st.detail)}</small>}<small className="hm-where">{whereLabel(st.loc)}</small></span><span className="hm-t">undone</span></button>))}
           {(u || r) && <div className="hm-now"><span>You are here</span></div>}
           {undos.map((st, i) => (
             <button key={'u' + i} role="menuitem" onClick={() => { setOpen(false); doUndo(toast, i + 1); }} title={i ? `Undo the last ${i + 1} steps` : 'Undo this step'}>
-              <span className="hm-dot on" /><span><b>{st.label}</b>{st.detail && <small>{st.detail}</small>}<small className="hm-where">{whereLabel(st.loc)}</small></span><span className="hm-t">{ago(st.at)}</span></button>))}
+              <span className="hm-dot on" /><span><b>{st.label}</b>{st.detail && <small>{bracketText(st.detail)}</small>}<small className="hm-where">{whereLabel(st.loc)}</small></span><span className="hm-t">{ago(st.at)}</span></button>))}
         </div>
         <div className="hm-f faint">Ctrl+Z undo · Ctrl+Y redo · undo takes you back to where the change was made</div>
       </div>, document.body)}

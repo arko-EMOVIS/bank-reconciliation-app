@@ -47,7 +47,6 @@ Owner confirmed SAP takes **M/D/YYYY with no leading zeros** (9/3/2026). Every c
 
 ## 4. Smaller open items carried from earlier versions
 
-- **Backup counter – clearing** (v9.4): each SAP line marked cleared counts as its own change, so one clearing JE over 50 lines adds 50 and can bring up the required backup at once. Owner to decide whether a clearing should count once (per posting date) instead. Code: `diffSince()` in `src/core/changes.ts`.
 - **`xlsx` (SheetJS) security warning:** the npm `xlsx` 0.18.5 is abandoned and `npm audit` flags it (high). Fix planned for the next batch: switch to SheetJS's own 0.20.x release.
 - **Not built:** batch payment file import; a Windows .exe wrapper (Tauri was discussed); importing bank screenshots with offline OCR.
 - **Company 1280 (Puerto Rico)** has bank exports (BAI CSV) but no historical rec workbook, so replay doesn't cover its matching.
