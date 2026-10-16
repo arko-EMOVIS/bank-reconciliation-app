@@ -8,7 +8,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 await page.goto(APP_URL);
-await page.click('text=Import files');
+await page.click('text=Import Files');
 const hist = ['07_2026_Emovis_Tech._US', '07_2026_Emovis_US_Inc', '07_2026_Emovis_Quebec', '08_2026_Emovis_Tech._US', '08_2026_Emovis_US_Inc', '08_2026_Emovis_Quebec']
   .map(p => fs.readdirSync(U).find(f => f.slice(9).startsWith(p))).map(f => U + f);
 await page.setInputFiles('[data-testid=teach-input]', hist);
@@ -19,7 +19,7 @@ await page.setInputFiles('[data-testid=file-input]', [
   first('1320_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1280_Bank_Transactions_09.01.26_-09.28.26_1.csv'), first('Bank_Transactions_09.23.2026.csv'),
   P_SCRATCH + 'testdata/SAP_US_Inc_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Tech_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Quebec_2026-09.xlsx']);
 await page.waitForSelector('table.t tbody tr >> nth=9');
-await page.click('text=/Import \\d+ files/');
+await page.click('text=/Import \\d+ Files/');
 await page.waitForTimeout(800);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(400);
 const json = await page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('store'); g.onsuccess = () => r(JSON.stringify(g.result)); }); });

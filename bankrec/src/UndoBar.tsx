@@ -61,7 +61,7 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
       <div className={`toast undo-pop ${note.action ? 'has-act' : ''}`} role="status" style={{ top: npos.top, right: npos.right }}><span>{note.text}</span>{note.action && <button className="toast-act" onClick={() => { const a = note.action!; setCurrent(null); a.run(); }}>{note.action.label}</button>}</div>, document.body)}
     {open && createPortal(
       <div ref={menu} className="menu hist-menu" role="menu" style={{ top: pos.top, right: pos.right }}>
-        <div className="hm-h">Undo history <span className="faint">· picking a step undoes it and everything above it</span></div>
+        <div className="hm-h">Undo History <span className="faint">· picking a step undoes it and everything above it</span></div>
         <div className="hm-list">
           {[...redos].reverse().map((st, i) => (
             <button key={'r' + i} role="menuitem" className="hm-redo" onClick={() => { setOpen(false); doRedo(toast, redos.length - i); }}>

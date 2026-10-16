@@ -2,6 +2,7 @@ import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, us
 import { createPortal } from 'react-dom';
 import { CHIP_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
+import { sameText } from './core/normalize';
 import { SOLAR } from './icons';
 
 /** Solar icons: 'line' (Linear) for everyday buttons, `duo` (Bold Duotone) where the icon carries the page – nav, panel tabs, hero actions. */
@@ -293,8 +294,9 @@ export function DescTip() {
       timer = setTimeout(() => {
         if (cur !== el || !el.isConnected) return;
         const small = el.querySelector('small');
-        const sub = small?.textContent?.trim() || undefined;
+        let sub = small?.textContent?.trim() || undefined;
         const main = (el.textContent ?? '').slice(0, sub ? (el.textContent ?? '').length - (small!.textContent ?? '').length : undefined).trim();
+        if (sameText(sub, main)) sub = undefined;
         const r = el.getBoundingClientRect(); const up = r.bottom + 90 > innerHeight;
         setTip({ main, sub, x: Math.max(8, Math.min(r.left - 9, innerWidth - 488)), y: up ? r.top - 6 : r.bottom + 6, up });
       }, 280);

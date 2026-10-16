@@ -28,9 +28,9 @@ export async function openApp(b, { W, H, os, pref }) {
 }
 
 export async function importSample(p) {
-  await p.getByRole('button', { name: 'Import files' }).first().click();
+  await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(FILES);
-  await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 files/ }).click(); await p.waitForTimeout(1800);
+  await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.waitForTimeout(1800);
   await p.keyboard.press('Escape').catch(() => {});
 }
 
@@ -119,22 +119,22 @@ async function run() {
     await nav(p, 'General Ledger'); await shot('07-gl');
     await nav(p, 'Journal Entries'); await p.locator('tbody tr.r').first().locator('.desc').click(); await shot('08-jes-step1');
     await p.getByLabel(/Offset GL Account/).fill('6227000'); await p.getByLabel(/^Text/).fill('Ameriflex funding Sep 26');
-    await p.getByRole('button', { name: /Save entry/ }).click(); await shot('09-jes-step1-error');
+    await p.getByRole('button', { name: /Save Entry/ }).click(); await shot('09-jes-step1-error');
     await p.getByLabel(/Offset GL Account/).fill('62270000'); await p.getByLabel(/^Cost Center/).fill('1279100');
     if (await p.getByLabel(/^Assignment/).count()) await p.getByLabel(/^Assignment/).fill('AMERIFLEX');
-    await p.getByRole('button', { name: /Save entry/ }).click();
+    await p.getByRole('button', { name: /Save Entry/ }).click();
     await shot('10-jes-step2');
     await p.locator('.acc-h', { hasText: /Posted\?/ }).click(); await shot('11-jes-step3');
     await nav(p, 'Payments'); await shot('12-payments');
     await nav(p, 'Clearing'); await shot('13-clearing');
     await nav(p, 'Month End'); await shot('14-tieout');
     await nav(p, 'Rules'); await shot('15-rules');
-    await p.getByRole('button', { name: /New rule/ }).click(); await shot('16-rule-editor');
+    await p.getByRole('button', { name: /New Rule/ }).click(); await shot('16-rule-editor');
     await p.keyboard.press('Escape');
     await nav(p, 'Settings'); await shot('17-settings');
     await p.locator('[role=combobox][aria-label="Theme"]').click(); await shot('17b-settings-dropdown');
     await p.keyboard.press('Escape');
-    await p.getByRole('button', { name: 'Delete all data' }).click(); await shot('21-delete-dialog');
+    await p.getByRole('button', { name: 'Delete All Data' }).click(); await shot('21-delete-dialog');
     await p.getByRole('button', { name: 'Cancel' }).click();
     await p.getByRole('button', { name: /^Backup/ }).click(); await shot('18-backup-menu');
     await p.keyboard.press('Escape');
@@ -146,8 +146,8 @@ async function run() {
     await p.keyboard.press('Escape');
     // "Time for a Backup": lower the limits, then keep assigning owners until the app asks
     await nav(p, 'Settings');
-    await p.locator('[role=combobox][aria-label="Remind me after"]').click(); await p.locator('[role=option]', { hasText: /^10 changes/ }).click();
-    await p.locator('[role=combobox][aria-label="Require a backup after"]').click(); await p.locator('[role=option]', { hasText: /^30 changes/ }).click();
+    await p.locator('[role=combobox][aria-label="Remind Me After"]').click(); await p.locator('[role=option]', { hasText: /^10 changes/ }).click();
+    await p.locator('[role=combobox][aria-label="Require a Backup After"]').click(); await p.locator('[role=option]', { hasText: /^30 changes/ }).click();
     await nav(p, 'Transactions'); await shot('23-backup-banner');
     const n = await p.locator('tbody tr.r').count(); let asked = false;
     for (let i = 0; i < n && !asked; i++) { await p.locator('tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(80); asked = await p.getByRole('alertdialog').count() > 0; }

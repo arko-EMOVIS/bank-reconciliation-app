@@ -39,19 +39,19 @@ await shot('01-welcome');
 
 // this walkthrough makes well over 50 real changes before it gets to backups: raise the forced-backup limit
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
-await page.locator('[role=combobox][aria-label="Require a backup after"]').click(); await page.locator('[role=option]', { hasText: /^250 changes/ }).click(); await page.waitForTimeout(150);
+await page.locator('[role=combobox][aria-label="Require a Backup After"]').click(); await page.locator('[role=option]', { hasText: /^250 changes/ }).click(); await page.waitForTimeout(150);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
 console.log('Import Sep Tech exports + SAP + pasted 9/29–9/30 rows');
-await page.click('text=Import files');
+await page.click('text=Import Files');
 await page.setInputFiles('[data-testid=file-input]', [first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'), P_SCRATCH + 'testdata/SAP_Tech_2026-09_v2.xlsx']);
 await page.waitForSelector('.modal table.t tbody tr >> nth=2');
 await page.fill('.modal textarea', fs.readFileSync(P_SCRATCH + 'testdata/late_rows.tsv', 'utf8'));
-await page.click('text=Read pasted data');
+await page.click('text=Read Pasted Data');
 await page.waitForSelector('.modal table.t tbody tr >> nth=3');
 await pick(page, 'aria-label=Company', '1279');
 const preview = await page.locator('.modal table.t tbody').innerText();
-ok(/Pasted bank rows/.test(preview), 'pasted rows recognised as bank rows');
-await page.click('text=/Import \\d+ files?/');
+ok(/Pasted Bank Rows/.test(preview), 'pasted rows recognised as bank rows');
+await page.click('text=/Import \\d+ Files?/');
 await page.waitForTimeout(700);
 console.log('  toast:', await toast());
 
@@ -59,7 +59,7 @@ console.log('Unmatched export (per person)');
 await page.locator('table.t tbody tr.r').first().locator('td').nth(1).click(); await page.waitForTimeout(150);
 const firstDesc = (await page.locator('table.t tbody tr.sel').innerText()).split('\t')[1]?.split('\n')[0];
 await pick(page, 'aria-label=Owner', 'Steve'); await page.waitForTimeout(150);
-await page.click('button:has-text("Open items")'); await page.waitForSelector('text=Export unmatched items');
+await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items');
 await page.click('.who:has-text("Steve")'); await page.waitForTimeout(150);
 await shot('02a-unmatched-dialog');
 const stevePill = await page.locator('.who:has-text("Steve") span').innerText();
@@ -67,14 +67,14 @@ const everyonePill = await page.locator('.who:has-text("Everyone") span').innerT
 const [udl] = await Promise.all([page.waitForEvent('download'), page.click('.modal button:has-text("Export Steve")')]);
 await udl.saveAs(OUT + udl.suggestedFilename());
 const uw = new ExcelJS.Workbook(); await uw.xlsx.readFile(OUT + udl.suggestedFilename());
-const ub = uw.getWorksheet('Unmatched bank'), us = uw.getWorksheet('Unmatched SAP');
+const ub = uw.getWorksheet('Unmatched Bank'), us = uw.getWorksheet('Unmatched SAP');
 const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) steveRows.push(r.getCell(4).value + ' | ' + r.getCell(9).value); });
 ok(udl.suggestedFilename() === '09_2026_Emovis_Tech_US_Unmatched_-_Steve.xlsx', 'file ' + udl.suggestedFilename());
 ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| Steve'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
-const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open items")'); await page.waitForSelector('text=Export unmatched items'); await page.click('.modal button:has-text("Export everyone")'); })()]);
+const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items'); await page.click('.modal button:has-text("Export Everyone")'); })()]);
 await udl2.saveAs(OUT + udl2.suggestedFilename());
 const ew = new ExcelJS.Workbook(); await ew.xlsx.readFile(OUT + udl2.suggestedFilename());
-let eb = 0, es = 0; ew.getWorksheet('Unmatched bank').eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) eb++; }); ew.getWorksheet('Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(4).value instanceof Date) es++; });
+let eb = 0, es = 0; ew.getWorksheet('Unmatched Bank').eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) eb++; }); ew.getWorksheet('Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(4).value instanceof Date) es++; });
 ok(`${eb} bank · ${es} SAP` === everyonePill, `everyone's file: ${eb} bank, ${es} SAP (dialog said ${everyonePill})`);
 void firstDesc;
 
@@ -87,7 +87,7 @@ for (let i = 0; i < 150; i++) {
   if (!row) break; seen.add(txt);
   await row.locator('.desc').click(); await page.waitForTimeout(80);
   const ptxt = await page.locator('.panel').innerText();
-  if (!(await page.locator('.panel .sug button.primary').count()) || /Attach anyway/.test(ptxt)) continue;
+  if (!(await page.locator('.panel .sug button.primary').count()) || /Attach Anyway/.test(ptxt)) continue;
   await page.keyboard.press('Enter'); await page.waitForTimeout(120);
 }
 const carryBtn = page.locator('button', { hasText: /Move \d+ after 9\/28\/2026 to Oct 2026/ });
@@ -133,7 +133,7 @@ console.log('  toast:', await toast());
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
 if (clip !== null) { fs.writeFileSync(OUT + 'clipboard.tsv', clip); ok(clip.split('\r\n')[0].split('\t').length === 11 && clip.endsWith('\r\n'), 'clipboard holds an 11-column D..N block'); console.log('  first line:', JSON.stringify(clip.split('\r\n')[0])); }
 let steps = 0;
-while (await page.locator('button:has-text("Mark as entered – next")').count()) { await page.click('button:has-text("Mark as entered – next")'); await page.waitForTimeout(120); steps++; if (steps > 40) break; }
+while (await page.locator('button:has-text("Mark as Entered – Next")').count()) { await page.click('button:has-text("Mark as Entered – Next")'); await page.waitForTimeout(120); steps++; if (steps > 40) break; }
 ok(await page.locator('text=/All \\d+ clearing entries for Sep 2026 are entered/').count() === 1, `entered ${steps} clearing JEs step by step`);
 await shot('05-clearing-done');
 
@@ -174,7 +174,7 @@ await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 for (const th of ['Dark', 'Match Windows']) { await page.locator('[role=combobox][aria-label="Theme"]').click(); await page.locator('[role=option]', { hasText: th }).click(); await page.waitForTimeout(200); }
 ok(await changes() === c0, `Excel export and theme switches leave the backup counter at ${c0}`);
 // fewer things count now, so lower the reminder to make it show
-await page.locator('[role=combobox][aria-label="Remind me after"]').click(); await page.locator('[role=option]', { hasText: /^10 changes/ }).click(); await page.waitForTimeout(200);
+await page.locator('[role=combobox][aria-label="Remind Me After"]').click(); await page.locator('[role=option]', { hasText: /^10 changes/ }).click(); await page.waitForTimeout(200);
 ok(await changes() === c0, 'changing the reminder setting does not count either');
 // the counter is net changes: assign owners on a few rows until it reaches 10
 await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
@@ -194,7 +194,7 @@ const pill = await page.locator('.btn.due').count();
 console.log('  backup reminder banner:', banner, ' button highlighted:', pill);
 ok(banner === 1 && pill === 1, `reminder shows after 10+ changes (${c0})`);
 await shot('08-backup-due');
-const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Download backup")')]);
+const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Download Backup")')]);
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
 ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
@@ -205,13 +205,13 @@ const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.ca
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await shot('09-settings');
 ok(!(await page.locator('.content').innerText()).includes('Bank account #'), 'no bank account column in Settings');
-await page.click('button:has-text("Delete all data")'); await page.click('button:has-text("Delete everything")'); await page.waitForTimeout(400);
+await page.click('button:has-text("Delete All Data")'); await page.click('button:has-text("Delete Everything")'); await page.waitForTimeout(400);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
 ok(await page.locator('text=Welcome to Bank Rec').count() === 1, 'data deleted');
 await page.setInputFiles('[data-testid=welcome-restore]', bkPath);
-await page.waitForSelector('text=Replace my current data');
+await page.waitForSelector('text=Replace My Current Data');
 await shot('10-restore-confirm');
-await page.click('text=Replace my current data'); await page.waitForTimeout(500);
+await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
 const after = await page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('store'); g.onsuccess = () => r(g.result); }); });
 await page.waitForTimeout(500);
 const after2 = await page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('store'); g.onsuccess = () => r(g.result); }); });
@@ -224,10 +224,10 @@ ok(await page.locator('text=Welcome to Bank Rec').count() === 0, 'restored data 
 // restore the seeded data file (current format, data version 1)
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
-await page.waitForSelector('text=Replace my current data');
+await page.waitForSelector('text=Replace My Current Data');
 const peek = await page.locator('.modal').innerText();
 ok(/version 1\b/.test(peek) && !/older|newer/.test(peek), 'seeded backup recognised as the current format');
-await page.click('text=Replace my current data'); await page.waitForTimeout(500);
+await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
 ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');
 await page.click('button[aria-label^="Undo "]'); await page.waitForTimeout(600);

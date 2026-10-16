@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Store } from './core/types';
 import { Icon, Money, useSort, DateCopy, useSlider } from './ui';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
+import { sameText } from './core/normalize';
 
 type F = 'open' | 'matched' | 'cleared' | 'all';
 type Kind = 'open' | 'matched' | 'cleared';
@@ -47,9 +48,9 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
   return (
     <div className="col gap-14px">
       <div className="grid g-ent g-stats">
-        <div className="card pad stat"><span>On the books, unmatched</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
-        <div className="card pad stat"><span>Matched, not cleared yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
-        <div className="card pad stat"><span>All uncleared (the GL export total)</span><b><Money c={sum('notcleared')} /></b><span>what to enter as the SAP bank balance</span></div>
+        <div className="card pad stat"><span>On the Books, Unmatched</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
+        <div className="card pad stat"><span>Matched, Not Cleared Yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
+        <div className="card pad stat"><span>All Uncleared (the GL Export Total)</span><b><Money c={sum('notcleared')} /></b><span>what to enter as the SAP Bank Balance</span></div>
       </div>
       <div className="card of-clip">
         <div className="filters r-top-inherit">
@@ -65,7 +66,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                 <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}>
                   <td><DateCopy iso={x.date} /></td>
                   <td><span className="chip">{x.doc}</span></td>
-                  <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && x.header !== x.text && <small>{x.header}</small>}</div></td>
+                  <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</div></td>
                   <td className="muted hide-sm">{x.user}</td>
                   <td className="r"><Money c={x.cents} /></td>
                   <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>

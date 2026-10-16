@@ -217,7 +217,7 @@ export default function App() {
           {PER_ENTITY.includes(view) && (
             <Select value={entity} onChange={e => setEntity(e.target.value)} aria-label="Company">{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select>
           )}
-          {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All companies</span>}
+          {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
             <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{(view === 'dashboard' ? allMonths : (entPeriods.length ? entPeriods : allMonths)).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
           )}
@@ -232,7 +232,7 @@ export default function App() {
         <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
           {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
           {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
-          {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import files</button></div>}
+          {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
           {view === 'payments' && data && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'jes' && data && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}

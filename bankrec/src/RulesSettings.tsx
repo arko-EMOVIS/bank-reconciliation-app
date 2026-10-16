@@ -14,21 +14,21 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
   const blank = (entity?: string): Rule => ({ id: 'r_' + Math.random().toString(36).slice(2), pattern: '', keywords: [], match: 'any', entity, coding: { gl: '', text: '' }, uses: 0, source: 'user' });
   const needle = q.trim().toLowerCase();
   const rules = s.rules.filter(r => !needle || `${ruleLabel(r)} ${r.pattern} ${r.coding.gl} ${r.coding.text} ${r.coding.wbs}`.toLowerCase().includes(needle));
-  const groups = [{ code: '', title: 'All companies' }, ...s.entities.map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
+  const groups = [{ code: '', title: 'All Companies' }, ...s.entities.map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
     .map(g => ({ ...g, list: rules.filter(r => (r.entity ?? '') === g.code) }));
   return (
     <div className="col gap-4 maxw-1250">
-      <div className="muted maxw-760">When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All companies” one. Add your own with keywords from the bank description, or tick “Remember this” when you make a Journal Entry.</div>
+      <div className="muted maxw-760">When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All Companies” one. Add your own with keywords from the bank description, or tick “Remember This” when you make a Journal Entry.</div>
       <div className="row wrap">
         <input type="search" className="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search rules" />
-        <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New rule</button>
+        <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New Rule</button>
         <span className="muted ml-auto">{s.rules.length} rule{s.rules.length === 1 ? '' : 's'}</span>
       </div>
       {groups.filter(g => g.list.length || (!needle && (g.code === '' || s.bank.some(b => b.entity === g.code)))).map(g => (
         <div className="card" key={g.code || 'all'}>
           <div className="row pad sec-head jc-between">
             <div><h3>{g.title}</h3>{g.list.length > 0 && <div className="sec-sub">{g.list.length} rule{g.list.length === 1 ? '' : 's'}</div>}</div>
-            <button className="btn sm" onClick={() => setEdit(blank(g.code || undefined))}>Add rule{g.code ? ` for ${g.code}` : ''}</button>
+            <button className="btn sm" onClick={() => setEdit(blank(g.code || undefined))}>Add Rule{g.code ? ` for ${g.code}` : ''}</button>
           </div>
           {g.list.length ? <RuleTable list={g.list} onEdit={setEdit} toast={toast} />
             : <div className="muted pad sec-empty">No rules yet.</div>}
@@ -54,27 +54,27 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
   const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [{ ...draft, pattern: draft.pattern }]) ).length : 0;
   const sample = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).slice(0, 3) : [];
   return (
-    <Modal title={isNew ? 'New rule' : 'Edit rule'} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }); toast('Rule saved'); onClose(); }}>Save rule</button></>}>
+    <Modal title={isNew ? 'New Rule' : 'Edit Rule'} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }); toast('Rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
-        <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
+        <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
         <label className="f"><span>Name <span className="faint">optional</span></span><input type="text" value={r.name ?? ''} onChange={e => setR({ ...r, name: e.target.value })} placeholder="e.g. Monthly internet" /></label>
       </div>
-      <label className="f">When the bank description contains <span className="faint">– words separated by commas, any capitalisation</span>
+      <label className="f">When the Bank Description Contains <span className="faint">– words separated by commas, any capitalisation</span>
         <input type="text" className="mono" value={kw} onChange={e => setKw(e.target.value)} placeholder="e.g. SPECTRUM, CHARTER" /></label>
       {keywords.length > 1 && (
         <div className="row wrap" role="radiogroup" aria-label="How the words combine">
-          <label className="chk"><input type="radio" name="kwmatch" checked={(r.match ?? 'any') === 'any'} onChange={() => setR({ ...r, match: 'any' })} /> any of these words</label>
-          <label className="chk"><input type="radio" name="kwmatch" checked={r.match === 'all'} onChange={() => setR({ ...r, match: 'all' })} /> all of these words</label>
+          <label className="chk"><input type="radio" name="kwmatch" checked={(r.match ?? 'any') === 'any'} onChange={() => setR({ ...r, match: 'any' })} /> Any of These Words</label>
+          <label className="chk"><input type="radio" name="kwmatch" checked={r.match === 'all'} onChange={() => setR({ ...r, match: 'all' })} /> All of These Words</label>
         </div>
       )}
       {!keywords.length && r.pattern && <div className="faint fs-12_5">Learned from past recs: <span className="mono">{r.pattern}</span>. Add keywords above to replace it.</div>}
       <div className="grid g2">
         <label className="f">Direction<Select value={r.sign ?? ''} onChange={e => setR({ ...r, sign: (e.target.value || undefined) as Rule['sign'] })}><option value="">Any</option><option value="debit">Withdrawal</option><option value="credit">Deposit</option></Select></label>
-        <label className="f"><span>Only when the amount is exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? (Math.abs(r.amountCents) / 100).toFixed(2) : ''} placeholder="(any amount)"
+        <label className="f"><span>Only When the Amount Is Exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? (Math.abs(r.amountCents) / 100).toFixed(2) : ''} placeholder="(any amount)"
           onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>
       </div>
-      <h4 className="m-1-0-0 fs-12 upper ls-wide c-text2">Then fill in the Journal Entry with</h4>
+      <h4 className="m-1-0-0 fs-12 upper ls-wide c-text2">Then Fill In the Journal Entry With</h4>
       <div className="grid g2">
         <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="8 digits, e.g. 62270000" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
         <label className="f"><span>Assignment <span className="faint">optional</span></span><input type="text" value={r.coding.assignment ?? ''} onChange={e => c('assignment', e.target.value)} /></label>
@@ -113,7 +113,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <button className={`btn sm ${locked ? 'on' : ''}`} aria-pressed={locked} title={locked ? 'Unlock to edit the companies and GL accounts' : 'Lock so these settings can\'t be changed by accident'} onClick={() => setLocked(!locked)}>
             <Icon name={locked ? 'lock' : 'unlock'} size={15} /> {locked ? 'Locked' : 'Lock'}</button></div>
         <div className="muted fs-13">Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
-        <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at month end')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
+        <div className="tbl-wrap"><table className="t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at Month End')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
           <tbody>{entSorted.map(e => locked ? (
             <tr key={e.code} className="locked">
               <td><b>{e.code}</b></td><td>{e.name}</td><td>{e.currency}</td><td>{e.clears ? 'Yes' : 'No'}</td>
@@ -139,9 +139,9 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
         <h3>People</h3>
         <div className="row wrap">{s.people.map(p => <span key={p} className="chip ff-inherit fs-13">{p}</span>)}
           <input className="w-160" type="text" placeholder="Add a name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { store.addPerson(person.trim()); setPerson(''); } }} /></div>
-        <label className="f maxw-320">This copy of the app is used by
+        <label className="f maxw-320">This Copy of the App Is Used By
           <Select value={meOf(s)} onChange={e => store.setPrefs({ me: e.target.value })} aria-label="Who uses this copy">{s.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
-        <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To sort” list – you only match them once their entry shows up in SAP. The Open items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Reconcile assign people in the order shown above.</div>
+        <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To Sort” list – you only match them once their entry shows up in SAP. The Open Items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Reconcile assign people in the order shown above.</div>
         {sapUsers(s).length > 0 && (() => {
           const owners = sapUserOwners(s); const set = s.prefs.sapUserOwner ?? {};
           return (<>
@@ -162,51 +162,51 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <section className="bk-sec">
             <h4>Backup</h4>
             <dl className="bk-kv">
-              <dt>Last backup</dt><dd>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
-              <dt>Saving to</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
+              <dt>Last Backup</dt><dd>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
+              <dt>Saving To</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
               <dt>Contents</dt><dd>{s.bank.length} Bank Transactions · {s.sap.length} SAP Documents · {s.rules.length} rules</dd>
             </dl>
             <div className="row wrap">
-              <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup</button>
-              <button className="btn" onClick={() => restoreRef.current?.click()}>Restore backup…</button>
+              <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download Backup</button>
+              <button className="btn" onClick={() => restoreRef.current?.click()}>Restore Backup…</button>
               <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
             </div>
           </section>
           <section className="bk-sec">
             <h4>Reminders</h4>
             <div className="bk-sel">
-              <span>Remind me after</span>
-              <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind me after" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
-              <span>Require a backup after</span>
-              <Select value={s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED} aria-label="Require a backup after" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[30, 50, 75, 100, 150, 250].filter(n => n > (s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY)).map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
+              <span>Remind Me After</span>
+              <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind Me After" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
+              <span>Require a Backup After</span>
+              <Select value={s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED} aria-label="Require a Backup After" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[30, 50, 75, 100, 150, 250].filter(n => n > (s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY)).map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
             </div>
             <div className="faint fs-12_5">After the reminder you can keep going; at the requirement the app pauses until you save a backup. Only changes to your data count – not the theme, filters, exports or copying.</div>
           </section>
           <section className="bk-sec">
-            <h4>Data file <span className="faint fw-400">optional</span></h4>
+            <h4>Data File <span className="faint fw-400">optional</span></h4>
             <div className="faint fs-12_5">Edge and Chrome can also save continuously to a file you choose (in OneDrive, say).</div>
             <div className="row wrap">
-              {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a data file…</button>}
-              {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a data file…</button>}
-              {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect data file</button>}
-              {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop using the file</button>}
-              {!hasFSA && <span className="faint fs-12_5">This browser can't save straight to a file – use Download backup.</span>}
+              {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a Data File…</button>}
+              {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a Data File…</button>}
+              {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect Data File</button>}
+              {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop Using the File</button>}
+              {!hasFSA && <span className="faint fs-12_5">This browser can't save straight to a file – use Download Backup.</span>}
             </div>
           </section>
         </div>
         <div className="row wrap bk-foot">
           <label className="f">Theme
             <Select value={theme} aria-label="Theme" onChange={e => setTheme(e.target.value)}><option value="auto">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></Select></label>
-          <button className="btn danger ml-auto" onClick={() => setAskDelete(true)}>Delete all data</button>
+          <button className="btn danger ml-auto" onClick={() => setAskDelete(true)}>Delete All Data</button>
         </div>
       </div>
       {askDelete && (
         <Modal title="Delete all data?" onClose={() => setAskDelete(false)}
           footer={<><button className="btn" onClick={() => setAskDelete(false)}>Cancel</button>
-            <button className="btn danger-fill" onClick={() => { store.reset(); setAskDelete(false); toast('All data cleared – you can undo this'); }}>Delete everything</button></>}>
+            <button className="btn danger-fill" onClick={() => { store.reset(); setAskDelete(false); toast('All data cleared – you can undo this'); }}>Delete Everything</button></>}>
           <p className="m-0">This removes <b>{s.bank.length} Bank Transactions</b>, <b>{s.sap.length} SAP Documents</b>, <b>{s.rules.length} coding rules</b> and everything you entered on them (matches, Journal Entries, Payments, notes, owners).</p>
           <p className="m-10px-0-0">You can undo it right after with Undo, but it's safest to download a backup first.</p>
-          <div className="row mt-3"><button className="btn" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download backup first</button></div>
+          <div className="row mt-3"><button className="btn" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download Backup First</button></div>
         </Modal>)}
     </div>
   );
@@ -216,12 +216,12 @@ function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) =>
   const { sorted, th } = useSort(list, { kw: r => (r.keywords?.join(' ') || r.pattern || '').toLowerCase(), dir: r => r.sign ?? 'any', gl: r => r.coding.gl, asg: r => r.coding.assignment?.toLowerCase(), wbs: r => r.coding.wbs, cc: r => r.coding.costCenter, text: r => r.coding.text?.toLowerCase(), used: r => r.uses });
   return (
     <div className="tbl-wrap"><table className="t">
-            <thead><tr>{th('kw', 'When the description contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
+            <thead><tr>{th('kw', 'When the Description Contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(r => (
               <tr key={r.id} className="r" onClick={() => onEdit(r)}>
                 <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip">{k}</span>)}{r.keywords.length > 1 && <span className="faint fs-11_5">{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
                   {r.name && <div className="faint fs-12">{r.name}</div>}
-                  {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}{r.source === 'seed' && <span className="badge b-mute ml-6px">learned</span>}</td>
+                  {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}{r.source === 'seed' && <span className="badge b-mute ml-6px">Learned</span>}</td>
                 <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
                 <td><span className="chip">{r.coding.gl}</span></td><td>{r.coding.assignment}</td><td>{r.coding.text}</td><td className="mono">{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td>
                 <td className="r num">{r.uses}</td>

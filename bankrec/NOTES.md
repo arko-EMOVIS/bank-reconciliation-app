@@ -17,17 +17,19 @@ Single-file offline web app (React + TypeScript + Vite), named **Bank Reconcilia
 ## The month-end workflow (v4, matches how the user works)
 1. **Import** bank + SAP GL exports.
 2. **Transactions = go down the list** (menu item "Transactions" since v9.3, view id `reconcile`; no typing needed). Each row has:
-   - **Owner pills** (one per person, e.g. Arko | Steve) – click to assign; keys 1, 2… assign the selected row and move down. The owner remembered for the same description is shown dashed as a suggestion; "Assign N suggested owners" accepts them all. Imports no longer fill owners silently.
+   - **Owner pills** (one per person, e.g. Arko | Steve) – click to assign; keys 1, 2… assign the selected row and move down. The owner remembered for the same description is shown dashed as a suggestion; "Assign N Suggested Owners" accepts them all. Imports no longer fill owners silently.
    - **Match / JE / Pay** buttons – Match accepts the suggested SAP match (also Enter); JE flags it for the Journal Entries tab (J); Pay flags it as a payment (P) – the payee is filled from memory if known, otherwise the name is typed on the Payments tab.
-   - Owner filter (Everyone / each person / Unassigned) and "<person>'s open items" Excel export to send someone their list.
-   - Lines assigned to someone else (Settings → "This copy of the app is used by") get status "<Name>'s": they drop off my To sort count (their entry, e.g. Steve's payroll/insurance) and only need matching once their entry shows up in SAP.
-   - Variances ("Differs") are never booked on Reconcile – "Book it on Journal Entries" jumps there.
+   - Owner filter (Everyone / each person / Unassigned) and "<person>'s Open Items" Excel export to send someone their list.
+   - Lines assigned to someone else (Settings → "This Copy of the App Is Used By") get status "<Name>'s": they drop off my To Sort count (their entry, e.g. Steve's payroll/insurance) and only need matching once their entry shows up in SAP.
+   - Variances ("Differs") are never booked on Reconcile – "Book It on Journal Entries" jumps there.
 3. **Journal Entries** tab: fill in GL/text/WBS/cost center/assignment, copy for SAP (29-column SAP FB50 layout A–AC, confirmed 2026-10-12; see OPEN-ITEMS item 1), type posted doc # → auto-matches on next GL import.
-4. **Payments** tab: Outgoing payments / Incoming payments (direction from the bank amount sign; party Vendor or Customer, so vendor refunds read "Payment from NAME" with a Vendor ID). Click-to-copy date, amount, bank GL, text, ID; posted doc # auto-matches.
+4. **Payments** tab: Outgoing Payments / Incoming Payments (direction from the bank amount sign; party Vendor or Customer, so vendor refunds read "Payment from NAME" with a Vendor ID). Click-to-copy date, amount, bank GL, text, ID; posted doc # auto-matches.
 5. **Clearing** (clearing companies only), 6. **Tie-out** (bank balance vs books), 7. **Export** rec workbook.
 Dashboard checklist follows this exact order: Import → Assign → Match → Flag → Make JEs → Record payments → Clearing → Check balances → Export.
 
 ## Styling rules (v9.5, #122)
+- Wording (#131): labels are Title Case – field labels, card/section/panel/dialog headings, table column headers, buttons, stat-card labels, tabs, menu items and badges. Capitalise major words; a, an, the, and, or, to, of, in, on, for, as, by stay lowercase unless first (a particle that ends the label or belongs to the verb is capitalised: "To Fill In", "Full Statement In"). Acronyms stay (SAP, GL, JE). Sentence case stays for empty-state headings that read as sentences, question-style dialog titles ("Delete all data?"), tooltips, hints/helper text, explanatory paragraphs, toasts and Excel status descriptions.
+- **Any change to app labels or wording must be made in the Excel export too** (`src/exporters.ts`: Month End sheet, column headers, sheet names) and in the checks in `scripts/` that find elements or export cells by that text.
 - Dark mode lives in one place: the `:root[data-theme="dark"]` token block in `src/styles.css`. `data-theme` is always "light" or "dark" (App.tsx `useTheme` + the inline script in `index.html`). Never add `prefers-color-scheme` rules or `[data-theme="dark"] .x` overrides – add a token to both blocks.
 - Use tokens, not literals: colours, radii (`--r-*`) and spacing (`--s-*`). One rule per control type; no `!important`.
 - Text must meet WCAG AA: faint text is `--text3`; pink text on a pink fill is `--accent-ink`; in dark mode pink is for fills only (`--accent-text` = text colour).
@@ -40,7 +42,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Settings → Companies & GL Accounts has a Lock toggle (#127): locked shows plain values so nothing is changed by accident; no password, remembered per browser.
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
-- Top bar: Backup menu (Save a backup / Restore from a backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import.
+- Top bar: Backup menu (Save a Backup / Restore from a Backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import.
 - Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 

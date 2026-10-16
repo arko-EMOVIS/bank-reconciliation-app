@@ -50,22 +50,22 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
             <div className="bigamt num mt-1"><Money c={t.cents} plus /></div>
             <div className="break-word">{t.desc || t.type}</div>
           </div>
-          <button className="btn sm" onClick={onNext} title="Jump to the next transaction that needs attention">Next to review <kbd className="kbd">N</kbd></button>
+          <button className="btn sm" onClick={onNext} title="Jump to the next transaction that needs attention">Next to Review <kbd className="kbd">N</kbd></button>
         </div>}
         {sug && !t.sapIds.length && (
           <div className="sug">
             <div className="row jc-between">
-              <b className="c-accent">{sug.kind === 'near' ? 'Possible match' : 'Suggested match'}</b>
-              <span className={`badge ${sug.conf === 'high' ? 'b-ok' : sug.conf === 'medium' ? 'b-warn' : 'b-bad'}`}>{sug.conf} confidence</span>
+              <b className="c-accent">{sug.kind === 'near' ? 'Possible Match' : 'Suggested Match'}</b>
+              <span className={`badge ${sug.conf === 'high' ? 'b-ok' : sug.conf === 'medium' ? 'b-warn' : 'b-bad'}`}>{sug.conf.charAt(0).toUpperCase() + sug.conf.slice(1)} Confidence</span>
             </div>
             <div className="bigamt num sug-amt"><Money c={sug.sapIds.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0)} plus /></div>
             <div className="fs-13">{sug.reason}</div>
-            <div className="row"><button className="btn primary sm" onClick={() => { store.acceptSuggestions([sug]); toast('Match accepted'); setTimeout(onNext, 0); }}><Icon name="check" size={14} /> {sug.kind === 'near' ? 'Attach anyway' : 'Accept'} <kbd className="kbd on-pri">Enter <span className="ret">↵</span></kbd></button></div>
+            <div className="row"><button className="btn primary sm" onClick={() => { store.acceptSuggestions([sug]); toast('Match accepted'); setTimeout(onNext, 0); }}><Icon name="check" size={14} /> {sug.kind === 'near' ? 'Attach Anyway' : 'Accept'} <kbd className="kbd on-pri">Enter <span className="ret">↵</span></kbd></button></div>
           </div>
         )}
         {t.sapIds.length > 0 && (
           <div className="row wrap jc-between">
-            <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">ties</span> : <span className="badge b-bad">off by <Money c={t.cents - attachedSum} /></span>}</span>
+            <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">Ties</span> : <span className="badge b-bad">Off by <Money c={t.cents - attachedSum} /></span>}</span>
             <button className="btn sm" onClick={() => { store.clearMatch(t.id); toast('Match removed'); }}>Unmatch</button>
           </div>
         )}
@@ -76,7 +76,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
         {!bare && <><h4>SAP Documents</h4><div className="sec-sub mt-n6px">{free} open, not matched to another transaction</div></>}
         <div className="row wrap">
           <input className="gl-search" type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
-          <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> show SAP Documents matched elsewhere</label>
+          <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
         </div>
         <div className="gl-list" role="group" aria-label="SAP Documents">
           {list.slice(0, limit).map(x => {
@@ -92,17 +92,17 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                   <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
                   <span className="gl-l2">
                     <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
-                    {mine && <span className="badge b-ok">matched here</span>}
-                    {isSug && <span className="badge b-info">suggested</span>}
-                    {!mine && !isSug && !other && same && <span className="badge b-mute">same amount</span>}
-                    {other && <span className="badge b-mute" title={other}>on another transaction</span>}
+                    {mine && <span className="badge b-ok">Matched Here</span>}
+                    {isSug && <span className="badge b-info">Suggested</span>}
+                    {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
+                    {other && <span className="badge b-mute" title={other}>On Another Transaction</span>}
                   </span>
                 </span>
               </label>
             );
           })}
           {!list.length && <div className="pad muted">No open SAP Documents{q ? ' match that search' : ''}. If it's missing, import the latest SAP export.</div>}
-          {list.length > limit && <button className="btn sm m-2" onClick={() => setLimit(l => l + 150)}>Show {Math.min(150, list.length - limit)} more of {list.length - limit}</button>}
+          {list.length > limit && <button className="btn sm m-2" onClick={() => setLimit(l => l + 150)}>Show {Math.min(150, list.length - limit)} More of {list.length - limit}</button>}
         </div>
         <div className="row wrap jc-between">
           <span className="muted fs-13">
