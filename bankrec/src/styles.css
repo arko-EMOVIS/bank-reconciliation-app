@@ -591,7 +591,8 @@ td.row-acts { text-align: right; }
 .acc.open .acc-n { background: var(--btn); color: var(--btn-fg); }
 .acc.done .acc-n { background: var(--ok-bg); color: var(--ok); }
 .acc-t { font-weight: 600; font-size: 14.5px; white-space: nowrap; }
-.acc-sum { display: flex; gap: 4px 10px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text2); font-size: 13px; }
+.acc-sum { display: flex; gap: 4px 10px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--text2); font-size: 13px; }
+.acc-sum > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* an ellipsis needs a block: put it on each part */
 .acc-r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; color: var(--text3); font-size: 12.5px; }
 .acc-h:hover .acc-edit { color: var(--accent-text); }
 .acc-b { display: flex; flex-direction: column; gap: 14px; padding: 4px var(--s-5) var(--s-5) 58px; animation: foldin .18s var(--ease); }
@@ -653,13 +654,13 @@ table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
 .clr-step { gap: var(--s-3); }
 .clr-step .badge { white-space: normal; flex-wrap: wrap; }
 .clr-days { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2); max-height: calc(100vh - 230px); overflow: auto; }
-.clr-day { display: flex; gap: var(--s-3); align-items: center; padding: 5px 10px 5px 0; border-radius: var(--r-xs); overflow: hidden; }
+.clr-day { flex: none; display: flex; gap: var(--s-3); align-items: center; padding: 5px 10px 5px 0; border-radius: var(--r-xs); overflow: hidden; } /* flex: none – a long list scrolls instead of squashing the rows */
 .clr-day:hover { background: var(--bg-hover); }
 .clr-day.on { background: var(--bg-sel); font-weight: 600; }
 .clr-day.done { color: var(--text2); }
 .clr-pick { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center; padding: 4px 0 4px 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; border-radius: var(--r-xs); }
 .clr-day .cc-btn { flex: none; }
-.clr-day .d { display: flex; flex-direction: column; } .clr-day small { font-weight: 400; color: var(--text3); font-size: 11.5px; }
+.clr-day .d { display: flex; flex-direction: column; min-width: 0; } .clr-day .d small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clr-day small { font-weight: 400; color: var(--text3); font-size: 11.5px; }
 .clr-day .st { display: grid; place-items: center; color: var(--ok); }
 .clr-sheet { border: 1px solid var(--border); border-radius: var(--r-xs); }
 table.sheet th.r { text-align: right; }
@@ -687,7 +688,8 @@ label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gr
 .tie-in .tie-l { grid-area: l; align-self: end; font-weight: 500; }
 .tie-in .tie-h { grid-area: h; align-self: start; font-size: 12px; min-width: 0; }
 .tie-in input { grid-area: box; width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
-.tie .kv .sgn { display: inline-block; width: 14px; color: var(--text3); }
+.tie .kv .sgn { flex: none; display: inline-block; width: 14px; color: var(--text3); }
+.tie .kv > .k { display: flex; align-items: baseline; } /* the − / + stays beside a label that wraps */
 .tie table.t td.nw { white-space: nowrap; }
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 .tie-complete .chk { align-items: flex-start; } .tie-complete .chk input { margin-top: 1px; }
@@ -767,12 +769,12 @@ table.rules-t td { overflow-wrap: break-word; }
 .rules-t .c-kw { width: 21%; } .rules-t .c-dir { width: 10%; } .rules-t .c-gl { width: 11%; } .rules-t .c-asg { width: 12%; }
 .rules-t .c-cc { width: 9%; } .rules-t .c-wbs { width: 12%; } .rules-t .c-used { width: 6%; } .rules-t .c-del { width: 48px; }
 .g-ent { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); } .g-ent.g-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } /* General Ledger summary cards */
-.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-3); }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: var(--s-3); } /* 360px: the backup summary line fits without wrapping word by word at 1280px */
 .bk-sec { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r); }
 .bk-sec h4 { margin: 0; font-size: 13px; }
 .bk-sec .row { gap: 8px; }
 .bk-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 13px; }
-.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: anywhere; }
+.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: break-word; }
 .bk-sel { display: grid; grid-template-columns: max-content minmax(0, 150px); gap: var(--s-3) var(--s-4); align-items: center; font-size: 13px; color: var(--text2); white-space: nowrap; }
 .bk-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: 4px; padding: var(--s-4) 0 0; border-top: 1px solid var(--border); }
 .bk-foot > * { margin: 0; }
@@ -940,7 +942,9 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   /* #122 – 1366x768: Journal Entries and Payments tables fit without scrolling sideways */
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
-  .pay-text input { width: 100px; } .pay-id input { width: 84px; } .paytbl .doc-in input { width: 96px; } table.paytbl td.dcol { min-width: 110px; } .paytbl th .th-sort { white-space: normal; }
+  .pay-id input { width: 84px; } .paytbl th .th-sort { white-space: normal; }
+  .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: 12px; } /* the bank description moves under the date */
+  .pay-text input { width: 130px; } .paytbl .doc-in input { width: 110px; } /* room for "Payment to NAME" and the SAP Document placeholder */
   .paytbl td.row-acts .btn.sm { padding: 0 8px; }
   .tie-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* #124 – two balances per row */
 }
@@ -951,8 +955,6 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .split { grid-template-columns: minmax(0, 1fr) 346px; }
   .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
   .je-tbl .lo-col { display: none; } /* Journal Entries keeps its 420px panel (the SAP entry preview needs it); the list drops GL, Text and SAP entry, which the panel shows */
-  .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: 12px; } /* the bank description moves under the date */
-  .pay-text input { width: 130px; } .paytbl .doc-in input { width: 110px; }
   table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -987,6 +989,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .topbar .ttl { min-width: 0; flex: 1 1 auto; margin-right: 0; } /* the title takes the free space (no .grow spacer and its gap) */
 .app.phone .topbar .ttl h1 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app.phone .topbar .ttl .sub { display: none; }
+.topbar:has(.back-btn) .ttl .sub { display: none; } /* the Back button takes the subtitle's room, so Import stays on the first line */
 .app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg3); color: var(--text2); font-size: 13px; }
 .app.phone .content { padding: 14px; }
 .app.phone .todo { pointer-events: none; }

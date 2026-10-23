@@ -1,5 +1,5 @@
 import type { BankTxn, PeriodMeta, Prefs, Rule, SapItem, Store } from './types';
-import { fmtDate, fmtMoney, monthLabel, recMonth } from './util';
+import { fmtDate, fmtMoney, monthLabel, monthOf, recMonth } from './util';
 
 /** Where tapping a change takes the user (same shape as the undo history's Loc). */
 export interface ChangeGo { view: string; entity: string; ym: string; txnId?: string }
@@ -95,7 +95,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       if (!same(a.clearedInApp, s.clearedInApp) && same({ ...a, clearedInApp: undefined }, { ...s, clearedInApp: undefined })) {
         // #119 – a clearing is one change however many lines it covers: lines marked together share clearedInApp.at.
         // Unmarking it is one change too; entering or editing its SAP Document is part of the same item.
-        const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Marked cleared' : 'Unmarked cleared') : 'Clearing details edited';
+        const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Clearing entered' : 'Clearing un-entered') : 'Clearing details edited';
         const k = `${g}|${s.entity}|${(s.clearedInApp ?? a.clearedInApp)!.at}`;
         const c = clearings.get(k);
         if (c) { c.n++; if (s.date > c.day) c.day = s.date; } else clearings.set(k, { g, entity: s.entity, day: s.date, n: 1, doc: s.clearedInApp?.doc });
@@ -103,7 +103,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       }
       add('Clearing details edited', { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
     }
-    for (const c of clearings.values()) add(c.g, { text: `${c.entity} · ${fmtDate(c.day)} · ${c.n} line${c.n === 1 ? '' : 's'}`, detail: c.doc ? `SAP Document ${c.doc}` : '', go: { view: 'clearing', entity: c.entity, ym: '' } });
+    for (const c of clearings.values()) add(c.g, { text: `${c.entity} · ${fmtDate(c.day)} · ${c.n} line${c.n === 1 ? '' : 's'}`, detail: c.doc ? `SAP Document ${c.doc}` : '', go: { view: 'clearing', entity: c.entity, ym: monthOf(c.day) } });
     for (const [e, n] of newFor) add('Imports', { text: `SAP line items · ${e}`, detail: `${n} new`, go: { view: 'ledger', entity: e, ym: '' } });
     const goneFor = new Map<string, number>();
     for (const a of base.sap) if (!now.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);
@@ -117,7 +117,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     const go: ChangeGo = { view: 'rules', entity: '', ym: '' };
     for (const r of cur.rules) {
       const a = before.get(r.id);
-      if (!a) add('Rules added', { text: ruleName(r), detail: '', go });
+      if (!a) add('Rules Added', { text: ruleName(r), detail: '', go });
       else if (a !== r && !same(ruleData(a), ruleData(r))) add('Rules edited', { text: ruleName(r), detail: '', go });
     }
     for (const a of base.rules) if (!ids.has(a.id)) add('Rules deleted', { text: ruleName(a), detail: '' });

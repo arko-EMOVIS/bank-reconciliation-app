@@ -76,18 +76,21 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
   const [id, setId] = useState(p.partyId);
   const commitText = () => {
     const v = text.replace(/\s+$/, ''); if (v === payText(p) || (!payText(p) && v === prefix(p).trim())) return;
-    const nm = nameFrom(v); const k = nm ? parties.get(nm.toLowerCase()) : undefined;
+    // "Payment to NAME" sets the payee; a custom text (no "Payment to" start, or the payee plus more, e.g. "… FedEx inv 4471")
+    // keeps the payee as it is and is not remembered for the next payment
+    const typed = nameFrom(v), custom = !!p.name && (!/^\s*payment\s+(to|from)\b/i.test(v) || typed.toLowerCase().startsWith(p.name.toLowerCase() + ' '));
+    const nm = custom ? p.name : typed; const k = nm ? parties.get(nm.toLowerCase()) : undefined;
     const derived = nm ? prefix(p) + nm : '';
-    store.setPayment(t.id, { ...p, name: nm || p.name, text: v === derived ? undefined : v, partyId: id.trim() || k?.partyId || p.partyId }, !!nm);
+    store.setPayment(t.id, { ...p, name: nm || p.name, text: v === derived ? undefined : v, partyId: id.trim() || k?.partyId || p.partyId }, !!nm && !custom);
     if (!id.trim() && k?.partyId) setId(k.partyId);
   };
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }, !!p.name); };
   return (<>
-    <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+    <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
-    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value)} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
       <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }

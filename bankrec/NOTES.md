@@ -4,11 +4,11 @@ How the app works now and how to check it. Per-version detail (file/function/CSS
 
 ## Start here (v9.11)
 - `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; qa_batch_check 38 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 41 ✓; flow_check 21 ✓; pay_e2e 10 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800); qa_batch_ui 38 ✓. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; qa_batch_check 40 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 41 ✓; flow_check 21 ✓; pay_e2e 11 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800); qa_batch_ui 38 ✓. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
-- Delivery: no hosted site; the owner reviews a private Claude artifact rebuilt after every merge (see `CLAUDE.md` → Delivery). Work is tracked as GitHub issues and done in batches.
+- Delivery: no hosted site, and Claude artifacts can't be published any more (org settings, 2026-10-23; see `CLAUDE.md` → Delivery). Merged `main` is the delivery; the owner gets a summary and screenshots. Work is tracked as GitHub issues and done in batches.
 - Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` 0.20.3 from cdn.sheetjs.com (import), tsx for scripts, playwright-core for browser checks.
 
 ## What exists
@@ -46,6 +46,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 
 ## Other UI
 - Settings → Companies & GL Accounts has a Lock toggle (#127): locked shows plain values so nothing is changed by accident; no password, remembered per browser.
+- Input limits (v9.10): GL boxes digits only (8); SAP Document boxes digits only (max 10); Vendor / Customer ID digits only (max 6); Cost Center and WBS digits and dashes. Month End "−" lines show the list total (Bank − (x)), same in Excel.
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
 - Top bar: Backup menu (Save a Backup / Restore from a Backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import. The backup actions have these two names on every screen, and backup times one format ("Oct 23, 2026, 6:10 PM") – v9.11.
