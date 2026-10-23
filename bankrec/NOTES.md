@@ -8,7 +8,7 @@ How the app works now and how to check it. Per-version detail (file/function/CSS
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
-- Delivery: no hosted site; the owner reviews a private Claude artifact rebuilt after every merge (see `CLAUDE.md` → Delivery). Work is tracked as GitHub issues and done in batches.
+- Delivery: no hosted site, and Claude artifacts can't be published any more (org settings, 2026-10-23; see `CLAUDE.md` → Delivery). Merged `main` is the delivery; the owner gets a summary and screenshots. Work is tracked as GitHub issues and done in batches.
 - Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` 0.20.3 from cdn.sheetjs.com (import), tsx for scripts, playwright-core for browser checks.
 
 ## What exists
