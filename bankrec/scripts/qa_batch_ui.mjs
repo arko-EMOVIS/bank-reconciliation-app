@@ -197,7 +197,7 @@ console.log('#142 missing company, backup dropped with exports');
   console.log('#152 restore');
   await p.getByRole('button', { name: /^Import$/ }).click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([json]); await p.waitForTimeout(500);
-  const dlg = p.getByRole('dialog', { name: 'Restore Backup' });
+  const dlg = p.getByRole('dialog', { name: 'Restore from a Backup' });
   ok(/Your current data was last changed/.test(await dlg.getByTestId('restore-compare').innerText()), 'the dialog compares the backup with the current data');
   const replace = dlg.getByRole('button', { name: 'Replace My Current Data' });
   ok(await replace.isDisabled(), 'with changes in no backup, Replace waits for a backup first');

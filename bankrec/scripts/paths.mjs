@@ -20,9 +20,10 @@ export const APP_URL = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href
 /** Create a folder (and parents) and return it unchanged – for output paths. */
 export const ensure = p => { fs.mkdirSync(p.endsWith(path.sep) || p.endsWith('/') ? p : path.dirname(p), { recursive: true }); return p; };
 
-const SANDBOX_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+// the cloud sandbox's Chromium: the stable symlink first, then the older versioned path
+const SANDBOX_CHROME = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => fs.existsSync(p));
 export function launchOpts(extra = {}) {
-  const exe = process.env.CHROME_PATH || (fs.existsSync(SANDBOX_CHROME) ? SANDBOX_CHROME : '');
+  const exe = process.env.CHROME_PATH || SANDBOX_CHROME || '';
   const how = exe ? { executablePath: exe } : { channel: process.platform === 'win32' ? 'msedge' : 'chrome' };
   return { ...how, args: ['--no-sandbox'], ...extra };
 }

@@ -23,7 +23,7 @@ ok(/\.json$/.test(dl.suggestedFilename()), 'Save a backup downloads ' + dl.sugge
 await p.getByRole('button', { name: /^Backup/ }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
 ok(await p.getByRole('menu').count() === 0, 'Escape closes the menu');
 await p.setInputFiles('[data-testid=topbar-restore]', path); await p.waitForTimeout(300);
-ok(await p.getByRole('heading', { name: 'Restore Backup' }).count() === 1 || await p.getByText('Replace My Current Data').count() === 1, 'Restore from a backup opens the restore preview');
+ok(await p.getByRole('heading', { name: 'Restore from a Backup' }).count() === 1 || await p.getByText('Replace My Current Data').count() === 1, 'Restore from a backup opens the restore preview');
 await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(150);
 // sorting the reconcile list by amount
 const amts = async () => (await p.locator('tbody tr.r td:nth-child(3) .amt .v').allInnerTexts()).map(t => { const n = parseFloat(t.replace(/[(),+]/g, '')); return t.includes('(') ? -n : n; });
@@ -103,5 +103,18 @@ const bs = await p.evaluate(() => { const g = s => { const e = document.querySel
 ok(!/inset/.test(bs.imp.sh), 'Import: no inset glass edge (backlight is a pseudo-element now)');
 ok(Math.abs(bs.imp.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.imp.h} / ${bs.bk.h})`);
 await p.screenshot({ path: O + `m-topbar-${sc}.png`, clip: { x: 640, y: 0, width: 800, height: 72 } });
+// #158 – Settings → People: remove a person (not the current user; asks first when they own rows; undoable)
+await p.locator('tr.r.st-unsorted').first().locator('.pp', { hasText: 'Steve' }).click(); await p.waitForTimeout(150);
+await p.locator('nav').getByRole('button', { name: /^Settings/ }).click(); await p.waitForTimeout(250);
+ok(await p.getByRole('button', { name: 'Remove Arko', exact: true }).count() === 0, 'the current user has no remove button');
+await p.getByPlaceholder('Add a name').fill('Temp'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+await p.getByRole('button', { name: 'Remove Temp', exact: true }).click(); await p.waitForTimeout(150);
+ok(await p.getByRole('button', { name: 'Remove Temp', exact: true }).count() === 0 && await p.locator('.modal').count() === 0, 'someone with no rows is removed straight away');
+await p.getByRole('button', { name: 'Remove Steve', exact: true }).click(); await p.waitForTimeout(150);
+ok(/1 Bank Transaction is/.test(await p.locator('.modal').innerText()), 'removing someone who owns rows asks first and says how many');
+await p.locator('.modal').getByRole('button', { name: 'Remove Steve', exact: true }).click(); await p.waitForTimeout(150);
+ok(await p.locator('.chip', { hasText: 'Steve' }).count() === 0, 'Steve removed');
+await p.getByRole('button', { name: 'Undo Remove Steve from People' }).click(); await p.waitForTimeout(400);
+ok(await p.getByRole('button', { name: 'Remove Steve', exact: true }).count() === 1, 'undo brings Steve back');
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 console.log(fail ? `${fail} FAILED` : 'all UX checks passed'); await b.close();

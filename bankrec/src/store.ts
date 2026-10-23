@@ -10,6 +10,7 @@ import { hash, monthOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
 import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
 import { holdsLock } from './single';
+import { meOf } from './core/derive';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
 
@@ -385,7 +386,7 @@ class AppStore {
   /** Replace everything with a backup (any version). Undo-able. */
   importJson(txt: string): string[] {
     const r = loadAny(txt);
-    this.set(r.store, { count: false, label: 'Restore a backup' });
+    this.set(r.store, { count: false, label: 'Restore from a backup' });
     this.setBase(this.state);
     this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup);
     this.emit();
@@ -624,6 +625,19 @@ class AppStore {
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
   addPerson(name: string) { if (name && !this.state.people.includes(name)) this.set({ ...this.state, people: [...this.state.people, name] }); }
+  /** Remove a person (#158). Their Bank Transactions become unassigned and remembered owners / SAP-user owners naming them are
+   *  forgotten. Never the person using this copy. Undoable like any change. */
+  removePerson(name: string) {
+    const s = this.state;
+    if (!s.people.includes(name) || meOf(s) === name) return;
+    const vendor = Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, v.responsible === name ? { ...v, responsible: undefined } : v]));
+    const sapUserOwner = s.prefs.sapUserOwner && Object.fromEntries(Object.entries(s.prefs.sapUserOwner).filter(([, p]) => p !== name));
+    this.set({
+      ...s, people: s.people.filter(p => p !== name), vendor,
+      bank: s.bank.map(t => (t.responsible === name ? { ...t, responsible: '' } : t)),
+      prefs: s.prefs.sapUserOwner ? { ...s.prefs, sapUserOwner } : s.prefs,
+    }, { label: `Remove ${name} from People` });
+  }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
     this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });
