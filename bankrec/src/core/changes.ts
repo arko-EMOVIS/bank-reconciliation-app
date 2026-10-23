@@ -117,7 +117,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     const go: ChangeGo = { view: 'rules', entity: '', ym: '' };
     for (const r of cur.rules) {
       const a = before.get(r.id);
-      if (!a) add('Rules added', { text: ruleName(r), detail: '', go });
+      if (!a) add('Rules Added', { text: ruleName(r), detail: '', go });
       else if (a !== r && !same(ruleData(a), ruleData(r))) add('Rules edited', { text: ruleName(r), detail: '', go });
     }
     for (const a of base.rules) if (!ids.has(a.id)) add('Rules deleted', { text: ruleName(a), detail: '' });

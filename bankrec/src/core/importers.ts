@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { ImportResult, RawSap, RawTxn } from './types';
-import { hash, parseCSV, parseMoney, parsePasted, toCents, toIsoDate } from './util';
+import { fmtDate, hash, parseCSV, parseMoney, parsePasted, toCents, toIsoDate } from './util';
 
 type Grid = unknown[][];
 
@@ -195,7 +195,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
   const res: ImportResult = { kind: 'bai', account, accountName: accountName || undefined, txns, sap: [], warnings: [], skipped };
   if (intraday) res.warnings.push(`${intraday} intraday transaction${intraday === 1 ? '' : 's'} (not final yet) included – re-import after the bank posts them.`);
   if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; }
-  if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${current.d} present – using last closing ledger balance instead.`);
+  if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${fmtDate(current.d)} present – using last closing ledger balance instead.`);
   return res;
 }
 
@@ -260,6 +260,9 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
     return [r];
   }
   const wb = XLSX.read(data, { type: 'array', cellDates: false });
+  // a finished rec workbook (Bank + SAP + JE Tool, or this app's Month End export) is taught, not imported as a GL export
+  const sn = wb.SheetNames.map(n => n.trim().toLowerCase());
+  if (sn.includes('bank') && sn.includes('sap') && (sn.includes('je tool') || sn.includes('month end'))) return [{ kind: 'unknown', txns: [], sap: [], warnings: ['This is a finished rec workbook – use “Teach It from Past Months” below to learn from it.'] }];
   const grids = workbookGrids(wb);
   const results: ImportResult[] = [];
   for (const [sheet, g] of Object.entries(grids)) {
@@ -303,7 +306,7 @@ function parseSimpleTable(grid: Grid): ImportResult | null {
   }
   if (!txns.length) return null;
   numberRepeats(txns); // two identical pasted rows are two transactions, as in the bank files
-  warnings.push('Read as a plain bank table (Date / Description / Amount). Pick the company below.');
+  warnings.push('Read as a plain bank table (Date / Description / Amount).');
   return { kind: 'table', txns, sap: [], warnings, skipped };
 }
 

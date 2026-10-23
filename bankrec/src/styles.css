@@ -975,6 +975,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .nav { display: none; }
 .app.phone .topbar { padding: 10px 14px; gap: 8px; }
 .app.phone .topbar .ttl .sub { display: none; }
+.topbar:has(.back-btn) .ttl .sub { display: none; } /* the Back button takes the subtitle's room, so Import stays on the first line */
 .app.phone .topbar .grow { display: block; flex: 1; }
 .app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg3); color: var(--text2); font-size: 13px; }
 .app.phone .content { padding: 14px; }
