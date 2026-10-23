@@ -126,7 +126,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || document.querySelector('.scrim')) return; // not behind a dialog
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (e.key === 'n') { e.preventDefault(); nextAttention(); }
@@ -163,7 +163,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
             {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
-            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
+            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} After {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
             <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
           </div>
         )}

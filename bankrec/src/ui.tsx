@@ -58,7 +58,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
   return (
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
         <div className="body">{children}</div>
         {footer && <footer>{footer}</footer>}

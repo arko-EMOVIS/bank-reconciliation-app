@@ -90,7 +90,7 @@ for (let i = 0; i < 150; i++) {
   if (!(await page.locator('.panel .sug button.primary').count()) || /Attach Anyway/.test(ptxt)) continue;
   await page.keyboard.press('Enter'); await page.waitForTimeout(120);
 }
-const carryBtn = page.locator('button', { hasText: /Move \d+ after 9\/28\/2026 to Oct 2026/ });
+const carryBtn = page.locator('button', { hasText: /Move \d+ After 9\/28\/2026 to Oct 2026/ });
 ok(await carryBtn.count() === 1, 'quick action offers to record the post-close lines in October: ' + (await carryBtn.innerText().catch(() => '—')));
 await shot('02-reconcile-carry-offer');
 await carryBtn.click(); await page.waitForTimeout(300);
@@ -146,7 +146,7 @@ const label0 = (await page.locator('.tie .badge').first().innerText()).trim();
 ok(/not confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
 await page.locator('.tie-complete input[type=checkbox]').check(); await page.waitForTimeout(200);
 const label = (await page.locator('.tie .badge').first().innerText()).trim();
-ok(label === '✓ Ties out', 'tie-out after confirming the full statement: ' + label);
+ok(label === '✓ Ties Out', 'tie-out after confirming the full statement: ' + label);
 await page.click('button.lnk:has-text("Bank items not in SAP yet")').catch(() => {}); await page.waitForTimeout(150);
 await shot('06-tieout');
 

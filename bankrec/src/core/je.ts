@@ -9,6 +9,8 @@ export interface JeLine {
 export const GL_RE = /^\d{8}$/;
 export const glProblem = (gl: string | undefined) => { const g = (gl ?? '').trim(); return !g ? 'Required' : !GL_RE.test(g) ? `Must be 8 digits (has ${g.length})` : ''; };
 /** Cost Center / WBS Element boxes: digits and dashes only (#155). */
+/** SAP Document boxes: digits only, at most 10 (e.g. 1500012345). */
+export const sapDoc = (v: string) => v.replace(/\D/g, '').slice(0, 10);
 export const costObj = (v: string) => v.replace(/[^\d-]/g, '');
 
 /** GL accounts that need an Assignment and a Cost Center or WBS (when the amount is not zero). Change the range here. */
