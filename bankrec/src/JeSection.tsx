@@ -4,7 +4,7 @@ import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
-import { buildJe, codingComplete, codingProblems, glProblem, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
+import { buildJe, codingComplete, codingProblems, costObj, glProblem, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { descKey } from './core/normalize';
 import { fmtMoney } from './core/util';
 
@@ -51,8 +51,8 @@ function JeFields({ c, set, t, showErrors, onBlur }: { c: Coding; set: (k: keyof
       <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="8 digits, e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f"><span>Assignment {need ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
       <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
-      <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', e.target.value)} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
-      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', e.target.value)} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
+      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );

@@ -87,7 +87,7 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
-    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value)} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" maxLength={6} aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }

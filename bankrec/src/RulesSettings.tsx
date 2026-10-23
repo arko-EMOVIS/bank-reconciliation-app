@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Rule, Store } from './core/types';
 import { meOf } from './core/derive';
-import { glProblem } from './core/je';
+import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
@@ -81,8 +81,8 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
       </div>
       <label className="f">Text *<input type="text" value={r.coding.text} onChange={e => c('text', e.target.value)} placeholder="e.g. Ameriflex Funding" /></label>
       <div className="grid g2">
-        <label className="f"><span>Cost Center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', e.target.value)} /></label>
-        <label className="f"><span>WBS Element / Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', e.target.value)} /></label>
+        <label className="f"><span>Cost Center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', costObj(e.target.value))} /></label>
+        <label className="f"><span>WBS Element / Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', costObj(e.target.value))} /></label>
       </div>
       <div className="sug p-2-3 fs-13" aria-live="polite">
         <div>{!hasMatcher ? 'Add at least one keyword to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported{sample.length ? <>, e.g. {sample.map(b => b.desc || b.type).join(' · ')}</> : null}.</> : "No imported transaction matches yet – that's fine for next month."}</div>
