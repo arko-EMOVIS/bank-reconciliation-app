@@ -761,12 +761,12 @@ label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gr
 .who.on b { color: var(--accent-text); }
 .kw-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .g-ent { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); } .g-ent.g-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } /* General Ledger summary cards */
-.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-3); }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: var(--s-3); } /* 360px: the backup summary line fits without wrapping word by word at 1280px */
 .bk-sec { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r); }
 .bk-sec h4 { margin: 0; font-size: 13px; }
 .bk-sec .row { gap: 8px; }
 .bk-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 13px; }
-.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: anywhere; }
+.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: break-word; }
 .bk-sel { display: grid; grid-template-columns: max-content minmax(0, 150px); gap: var(--s-3) var(--s-4); align-items: center; font-size: 13px; color: var(--text2); white-space: nowrap; }
 .bk-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: 4px; padding: var(--s-4) 0 0; border-top: 1px solid var(--border); }
 .bk-foot > * { margin: 0; }

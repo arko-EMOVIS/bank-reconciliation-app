@@ -623,7 +623,8 @@ class AppStore {
   upsertRule(r: Rule) { const has = this.state.rules.some(x => x.id === r.id); this.set({ ...this.state, rules: has ? this.state.rules.map(x => (x.id === r.id ? r : x)) : [...this.state.rules, r] }); }
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
-  addPerson(name: string) { if (name && !this.state.people.includes(name)) this.set({ ...this.state, people: [...this.state.people, name] }); }
+  /** Adds a person; false when the name is already there (any capitalisation). */
+  addPerson(name: string): boolean { if (!name || this.state.people.some(p => p.toLowerCase() === name.toLowerCase())) return false; this.set({ ...this.state, people: [...this.state.people, name] }); return true; }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
     this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });

@@ -15,7 +15,7 @@ export const P_DELIVER = slash(path.join(TD, 'deliver'));      // seeded store (
 export const P_SAMPLE = slash(path.join(TD, 'deliver', 'sample')); // the Sep 2026 Emovis Tech sample
 export const P_OUT = slash(process.env.BR_OUT ? path.resolve(process.env.BR_OUT) : path.join(ROOT, 'out'));
 export const P_SCREENS = slash(path.join(P_OUT, 'screens'));
-export const APP_URL = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href;
+export const APP_URL = process.env.APP_URL || pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href;
 
 /** Create a folder (and parents) and return it unchanged – for output paths. */
 export const ensure = p => { fs.mkdirSync(p.endsWith(path.sep) || p.endsWith('/') ? p : path.dirname(p), { recursive: true }); return p; };

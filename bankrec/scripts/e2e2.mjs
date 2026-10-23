@@ -143,7 +143,7 @@ for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], [
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
 const label0 = (await page.locator('.tie .badge').first().innerText()).trim();
-ok(/not confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
+ok(/Not Confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
 await page.locator('.tie-complete input[type=checkbox]').check(); await page.waitForTimeout(200);
 const label = (await page.locator('.tie .badge').first().innerText()).trim();
 ok(label === '✓ Ties Out', 'tie-out after confirming the full statement: ' + label);
