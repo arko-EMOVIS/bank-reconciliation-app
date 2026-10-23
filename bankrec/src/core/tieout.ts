@@ -84,7 +84,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     unrecorded, unrecordedCents: sum(unrecorded), ignoredNz, ignoredNzCents: sum(ignoredNz), netZeroCents, diffs, diffCents: sum(diffs),
     sapOpen, sapOpenCents: sum(sapOpen), pendingClear, pendingClearCents: sum(pendingClear),
     sapBank: m.sapBankCents, sapCleared: ent.clears ? m.sapClearedCents : undefined,
-    state: 'na', label: 'Enter month-end balances',
+    state: 'na', label: 'Enter Month-End Balances',
   };
   if (t.bankEnd !== undefined) {
     const adj = t.bankEnd - t.carriedOutCents - t.unrecordedCents - t.diffCents;
@@ -96,11 +96,11 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const primary = ent.clears ? (t.diffCleared ?? t.diffBook) : t.diffBook;
   if (primary !== undefined) {
     t.state = primary === 0 && (t.bankCheck ?? 0) === 0 ? 'ok' : 'bad';
-    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · bank off ${fmtMoney(t.bankCheck)}` : complete ? '✓ Ties out' : 'Ties · statement not confirmed complete') : `Off by ${fmtMoney(primary)}`;
+    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · Bank Off ${fmtMoney(t.bankCheck)}` : complete ? '✓ Ties Out' : 'Ties · Statement Not Confirmed Complete') : `Off by ${fmtMoney(primary)}`;
     if (t.state === 'ok' && !complete) t.state = 'na';
   } else if (bankCheck !== undefined) {
     t.state = bankCheck === 0 ? 'ok' : 'bad';
-    t.label = bankCheck === 0 ? '✓ Bank activity ties · add SAP balance' : `Bank activity off by ${fmtMoney(bankCheck)}`;
+    t.label = bankCheck === 0 ? '✓ Bank Activity Ties · Add SAP Balance' : `Bank Activity Off by ${fmtMoney(bankCheck)}`;
   }
   return t;
 }

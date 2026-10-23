@@ -574,7 +574,7 @@ class AppStore {
     } else if (coding?.ruleId) {
       rules = rules.map(r => (r.id === coding.ruleId ? { ...r, uses: r.uses + 1, lastUsed: new Date().toISOString().slice(0, 10) } : r));
     }
-    this.set({ ...this.state, rules, bank: this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' : b.jeState ?? 'draft') : undefined, sapIds: c && c.diffCents === undefined ? [] : b.sapIds, netZero: false } : b)) });
+    this.set({ ...this.state, rules, bank: this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' : b.jeState ?? 'draft') : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc ? [] : b.sapIds, netZero: false } : b)) });
   }
   /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Remembers the payee for this description. */
   setPayment(id: string, payment: Payment | undefined, remember = true) {
@@ -582,7 +582,7 @@ class AppStore {
     const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
     if (payment && remember) { const k = noteKey(t); vendor[k] = { ...vendor[k], payment }; }
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
+    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
   }
   /** Sort a line as "needs a JE" (or undo that). */
   markForJe(ids: string[], on = true) {
@@ -623,7 +623,8 @@ class AppStore {
   upsertRule(r: Rule) { const has = this.state.rules.some(x => x.id === r.id); this.set({ ...this.state, rules: has ? this.state.rules.map(x => (x.id === r.id ? r : x)) : [...this.state.rules, r] }); }
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
-  addPerson(name: string) { if (name && !this.state.people.includes(name)) this.set({ ...this.state, people: [...this.state.people, name] }); }
+  /** Adds a person; false when the name is already there (any capitalisation). */
+  addPerson(name: string): boolean { if (!name || this.state.people.some(p => p.toLowerCase() === name.toLowerCase())) return false; this.set({ ...this.state, people: [...this.state.people, name] }); return true; }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
     this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });

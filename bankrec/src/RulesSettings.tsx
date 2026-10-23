@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Rule, Store } from './core/types';
 import { meOf } from './core/derive';
-import { glProblem } from './core/je';
+import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
@@ -13,7 +13,7 @@ export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
   const [q, setQ] = useState('');
   const blank = (entity?: string): Rule => ({ id: 'r_' + Math.random().toString(36).slice(2), pattern: '', keywords: [], match: 'any', entity, coding: { gl: '', text: '' }, uses: 0, source: 'user' });
   const needle = q.trim().toLowerCase();
-  const rules = s.rules.filter(r => !needle || `${ruleLabel(r)} ${r.pattern} ${r.coding.gl} ${r.coding.text} ${r.coding.wbs}`.toLowerCase().includes(needle));
+  const rules = s.rules.filter(r => !needle || `${ruleLabel(r)} ${r.pattern} ${r.coding.gl} ${r.coding.text} ${r.coding.wbs ?? ''} ${r.coding.costCenter ?? ''} ${r.coding.assignment ?? ''} ${r.entity ?? ''}`.toLowerCase().includes(needle));
   const groups = [{ code: '', title: 'All Companies' }, ...s.entities.map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
     .map(g => ({ ...g, list: rules.filter(r => (r.entity ?? '') === g.code) }));
   return (
@@ -60,7 +60,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
         <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
         <label className="f"><span>Name <span className="faint">optional</span></span><input type="text" value={r.name ?? ''} onChange={e => setR({ ...r, name: e.target.value })} placeholder="e.g. Monthly internet" /></label>
       </div>
-      <label className="f">When the Bank Description Contains <span className="faint">– words separated by commas, any capitalisation</span>
+      <label className="f"><span>When the Bank Description Contains <span className="faint">words separated by commas, any capitalisation</span></span>
         <input type="text" className="mono" value={kw} onChange={e => setKw(e.target.value)} placeholder="e.g. SPECTRUM, CHARTER" /></label>
       {keywords.length > 1 && (
         <div className="row wrap" role="radiogroup" aria-label="How the words combine">
@@ -81,8 +81,8 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
       </div>
       <label className="f">Text *<input type="text" value={r.coding.text} onChange={e => c('text', e.target.value)} placeholder="e.g. Ameriflex Funding" /></label>
       <div className="grid g2">
-        <label className="f"><span>Cost Center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', e.target.value)} /></label>
-        <label className="f"><span>WBS Element / Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', e.target.value)} /></label>
+        <label className="f"><span>Cost Center <span className="faint">optional</span></span><input type="text" value={r.coding.costCenter ?? ''} onChange={e => c('costCenter', costObj(e.target.value))} /></label>
+        <label className="f"><span>WBS Element / Project # <span className="faint">optional</span></span><input type="text" value={r.coding.wbs ?? ''} onChange={e => c('wbs', costObj(e.target.value))} /></label>
       </div>
       <div className="sug p-2-3 fs-13" aria-live="polite">
         <div>{!hasMatcher ? 'Add at least one keyword to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported{sample.length ? <>, e.g. {sample.map(b => b.desc || b.type).join(' · ')}</> : null}.</> : "No imported transaction matches yet – that's fine for next month."}</div>
@@ -95,6 +95,14 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
 /** #127 – the Companies & GL Accounts card can be locked against accidental edits (no password; remembered in this browser). */
 const LOCK_KEY = 'br-lock-companies';
 const readLock = () => { try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; } };
+
+/** Settings GL boxes: digits only while typing; on leaving, blank or 8 digits saves, anything else is marked and not saved. */
+const glDigits = (ev: React.FormEvent<HTMLInputElement>) => { const el = ev.currentTarget, v = el.value.replace(/\D/g, '').slice(0, 8); if (v !== el.value) el.value = v; };
+function glOk(ev: React.FocusEvent<HTMLInputElement>, saved: string | undefined): string | null {
+  const el = ev.target, v = el.value.trim(), p = v ? glProblem(v) : '';
+  el.classList.toggle('bad', !!p); el.title = p ? `GL ${p.toLowerCase()} – not saved` : '';
+  return p ? null : v;
+}
 
 export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: (m: string) => void; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
   const sv = useSaveState();
@@ -125,20 +133,20 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
               <td><input className="w-210" type="text" defaultValue={e.name} onBlur={ev => store.updateEntity(e.code, { name: ev.target.value })} aria-label={`Name ${e.code}`} /></td>
               <td><Select value={e.currency} onChange={ev => store.updateEntity(e.code, { currency: ev.target.value as 'USD' | 'CAD' })}><option>USD</option><option>CAD</option></Select></td>
               <td><label className="chk"><input type="checkbox" checked={e.clears} onChange={ev => store.updateEntity(e.code, { clears: ev.target.checked })} aria-label={`${e.code} clears at month end`} /> {e.clears ? 'Yes' : 'No'}</label></td>
-              <td>{e.clears ? <input type="text" defaultValue={e.outstandingGL} placeholder="5119…" onBlur={ev => store.updateEntity(e.code, { outstandingGL: ev.target.value.trim(), bankGL: e.bankGL || ev.target.value.trim().replace(/^5119/, '5129') })} aria-label={`Outstanding GL ${e.code}`} className={`w-130 ${e.outstandingGL ? '' : 'field-warn'}`} /> : <span className="faint">—</span>}</td>
-              <td><input type="text" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onBlur={ev => store.updateEntity(e.code, { bankGL: ev.target.value.trim() })} aria-label={`Bank GL ${e.code}`} className={`w-130 ${e.bankGL || e.clears ? '' : 'field-warn'}`} /></td>
+              <td>{e.clears ? <input type="text" inputMode="numeric" defaultValue={e.outstandingGL} placeholder="5119…" onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.outstandingGL); if (v !== null && v !== e.outstandingGL) store.updateEntity(e.code, { outstandingGL: v, bankGL: e.bankGL || v.replace(/^5119/, '5129') }); }} aria-label={`Outstanding GL ${e.code}`} className={`w-130 ${e.outstandingGL ? '' : 'field-warn'}`} /> : <span className="faint">—</span>}</td>
+              <td><input type="text" inputMode="numeric" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.bankGL); if (v !== null && v !== e.bankGL) store.updateEntity(e.code, { bankGL: v }); }} aria-label={`Bank GL ${e.code}`} className={`w-130 ${e.bankGL || e.clears ? '' : 'field-warn'}`} /></td>
               <td><input type="text" key={e.code + e.taxJurisdiction} defaultValue={e.taxJurisdiction} placeholder="none" className="mono w-130" onBlur={ev => { const v = ev.target.value.trim(); if (v !== e.taxJurisdiction) store.updateEntity(e.code, { taxJurisdiction: v }); }} aria-label={`Tax Jurisdiction ${e.code}`} /></td>
             </tr>))}</tbody></table></div>
         {s.entities.some(e => (e.clears ? !e.outstandingGL : !e.bankGL)) && <div className="badge b-warn ws-normal p-2-3">Fill in the GL account for {s.entities.filter(e => (e.clears ? !e.outstandingGL : !e.bankGL)).map(e => e.code).join(', ')} so JEs can be built.</div>}
         <div className="faint fs-12_5">Bank account numbers are never saved. Imports are matched to a company by the company code in the file name (e.g. <span className="mono">1279_Bank_Transactions…</span>); otherwise you pick the company when importing.</div>
         {locked ? <div className="f locked-f">Text on Clearing Lines<span>{s.prefs.clearingText || DEFAULT_CLEARING_TEXT}</span></div> : <label className="f maxw-420">Text on Clearing Lines
-          <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>}
+          <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur(); }} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>}
       </div>
 
       <div className="card pad col">
         <h3>People</h3>
         <div className="row wrap">{s.people.map(p => <span key={p} className="chip ff-inherit fs-13">{p}</span>)}
-          <input className="w-160" type="text" placeholder="Add a name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { store.addPerson(person.trim()); setPerson(''); } }} /></div>
+          <input className="w-160" type="text" placeholder="Add a name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { if (store.addPerson(person.trim())) setPerson(''); else toast(`${person.trim()} is already in the list`); } }} /></div>
         <label className="f maxw-320">This Copy of the App Is Used By
           <Select value={meOf(s)} onChange={e => store.setPrefs({ me: e.target.value })} aria-label="Who uses this copy">{s.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
         <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To Sort” list – you only match them once their entry shows up in SAP. The Open Items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Reconcile assign people in the order shown above.</div>
@@ -221,7 +229,7 @@ function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) =>
     <div className="tbl-wrap"><table className="t">
             <thead><tr>{th('kw', 'When the Description Contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(r => (
-              <tr key={r.id} className="r" onClick={() => onEdit(r)}>
+              <tr key={r.id} className="r" tabIndex={0} aria-label={`Edit rule ${ruleLabel(r)}`} onClick={() => onEdit(r)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); onEdit(r); } }}>
                 <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip">{k}</span>)}{r.keywords.length > 1 && <span className="faint fs-11_5">{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
                   {r.name && <div className="faint fs-12">{r.name}</div>}
                   {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}{r.source === 'seed' && <span className="badge b-mute ml-6px">Learned</span>}</td>

@@ -188,22 +188,22 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   if (e.clears) {
     wsT.getCell(`B${row}`).value = `SAP Cleared Balance (${clearedGL(e)}) – Month-End Tie-Out`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
     S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-    S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
-    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(`-${subtotal.pend}`, -t.pendingClearCents));
-    S(row, 'Expected SAP Cleared Balance', F(`SUM(C${row - 5}:C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
+    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+    S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
+    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(subtotal.pend, t.pendingClearCents));
+    S(row, 'Expected SAP Cleared Balance', F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}-C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
     S(row, 'SAP Cleared Bank Balance', v(t.sapCleared), { input: true }); const act = row++;
     S(row++, 'Difference (should be 0)', F(`IF(C${act}="","",C${act}-C${exp})`, t.diffCleared), { check: true });
     row++;
   }
   wsT.getCell(`B${row}`).value = e.clears ? 'SAP Bank Balance (Book, incl. items not cleared)' : `Current SAP Balance (${e.bankGL || 'bank GL'})`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
   S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-  S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
+  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+  S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
   S(row++, 'Add: SAP Documents Not Matched Yet', F(subtotal.open, t.sapOpenCents));
-  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`SUM(C${row - 5}:C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
+  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}+C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
   S(row, e.clears ? 'SAP Bank Balance' : 'Current SAP Balance', v(t.sapBank), { input: true }); const actB = row++;
   S(row++, 'Difference (should be 0)', F(`IF(C${actB}="","",C${actB}-C${expB})`, t.diffBook), { check: true });
   wsT.getCell(`B${row + 0}`).value = `Yellow cells are balances keyed in from the bank statement and SAP. Prepared ${fmtDate(new Date().toISOString().slice(0, 10))} with Bank Reconciliation.`;

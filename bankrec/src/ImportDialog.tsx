@@ -92,7 +92,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     for (const f of Array.from(files)) {
       try {
         const r = store.learnWorkbook(new Uint8Array(await f.arrayBuffer()), f.name);
-        log.push(r.entity ? `${f.name}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${r.rules} coding rules, ${r.vendorNotes} vendor notes${r.kept ? ` · ${r.kept} already in the app – kept yours` : ''}` : `${f.name}: could not identify the entity`);
+        log.push(r.entity ? `${f.name}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${plural(r.rules, 'coding rule')}, ${plural(r.vendorNotes, 'vendor note')}${r.kept ? ` · ${r.kept} already in the app – kept yours` : ''}` : `${f.name}: could not identify the entity`);
       } catch (e) { log.push(`${f.name}: ${String(e)}`); }
     }
     setTeachLog(log); setBusy('');
@@ -190,7 +190,7 @@ function ImportSummary({ s, reps, left, onDone, onGoTo }: { s: Store; reps: Impo
     return (
       <li key={id} className="row wrap imp-go">
         <span className="num">{fmtDate(t.date)}</span><span className="num">{fmtMoney(t.cents)}</span><span className="grow-1">{t.desc || t.type}{why ? <span className="faint"> · {why}</span> : null}</span>
-        <button className="btn sm" onClick={() => onGoTo(t.entity, t.id)}>Go to</button>
+        <button className="btn sm" onClick={() => onGoTo(t.entity, t.id)}>Go To</button>
       </li>);
   };
   return (

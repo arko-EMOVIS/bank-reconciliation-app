@@ -1,7 +1,7 @@
 import type { BankTxn, Entity, ImportResult, RawSap, SapItem, Store } from './types';
 import { isTransfer } from './normalize';
 import { noteKey, respKey } from './rules';
-import { hash, monthOf } from './util';
+import { fmtDate, hash, monthOf } from './util';
 import { periodKey } from './derive';
 
 export interface ImportReport {
@@ -120,7 +120,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
   if (r.kind === 'unknown') return rep;
 
   if (r.txns.length) {
-    rep.rows = r.txns.length;
+    rep.rows = r.txns.length + (r.skipped?.length ?? 0); // rows in the file = read + skipped
     const ent = resolveEntity(store, r, fileName, entityChoice);
     rep.entity = ent;
     if (!ent) { rep.needsEntity = true; return rep; }
@@ -179,7 +179,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     if (isBankFile) {
       rep.vanished = store.bank.filter(b => b.entity === ent && b.srcKey.split('|')[0] === prefix && !inKeys.has(b.srcKey) && !claimed.has(b.id) && b.date >= dates[0] && b.date <= dates[dates.length - 1] && (b.asOf ?? '') < asOf && b.source !== fileName).map(b => b.id);
       const vanished = rep.vanished.length;
-      if (vanished) rep.warnings.push(`${vanished} transaction${vanished === 1 ? '' : 's'} imported earlier ${vanished === 1 ? 'is' : 'are'} not in this export (dates ${dates[0]} – ${dates[dates.length - 1]}). The bank may have reversed or re-dated ${vanished === 1 ? 'it' : 'them'}.`);
+      if (vanished) rep.warnings.push(`${vanished} transaction${vanished === 1 ? '' : 's'} imported earlier ${vanished === 1 ? 'is' : 'are'} not in this export (dates ${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}). The bank may have reversed or re-dated ${vanished === 1 ? 'it' : 'them'}.`);
     }
     if (rep.possibleDups.length) rep.warnings.push(`${rep.possibleDups.length} transaction${rep.possibleDups.length === 1 ? ' has' : 's have'} the same date and amount as one already in the app – added and marked “Possible Duplicate”. Keep both or remove the duplicate.`);
     // balances for the rec proof
