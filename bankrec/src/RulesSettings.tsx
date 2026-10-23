@@ -4,6 +4,7 @@ import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
+import { fmtStamp } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Icon, Modal, Select, Money, useSort } from './ui';
 import { ruleFor, ruleLabel } from './core/rules';
@@ -111,6 +112,11 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
   const [askDelete, setAskDelete] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const ownedBy = (p: string) => s.bank.filter(t => t.responsible === p).length;
+  const removePerson = (p: string) => { store.removePerson(p); setRemoving(null); toast(`${p} removed – you can undo this`); };
+  // someone who still has rows assigned: ask first and say how many (#158)
+  const askRemovePerson = (p: string) => (ownedBy(p) ? setRemoving(p) : removePerson(p));
   const [locked, setLockedRaw] = useState(readLock);
   const setLocked = (v: boolean) => { setLockedRaw(v); try { localStorage.setItem(LOCK_KEY, v ? '1' : ''); } catch { /* storage unavailable */ } };
   const hasFSA = typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
@@ -145,7 +151,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
 
       <div className="card pad col">
         <h3>People</h3>
-        <div className="row wrap">{s.people.map(p => <span key={p} className="chip ff-inherit fs-13">{p}</span>)}
+        <div className="row wrap">{s.people.map(p => <span key={p} className="chip ff-inherit fs-13">{p}
+          {p === meOf(s) ? null : <button className="chip-x" aria-label={`Remove ${p}`} title={`Remove ${p}`} onClick={() => askRemovePerson(p)}><Icon name="x" size={12} /></button>}</span>)}
           <input className="w-160" type="text" placeholder="Add a name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { if (store.addPerson(person.trim())) setPerson(''); else toast(`${person.trim()} is already in the list`); } }} /></div>
         <label className="f maxw-320">This Copy of the App Is Used By
           <Select value={meOf(s)} onChange={e => store.setPrefs({ me: e.target.value })} aria-label="Who uses this copy">{s.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
@@ -170,7 +177,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <section className="bk-sec">
             <h4>Backup</h4>
             <dl className="bk-kv">
-              <dt>Last Backup</dt><dd>{bk.lastAt ? new Date(bk.lastAt).toLocaleString() : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
+              <dt>Last Backup</dt><dd>{bk.lastAt ? fmtStamp(bk.lastAt) : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
               <dt>Saving To</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
               <dt>Contents</dt><dd>{s.bank.length} Bank Transactions · {s.sap.length} SAP Documents · {s.rules.length} rules</dd>
               <dt>Where It Lives</dt><dd>In this browser on this computer{sv.mode === 'file' ? ', and in the data file' : ''}{sv.failed ? <b className="c-bad"> · the last save failed</b> : ''}</dd>
@@ -178,8 +185,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             </dl>
             <div className="faint fs-12_5">Someone filling in for you needs the latest backup file (or the data file) to pick up where you left off.</div>
             <div className="row wrap">
-              <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download Backup</button>
-              <button className="btn" onClick={() => restoreRef.current?.click()}>Restore Backup…</button>
+              <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Save a Backup</button>
+              <button className="btn" onClick={() => restoreRef.current?.click()}>Restore from a Backup…</button>
               <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
             </div>
           </section>
@@ -201,7 +208,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
               {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a Data File…</button>}
               {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect Data File</button>}
               {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop Using the File</button>}
-              {!hasFSA && <span className="faint fs-12_5">This browser can't save straight to a file – use Download Backup.</span>}
+              {!hasFSA && <span className="faint fs-12_5">This browser can't save straight to a file – use Save a Backup.</span>}
             </div>
           </section>
         </div>
@@ -211,13 +218,20 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <button className="btn danger ml-auto" onClick={() => setAskDelete(true)}>Delete All Data</button>
         </div>
       </div>
+      {removing && (
+        <Modal title={`Remove ${removing}?`} onClose={() => setRemoving(null)}
+          footer={<><button className="btn" onClick={() => setRemoving(null)}>Cancel</button>
+            <button className="btn danger-fill" onClick={() => removePerson(removing)}>Remove {removing}</button></>}>
+          <p className="m-0"><b>{ownedBy(removing)} Bank Transaction{ownedBy(removing) === 1 ? ' is' : 's are'}</b> assigned to {removing}. {ownedBy(removing) === 1 ? 'It becomes' : 'They become'} unassigned, and owners remembered for {removing} are forgotten.</p>
+          <p className="m-10px-0-0">You can undo it right after with Undo.</p>
+        </Modal>)}
       {askDelete && (
         <Modal title="Delete all data?" onClose={() => setAskDelete(false)}
           footer={<><button className="btn" onClick={() => setAskDelete(false)}>Cancel</button>
             <button className="btn danger-fill" onClick={() => { store.reset(); setAskDelete(false); toast('All data cleared – you can undo this'); }}>Delete Everything</button></>}>
           <p className="m-0">This removes <b>{s.bank.length} Bank Transactions</b>, <b>{s.sap.length} SAP Documents</b>, <b>{s.rules.length} coding rules</b> and everything you entered on them (matches, Journal Entries, Payments, notes, owners).</p>
-          <p className="m-10px-0-0">You can undo it right after with Undo, but it's safest to download a backup first.</p>
-          <div className="row mt-3"><button className="btn" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download Backup First</button></div>
+          <p className="m-10px-0-0">You can undo it right after with Undo, but it's safest to save a backup first.</p>
+          <div className="row mt-3"><button className="btn" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Save a Backup First</button></div>
         </Modal>)}
     </div>
   );
@@ -226,7 +240,9 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
 function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) => void; toast: (m: string) => void }) {
   const { sorted, th } = useSort(list, { kw: r => (r.keywords?.join(' ') || r.pattern || '').toLowerCase(), dir: r => r.sign ?? 'any', gl: r => r.coding.gl, asg: r => r.coding.assignment?.toLowerCase(), wbs: r => r.coding.wbs, cc: r => r.coding.costCenter, text: r => r.coding.text?.toLowerCase(), used: r => r.uses });
   return (
-    <div className="tbl-wrap"><table className="t">
+    <div className="tbl-wrap"><table className="t rules-t">
+            {/* same set widths in every company card so the columns line up from card to card (#160) */}
+            <colgroup><col className="c-kw" /><col className="c-dir" /><col className="c-gl" /><col className="c-asg" /><col /><col className="c-cc" /><col className="c-wbs" /><col className="c-used" /><col className="c-del" /></colgroup>
             <thead><tr>{th('kw', 'When the Description Contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(r => (
               <tr key={r.id} className="r" tabIndex={0} aria-label={`Edit rule ${ruleLabel(r)}`} onClick={() => onEdit(r)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); onEdit(r); } }}>

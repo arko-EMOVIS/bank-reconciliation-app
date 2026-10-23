@@ -9,9 +9,11 @@ import { tieOut, type TieItem } from './core/tieout';
 import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf } from './core/util';
 import { UNASSIGNED, unmatchedFor } from './core/unmatched';
 
+/** File-name part: characters Windows doesn't allow become spaces, repeated spaces collapse (#157). */
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fileBase = (store: Store, entity: string, ym: string) => {
   const e = store.entities.find(x => x.code === entity)!;
-  return `${ym.slice(5, 7)}_${ym.slice(0, 4)}_${e.name.replace(/[^A-Za-z0-9]+/g, '_')}`;
+  return safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)} ${e.name}`);
 };
 
 /* ===================================================================================================== */
@@ -219,10 +221,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   return applyFont(wb);
 }
 
-/** Build and download "<MM>_<YYYY>_<Company>_-_Bank_Reconciliation.xlsx". Returns the file name. */
+/** Build and download "<MM> <YYYY> <Company> - Bank Reconciliation.xlsx". Returns the file name. */
 export async function exportRec(store: Store, entity: string, ym: string, rows: Row[]): Promise<string> {
   const wb = buildRecWorkbook(store, entity, ym, rows);
-  const name = `${fileBase(store, entity, ym)}_-_Bank_Reconciliation.xlsx`;
+  const name = `${fileBase(store, entity, ym)} - Bank Reconciliation.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return name;
 }
@@ -281,8 +283,8 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
 
 export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string): Promise<{ name: string; bank: number; sap: number }> {
   const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
-  const co = entities.length === 1 ? `_${(store.entities.find(e => e.code === entities[0])?.name ?? entities[0]).replace(/[^A-Za-z0-9]+/g, '_')}` : '';
-  const name = `${ym.slice(5, 7)}_${ym.slice(0, 4)}${co}_Unmatched_-_${(person ?? 'Everyone').replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`;
+  const co = entities.length === 1 ? ` ${store.entities.find(e => e.code === entities[0])?.name ?? entities[0]}` : '';
+  const name = `${safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)}${co} Unmatched - ${person ?? 'Everyone'}`)}.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }

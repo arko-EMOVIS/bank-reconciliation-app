@@ -1,10 +1,10 @@
-# Bank Reconciliation – project notes (current: v9.10, 2026-10-23)
+# Bank Reconciliation – project notes (current: v9.11, 2026-10-23)
 
 How the app works now and how to check it. Per-version detail (file/function/CSS names for each feature) is in `CHANGELOG.md`; open items are in `OPEN-ITEMS.md`.
 
-## Start here (v9.10)
+## Start here (v9.11)
 - `npm ci`, then `npm run build` → `dist/index.html` is the whole app.
-- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; qa_batch_check 40 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 36 ✓; flow_check 21 ✓; pay_e2e 11 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800); qa_batch_ui 38 ✓. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
+- `npm run check:data` – replay + node checks (no browser). `npm run check:ui` – browser checks (Playwright drives Chromium/Edge; see `scripts/paths.mjs`). Expected (2026-10-16): replay 356/376 same SAP docs as the accountant (4 wrong, 10 none), 319/319 high-confidence correct; drcr_check 32 ✓; je_check 17 ✓; v2_check 25 ✓; jedoc_check 10 ✓; rules_kw_check 6 ✓; bai_check 13 ✓; backup_count_check 17 ✓; qa_batch_check 40 ✓; sep_check and sample_check pass. Browser: undo_check 25 ✓; delete_check 9 ✓; e2e2 36 ✓; v6_check 6 ✓; ux_check 41 ✓; flow_check 21 ✓; pay_e2e 11 ✓; font_check 13 ✓; chip_check 4 ✓; seg_trail_check 3 ✓; sweep clean; visual_check passed (theme parity + contrast on 18 screens, overflow at 5 sizes incl. 1280×800); qa_batch_ui 38 ✓. `scripts/paths.mjs` finds the cloud sandbox's Chromium by itself; elsewhere set `CHROME_PATH` or install Chrome/Edge.
 - Test data: `testdata/` (masked; see `testdata/README.md`). Answer key: `testdata/answer-key.csv` (`npm run answer-key`).
 - Open / unconfirmed decisions: `OPEN-ITEMS.md`.
 - CI: `.github/workflows/checks.yml` runs the build, `check:data` and `check:ui` on every PR and push to `main`.
@@ -49,7 +49,11 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Input limits (v9.10): GL boxes digits only (8); SAP Document boxes digits only (max 10); Vendor / Customer ID digits only (max 6); Cost Center and WBS digits and dashes. Month End "−" lines show the list total (Bank − (x)), same in Excel.
 - Every amount is a click-to-copy chip (copies unsigned 1,234.56; positives reserve the ")" width so columns line up).
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
-- Top bar: Backup menu (Save a Backup / Restore from a Backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import.
+- Top bar: Backup menu (Save a Backup / Restore from a Backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import. The backup actions have these two names on every screen, and backup times one format ("Oct 23, 2026, 6:10 PM") – v9.11.
+- Export file names use spaces: `09 2026 Emovis Tech US - Bank Reconciliation.xlsx`, `09 2026 Emovis Tech US Unmatched - Steve.xlsx` (v9.11).
+- Settings → People: × removes a person (not the one using this copy); if they own rows it asks first and their rows become unassigned. Undoable (v9.11).
+- Rules: one fixed column grid shared by all company cards (v9.11).
+- Phone: Dashboard overview only; one-row top bar; the welcome screen offers only Restore from a Backup… (v9.11).
 - Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 
