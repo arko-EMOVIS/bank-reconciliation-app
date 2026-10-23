@@ -164,6 +164,7 @@ function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: 
   useEffect(() => { if (open) list.current?.children[act]?.scrollIntoView({ block: 'nearest' }); }, [act, open, pos]);
   const key = (e: React.KeyboardEvent) => {
     const n = opts.length; if (!n) return;
+    if (e.key === 'Escape' && !open) return; // a closed dropdown leaves Escape to the dialog around it
     if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) {
       if (e.key === 'Tab') { setOpen(false); return; }
       e.preventDefault();

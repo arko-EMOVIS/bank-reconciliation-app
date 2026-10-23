@@ -935,7 +935,6 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   .pay-id input { width: 84px; } .paytbl th .th-sort { white-space: normal; }
-  .je-tbl .lo-col { display: none; } /* Journal Entries keeps its 420px panel (the SAP entry preview needs it); the list drops GL, Text and SAP entry, which the panel shows */
   .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: 12px; } /* the bank description moves under the date */
   .pay-text input { width: 130px; } .paytbl .doc-in input { width: 110px; } /* room for "Payment to NAME" and the SAP Document placeholder */
   .paytbl td.row-acts .btn.sm { padding: 0 8px; }
@@ -947,6 +946,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 160px; } /* Import stays on the first line */
   .split { grid-template-columns: minmax(0, 1fr) 346px; }
   .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
+  .je-tbl .lo-col { display: none; } /* Journal Entries keeps its 420px panel (the SAP entry preview needs it); the list drops GL, Text and SAP entry, which the panel shows */
   table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }
 }
 @media (max-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
