@@ -18,6 +18,7 @@ import { ImportDialog } from './ImportDialog';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
 import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
+import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
 import { UnmatchedDialog } from './Unmatched';
 import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
@@ -172,6 +173,7 @@ export default function App() {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return <div className="empty">Loading…</div>;
+  if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
@@ -232,7 +234,9 @@ export default function App() {
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad" role="alert"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved. <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
         {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
-        {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && !sv.error && <div className="banner">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && sv.error && <div className="banner bad" role="alert"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only. <button className="btn sm primary" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.backupFailed && <div className="banner bad" role="alert"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</div>}
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
           <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
@@ -271,8 +275,10 @@ export default function App() {
       <UnmatchConfirm toast={toast.show} />
       {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
         <header><h2 id="stop-t">Opened in Another Tab</h2></header>
-        <div className="body"><p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p></div>
-        <footer><button className="btn primary" onClick={() => location.reload()}>Reload</button></footer></div></div>}
+        <div className="body">{sv.handedUnsaved
+          ? <><p>Bank Reconciliation is now open in another tab, but <b>the last changes made in this tab were NOT saved</b>{sv.failed ? ` (${sv.failed})` : ''} – the other tab has older data. Download a backup from this tab before you reload.</p></>
+          : <p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p>}</div>
+        <footer>{sv.handedUnsaved && <button className="btn" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn ${sv.handedUnsaved ? '' : 'primary'}`} onClick={() => location.reload()}>Reload</button></footer></div></div>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
       {exportAsk && <Modal title="Month End Doesn't Tie Out – Export Anyway?" onClose={() => setExportAsk(null)}
         footer={<><button className="btn" autoFocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary" onClick={() => void doExport(true)}>Export Anyway</button></>}>
@@ -280,7 +286,9 @@ export default function App() {
           <div className="faint fs-13">The workbook's Month End sheet shows this status, so it's clear it didn't tie when exported.</div></div>
       </Modal>}
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
-      {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
+      {!restore && !store.choice && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
+      <DataChoiceModal toast={toast.show} />
+      <BackupConfirm />
       {toast.node}
       {!phone && <DescTip />}
     </div>

@@ -204,8 +204,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             <h4>Data File <span className="c-text2 fw-400">recommended</span></h4>
             <div className="faint fs-12_5">Edge and Chrome can also save continuously to a file you choose (in OneDrive, say). It's the easiest hand-over to someone filling in, and it survives the browser clearing its data. Only one computer should have it open at a time – the app stops saving if the file was changed elsewhere.</div>
             <div className="row wrap">
-              {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a Data File…</button>}
-              {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(ok => ok && toast('Data file opened')).catch(e => toast(String(e.message || e)))}>Open a Data File…</button>}
+              {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(r => r === 'done' && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a Data File…</button>}
+              {hasFSA && <button className="btn" onClick={() => void store.openDataFile().then(r => r === 'done' && toast('Data file opened')).catch(e => { if (e?.name !== 'AbortError') toast(String(e.message || e)); })}>Open a Data File…</button>}
               {sv.needsPermission && <button className="btn primary" onClick={() => void store.reconnect()}>Reconnect Data File</button>}
               {sv.mode === 'file' && <button className="btn" onClick={() => void store.unlinkFile()}>Stop Using the File</button>}
               {!hasFSA && <span className="faint fs-12_5">This browser can't save straight to a file – use Save a Backup.</span>}

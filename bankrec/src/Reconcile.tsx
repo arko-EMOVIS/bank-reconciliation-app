@@ -261,11 +261,15 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   const [note, setNote] = useState(t.note);
   // #139 – the note is saved while typing (after a short pause), when leaving the box, and before the tab closes
   const noteRef = useRef(note); noteRef.current = note;
+  // #172 – `committed` is the text the store was last given from this box; only newer typing is committed, so Undo/Redo of the note
+  // (which runs the commit first) can't be re-applied when the box closes, and the box shows the undone text
+  const committed = useRef(t.note);
   useEffect(() => {
-    const commit = () => { const cur = store.state.bank.find(b => b.id === t.id); if (cur && noteRef.current !== cur.note) store.setNote(t.id, noteRef.current); };
+    const commit = () => { if (noteRef.current === committed.current) return; const cur = store.state.bank.find(b => b.id === t.id); committed.current = noteRef.current; if (cur) store.setNote(t.id, noteRef.current); };
     const off = store.onBeforeSave(commit);
     return () => { commit(); off(); };
   }, [t.id]);
+  useEffect(() => { if (t.note !== committed.current) { committed.current = t.note; noteRef.current = t.note; setNote(t.note); } }, [t.note]);
   useEffect(() => {
     if (note === t.note) return;
     const h = setTimeout(() => store.setNote(t.id, note), 600);

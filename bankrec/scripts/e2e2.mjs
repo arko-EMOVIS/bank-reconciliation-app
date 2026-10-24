@@ -1,4 +1,4 @@
-import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
+import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts, plainDownloads } from './paths.mjs';
 // Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ const OUT = SP + 'e2e2/'; fs.mkdirSync(OUT, { recursive: true });
 const first = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f)[0];
 const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
+await plainDownloads(ctx);
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
@@ -200,6 +201,7 @@ ok(banner === 1 && pill === 1, `reminder shows after 10+ changes (${c0})`);
 await shot('08-backup-due');
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Save a Backup")')]);
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
+await page.getByRole('button', { name: 'Yes, It Saved' }).click(); await page.waitForTimeout(200);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
 ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');

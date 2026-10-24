@@ -421,6 +421,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .sec-sub { font-size: 12.5px; font-weight: 400; color: var(--text3); }
 .stat { display: flex; flex-direction: column; } .stat b { font-size: 22px; font-weight: 600; letter-spacing: -.4px; } .stat > span { font-size: 12px; color: var(--text2); } /* #126 – direct children only: the amount chip inside <b> keeps the 22px size */
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: 13.5px; } .kv .k { color: var(--text2); }
+.cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 18px; font-size: 13.5px; align-items: baseline; } .cmp .k { color: var(--text2); } .cmp .num { text-align: left; } .cmp-row { display: contents; }
 .kv .sum { border-top: 1px solid var(--border2); padding-top: 6px; font-weight: 600; }
 .tie .kv > .num { justify-self: end; } /* amounts line up on the right in every Month End card */
 .tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; } /* the total rule runs under the gap too */
