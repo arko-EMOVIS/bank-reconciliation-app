@@ -30,7 +30,7 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
 
   const newRow = next.bank.find(b => !before.has(b.id));
   if (added > 0 || next.sap.length > prev.sap.length) return { entity: newRow?.entity, view: 'reconcile', label: 'Import', detail: `${Math.max(added, 0)} Bank Transactions, ${Math.max(next.sap.length - prev.sap.length, 0)} SAP Documents` };
-  if (added < 0) return { label: 'Delete a month', detail: `${-added} Bank Transactions removed` };
+  if (added < 0) return { label: 'Delete a Month', detail: `${-added} Bank Transactions removed` };
   if (next.sap.length < prev.sap.length) return { label: 'Delete SAP Documents', detail: `${prev.sap.length - next.sap.length} SAP Documents removed` };
 
   if (changed.length) {
@@ -47,12 +47,12 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
   const sapChanged = next.sap.filter(s => { const p = sapBefore.get(s.id); return p && p !== s && !same(p, s); });
   if (sapChanged.length) {
     const on = sapChanged.filter(s => s.clearedInApp).length;
-    return { label: on ? 'Mark cleared' : 'Unmark cleared', detail: `${sapChanged.length} SAP Document${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
+    return { label: on ? 'Mark Cleared' : 'Unmark Cleared', detail: `${sapChanged.length} SAP Document${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
   }
-  if (!same(prev.rules, next.rules)) return { label: next.rules.length > prev.rules.length ? 'Add coding rule' : next.rules.length < prev.rules.length ? 'Delete coding rule' : 'Edit coding rule', detail: '', view: 'rules', key: next.rules.length === prev.rules.length ? 'rules' : undefined };
-  if (!same(prev.meta, next.meta)) return { label: 'Edit tie-out', detail: 'Balances or month settings', view: 'tieout', key: 'meta' };
-  if (!same(prev.entities, next.entities)) return { label: 'Edit company settings', detail: '', view: 'settings', key: 'entities' };
-  if (!same(prev.people, next.people)) return { label: 'Edit people', detail: '', view: 'settings' };
-  if (!same(prev.vendor, next.vendor)) return { label: 'Edit remembered details', detail: '' };
+  if (!same(prev.rules, next.rules)) return { label: next.rules.length > prev.rules.length ? 'Add Coding Rule' : next.rules.length < prev.rules.length ? 'Delete Coding Rule' : 'Edit Coding Rule', detail: '', view: 'rules', key: next.rules.length === prev.rules.length ? 'rules' : undefined };
+  if (!same(prev.meta, next.meta)) return { label: 'Edit Month End', detail: 'Balances or month settings', view: 'tieout', key: 'meta' };
+  if (!same(prev.entities, next.entities)) return { label: 'Edit Company Settings', detail: '', view: 'settings', key: 'entities' };
+  if (!same(prev.people, next.people)) return { label: 'Edit People', detail: '', view: 'settings' };
+  if (!same(prev.vendor, next.vendor)) return { label: 'Edit Remembered Details', detail: '' };
   return { label: 'Change', detail: '' };
 }

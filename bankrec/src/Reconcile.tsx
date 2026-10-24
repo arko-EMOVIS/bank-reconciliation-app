@@ -79,24 +79,30 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
 
   const showAll = () => { setMain('all'); setSub(''); setQ(''); setWho(''); setHiddenId(undefined); };
   const mainTest = MAINS.find(x => x.id === main)!.test;
-  const mainCounts = useMemo(() => Object.fromEntries(MAINS.map(f => [f.id, rows.filter(r => f.test(r)).length])) as Record<Main, number>, [rows]);
-  const subCounts = useMemo(() => Object.fromEntries(SUBS.map(f => [f.id, rows.filter(r => mainTest(r) && f.test(r)).length])) as Record<Sub, number>, [rows, main]);
+  const needle = q.trim().toLowerCase();
+  const hitsQ = (r: Row) => !needle || `${r.txn.desc} ${r.txn.type} ${r.txn.note} ${r.txn.responsible} ${r.sapLines.map(l => l.doc + ' ' + l.text).join(' ')} ${fmtMoney(r.txn.cents)} ${r.txn.cents / 100}`.toLowerCase().includes(needle);
+  const inSearch = useMemo(() => rows.filter(hitsQ), [rows, needle]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the counts on the filter buttons follow the search (#181)
+  const mainCounts = useMemo(() => Object.fromEntries(MAINS.map(f => [f.id, inSearch.filter(r => f.test(r)).length])) as Record<Main, number>, [inSearch]);
+  const subCounts = useMemo(() => Object.fromEntries(SUBS.map(f => [f.id, inSearch.filter(r => mainTest(r) && f.test(r)).length])) as Record<Sub, number>, [inSearch, main]);
   const visible = useMemo(() => {
     const f = { test: (r: Row) => mainTest(r) && (!sub || SUBS.find(x => x.id === sub)!.test(r)) };
-    const needle = q.trim().toLowerCase();
-    const list = rows.filter(r => f.test(r) && (!who || (who === '-' ? !r.txn.responsible : r.txn.responsible === who)) && (!needle || `${r.txn.desc} ${r.txn.type} ${r.txn.note} ${r.txn.responsible} ${r.sapLines.map(l => l.doc + ' ' + l.text).join(' ')} ${fmtMoney(r.txn.cents)} ${r.txn.cents / 100}`.toLowerCase().includes(needle)));
+    const list = inSearch.filter(r => f.test(r) && (!who || (who === '-' ? !r.txn.responsible : r.txn.responsible === who)));
     return review ? list.map((r, i) => [r, i] as const).sort((a, b) => confRank(a[0]) - confRank(b[0]) || a[1] - b[1]).map(x => x[0]) : list;
-  }, [rows, main, sub, q, who, review]);
+  }, [inSearch, main, sub, who, review]);
   const { sorted: shown, th, reset: clear } = useSort(visible, {
     date: r => r.txn.date, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), amt: r => r.txn.cents,
     docs: r => r.sapLines[0]?.doc, status: r => STATUS_LABEL[r.status], note: r => r.txn.note?.toLowerCase(), owner: r => (r.txn.responsible || sugOwner(r) || '').toLowerCase(),
   });
   const sel = rows.find(r => r.txn.id === selId);
 
+  // typing a search drops a selected row that is no longer in the list (the panel must not show a row that isn't listed)
+  useEffect(() => { if (needle && selId && !visible.some(v => v.txn.id === selId)) { setSelId(shown[0]?.txn.id); setHiddenId(undefined); } }, [needle]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // when the filter changes and nothing valid is selected, pick the first row
   useEffect(() => { if (!sel && visible.length && wide) setSelId(shown[0].txn.id); }, [visible, sel, wide]);
 
-  const sugCount = rows.filter(r => confRank(r) < 3).length;
+  const sugCount = inSearch.filter(r => confRank(r) < 3).length;
   const toggleReview = () => {
     if (review) { setReview(false); return; }
     setReview(true); clear();
@@ -108,6 +114,10 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const lastSap = useMemo(() => s.sap.filter(x => x.entity === entity && x.date <= monthEnd(ym) && monthOf(x.date) === ym).reduce((a, x) => (x.date > a ? x.date : a), ''), [s.sap, entity, ym]);
   const lateRows = lastSap ? rows.filter(r => !r.carried && monthOf(r.txn.date) === ym && r.txn.date > lastSap && !r.sapLines.length && !r.txn.netZero && !r.txn.ignore && r.status !== 'je_posted') : [];
   const nextM = nextYm(ym);
+
+  /** accept the suggested SAP match for a row – what Enter does, and what the Match button on the row does (#181) */
+  const canAccept = (r: Row) => !!r.sug && r.sug.kind !== 'near' && !r.txn.sapIds.length && !r.txn.netZero && r.carried !== 'out';
+  const acceptRow = (r: Row) => { const pair = r.sug!.kind === 'net-zero' && r.sug!.pairId ? data.sugg.get(r.sug!.pairId) : undefined; store.acceptSuggestions(pair ? [r.sug!, pair] : [r.sug!]); toast('Match accepted'); };
 
   const move = (d: number) => {
     const i = shown.findIndex(r => r.txn.id === selId);
@@ -149,6 +159,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
           <input type="search" className="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
+          {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s Open Items` : 'Open Items'}</button>
         </div>
         <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint fs-12">Narrow to</span>
@@ -171,8 +182,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <table className="t rec-tbl">
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
-              {shown.map(r => <TxnRow key={r.txn.id} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
-              {!visible.length && <tr><td colSpan={7}><div className="empty p-40px">{main === 'open' && !sub && !q ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : 'No transactions match.'}</div></td></tr>}
+              {shown.map(r => <TxnRow key={r.txn.id} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
+              {!visible.length && <tr><td colSpan={7}><div className="empty p-40px">{main === 'open' && !sub && !q ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : (q ? `No transactions match “${q.trim()}”.` : 'No transactions match.')}</div></td></tr>}
             </tbody>
           </table>
         </div>
@@ -183,14 +194,15 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   );
 }
 
-function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, toast }: { r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {
+function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, assign, toast }: { r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; accept?: () => void; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {
   const t = r.txn;
   const docs = [...new Set(r.sapLines.map(l => l.doc))];
   const sugDocs = r.sug && !r.sapLines.length ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc ?? ''))] : [];
   const sug = sugDocs.length;
   const theirs = isTheirs(t, me);
   return (
-    <tr id={'row-' + t.id} className={`r ${selected ? 'sel' : ''} st-${r.carried === 'out' ? 'carried' : r.status}`} onClick={onSelect}>
+    <tr id={'row-' + t.id} className={`r ${selected ? 'sel' : ''} st-${r.carried === 'out' ? 'carried' : r.status}`} onClick={onSelect}
+      tabIndex={selected ? 0 : -1} aria-selected={selected} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === ' ' || (e.key === 'Enter' && !selected)) { e.preventDefault(); e.stopPropagation(); onSelect(); } }}>
       <td><DateCopy iso={t.date} short /></td>
       <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && (subType(t) || t.note) && <small>{[subType(t), t.note].filter(Boolean).join(' · ')}</small>}</div></td>
       <td className="r"><Money c={t.cents} /></td>
@@ -202,7 +214,7 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
       <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
-      <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} /></td>
+      <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} accept={accept} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
         {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip bs-dashed c-text2" title="Suggested SAP Document">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
@@ -226,7 +238,7 @@ function unflag(t: Row['txn'], s: Store, toast: Toast): boolean {
 }
 
 /** One-click sorting from the list: accept the match, or flag it for the Journal Entries or Payments tab. */
-function QuickSort({ r, theirs, toast, onOpen }: { r: Row; theirs: boolean; toast: Toast; onOpen: () => void }) {
+function QuickSort({ r, theirs, toast, onOpen, accept }: { r: Row; theirs: boolean; toast: Toast; onOpen: () => void; accept?: () => void }) {
   const t = r.txn;
   const s = useStore();
   if (r.carried === 'out' || ['matched', 'netzero', 'ignored', 'diff'].includes(r.status)) return null;
@@ -235,8 +247,9 @@ function QuickSort({ r, theirs, toast, onOpen }: { r: Row; theirs: boolean; toas
   const flagPay = () => togglePayment(t, s, toast);
   return (
     <span className="qs" role="group" aria-label="Sort this transaction">
-      <button type="button" className="qb" title={isJe || isPay ? 'Take the flag off and pick the SAP Document to match' : 'Open it to pick the SAP Document to match'} onClick={() => {
-        // never matches by itself – accepting a suggestion stays explicit (Accept or Enter in the panel)
+      <button type="button" className="qb" title={isJe || isPay ? 'Take the flag off and pick the SAP Document to match' : accept ? 'Accept the suggested SAP match (Enter)' : 'Open it to pick the SAP Document to match'} onClick={() => {
+        // with a suggestion, Match accepts it (same as Enter); without one it opens the Match tab
+        if (accept) { accept(); return; }
         onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0);
         if (!unflag(t, s, toast)) toast('Pick the SAP Document to match');
       }}>Match</button>

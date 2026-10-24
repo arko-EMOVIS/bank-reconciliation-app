@@ -29,7 +29,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   const unmatched = data.rows.filter(r => r.carried !== 'out' && !r.sapLines.length && r.status !== 'netzero' && r.status !== 'ignored').length;
   const entered = days.filter(d => !d.pending.length).length;
   if (!days.length) return (
-    <div className="empty"><h2>Nothing to clear yet</h2><div>Clearing entries are built from the SAP Documents you've matched to {monthLabel(ym)} Bank Transactions. Match some on the Reconcile tab first.</div></div>
+    <div className="empty"><h2>Nothing to clear yet</h2><div>Clearing entries are built from the SAP Documents you've matched to {monthLabel(ym)} Bank Transactions. Match some on the Transactions tab first.</div></div>
   );
 
   const day = days[Math.min(i, days.length - 1)];

@@ -7,8 +7,9 @@ import { DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Icon, Modal, Select, Money, useSort } from './ui';
 import { ruleFor, ruleLabel } from './core/rules';
+import { doUndo, type ToastFn } from './UndoBar';
 
-export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
+export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const [edit, setEdit] = useState<Rule | null>(null);
   const [q, setQ] = useState('');
   const blank = (entity?: string): Rule => ({ id: 'r_' + Math.random().toString(36).slice(2), pattern: '', keywords: [], match: 'any', entity, coding: { gl: '', text: '' }, uses: 0, source: 'user' });
@@ -44,7 +45,8 @@ const splitKw = (v: string) => [...new Set(v.split(/[,\n]/).map(x => x.trim().to
 
 function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose: () => void; toast: (m: string) => void }) {
   const [r, setR] = useState<Rule>(rule);
-  const [kw, setKw] = useState((rule.keywords ?? []).join(', '));
+  const kw0 = (rule.keywords ?? []).join(', ');
+  const [kw, setKw] = useState(kw0);
   const isNew = !rule.coding.gl && !rule.keywords?.length && !rule.pattern;
   const c = (k: keyof Rule['coding'], v: string) => setR(x => ({ ...x, coding: { ...x.coding, [k]: v } }));
   const keywords = splitKw(kw);
@@ -54,7 +56,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
   const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [{ ...draft, pattern: draft.pattern }]) ).length : 0;
   const sample = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).slice(0, 3) : [];
   return (
-    <Modal title={isNew ? 'New Rule' : 'Edit Rule'} onClose={onClose}
+    <Modal title={isNew ? 'New Rule' : 'Edit Rule'} onClose={onClose} dirty={kw !== kw0 || JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }); toast('Rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
         <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
@@ -76,7 +78,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
       </div>
       <h4 className="m-1-0-0 fs-12 upper ls-wide c-text2">Then Fill In the Journal Entry With</h4>
       <div className="grid g2">
-        <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="8 digits, e.g. 62270000" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
+        <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="e.g. 62270000" title="8 digits" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
         <label className="f"><span>Assignment <span className="faint">optional</span></span><input type="text" value={r.coding.assignment ?? ''} onChange={e => c('assignment', e.target.value)} /></label>
       </div>
       <label className="f">Text *<input type="text" value={r.coding.text} onChange={e => c('text', e.target.value)} placeholder="e.g. Ameriflex Funding" /></label>
@@ -123,7 +125,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             <tr key={e.code}>
               <td><b>{e.code}</b></td>
               <td><input className="w-210" type="text" defaultValue={e.name} onBlur={ev => store.updateEntity(e.code, { name: ev.target.value })} aria-label={`Name ${e.code}`} /></td>
-              <td><Select value={e.currency} onChange={ev => store.updateEntity(e.code, { currency: ev.target.value as 'USD' | 'CAD' })}><option>USD</option><option>CAD</option></Select></td>
+              <td><Select value={e.currency} aria-label={`Currency ${e.code}`} onChange={ev => store.updateEntity(e.code, { currency: ev.target.value as 'USD' | 'CAD' })}><option>USD</option><option>CAD</option></Select></td>
               <td><label className="chk"><input type="checkbox" checked={e.clears} onChange={ev => store.updateEntity(e.code, { clears: ev.target.checked })} aria-label={`${e.code} clears at month end`} /> {e.clears ? 'Yes' : 'No'}</label></td>
               <td>{e.clears ? <input type="text" defaultValue={e.outstandingGL} placeholder="5119…" onBlur={ev => store.updateEntity(e.code, { outstandingGL: ev.target.value.trim(), bankGL: e.bankGL || ev.target.value.trim().replace(/^5119/, '5129') })} aria-label={`Outstanding GL ${e.code}`} className={`w-130 ${e.outstandingGL ? '' : 'field-warn'}`} /> : <span className="faint">—</span>}</td>
               <td><input type="text" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onBlur={ev => store.updateEntity(e.code, { bankGL: ev.target.value.trim() })} aria-label={`Bank GL ${e.code}`} className={`w-130 ${e.bankGL || e.clears ? '' : 'field-warn'}`} /></td>
@@ -138,10 +140,11 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
       <div className="card pad col">
         <h3>People</h3>
         <div className="row wrap">{s.people.map(p => <span key={p} className="chip ff-inherit fs-13">{p}</span>)}
-          <input className="w-160" type="text" placeholder="Add a name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { store.addPerson(person.trim()); setPerson(''); } }} /></div>
+          <input className="w-160" type="text" placeholder="Add a name" aria-label="Add a Name" value={person} onChange={e => setPerson(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && person.trim()) { store.addPerson(person.trim()); setPerson(''); } }} />
+          <button className="btn sm" disabled={!person.trim()} onClick={() => { store.addPerson(person.trim()); setPerson(''); }}>Add</button></div>
         <label className="f maxw-320">This Copy of the App Is Used By
           <Select value={meOf(s)} onChange={e => store.setPrefs({ me: e.target.value })} aria-label="Who uses this copy">{s.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
-        <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To Sort” list – you only match them once their entry shows up in SAP. The Open Items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Reconcile assign people in the order shown above.</div>
+        <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To Sort” list – you only match them once their entry shows up in SAP. The Open Items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Transactions assign people in the order shown above.</div>
         {sapUsers(s).length > 0 && (() => {
           const owners = sapUserOwners(s); const set = s.prefs.sapUserOwner ?? {};
           return (<>
@@ -186,7 +189,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             <div className="faint fs-12_5">After the reminder you can keep going; at the requirement the app pauses until you save a backup. Only changes to your data count – not the theme, filters, exports or copying.</div>
           </section>
           <section className="bk-sec">
-            <h4>Data File <span className="c-text2 fw-400">recommended</span></h4>
+            <h4>Data File <span className="c-text2 fw-400">Recommended</span></h4>
             <div className="faint fs-12_5">Edge and Chrome can also save continuously to a file you choose (in OneDrive, say). It's the easiest hand-over to someone filling in, and it survives the browser clearing its data. Only one computer should have it open at a time – the app stops saving if the file was changed elsewhere.</div>
             <div className="row wrap">
               {hasFSA && <button className="btn" onClick={() => void store.linkNewFile().then(ok => ok && toast('Saving to your data file from now on')).catch(() => undefined)}>Save to a Data File…</button>}
@@ -215,7 +218,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   );
 }
 
-function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) => void; toast: (m: string) => void }) {
+function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) => void; toast: ToastFn }) {
   const { sorted, th } = useSort(list, { kw: r => (r.keywords?.join(' ') || r.pattern || '').toLowerCase(), dir: r => r.sign ?? 'any', gl: r => r.coding.gl, asg: r => r.coding.assignment?.toLowerCase(), wbs: r => r.coding.wbs, cc: r => r.coding.costCenter, text: r => r.coding.text?.toLowerCase(), used: r => r.uses });
   return (
     <div className="tbl-wrap"><table className="t">
@@ -228,7 +231,7 @@ function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) =>
                 <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
                 <td><span className="chip">{r.coding.gl}</span></td><td>{r.coding.assignment}</td><td>{r.coding.text}</td><td className="mono">{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td>
                 <td className="r num">{r.uses}</td>
-                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label="Delete rule" onClick={() => { store.deleteRule(r.id); toast('Rule deleted'); }}><Icon name="x" size={14} /></button></td>
+                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label="Delete rule" onClick={() => { store.deleteRule(r.id); toast('Rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
               </tr>))}</tbody></table></div>
   );
 }

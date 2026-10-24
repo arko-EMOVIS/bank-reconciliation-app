@@ -47,10 +47,11 @@ await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('inpu
 const sugRow = p.locator('tr.r.st-suggested').first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];
 const matched0 = await p.locator('tr.r.st-matched').count();
 await sugRow.locator('.qb', { hasText: 'Match' }).click(); await p.waitForTimeout(200);
-ok(await p.locator('tr.r.st-matched').count() === matched0 && await p.locator('.panel .ptab.on', { hasText: 'Match' }).count() === 1, `Match button opens the Match tab without matching (${sugText.slice(0, 30)})`);
-await p.locator('tr.r.sel .desc').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+ok(await p.locator('tr.r.st-matched').count() === matched0 + 1, `row Match button accepts the suggestion like Enter (${sugText.slice(0, 30)})`);
+const matched1 = await p.locator('tr.r.st-matched').count();
+await p.locator('tr.r.st-suggested .desc').first().click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
-ok(await p.locator('tr.r.st-matched').count() >= 1, 'Enter accepts the suggestion');
+ok(await p.locator('tr.r.st-matched').count() > matched1, 'Enter accepts the suggestion');
 // #70 – "Review N suggestions" sorts surest first and selects the first row; clicking again goes back
 await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(150);
 const rev = p.locator('button', { hasText: /^Review \d+ Suggestions?$/ });

@@ -104,7 +104,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     ? `Pick the Company for ${plural(missing.length, 'File')}`
     : `Import ${ready.length || ''} File${ready.length === 1 ? '' : 's'}`;
   return (
-    <Modal title="Import" onClose={onClose} wide
+    <Modal title="Import" onClose={onClose} wide dirty={items.length || backups.length || paste.trim() ? (items.length || backups.length ? 'the queued files' : 'the pasted rows') : false}
       footer={<><button className="btn" onClick={onClose}>Close</button>
         {missing.length > 0 && ready.length > 0 && <button className="btn" onClick={() => doImport(ready)} title={`${plural(missing.length, 'file has', 'files have')} no company and won't be imported`}>Import the Other {ready.length} Anyway</button>}
         <button className="btn primary" disabled={!ready.length || missing.length > 0} onClick={() => doImport(ready)}><Icon name="down" /> {label}</button></>}>
@@ -135,7 +135,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
       </div>
 
       {items.length > 0 && (
-        <div className="card of-auto">
+        <div className="card imp-queue">
           <table className="t">
             <thead><tr>{th('file', 'File')}{th('kind', 'Detected')}{th('rows', 'Rows', 'r')}{th('co', 'Company')}<th /></tr></thead>
             <tbody>{sortedItems.map(i => {
