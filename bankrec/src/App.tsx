@@ -80,6 +80,7 @@ export default function App() {
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [exportAsk, setExportAsk] = useState<string[] | null>(null);
   const navRef = useRef<HTMLElement>(null);
   // #91 – jumping to another screen from a row or link remembers where you were; "Back" returns there (screen, company, month, row, scroll)
   const [back, setBack] = useState<{ view: View; entity: string; ym: string; scroll: number; txnId?: string }[]>([]);
@@ -190,7 +191,6 @@ export default function App() {
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
-  const [exportAsk, setExportAsk] = useState<string[] | null>(null);
   const doExport = async (anyway = false) => {
     if (!data) return;
     // Month End doesn't tie (or last month's ending doesn't carry over): ask first (#182, #185)
