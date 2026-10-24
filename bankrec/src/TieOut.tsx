@@ -4,7 +4,7 @@ import type { EntityData } from './compute';
 import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
 import { closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
-import { addDays, closingRange, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
+import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
 import { Icon, Modal, Money, useSort, DateCopy, bracketText } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
@@ -59,6 +59,12 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
     return lines.length ? lines.reduce((a, x) => a + x.cents, 0) : undefined;
   }, [s.sap, entity, t.close]);
   const alert = closingAlert(t, todayIso());
+  // a typed ending balance is the statement's: as of its last transaction, which can be after an early closing day (Month End then
+  // takes it back to the closing day)
+  const stmtEnd = useMemo(() => {
+    const to = t.close > monthEnd(ym) ? t.close : monthEnd(ym);
+    return s.bank.filter(b => b.entity === entity && b.date >= t.start && b.date <= to).reduce((a, b) => (b.date > a ? b.date : a), '') || t.close;
+  }, [s.bank, entity, ym, t.start, t.close]);
   const bookSuggest = glTotal === undefined ? undefined : t.clears ? (t.sapCleared !== undefined ? glTotal + t.sapCleared : undefined) : glTotal;
   const afterRows = useMemo(() => data.rows.filter(r => r.after).map(r => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents: r.txn.cents, note: r.txn.note })), [data.rows]);
   const toggle = (k: string) => {
@@ -83,7 +89,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         <div className="tie-inputs">
           <MoneyInput id="tie-begin" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
           <MoneyInput id="tie-end" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
-            onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : t.lastTxnDate ?? t.close })} />
+            onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })} />
           <MoneyInput id="tie-sapbank" label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
           {t.clears && <MoneyInput id="tie-sapclr" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
         </div>
@@ -190,6 +196,8 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
     const m = closingMoves(s, entity, ym, day);
     if (!m.moved) { store.setClosingDay(entity, ym, day); return; }
     const text = [...m.to].map(([k, n]) => { const [dir, other] = k.split('|'); return `${n} Bank Transaction${n === 1 ? '' : 's'} ${dir === 'out' ? `move${n === 1 ? 's' : ''} to ${monthLabel(other)}` : `move${n === 1 ? 's' : ''} in from ${monthLabel(other)}`}`; });
+    const nb = s.meta[periodKey(entity, nextYm(ym))]?.beginCents;
+    if (nb !== undefined) text.push(`${monthLabel(nextYm(ym))}'s Beginning Balance (${fmtMoney(nb)}) was for the old closing day – check it after the change`);
     setAsk({ day, text });
   };
   return (
@@ -204,7 +212,7 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
           footer={<><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" onClick={() => { store.setClosingDay(entity, ym, ask.day); setAsk(null); }}>Change Closing Day</button></>}>
           <div className="col gap-2">
             <div>Closing day {fmtLongDate(close)} → <b>{fmtLongDate(ask.day ?? monthEnd(ym))}</b></div>
-            {ask.text.map((x, i) => <div key={i}>{x} – their matches and JEs go with them.</div>)}
+            {ask.text.map((x, i) => <div key={i}>{/Beginning Balance/.test(x) ? bracketText(x) : `${x} – their matches and JEs go with them.`}</div>)}
             <div className="faint fs-13">Nothing is unmatched. You can change it back, or undo.</div>
           </div>
         </Modal>

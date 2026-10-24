@@ -89,12 +89,15 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   header(wsB, 1, ['Date', 'Transaction', 'Description', 'Amount', 'Match Total', 'SAP Documents', 'Match Override', 'Notes', 'Responsible', 'Difference', 'Status', 'Ref'],
     [11, 24, 58, 15, 15, 24, 10, 30, 12, 13, 34, 7]);
   const sapN = sapLines.length + 1;   // last data row on the SAP sheet
+  // a group split this way only when all its rows are on this sheet (a group running into another month keeps the per-row SUMIFS)
+  const onSheet = new Set(ordered.map(r => r.txn.id));
+  const grouped = (r: Row) => (r.group && r.group.txnIds.length > 1 && r.group.txnIds.every(id => onSheet.has(id)) ? r.group : undefined);
   ordered.forEach((r, i) => {
     const row = i + 2, x = r.txn;
     const docs = [...new Set(r.sapLines.map(l => l.doc))];
     // rows matched together share their SAP Documents (#166): each row's Match Total is its own amount, the first row's takes the
     // rest of the SAP total – so the column adds up to the SAP Documents once and the group's difference shows once
-    const g = r.group && r.group.txnIds.length > 1 ? r.group : undefined;
+    const g = grouped(r);
     const lineSum = g ? (g.lead === x.id ? x.cents - g.diff : x.cents) : r.sapLines.reduce((a, l) => a + l.cents, 0);
     const override = r.status === 'netzero' || r.status === 'ignored' || r.carried === 'out' || (r.status === 'matched' && lineSum !== x.cents);
     const note = x.note || (r.status === 'netzero' ? 'Nets to $0 with an offsetting transaction' : '');
@@ -108,7 +111,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   const lastB = ordered.length + 1;
   const tot = wsB.getRow(lastB + 1);
   tot.getCell(1).value = 'Total'; tot.getCell(4).value = { formula: `SUBTOTAL(109,D2:D${lastB})`, result: ordered.reduce((a, r) => a + r.txn.cents, 0) / 100 };
-  tot.getCell(5).value = { formula: `SUBTOTAL(109,E2:E${lastB})`, result: ordered.reduce((a, r) => a + (r.group && r.group.txnIds.length > 1 ? (r.group.lead === r.txn.id ? r.txn.cents - r.group.diff : r.txn.cents) : r.sapLines.reduce((x, l) => x + l.cents, 0)), 0) / 100 };
+  tot.getCell(5).value = { formula: `SUBTOTAL(109,E2:E${lastB})`, result: ordered.reduce((a, r) => { const g = grouped(r); return a + (g ? (g.lead === r.txn.id ? r.txn.cents - g.diff : r.txn.cents) : r.sapLines.reduce((x, l) => x + l.cents, 0)); }, 0) / 100 };
   tot.font = { bold: true };
   for (const c of [1]) wsB.getColumn(c).numFmt = DATE;
   for (const c of [4, 5, 10]) wsB.getColumn(c).numFmt = MONEY;

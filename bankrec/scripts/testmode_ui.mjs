@@ -1,4 +1,4 @@
-import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts, plainDownloads } from './paths.mjs';
 // #188 Test Mode: backup reminders and the forced "Time for a Backup" pause are off while it is on; per browser; badge in the top bar.
 import { chromium } from 'playwright-core';
 const SHOTS = process.env.SHOTS || ensure(P_SCREENS);
@@ -8,6 +8,7 @@ const b = await chromium.launch(launchOpts());
 const errs = [];
 const D = P_SAMPLE;
 const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+await plainDownloads(ctx);
 const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
@@ -47,7 +48,7 @@ await btn.click(); await p.waitForTimeout(150);
 ok(await p.getByRole('menuitem', { name: /Save a Backup/ }).isVisible() && await p.getByRole('menuitem', { name: /Restore from a Backup/ }).isVisible(), 'Save a Backup and Restore are still in the Backup menu');
 const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a Backup/ }).click()]);
 ok(/\.json$/.test(dl.suggestedFilename()), 'Save a Backup still works: ' + dl.suggestedFilename());
-await p.waitForTimeout(300);
+await p.getByRole('button', { name: 'Yes, It Saved' }).click(); await p.waitForTimeout(300);
 ok(await count() === 0, 'saving a backup resets the counter');
 
 // badge opens the setting

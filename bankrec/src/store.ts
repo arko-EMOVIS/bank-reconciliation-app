@@ -391,7 +391,7 @@ class AppStore {
     return f;
   }
   /** Undo several steps at once (from the history menu). */
-  undoTo(n: number): Step | undefined { this.commitTyping(); let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = this.keepCurrent(s.state, s); last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
+  undoTo(n: number): Step | undefined { const before = this.past.length; this.commitTyping(); n += Math.max(0, this.past.length - before); let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = this.keepCurrent(s.state, s); last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
   redoTo(n: number): Step | undefined { this.commitTyping(); let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.future.pop(); if (!s) break; this.past.push({ ...s, state: this.state, key: undefined }); this.state = this.keepCurrent(s.state, s); last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
 
   /* ---- data file / backup ---- */
@@ -834,7 +834,7 @@ export function linkJeDocs(w: Store): number {
   const byId = new Map(w.sap.map(x => [x.id, x]));
   w.bank = w.bank.map(b => {
     if (!b.jeDoc || b.sapIds.some(id => byId.get(id)?.doc.trim() === b.jeDoc)) return b;
-    const lines = w.sap.filter(x => x.entity === b.entity && x.doc.trim() === b.jeDoc && !used.has(x.id));
+    const lines = w.sap.filter(x => x.entity === b.entity && x.doc.trim() === b.jeDoc && !x.reversed && !used.has(x.id));
     if (!lines.length) return b;
     // what's still missing: the whole amount, or the difference left after the lines already matched
     const want = b.cents - b.sapIds.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0);

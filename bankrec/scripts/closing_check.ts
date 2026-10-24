@@ -89,6 +89,16 @@ console.log('#186 balances, SAP side, import and warnings');
   ok(a?.text === 'Closing Day Sep 28 – in 3 Days' && !a.bad && b?.text === 'Closing Day Passed – Month End Not Tied' && b.bad && !c, `reminder 5 days before ("${a?.text}"), red once passed, nothing earlier`);
 }
 
+console.log('#186 closing day set before the import (review)');
+{
+  const st = emptyStore(); setClose(st, '1279', '2026-09', '2026-09-28');
+  applyImport(st, bankFile([['2026-09-01', 'A', -100, 9900], ['2026-09-27', 'B', -200, 9700], ['2026-09-29', 'C', -300, 9400], ['2026-09-30', 'D', 1000, 10400]], { openingCents: 10000, closingCents: 10400, closingDate: '2026-09-30' }), 'sep.xlsx', '1279');
+  const t = tie(st, '1279', '2026-09');
+  ok(st.meta['1279|2026-09'].bankEndDate === '2026-09-30' && !st.meta['1279|2026-10']?.bankEndCents, 'a 9/30 ending balance is filed on Sep (its month), not on Oct');
+  ok(t.bankEnd === 9700 && t.endFrom === 'file' && t.bankCheck === 0, `Sep uses the 9/28 balance from the file (${t.bankEnd}) and ties`);
+  ok(tie(st, '1279', '2026-10').begin === 9700, 'Oct starts from the 9/28 balance');
+}
+
 console.log('#185 continuity: Beginning Balance = last month\'s ending');
 {
   const st = emptyStore();
@@ -188,6 +198,19 @@ console.log('#187 SAP lines no longer in SAP\'s open items');
   ok(!store.state.sap.find(x => x.doc === '100000020')!.reversed && store.state.bank[0].sapIds.length === 1, 'undo puts it back, matched');
   store.resolveMissingSap([{ id: id('100000021'), as: 'cleared' }]);
   ok(store.state.sap.find(x => x.doc === '100000021')!.cleared === true, 'Cleared in SAP: marked cleared');
+}
+
+console.log('#187 a reversed JE document is not re-matched (review)');
+{
+  const { store } = await import('../src/store');
+  const st = emptyStore();
+  applyImport(st, bankFile([['2026-09-10', 'A', -5000]]), 'x.xlsx', '1279');
+  applyImport(st, { kind: 'sap', txns: [], sap: [sapLine('100000030', '2026-09-10', -5000)], warnings: [] }, 'sap1.xlsx', '1279');
+  st.bank[0] = { ...st.bank[0], sapIds: [st.sap[0].id], jeDoc: '100000030', jeState: 'posted', coding: { gl: '62270000', text: 'x' } };
+  store.state = st;
+  store.resolveMissingSap([{ id: st.sap[0].id, as: 'reversed' }]);
+  store.setJeDoc(store.state.bank[0].id, '100000030');
+  ok(!store.state.bank[0].sapIds.length, 'the posted JE is not matched again to its reversed SAP Document');
 }
 
 console.log('#182 the workbook says whether it tied');

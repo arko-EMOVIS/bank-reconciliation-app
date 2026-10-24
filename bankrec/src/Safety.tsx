@@ -55,8 +55,12 @@ function ChoiceBody({ c, toast }: { c: DataChoice; toast: (m: string) => void })
   const [dontNeed, setDontNeed] = useState(false);
   const [busy, setBusy] = useState(false);
   const both = c.kind !== 'open' && !!c.file;
-  const unsaved = !saved && b.changes > 0 && c.kind !== 'link';
+  const [dontNeedFile, setDontNeedFile] = useState(false);
+  const unsaved = !saved && b.changes > 0;
   const blocked = unsaved && !dontNeed; // replacing the browser copy: same guard as Restore
+  // replacing the file (its data, or a file that couldn't be read): back up both first, or say the file's data isn't needed
+  const fileAtRisk = c.kind !== 'open' && (!!c.file || !!c.fileError) && !(saved && !!c.file);
+  const blockedFile = fileAtRisk && !dontNeedFile;
   const done = async (pick: 'file' | 'browser' | 'cancel') => {
     setBusy(true);
     try { await store.resolveChoice(pick); } finally { setBusy(false); }
@@ -75,7 +79,7 @@ function ChoiceBody({ c, toast }: { c: DataChoice; toast: (m: string) => void })
     <Modal title={HEAD[c.kind]} wide onClose={() => void done('cancel')}
       footer={<>
         <button className="btn" disabled={busy} onClick={() => void done('cancel')}>{c.kind === 'open' || c.kind === 'link' ? 'Cancel' : 'Keep Working in the Browser for Now'}</button>
-        {c.kind !== 'open' && <button className="btn" disabled={busy} data-testid="use-browser" onClick={() => void done('browser')}>Use My Browser Copy (Replaces the File)</button>}
+        {c.kind !== 'open' && <button className="btn" disabled={busy || blockedFile} data-testid="use-browser" title={blockedFile ? 'Save a backup of both first, or tick that you don\'t need the file\'s data' : undefined} onClick={() => void done('browser')}>Use My Browser Copy (Replaces the File)</button>}
         {c.file && <button className="btn primary" disabled={busy || blocked} data-testid="use-file" title={blocked ? 'Save a backup first, or tick that you don\'t need your current data' : undefined} onClick={() => void done('file')}>{c.kind === 'open' ? 'Replace My Current Data With This File' : 'Use the File\'s Copy (Replaces My Browser Copy)'}</button>}
       </>}>
       {c.kind === 'open' && <div className="muted">Opening <b>{c.fileName}</b> replaces everything in the app with what is in the file, and saves to that file from then on.</div>}
@@ -97,6 +101,7 @@ function ChoiceBody({ c, toast }: { c: DataChoice; toast: (m: string) => void })
           {saved && <span className="c-ok fs-13">✓ Saved</span>}
         </div>
         {unsaved && <label className="chk fs-13"><input type="checkbox" checked={dontNeed} onChange={e => setDontNeed(e.target.checked)} /> I don't need my current data</label>}
+        {fileAtRisk && <label className="chk fs-13"><input type="checkbox" checked={dontNeedFile} onChange={e => setDontNeedFile(e.target.checked)} /> I don't need the data in {c.fileName}</label>}
       </div>
     </Modal>
   );

@@ -193,8 +193,10 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     // balances for the rec proof
     const metaOf = (ym: string) => { const k = periodKey(ent, ym); return store.meta[k] ?? (store.meta[k] = {}); };
     if (r.closingDate) {
-      // filed under the period the balance date falls in (closing days, #186)
-      const m = metaOf(periodOf(store.meta, ent, r.closingDate));
+      // filed under the month of the balance date – Month End takes it back to that month's closing day when it's later (#186) –
+      // or under last month when the date is on or before last month's closing day (a closing day in the next month)
+      const cal = monthOf(r.closingDate), per = periodOf(store.meta, ent, r.closingDate);
+      const m = metaOf(per < cal ? per : cal);
       if (!m.bankEndDate || r.closingDate >= m.bankEndDate) { m.bankEndCents = r.closingCents; m.bankEndDate = r.closingDate; }
     }
     // end-of-day balances, so Month End can use the closing day's balance when the file runs past it
