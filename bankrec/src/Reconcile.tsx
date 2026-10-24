@@ -207,7 +207,7 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
         : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
-        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip bs-dashed c-text2" title="Suggested SAP Document">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
+        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip sug-fill" title="Suggested SAP Document"><Icon name="spark" size={12} duo />{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
     </tr>
   );

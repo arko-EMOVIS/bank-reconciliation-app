@@ -11,8 +11,10 @@ export const Icon = ({ name, size = 18, duo }: { name: string; size?: number; du
   return <svg className={`ic${duo ? ' duo' : ''}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
 };
 
+/** statuses shown as a suggestion (#189): solid pink with the stars icon */
+const SUG_STATUS: string[] = ['suggested', 'near', 'pay_suggested'];
 export const Badge = ({ status, label }: { status: Status | string; label?: string }) => (
-  <span className={`badge b-${status}`}>{label ?? CHIP_LABEL[status as Status] ?? status}</span>
+  <span className={`badge b-${status}`}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} duo />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
 );
 
 /** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,

@@ -101,7 +101,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                   <span className="gl-l2">
                     <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
                     {mine && <span className="badge b-ok">Matched Here</span>}
-                    {isSug && <span className="badge b-info">Suggested</span>}
+                    {isSug && <span className="badge sug-fill"><Icon name="spark" size={12} duo />Suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
                     {other && <span className="badge b-mute" title={other}>On Another Transaction</span>}
                     {x.clearedInApp && <span className="badge b-warn" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''}`}>Clearing Entered</span>}
