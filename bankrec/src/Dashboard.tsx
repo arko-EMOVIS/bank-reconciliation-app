@@ -61,7 +61,7 @@ const STATE: Record<Co['state'], { label: string; cls: string }> = {
 /** #183 – "In Progress" says nothing a reviewer can use: show what is left to sort and whether the balances tie (from the tie-out). */
 function progressText(c: Co): string {
   const off = c.diff !== undefined ? (c.diff === 0 ? 'Ties Out' : `Off by ${fmtMoney(c.diff)}`)
-    : c.t?.bankCheck !== undefined ? (c.t.bankCheck === 0 ? 'Bank Activity Ties' : `Bank Off by ${fmtMoney(Math.abs(c.t.bankCheck))}`) : 'Balances Needed';
+    : c.t?.bankCheck !== undefined ? (c.t.bankCheck === 0 ? 'Bank Activity Ties' : `Bank Off by ${fmtMoney(c.t.bankCheck)}`) : 'Balances Needed';
   return [c.open.sort ? `${c.open.sort} to Sort` : '', off].filter(Boolean).join(' · ');
 }
 
