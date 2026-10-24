@@ -238,14 +238,13 @@ export default function App() {
           )}
           <span className="grow" />
           {!phone && <UndoBar toast={toast.show} />}
-          {testMode && (phone
-            ? <span className="badge b-warn test-badge" data-testid="test-badge" aria-label="Test Mode" title="Test Mode is on: backup reminders are off. Turn it off in Settings on a computer.">Test<span className="hide-sm"> Mode</span></span>
-            : <button type="button" className="badge b-warn test-badge" data-testid="test-badge" title="Test Mode is on: backup reminders are off. Click to open the setting." onClick={() => jump('settings')}>Test Mode</button>)}
+          {testMode && !phone && <button type="button" className="badge b-warn test-badge" data-testid="test-badge" title="Test Mode is on: backup reminders are off. Click to open the setting." onClick={() => jump('settings')}>Test Mode</button>}
           <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
           {!phone && <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>}
           {!phone && <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>}
         </div>
+        {phone && testMode && <div className="test-strip badge b-warn" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note">Overview only on a phone. Open this on a computer to reconcile.</div>}
         <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
           {view === 'dashboard' && <Dashboard phone={phone} s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}

@@ -995,7 +995,8 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .content { padding: 14px; }
 .test-badge { flex: none; cursor: default; font-family: inherit; border: 1px solid var(--warn); }
 button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.app.phone .test-badge { padding: 1px 6px; font-size: 11px; }
+.test-strip { display: none; }
+.app.phone .test-strip { display: flex; justify-content: center; border-radius: 0; border-bottom: 1px solid var(--warn); padding: 3px 14px; font-size: 12px; white-space: normal; }
 
 /* v9.9 – QA batch (#138–#152) */
 .banner.bad { background: var(--bad-bg); color: var(--bad); }

@@ -88,7 +88,7 @@ ok(asked, 'with Test Mode off the forced backup pause is back');
   const q = p;
   const badge = q.getByTestId('test-badge');
   ok(await badge.isVisible(), 'phone: the badge shows');
-  ok(await q.locator('button[data-testid=test-badge]').count() === 0, 'phone: it is a plain badge (Settings cannot be opened on a phone)');
+  ok(await q.locator('.topbar [data-testid=test-badge]').count() === 0 && await q.locator('.test-strip').isVisible(), 'phone: a strip under the one-row top bar (no room in the bar; Settings cannot be opened on a phone)');
   const box = await badge.boundingBox(); const tb = await q.locator('.topbar').boundingBox();
   ok(box.x >= 0 && box.x + box.width <= 390, `phone: the badge fits the screen (x ${Math.round(box.x)}-${Math.round(box.x + box.width)})`);
   ok(tb.height <= h0 + 1, `phone: the badge adds no row to the top bar (${Math.round(h0)}px without, ${Math.round(tb.height)}px with)`);
