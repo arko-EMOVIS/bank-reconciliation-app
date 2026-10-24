@@ -125,8 +125,8 @@ function CloseNotes({ t }: { t: TieOut }) {
   return (
     <div className="row wrap gap-1 co-close" data-testid="co-close">
       {!t.closeIsMonthEnd && <span className="badge b-mute">Closing Day {fmtLongDate(t.close).replace(/, \d{4}$/, '')}</span>}
-      {alert && <span className={`badge ${alert.bad ? 'b-bad' : 'b-warn'}`}>{alert.text}</span>}
-      {!!t.contDiff && <span className="badge b-bad">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
+      {alert && <span className={`badge ws-normal ${alert.bad ? 'b-bad' : 'b-warn'}`}>{alert.text}</span>}
+      {!!t.contDiff && <span className="badge ws-normal b-bad">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
     </div>
   );
 }
