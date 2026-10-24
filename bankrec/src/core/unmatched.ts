@@ -48,8 +48,10 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
       const who = r.txn.responsible || UNASSIGNED;
       if (person && who !== person) continue;
       const sug = r.sug ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc).filter(Boolean))].join(', ') : '';
-      const diff = r.status === 'diff' ? ` (bank − SAP = ${((r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)) / 100).toFixed(2)})` : '';
-      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym) });
+      // a group matched together has one difference (#166): bank rows − SAP Documents, on every row of the group
+      const g = r.group && r.group.txnIds.length > 1 ? r.group : undefined;
+      const diff = r.status === 'diff' ? (g ? ` (group of ${g.txnIds.length}: bank − SAP = ${(g.diff / 100).toFixed(2)})` : ` (bank − SAP = ${((r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)) / 100).toFixed(2)})`) : '';
+      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym, store.meta) });
     }
     const t = tieOut(store, ent, ym, d.rows);
     for (const x of t.sapOpen) {

@@ -6,7 +6,7 @@ import { saveFile } from './saveFile';
 import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { subsetSums, type Suggestion } from './core/match';
-import { hash, monthOf, recMonth } from './core/util';
+import { fmtDate, hash, monthEnd, monthLabel, monthOf, periodOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
 import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
 import { holdsLock } from './single';
@@ -641,12 +641,41 @@ class AppStore {
   }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
-    this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });
+    this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b, this.state.meta) === ym)) });
   }
 
   /* ---- carry-over: closed early, record these in a later month ---- */
   carry(ids: string[], toYm: string | undefined) {
-    this.patchTxns(ids, b => ({ carryTo: toYm && toYm !== monthOf(b.date) ? toYm : undefined }));
+    this.patchTxns(ids, b => ({ carryTo: toYm && toYm !== periodOf(this.state.meta, b.entity, b.date) ? toYm : undefined }));
+  }
+
+  /* ---- closing day (cut-off, #186): blank = last day of the month ---- */
+  setClosingDay(entity: string, ym: string, day: string | undefined) {
+    const k = `${entity}|${ym}`;
+    const cur = this.state.meta[k] ?? {};
+    const closingDay = day && day !== monthEnd(ym) ? day : undefined;
+    if ((cur.closingDay ?? undefined) === closingDay) return;
+    this.set({ ...this.state, meta: { ...this.state.meta, [k]: { ...cur, closingDay } } },
+      { label: closingDay ? `Set Closing Day ${entity} ${monthLabel(ym)} to ${fmtDate(closingDay)}` : `Reset Closing Day ${entity} ${monthLabel(ym)} to Last Day` });
+  }
+
+  /* ---- SAP lines that dropped out of SAP's open items (#187) ---- */
+  resolveMissingSap(choices: { id: string; as: 'reversed' | 'cleared' }[]) {
+    const at = new Date().toISOString();
+    const rev = new Set(choices.filter(c => c.as === 'reversed').map(c => c.id)), clr = new Set(choices.filter(c => c.as === 'cleared').map(c => c.id));
+    if (!rev.size && !clr.size) return;
+    const docOf = new Map(this.state.sap.filter(x => rev.has(x.id)).map(x => [x.id, x.doc]));
+    const sap = this.state.sap.map(x => (rev.has(x.id) ? { ...x, reversed: { at } } : clr.has(x.id) ? { ...x, cleared: true, clearedInSap: { at } } : x));
+    // a Bank Transaction matched to a reversed SAP Document is unmatched, with a note saying why
+    const bank = this.state.bank.map(b => {
+      const gone = b.sapIds.filter(id => rev.has(id));
+      if (!gone.length) return b;
+      const sapIds = b.sapIds.filter(id => !rev.has(id));
+      const why = `SAP Document ${[...new Set(gone.map(id => docOf.get(id)))].join(', ')} reversed in SAP – unmatched`;
+      return { ...b, sapIds, matchedBy: sapIds.length ? b.matchedBy : undefined, note: b.note ? `${b.note} · ${why}` : why };
+    });
+    const parts = [rev.size && `${rev.size} SAP Document${rev.size === 1 ? '' : 's'} Reversed`, clr.size && `${clr.size} SAP Document${clr.size === 1 ? '' : 's'} Cleared in SAP`].filter(Boolean);
+    this.set({ ...this.state, sap, bank }, { label: `Marked ${parts.join(', ')}` });
   }
 
   /* ---- clearing JEs entered in SAP ---- */

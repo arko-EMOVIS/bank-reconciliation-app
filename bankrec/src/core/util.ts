@@ -123,8 +123,40 @@ export function parsePasted(text: string): string[][] {
   return parseCSV(text);
 }
 
-/** The rec month a Bank Transaction is worked in: its own month, or a later one when it was carried over. */
-export const recMonth = (t: { date: string; carryTo?: string }) => t.carryTo ?? t.date.slice(0, 7);
+/** Period meta per `${entity}|${yyyy-mm}` – only the closing day is read here. */
+type ClosingMeta = Record<string, { closingDay?: string } | undefined> | undefined;
+/** The closing day (cut-off, #186): the last date whose Bank Transactions belong to this month's rec. Blank = the last day of the month. */
+export const closingDayOf = (meta: ClosingMeta, entity: string, ym: string): string => meta?.[`${entity}|${ym}`]?.closingDay || monthEnd(ym);
+/** The day this month's rec starts: the day after last month's closing day. */
+export const periodStart = (meta: ClosingMeta, entity: string, ym: string): string => addDays(closingDayOf(meta, entity, prevYm(ym)), 1);
+/** The rec month a date falls in, by the closing days: after this month's closing day → next month; on or before last month's
+ *  closing day (when that ran into this month) → last month. */
+export function periodOf(meta: ClosingMeta, entity: string, date: string): string {
+  const ym = date.slice(0, 7);
+  if (date > closingDayOf(meta, entity, ym)) return nextYm(ym);
+  if (date <= closingDayOf(meta, entity, prevYm(ym))) return prevYm(ym);
+  return ym;
+}
+/** Dates the closing day can be set to: from the day after last month's closing day (never before the 1st) up to the 10th of next month
+ *  (and before next month's own closing day when that was set), so periods never overlap or leave gaps. */
+export function closingRange(meta: ClosingMeta, entity: string, ym: string): { min: string; max: string } {
+  const prev = addDays(closingDayOf(meta, entity, prevYm(ym)), 1);
+  const min = prev > `${ym}-01` ? prev : `${ym}-01`;
+  const nextSet = meta?.[`${entity}|${nextYm(ym)}`]?.closingDay;
+  const cap = `${nextYm(ym)}-10`;
+  const max = nextSet && addDays(nextSet, -1) < cap ? addDays(nextSet, -1) : cap;
+  return { min, max };
+}
+/** The rec month a Bank Transaction is worked in: the period its date falls in (closing days), or a later one when it was carried over. */
+export const recMonth = (t: { date: string; entity: string; carryTo?: string }, meta: ClosingMeta) => t.carryTo ?? periodOf(meta, t.entity, t.date);
+export function addDays(iso: string, n: number): string {
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+/** "Sep 28, 2026" */
+export function fmtLongDate(iso: string): string {
+  return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}, ${iso.slice(0, 4)}`;
+}
 export function addMonths(ym: string, n: number): string {
   const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n;
   const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
@@ -138,4 +170,9 @@ export function monthEnd(ym: string): string {
 }
 export function monthName(ym: string): string {
   return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+ym.slice(5, 7) - 1];
+}
+/** SAP posting date for a JE / payment (#186): the bank date, or the closing day when the bank date is after it. */
+export function postingDate(t: { date: string; entity: string; carryTo?: string }, meta: ClosingMeta): string {
+  const close = closingDayOf(meta, t.entity, recMonth(t, meta));
+  return t.date > close ? close : t.date;
 }

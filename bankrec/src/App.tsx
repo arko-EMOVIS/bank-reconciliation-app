@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
-import { monthLabel, monthName, monthOf, recMonth } from './core/util';
+import { fmtMoney, monthLabel, monthName, monthOf, recMonth } from './core/util';
+import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, useToast, Select, useSlider } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
 import { Reconcile } from './Reconcile';
 import { Jes } from './Jes';
@@ -95,7 +96,7 @@ export default function App() {
   useEffect(() => { if (!entity || !s.entities.some(e => e.code === entity)) setEntity(ents[0]?.code ?? s.entities[0]?.code ?? ''); }, [ents, entity, s.entities]);
   // after a restore / import, don't leave a company with no data selected
   useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
-  const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse(), [s.bank]);
+  const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b, s.meta)]))].sort().reverse(), [s.bank, s.meta]);
   useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]);
 
   // #149 – switching company goes to a month that company has: the same month if it has it, otherwise its latest
@@ -107,7 +108,7 @@ export default function App() {
     if (ps.length && !ps.includes(ym)) setYm(ps[0]);
   }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
-  const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
+  const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b, s.meta) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
   const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
   const payCount = data?.rows.filter(r => r.carried !== 'out' && ['pay_suggested', 'pay_ready'].includes(r.status)).length ?? 0;
 
@@ -189,8 +190,16 @@ export default function App() {
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
-  const doExport = async () => {
+  const [exportAsk, setExportAsk] = useState<string[] | null>(null);
+  const doExport = async (anyway = false) => {
     if (!data) return;
+    // Month End doesn't tie (or last month's ending doesn't carry over): ask first (#182, #185)
+    if (!anyway) {
+      const t = tieOut(s, entity, ym, data.rows);
+      const why = [t.state === 'ok' ? '' : `Month End: ${t.label.replace(/^✓ /, '')}`, t.contDiff ? `The Beginning Balance doesn't match last month's ending balance by ${fmtMoney(t.contDiff)}` : ''].filter(Boolean);
+      if (why.length) { setExportAsk(why); return; }
+    }
+    setExportAsk(null);
     setBusy(true);
     try { const name = await exportRec(s, entity, ym, data.rows); store.setMeta(periodKey(entity, ym), { exportedAt: new Date().toISOString() }, { history: false, count: false }); toast.show(`Saved ${name}`); }
     catch (e) { toast.show(`Export failed: ${String((e as Error).message || e)}`); }
@@ -258,13 +267,18 @@ export default function App() {
       </main>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
         onDone={(e, month) => { setImportOpen(false); if (e) { prevEntity.current = e; setEntity(e); } if (month) setYm(month); setView('reconcile'); }}
-        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t)); } openTxn(e, id); }} />}
+        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
       <UnmatchConfirm toast={toast.show} />
       {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
         <header><h2 id="stop-t">Opened in Another Tab</h2></header>
         <div className="body"><p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p></div>
         <footer><button className="btn primary" onClick={() => location.reload()}>Reload</button></footer></div></div>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
+      {exportAsk && <Modal title="Month End Doesn't Tie Out – Export Anyway?" onClose={() => setExportAsk(null)}
+        footer={<><button className="btn" autoFocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary" onClick={() => void doExport(true)}>Export Anyway</button></>}>
+        <div className="col gap-2" data-testid="export-ask">{exportAsk.map((x, i) => <div key={i}>{bracketText(x)}</div>)}
+          <div className="faint fs-13">The workbook's Month End sheet shows this status, so it's clear it didn't tie when exported.</div></div>
+      </Modal>}
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
       {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
       {toast.node}

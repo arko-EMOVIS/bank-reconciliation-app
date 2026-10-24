@@ -2,10 +2,10 @@ import { useMemo, useRef, useState } from 'react';
 import type { Entity, Store } from './core/types';
 import { computeEntity, type EntityData } from './compute';
 import { periodKey, recTxns } from './core/derive';
-import { tieOut, type TieOut } from './core/tieout';
+import { closingAlert, tieOut, todayIso, type TieOut } from './core/tieout';
 import { clearingDays } from './core/clearing';
 import { Icon, Money, StackBar } from './ui';
-import { fmtDate, monthLabel } from './core/util';
+import { fmtDate, fmtLongDate, monthLabel } from './core/util';
 
 type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number }; state: 'closed' | 'tied' | 'off' | 'open' | 'none'; exported?: string };
 
@@ -29,9 +29,10 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
     const last = [...d.rows].filter(r => r.txn.balanceCents !== undefined && r.carried !== 'in').sort((a, b) => (a.txn.date < b.txn.date ? 1 : -1))[0];
     const bank = t.bankEnd ?? last?.txn.balanceCents;
     const book = e.clears ? (t.sapCleared ?? t.sapBank) : t.sapBank;
-    const diff = e.clears ? (t.diffCleared ?? t.diffBook) : t.diffBook;
+    // clearing companies tie on the cleared balance; the book balance is only the optional second check (#164)
+    const diff = e.clears ? t.diffCleared : t.diffBook;
     const work = open.sort + open.je + open.pay + open.clear;
-    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work || !t.complete ? 'tied' : 'closed';
+    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work || !t.complete || t.begin === undefined ? 'tied' : 'closed';
     return { e, d, t, bank, bankAsOf: t.bankEnd !== undefined ? t.asOf : last?.txn.date, book, diff, open, state, exported: s.meta[periodKey(e.code, ym)]?.exportedAt };
   }), [s, ym]);
   if (!s.bank.length) return <Welcome openImport={openImport} askRestore={askRestore} />;
@@ -72,6 +73,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
         <div><div className="co-name">{e.name}</div><div className="faint co-code">{e.code} · {e.currency}</div></div>
         <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {st.label}</span>
       </div>
+      {!none && t && <CloseNotes t={t} />}
       {none ? <div className="muted fs-13">No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
         <div className="co-hero">
           <span className="k">Difference</span>
@@ -103,6 +105,19 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
         </div>}
       </>)}
+    </div>
+  );
+}
+
+/** Closing day (#186) and month-to-month continuity (#185) on a company card. */
+function CloseNotes({ t }: { t: TieOut }) {
+  const alert = closingAlert(t, todayIso());
+  if (!alert && t.closeIsMonthEnd && !t.contDiff) return null;
+  return (
+    <div className="row wrap gap-1 co-close" data-testid="co-close">
+      {!t.closeIsMonthEnd && <span className="badge b-mute">Closing Day {fmtLongDate(t.close).replace(/, \d{4}$/, '')}</span>}
+      {alert && <span className={`badge ${alert.bad ? 'b-bad' : 'b-warn'}`}>{alert.text}</span>}
+      {!!t.contDiff && <span className="badge b-bad">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
     </div>
   );
 }

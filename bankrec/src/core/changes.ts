@@ -51,11 +51,12 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
   const txnItem = (b: BankTxn, extra?: string): ChangeItem => ({
     text: short(b.desc || b.type || 'Bank Transaction'),
     detail: [b.entity, fmtDate(b.date), fmtMoney(b.cents, { sym: true }), extra].filter(Boolean).join(' · '),
-    go: { view: 'reconcile', entity: b.entity, ym: recMonth(b), txnId: b.id },
+    go: { view: 'reconcile', entity: b.entity, ym: recMonth(b, cur.meta), txnId: b.id },
   });
 
   // Bank Transactions
   const files = new Map<string, BankTxn>();   // import file -> a row from it
+  const reversedNow = new Set(base.sap !== cur.sap ? cur.sap.filter(s => s.reversed).map(s => s.id) : []);
   if (base.bank !== cur.bank) {
     const before = new Map(base.bank.map(b => [b.id, b]));
     const now = new Set<string>();
@@ -66,6 +67,8 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       if (a === b) continue;
       if (imported(a, b) && !files.has(b.source)) files.set(b.source, b);
       if (same(work(a), work(b))) continue;
+      // unmatched because its SAP Document was marked Reversed in SAP (#187): part of that one change
+      if (a.sapIds.length > b.sapIds.length && same({ ...work(a), sapIds: [], note: '' }, { ...work(b), sapIds: [], note: '' }) && a.sapIds.filter(id => !b.sapIds.includes(id)).every(id => reversedNow.has(id))) continue;
       const c = txnChange(a, b);
       add(c.group, txnItem(b, c.extra));
     }
@@ -74,12 +77,12 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     const gone = new Map<string, BankTxn>();
     for (const a of base.bank) {
       if (now.has(a.id)) continue;
-      if (dup.has(`${a.entity}|${a.srcKey}`)) { add('Duplicates removed', { text: short(a.desc || a.type), detail: `${a.entity} · ${a.date}`, go: { view: 'reconcile', entity: a.entity, ym: recMonth(a) } }); continue; }
-      const k = `${a.entity}|${recMonth(a)}`; if (!gone.has(k)) gone.set(k, a);
+      if (dup.has(`${a.entity}|${a.srcKey}`)) { add('Duplicates removed', { text: short(a.desc || a.type), detail: `${a.entity} · ${a.date}`, go: { view: 'reconcile', entity: a.entity, ym: recMonth(a, base.meta) } }); continue; }
+      const k = `${a.entity}|${recMonth(a, base.meta)}`; if (!gone.has(k)) gone.set(k, a);
     }
     for (const [k, a] of gone) { const ym = k.split('|')[1]; add('Months deleted', { text: `${a.entity} · ${monthLabel(ym)}`, detail: 'Bank Transactions removed', go: { view: 'reconcile', entity: a.entity, ym } }); }
   }
-  for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b) } });
+  for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b, cur.meta) } });
 
   // SAP Documents
   if (base.sap !== cur.sap) {
@@ -92,6 +95,14 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       let a = before.get(s.id);
       if (!a) { newFor.set(s.entity, (newFor.get(s.entity) ?? 0) + 1); a = imp.sap.get(s.id); if (!a) continue; }
       if (a === s || same(a, s)) continue;
+      // lines that dropped out of SAP's open items, marked Reversed / Cleared in SAP together: one change (#187)
+      if (!same(a.reversed, s.reversed) || !same(a.clearedInSap, s.clearedInSap)) {
+        const g = s.reversed || a.reversed ? (s.reversed ? 'Marked Reversed in SAP' : 'Reversed in SAP undone') : s.clearedInSap ? 'Marked Cleared in SAP' : 'Cleared in SAP undone';
+        const k = `${g}|${s.entity}|${(s.reversed ?? a.reversed ?? s.clearedInSap ?? a.clearedInSap)!.at}`;
+        const c = clearings.get(k);
+        if (c) { c.n++; if (s.date > c.day) c.day = s.date; } else clearings.set(k, { g, entity: s.entity, day: s.date, n: 1 });
+        continue;
+      }
       if (!same(a.clearedInApp, s.clearedInApp) && same({ ...a, clearedInApp: undefined }, { ...s, clearedInApp: undefined })) {
         // #119 – a clearing is one change however many lines it covers: lines marked together share clearedInApp.at.
         // Unmarking it is one change too; entering or editing its SAP Document is part of the same item.

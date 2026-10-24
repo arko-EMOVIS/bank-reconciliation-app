@@ -6,7 +6,7 @@ import { store } from './store';
 import { CopyCell, FoldCard, Icon, Money, SegFilter, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
 import { noteKey } from './core/rules';
-import { monthLabel } from './core/util';
+import { monthLabel, postingDate } from './core/util';
 import { subType } from './core/normalize';
 import { PostedDoc } from './JeSection';
 export { CopyCell } from './ui';
@@ -164,7 +164,7 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
               <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
               <tbody>{enteredLast(sorted).map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
                 <tr key={t.id} data-txn={t.id} className={isEntered(r) ? 'entered' : ''}>
-                  <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /></td>
+                  <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
                   <td className="muted dcol"><div className="desc">{t.desc || t.type}</div></td>
                   <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
                   <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
@@ -180,7 +180,7 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
   const done = isEntered(r);
   return (
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
-      <td><CopyCell value={payDate(t.date)} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
+      <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
       <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
       <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · Matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>

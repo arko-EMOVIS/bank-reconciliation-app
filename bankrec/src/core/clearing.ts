@@ -1,5 +1,6 @@
 import type { Entity, SapItem, Store } from './types';
 import type { Row } from './derive';
+import { periodStart } from './util';
 
 export const DEFAULT_CLEARING_TEXT = 'Bank Transaction Not Uploaded';
 
@@ -21,13 +22,13 @@ export interface ClearingDay {
 }
 
 export function clearingDays(store: Store, entity: string, ym: string, rows: Row[]): ClearingDay[] {
-  const first = `${ym}-01`;
+  const first = periodStart(store.meta, entity, ym);
   const seen = new Set<string>();
   const lines: SapItem[] = [];
   for (const r of rows) {
     if (r.carried === 'out') continue;
     for (const l of r.sapLines) {
-      if (seen.has(l.id) || l.cleared || l.entity !== entity) continue;
+      if (seen.has(l.id) || l.cleared || l.reversed || l.entity !== entity) continue;
       seen.add(l.id); lines.push(l);
     }
   }

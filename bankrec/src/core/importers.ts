@@ -177,7 +177,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
     if (/summary/i.test(src)) {
       if (iSum >= 0) {
         const v = parseMoney(r[iSum]);
-        if (v !== null && /^closing ledger balance/i.test(bai) && v !== 0) closings.push({ d: date, c: v });
+        if (v !== null && /^closing ledger balance/i.test(bai)) closings.push({ d: date, c: v }); // 0.00 is a real balance (#170)
         if (v !== null && /^current balance/i.test(bai) && v !== 0) current = { d: date, c: v };
       }
       continue;
@@ -194,7 +194,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
   const lastClose = closings[closings.length - 1];
   const res: ImportResult = { kind: 'bai', account, accountName: accountName || undefined, txns, sap: [], warnings: [], skipped };
   if (intraday) res.warnings.push(`${intraday} intraday transaction${intraday === 1 ? '' : 's'} (not final yet) included – re-import after the bank posts them.`);
-  if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; }
+  if (lastClose) { res.closingCents = lastClose.c; res.closingDate = lastClose.d; res.dayEnd = Object.fromEntries(closings.map(x => [x.d, x.c])); }
   if (current && (!lastClose || current.d > lastClose.d)) res.warnings.push(`Intraday balance ${fmtDate(current.d)} present – using last closing ledger balance instead.`);
   return res;
 }

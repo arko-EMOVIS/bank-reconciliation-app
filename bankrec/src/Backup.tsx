@@ -106,7 +106,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
       {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
-        const months = [...new Set(d.bank.map(recMonth))].sort();
+        const months = [...new Set(d.bank.map(b => recMonth(b, d.meta)))].sort();
         return (<>
           <div className="muted">{name}</div>
           <div className="kv">

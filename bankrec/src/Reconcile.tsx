@@ -12,7 +12,7 @@ import { unmatch } from './Unmatch';
 import type { Store } from './core/types';
 import { noteKey, respKey } from './core/rules';
 import { subType } from './core/normalize';
-import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm } from './core/util';
+import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm, periodOf } from './core/util';
 
 function useWide(): boolean {
   const q = '(min-width: 981px)';
@@ -203,7 +203,8 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
         })}</span>
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
-      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(t.carryTo!)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' && <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
+      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : <Badge status={r.status} />}{r.carried === 'in' ? <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
+        : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
         {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip bs-dashed c-text2" title="Suggested SAP Document">{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
@@ -302,7 +303,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
     <div className="panel rside" aria-label="Review transaction">
       <div className="ph">
         <div className="row jc-between">
-          <div className="row"><Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? `Recorded in ${monthLabel(t.carryTo!)}` : undefined} /><span className="muted">{fmtDate(t.date)}</span></div>
+          <div className="row"><Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? (row.after ? `After Closing Day – In ${monthLabel(row.recYm)}` : `Recorded in ${monthLabel(row.recYm)}`) : undefined} /><span className="muted">{fmtDate(t.date)}</span></div>
           <div className="row"><button className="btn sm" onClick={onNext} title="Next transaction that still needs something (N)">Next to Do <Icon name="next" size={14} /></button><button onClick={onClose} aria-label="Close panel" className="btn subtle sm only-narrow"><Icon name="x" size={14} /></button></div>
         </div>
         <div className="bigamt num"><Money c={t.cents} plus /></div>
@@ -368,7 +369,7 @@ function otherChoices(row: Row, data: EntityData, netSug?: Row['sug']) {
   const list: { id: OtherChoice; label: string; help: string }[] = [];
   if (netSug) list.push({ id: 'pair', label: 'Nets to $0 with the Other Transaction', help: pair ? `Pairs it with ${fmtDate(pair.txn.date)} · ${pair.txn.desc || pair.txn.type} (${fmtMoney(pair.txn.cents)}).` : netSug.reason ?? '' });
   list.push({ id: 'netzero', label: 'Nets to $0 – No SAP Document Needed', help: 'A deposit and withdrawal that cancel out (e.g. a voided check). No SAP entry needed.' });
-  if (monthOf(t.date) === data.ym) list.push({ id: 'next', label: `Record It in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
+  if (row.recYm === data.ym && !t.carryTo) list.push({ id: 'next', label: `Record It in ${monthLabel(nm)}`, help: `Books for ${monthLabel(data.ym)} are closed – work it on next month's rec. It shows on this month's tie-out.` });
   list.push({ id: 'ignore', label: 'Ignore – Leave It Out of the Rec', help: 'Leave it out of the rec entirely. Use rarely.' });
   if (cur) list.push({ id: 'clear', label: 'Back to Sorting', help: 'Undo the choice above.' });
   if (store.canRemove(t)) list.push({ id: 'remove', label: 'Remove – Duplicate Import', help: 'Imported twice (e.g. the bank re-dated it): remove this copy. It no longer counts in bank activity, and the same export won\'t bring it back. Undo-able.' });
@@ -424,11 +425,17 @@ function OtherHelp({ row, data, netSug }: { row: Row; data: EntityData; netSug?:
 
 function CarrySection({ row, ym, toast }: { row: Row; ym: string; toast: (m: string) => void }) {
   const t = row.txn;
-  const own = monthOf(t.date);
+  const own = periodOf(store.state.meta, t.entity, t.date);
+  if (row.after) return (
+    <div className="sect carry">
+      <h4>After Closing Day – In {monthLabel(row.recYm)}</h4>
+      <div className="muted fs-13">Dated after the {monthLabel(ym)} closing day, so it's on the {monthLabel(row.recYm)} rec and not in this month's bank balance. Change the closing day on Month End to bring it back.</div>
+    </div>
+  );
   if (row.carried === 'out') return (
     <div className="sect carry">
-      <h4>Recorded in {monthLabel(t.carryTo!)}</h4>
-      <div className="muted fs-13">On the {monthLabel(own)} bank statement, but the books were closed – it's worked on the {monthLabel(t.carryTo!)} rec and shows on this month's tie-out as “to be recorded in {monthLabel(t.carryTo!)}”.</div>
+      <h4>Recorded in {monthLabel(row.recYm)}</h4>
+      <div className="muted fs-13">On the {monthLabel(own)} bank statement, but the books were closed – it's worked on the {monthLabel(row.recYm)} rec and shows on this month's tie-out as “to be recorded in {monthLabel(row.recYm)}”.</div>
       <div className="row"><button className="btn sm" onClick={() => { store.carry([t.id], undefined); toast(`Moved back to ${monthLabel(own)}`); }}>Keep It in {monthLabel(own)} Instead</button></div>
     </div>
   );

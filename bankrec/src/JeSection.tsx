@@ -6,7 +6,7 @@ import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { descKey } from './core/normalize';
-import { fmtMoney } from './core/util';
+import { fmtDate, fmtMoney, postingDate } from './core/util';
 
 /** Tab-separated JE lines, ready to paste into SAP FB50: 29 columns, no header, no date (see `jeCopyRows`). */
 export function jeCopyText(t: BankTxn, ent: Entity): string {
@@ -71,10 +71,12 @@ export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
 
 /** Copy boxes for one JE: date, text and the SAP entry. Each flashes briefly to confirm the copy. */
 export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onCopied?: () => void }) {
+  const meta = useStore().meta;
   const je = buildJe(t, ent); if (!je) return null;
+  const date = postingDate(t, meta);
   return (
     <div className="je-copy">
-      <div><span className="k">Date</span><CopyCell value={fmtSapDate(t.date)} label="date" /></div>
+      <div><span className="k">Date</span><CopyCell value={fmtSapDate(date)} label="date" />{date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>}</div>
       <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
       <div className="full"><span className="k">SAP Entry</span>
         <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); onCopied?.(); }}><JeTable t={t} ent={ent} /></CopyCell></div>

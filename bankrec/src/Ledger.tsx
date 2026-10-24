@@ -6,7 +6,7 @@ import { sameText } from './core/normalize';
 import { store } from './store';
 
 type F = 'open' | 'matched' | 'cleared' | 'all';
-type Kind = 'open' | 'matched' | 'cleared';
+type Kind = 'open' | 'matched' | 'cleared' | 'reversed';
 
 /** The General Ledger (SAP Documents) for one company: what's on the books, and whether it's matched to a Bank Transaction yet. */
 export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
@@ -23,13 +23,13 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
     return s.sap.filter(x => x.entity === entity && x.date <= end).map(x => {
       const bank = bankBy.get(x.id);
       // a clearing entered from the app for a line that is no longer matched to anything is still Unmatched (#146)
-      const kind: Kind = x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank ? 'matched' : 'open';
+      const kind: Kind = x.reversed ? 'reversed' : x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank ? 'matched' : 'open';
       return { x, bank, kind, age: Math.max(0, daysBetween(x.date, end)) };
     });
   }, [s.sap, s.bank, entity, end]);
 
   const count = (k: Kind) => lines.filter(l => l.kind === k).length;
-  const sum = (k: Kind | 'notcleared') => lines.filter(l => (k === 'notcleared' ? l.kind !== 'cleared' : l.kind === k)).reduce((a, l) => a + l.x.cents, 0);
+  const sum = (k: Kind | 'notcleared') => lines.filter(l => (k === 'notcleared' ? l.kind !== 'cleared' && l.kind !== 'reversed' : l.kind === k)).reduce((a, l) => a + l.x.cents, 0);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase(); const cents = parseMoney(q);
@@ -37,7 +37,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
       (!needle || (cents !== null && Math.abs(l.x.cents) === Math.abs(cents)) || `${l.x.doc} ${l.x.text} ${l.x.header} ${l.x.assignment} ${l.x.user} ${l.bank?.desc ?? ''}`.toLowerCase().includes(needle)));
   }, [lines, f, q]);
   const shownTotal = filtered.reduce((a, l) => a + l.x.cents, 0);
-  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' ? undefined : l.age), bank: l => (l.kind === 'cleared' ? 'c' : l.bank ? 'b' + l.bank.date : 'a') }, { k: 'date', dir: -1 });
+  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' || l.kind === 'reversed' ? undefined : l.age), bank: l => (l.kind === 'cleared' || l.kind === 'reversed' ? 'c' : l.bank ? 'b' + l.bank.date : 'a') }, { k: 'date', dir: -1 });
 
   if (!lines.length) return <div className="empty"><h2>No SAP Documents for {ent?.name ?? entity}</h2><div>Import the SAP GL export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;
   // same order and look as the Reconcile filter: All, then what's still to do, then what's done
@@ -71,12 +71,13 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                   <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</div></td>
                   <td className="muted hide-sm">{x.user}</td>
                   <td className="r"><Money c={x.cents} /></td>
-                  <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' ? '' : `${age}d`}</td>
+                  <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' || kind === 'reversed' ? '' : `${age}d`}</td>
                   <td>{kind === 'open' && x.clearedInApp ? <span className="row nw gap-1"><span className="badge b-warn">Unmatched</span><span className="badge b-bad" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it`}>Clearing Entered</span>
                     <button className="btn sm" onClick={e => { e.stopPropagation(); store.unmarkCleared([x.id]); }}>Undo Entered</button></span>
                     : kind === 'open' ? <span className="badge b-warn">Unmatched</span>
                     : kind === 'matched' ? <span className="badge b-ok" title={bank?.desc}>Matched {fmtDate(bank!.date)}</span>
-                      : <span className="badge b-mute">Cleared</span>}</td>
+                      : kind === 'reversed' ? <span className="badge b-mute" title={`Marked reversed in SAP ${fmtDate(x.reversed!.at.slice(0, 10))} – out of matching and balances (Undo History can undo it)`}>Reversed</span>
+                      : <span className="badge b-mute" title={x.clearedInSap ? `Marked cleared in SAP ${fmtDate(x.clearedInSap.at.slice(0, 10))}` : undefined}>Cleared</span>}</td>
                 </tr>
               ))}
               {!filtered.length && <tr><td colSpan={7}><div className="empty p-40px">{f === 'open' && !q ? <><h2>Everything on the books is matched</h2><div>Nothing is waiting on a Bank Transaction.</div></> : 'No SAP Documents match.'}</div></td></tr>}

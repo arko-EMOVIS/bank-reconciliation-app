@@ -9,10 +9,10 @@ const keyOf = (t: { desc: string; type: string }) => descKey(t.desc, t.type);
 
 export function computeEntity(store: Store, entity: string, ym: string): EntityData {
   const bankAll = store.bank.filter(b => b.entity === entity);
-  const sapAll = store.sap.filter(s => s.entity === entity);
-  const period = bankAll.filter(b => recMonth(b) === ym);
-  const otherUsed = new Set(bankAll.filter(b => recMonth(b) !== ym).flatMap(b => b.sapIds));
-  const learned = learnFromHistory(bankAll.filter(b => b.sapIds.length > 0 && recMonth(b) !== ym), sapAll, keyOf);
+  const sapAll = store.sap.filter(s => s.entity === entity && !s.reversed);
+  const period = bankAll.filter(b => recMonth(b, store.meta) === ym);
+  const otherUsed = new Set(bankAll.filter(b => recMonth(b, store.meta) !== ym).flatMap(b => b.sapIds));
+  const learned = learnFromHistory(bankAll.filter(b => b.sapIds.length > 0 && recMonth(b, store.meta) !== ym), sapAll, keyOf);
   const sugg = suggestMatches(period, sapAll, { learned, keyOf, usedSapIds: otherUsed });
   const rows = buildRows(store, entity, ym, sugg);
   const summary = summarize(store, entity, ym, rows);

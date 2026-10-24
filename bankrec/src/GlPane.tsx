@@ -3,7 +3,7 @@ import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { Badge, Icon, Money } from './ui';
 import type { SapItem } from './core/types';
-import { daysBetween, fmtDate, parseMoney } from './core/util';
+import { closingDayOf, daysBetween, fmtDate, monthLabel, parseMoney } from './core/util';
 import { unmatch } from './Unmatch';
 
 /**
@@ -30,7 +30,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
   // a clearing entered from the app normally takes a line off the list – unless nothing is matched to it any more (#146):
   // then it's offered again, marked "Clearing Entered", so it can be matched (or its clearing undone on the General Ledger)
   const matchedAnywhere = useMemo(() => new Set(st.bank.flatMap(b => b.sapIds)), [st.bank]);
-  const all = useMemo(() => st.sap.filter(x => x.entity === entity && !x.cleared && (!x.clearedInApp || !matchedAnywhere.has(x.id) || t.sapIds.includes(x.id))), [st.sap, entity, matchedAnywhere, t.sapIds]);
+  const all = useMemo(() => st.sap.filter(x => x.entity === entity && !x.cleared && !x.reversed && (!x.clearedInApp || !matchedAnywhere.has(x.id) || t.sapIds.includes(x.id))), [st.sap, entity, matchedAnywhere, t.sapIds]);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase(); const cents = parseMoney(q);
     const hit = (x: SapItem) => !needle || (cents !== null && Math.abs(x.cents) === Math.abs(cents)) || `${x.doc} ${x.text} ${x.header} ${x.assignment} ${x.user}`.toLowerCase().includes(needle);
@@ -64,16 +64,20 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
             </div>
             <div className="bigamt num sug-amt"><Money c={sug.sapIds.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0)} plus /></div>
             <div className="fs-13">{sug.reason}</div>
+            {(() => { const close = closingDayOf(st.meta, entity, row.recYm); const late = sug.sapIds.some(id => (byId.get(id)?.date ?? '') > close); return late ? <span className="badge b-warn" data-testid="sug-after-close" title={`The SAP Document is posted after the ${fmtDate(close)} closing day`}>Posted After Closing Day</span> : null; })()}
             <div className="row"><button className="btn primary sm" onClick={() => { store.acceptSuggestions([sug]); toast('Match accepted'); setTimeout(onNext, 0); }}><Icon name="check" size={14} /> {sug.kind === 'near' ? 'Attach Anyway' : 'Accept'} <kbd className="kbd on-pri">Enter <span className="ret">↵</span></kbd></button></div>
           </div>
         )}
         {t.sapIds.length > 0 && (
           <div className="row wrap jc-between">
-            <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">Ties</span> : <span className="badge b-bad">Off by <Money c={t.cents - attachedSum} /></span>}</span>
+            {row.group && row.group.txnIds.length > 1
+              // matched together with other Bank Transactions (#166): one difference for the whole group
+              ? <span className="fs-13">Matched with {row.group.txnIds.length - 1} other Bank Transaction{row.group.txnIds.length === 2 ? '' : 's'} to {row.group.sapIds.length} SAP Document{row.group.sapIds.length === 1 ? '' : 's'} totalling <b><Money c={row.group.sapCents} /></b> {row.group.diff === 0 ? <span className="badge b-ok">Group Ties</span> : <span className="badge b-bad">Group Off by <Money c={row.group.diff} /></span>}</span>
+              : <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">Ties</span> : <span className="badge b-bad">Off by <Money c={t.cents - attachedSum} /></span>}</span>}
             <button className="btn sm" onClick={() => unmatch(t, toast)}>Unmatch</button>
           </div>
         )}
-        {carriedOut && <div className="muted fs-13">This one is recorded next month – match it on that month's rec.</div>}
+        {carriedOut && <div className="muted fs-13">This one is recorded in {monthLabel(row.recYm)} – match it on that month's rec.</div>}
       </div>}
 
       <div className={bare ? 'gl-list-box col' : 'sect gl-list-box'}>

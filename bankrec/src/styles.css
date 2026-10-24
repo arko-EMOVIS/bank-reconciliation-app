@@ -681,6 +681,10 @@ label.f.clr-doc { width: 200px; flex: none; }
 .tie-bal { gap: 14px; }
 .tie-bal-h { justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .tie-bal-h h3 { margin: 0; }
+.tie-close { align-items: center; font-size: 13px; }
+.co-close { margin-top: calc(-1 * var(--s-1)); }
+.tie-date { width: auto; padding: var(--s-1) var(--s-2); font-variant-numeric: tabular-nums; }
+.tie-cont { gap: var(--s-2); align-items: center; }
 /* #104 – the four balances run across the card; label, hint and input each on their own row, so every input lines up */
 /* #124 – the four balances in one row: title with its subtext stacked to the left of a compact box (owner's sketch); two per row when narrow */
 .tie-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: center; }
@@ -1003,6 +1007,8 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .imp-list li { overflow-wrap: anywhere; }
 .imp-list.plain { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--s-1); }
 .imp-go { gap: var(--s-3); font-size: 13px; }
+.imp-missing { padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.seg-pick { display: inline-flex; gap: var(--s-1); flex-wrap: wrap; }
 .imp-counts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; }
 .imp-counts div { display: flex; flex-direction: column; }
 .imp-counts dt { font-size: 12px; color: var(--text2); }

@@ -1,7 +1,8 @@
 import type { BankTxn, Entity, ImportResult, RawSap, SapItem, Store } from './types';
 import { isTransfer } from './normalize';
 import { noteKey, respKey } from './rules';
-import { fmtDate, hash, monthOf } from './util';
+import { closingDayOf, fmtDate, fmtLongDate, fmtMoney, hash, monthLabel, monthOf, periodOf } from './util';
+import { reconstructChain } from './importers';
 import { periodKey } from './derive';
 
 export interface ImportReport {
@@ -27,11 +28,15 @@ export interface ImportReport {
   nowCleared: string[];
   /** SAP lines on another company's GL – left out */
   otherCompany: { gl: string; entity: string; count: number }[];
+  /** open SAP lines already in the app, dated inside this export's range, that aren't in it any more – reversed or cleared in SAP (#187) */
+  missingSap: string[];
+  /** Bank Transactions in this file dated after their month's closing day – they're on the next month's rec (#186) */
+  afterClosing: number;
 }
 
 export const emptyReport = (file: string, kind: string, warnings: string[] = []): ImportReport => ({
   file, kind, addedTxns: 0, dupTxns: 0, updatedTxns: 0, addedSap: 0, dupSap: 0, warnings: [...warnings], rows: 0,
-  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [],
+  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [], missingSap: [], afterClosing: 0,
 });
 
 /** The company names the banks print on every row (#143), confirmed from exports with the company code in their name.
@@ -142,6 +147,9 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     const appDay = new Map<string, number>();
     for (const b of store.bank) if (b.entity === ent && !inKeys.has(b.srcKey) && mergeable(b)) appDay.set(b.date, (appDay.get(b.date) ?? 0) + 1);
     const claimed = new Set<string>();
+    // the first period this file covers, and the earliest Bank Transaction the app already had in it (#167)
+    const firstYm = periodOf(store.meta, ent, dates[0]);
+    const earliestBefore = store.bank.filter(b => b.entity === ent && periodOf(store.meta, ent, b.date) === firstYm).reduce((a, b) => (!a || b.date < a ? b.date : a), '');
     for (const t of r.txns) {
       if (have.has(t.srcKey)) { rep.dupTxns++; continue; }
       if (removed.has(t.srcKey)) { rep.removedSkipped++; continue; }
@@ -183,15 +191,28 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     }
     if (rep.possibleDups.length) rep.warnings.push(`${rep.possibleDups.length} transaction${rep.possibleDups.length === 1 ? ' has' : 's have'} the same date and amount as one already in the app – added and marked “Possible Duplicate”. Keep both or remove the duplicate.`);
     // balances for the rec proof
+    const metaOf = (ym: string) => { const k = periodKey(ent, ym); return store.meta[k] ?? (store.meta[k] = {}); };
     if (r.closingDate) {
-      const ym = monthOf(r.closingDate);
-      const k = periodKey(ent, ym);
-      const m = store.meta[k] ?? (store.meta[k] = {});
+      // filed under the period the balance date falls in (closing days, #186)
+      const m = metaOf(periodOf(store.meta, ent, r.closingDate));
       if (!m.bankEndDate || r.closingDate >= m.bankEndDate) { m.bankEndCents = r.closingCents; m.bankEndDate = r.closingDate; }
-      const firstYm = r.txns.map(t => monthOf(t.date)).sort()[0];
-      const k0 = periodKey(ent, firstYm);
-      const m0 = store.meta[k0] ?? (store.meta[k0] = {});
-      if (r.openingCents !== undefined && (m0.beginCents === undefined || firstYm === ym)) m0.beginCents = r.openingCents;
+    }
+    // end-of-day balances, so Month End can use the closing day's balance when the file runs past it
+    for (const [d, c] of Object.entries(r.dayEnd ?? dailyBalances(r.txns))) { const m = metaOf(monthOf(d)); m.dayEnd = { ...m.dayEnd, [d]: c }; }
+    // the opening balance is the beginning balance only from a file that starts no later than what the app already has for the
+    // period (#167) – a file starting mid-month has a mid-month opening balance
+    if (r.openingCents !== undefined && r.closingDate) {
+      const m0 = metaOf(firstYm);
+      const covers = (!earliestBefore || dates[0] <= earliestBefore) && (!m0.beginFrom || dates[0] <= m0.beginFrom);
+      if (m0.beginCents === undefined || covers) { m0.beginCents = r.openingCents; m0.beginFrom = dates[0]; }
+      else if (m0.beginCents !== r.openingCents) rep.warnings.push(`Beginning Balance kept at ${fmtMoney(m0.beginCents)}: this file starts on ${fmtDate(dates[0])}, after the period's first transaction, so its opening balance (${fmtMoney(r.openingCents)}) is a mid-period balance.`);
+    }
+    // rows after a closing day set before the month end go to the next month's rec (#186)
+    const after = r.txns.filter(t => t.date > closingDayOf(store.meta, ent, monthOf(t.date)));
+    rep.afterClosing = after.length;
+    if (after.length) {
+      const ym = monthOf(after[0].date);
+      rep.warnings.push(`${after.length} transaction${after.length === 1 ? ' is' : 's are'} after the ${fmtLongDate(closingDayOf(store.meta, ent, ym))} closing day – on the ${monthLabel(periodOf(store.meta, ent, after[0].date))} rec.`);
     }
   }
 
@@ -212,6 +233,13 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     const ids = new Set(store.sap.map(x => x.id));
     for (const [ent, lines] of byEnt) {
       const found = findSapLines(store, ent, lines);
+      // SAP exports list open items: an open line the app has, dated inside this export's range on the same GL, that isn't in it
+      // any more was reversed or cleared in SAP (#187). Lines outside the range are never flagged – a partial export proves nothing.
+      const inFile = new Set(found.filter(Boolean).map(x => x!.id));
+      const lds = lines.map(l => l.date).sort(), gls = new Set(lines.map(l => l.gl));
+      for (const x of store.sap) {
+        if (x.entity === ent && gls.has(x.gl) && !x.cleared && !x.clearedInApp && !x.reversed && x.date >= lds[0] && x.date <= lds[lds.length - 1] && !inFile.has(x.id)) rep.missingSap.push(x.id);
+      }
       const seen = new Map<string, number>();
       lines.forEach((s, i) => {
         const base = sapKey(s, ent);
@@ -234,6 +262,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     }
     const left = rep.otherCompany.reduce((a, x) => a + x.count, 0);
     if (left) rep.warnings.push(`${left} line${left === 1 ? '' : 's'} left out – on another company's GL (${rep.otherCompany.map(x => `${x.gl} – ${x.entity}`).join(', ')}).`);
+    if (rep.missingSap.length) rep.warnings.push(`${rep.missingSap.length} SAP Document line${rep.missingSap.length === 1 ? ' is' : 's are'} no longer in SAP's open items – reversed or cleared in SAP? Choose below.`);
     if (rep.nowCleared.length) rep.warnings.push(`${rep.nowCleared.length} SAP Document line${rep.nowCleared.length === 1 ? ' was' : 's were'} cleared in SAP since the last import – no longer on Clearing.`);
   }
   return rep;
@@ -264,4 +293,16 @@ function pairTransfer(store: Store, t: BankTxn, self: Entity) {
     const i = store.bank.indexOf(other);
     store.bank[i] = { ...other, note: other.cents < 0 ? `W/T to ${self.name}` : `W/T from ${self.name}` };
   }
+}
+
+/** End-of-day balances from a file's running balances (Santander, RBC): each day whose balances chain without a break. */
+export function dailyBalances(txns: ImportResult['txns']): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!txns.some(t => t.balanceCents !== undefined)) return out;
+  const days = [...new Set(txns.map(t => t.date))].sort();
+  for (const d of days) {
+    const c = reconstructChain(txns.filter(t => t.date <= d));
+    if (c.closingDate === d && c.breaks === 0 && c.closingCents !== undefined) out[d] = c.closingCents;
+  }
+  return out;
 }
