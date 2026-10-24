@@ -9,6 +9,28 @@ export function fmtMoney(c: number | undefined, opts: { plus?: boolean; sym?: bo
   return neg ? `(${body})` : (opts.plus && c > 0 ? '+' : '') + body;
 }
 
+/** Digits with , and . separators -> plain "1234.56"; null = ambiguous or malformed (the caller lists the row as unreadable).
+ *  A comma followed by 1-2 digits is the decimal mark ("1.234,56", "12,5"); 3 digits after a comma are thousands ("1,234");
+ *  3 digits after a lone dot ("12.345") are ambiguous (12,345 or 12.35?). */
+function normalizeSeparators(s: string): string | null {
+  if (!/[,.]/.test(s) || !/^[\d.,]+$/.test(s)) return s;
+  const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+  if (lc >= 0 && ld >= 0) {
+    const decComma = lc > ld, thou = decComma ? '.' : ',', i = decComma ? lc : ld;
+    const head = s.slice(0, i), tail = s.slice(i + 1);
+    if (decComma && !/^\d{1,2}$/.test(tail)) return null;
+    if (!new RegExp(`^\\d{1,3}(\\${thou}\\d{3})+$`).test(head)) return null;
+    return head.split(thou).join('') + '.' + tail;
+  }
+  const sep = lc >= 0 ? ',' : '.', parts = s.split(sep);
+  if (parts.length === 2) {
+    const [a, b] = parts;
+    if (sep === ',') return b.length <= 2 ? (b === '' ? a : a === '' ? null : `${a}.${b}`) : b.length === 3 ? a + b : null;
+    return b.length === 3 && /^[1-9]\d{0,2}$/.test(a) ? null : s;   // "12.345" ambiguous; "12.5", "0.125" fine
+  }
+  return /^\d{1,3}$/.test(parts[0]) && parts.slice(1).every(x => /^\d{3}$/.test(x)) ? parts.join('') : null;   // "1,234,567" / "1.234.567"
+}
+
 /** "($1,234.50)" "-12.3" "$15,559.23 " 12.5 "$-1,234.56" "USD 1,234.56" "1,234.56 DR" "−1,234.56" "1."  ->  cents (null when not a number).
  *  A DR suffix is a withdrawal (negative), CR a deposit – the bank's view, as on a statement. */
 export function parseMoney(v: unknown): number | null {
@@ -25,9 +47,11 @@ export function parseMoney(v: unknown): number | null {
   s = s.replace(/^\$\s*/, '');
   if (s.startsWith('-')) { neg = !neg; s = s.slice(1); }
   s = s.replace(/^(USD|CAD)\s*/i, '');
-  s = s.replace(/[$,\s]/g, '');
+  s = s.replace(/[$\s\u202f\u2009]/g, '');
   if (s.endsWith('-')) { neg = !neg; s = s.slice(0, -1); }
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const plain = normalizeSeparators(s);
+  if (plain === null || !/^(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
+  s = plain;
   const n = toCents(parseFloat(s));
   return neg ? -n : n;
 }
@@ -37,7 +61,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const monthNo = (name: string) => { const i = MONTHS.indexOf(name.slice(0, 3).toLowerCase()); return i < 0 ? 0 : i + 1; };
 const yr = (y: string) => (y.length === 2 ? `20${y}` : y);
-const iso = (y: string, m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${yr(y)}-${pad(m)}-${pad(d)}` : null);
+const iso = (y: string, m: number, d: number) =>
+  (m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(+yr(y), m, 0)).getUTCDate() ? `${yr(y)}-${pad(m)}-${pad(d)}` : null);   // real calendar days only
 
 /** Excel serial | Date | "m/d/yyyy" | "yyyy-mm-dd..." | "yyyy/mm/dd" | "dd.mm.yyyy" | "Sep 3, 2026" | "September 3, 2026" | "03-Sep-2026" | "3-Sep-26"
  *  -> ISO date or null. Time-zone safe. Slashes are month first (US); dots are day first. */
@@ -53,6 +78,10 @@ export function toIsoDate(v: unknown): string | null {
   const s = String(v).trim();
   let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (m) return iso(m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})\b/);   // SAP user format YYYY.MM.DD
+  if (m) return iso(m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})\b/);   // SAP user format MM-DD-YYYY
+  if (m) return iso(m[3], +m[1], +m[2]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (m) return iso(m[3], +m[1], +m[2]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})\b/);
