@@ -162,14 +162,18 @@ await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200)
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
 ok(octRows.length === 4 && octRows.every(r => /from Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
 await shot('07-october');
-const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]);
+// Oct doesn't tie: export asks first (#182)
+await page.click('button[aria-label="Export the rec to Excel"]');
+await page.waitForSelector('[data-testid=export-ask]');
+ok(true, 'export of a month that does not tie asks first ("Export Anyway?")');
+const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('.modal button:has-text("Export Anyway")')]);
 await dl2.saveAs(OUT + dl2.suggestedFilename()); ok(dl2.suggestedFilename().startsWith('10 2026 '), 'October rec export ' + dl2.suggestedFilename());
 
 console.log('Backups');
 // only data changes count toward the backup reminder: switching the theme, exporting or copying doesn't
 const changes = async () => page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('backup'); g.onsuccess = () => r(g.result?.changes ?? 0); }); });
 const c0 = await changes();
-await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]); await page.waitForTimeout(300);
+await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button[aria-label="Export the rec to Excel"]'); const ask = page.locator('.modal button:has-text("Export Anyway")'); if (await ask.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false)) await ask.click(); })()]); await page.waitForTimeout(300);
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 for (const th of ['Dark', 'Match Windows']) { await page.locator('[role=combobox][aria-label="Theme"]').click(); await page.locator('[role=option]', { hasText: th }).click(); await page.waitForTimeout(200); }
 ok(await changes() === c0, `Excel export and theme switches leave the backup counter at ${c0}`);
