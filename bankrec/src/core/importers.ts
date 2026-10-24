@@ -203,7 +203,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
 /* SAP GL export                                                */
 /* ------------------------------------------------------------------ */
 
-export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; sapBookEndCents?: number; }
+export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; sapBookEndCents?: number; skipped: string[]; }
 
 export function parseSapGrid(grid: Grid, hi: number): SapParse {
   const h = grid[hi];
@@ -212,7 +212,7 @@ export function parseSapGrid(grid: Grid, hi: number): SapParse {
     iDate = ix('Posting Date'), iAmt = ix('Amount in Local Currency'), iText = ix('Text'), iRef = ix('Reference'),
     iHdr = ix('Document Header Text'), iAsg = ix('Assignment'), iUser = ix('User Name');
   const sap: RawSap[] = [];
-  const out: SapParse = { sap };
+  const out: SapParse = { sap, skipped: [] };
   for (const r of grid.slice(hi + 1)) {
     const docRaw = r[iDoc];
     const docS = str(docRaw);
@@ -223,7 +223,7 @@ export function parseSapGrid(grid: Grid, hi: number): SapParse {
     if (!/^\d{6,}$/.test(docS)) continue;
     const date = toIsoDate(r[iDate]);
     const cents = parseMoney(r[iAmt]);
-    if (!date || cents === null) continue;
+    if (!date || cents === null) { out.skipped.push(rowText(r)); continue; }   // a posting we can't read must not vanish silently
     sap.push({
       doc: docS, date, cents, text: str(r[iText]), header: str(r[iHdr]), assignment: str(r[iAsg]), gl: str(r[iGL]),
       ref: str(r[iRef]), user: str(r[iUser]), cleared: iSym >= 0 && str(r[iSym]) !== '',
@@ -247,7 +247,7 @@ export function detectAndParse(grid: Grid): ImportResult {
   hi = findHeader(grid, ['document number', 'amount in local currency']);
   if (hi >= 0) {
     const p = parseSapGrid(grid, hi);
-    return { kind: 'sap', txns: [], sap: p.sap, openingCents: p.openingCents, closingCents: p.closingCents, warnings: [] };
+    return { kind: 'sap', txns: [], sap: p.sap, openingCents: p.openingCents, closingCents: p.closingCents, warnings: [], skipped: p.skipped };
   }
   return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP GL export.'] };
 }
@@ -277,6 +277,23 @@ export function parsePastedText(text: string): ImportResult {
   return r.kind === 'unknown' ? parseSimpleTable(grid) ?? r : r;
 }
 
+/** Does a Balance column say Debit is money in (balance goes up by debit - credit) rather than out? Votes row by row;
+ *  `unknown` when there is no usable Balance column (the bank-statement reading, Debit = out, is kept then). */
+function debitIsMoneyIn(rows: Grid, iBal: number, iDeb: number, iCred: number): { flip: boolean; unknown: boolean } {
+  let bank = 0, gl = 0, prev: number | null = null;
+  if (iBal >= 0) for (const r of rows) {
+    const bal = parseMoney(r[iBal]);
+    if (bal === null) continue;
+    const deb = Math.abs(parseMoney(r[iDeb]) ?? 0), cred = Math.abs(parseMoney(r[iCred]) ?? 0);
+    if (prev !== null && deb !== cred) {
+      const delta = bal - prev;
+      if (delta === cred - deb) bank++; else if (delta === deb - cred) gl++;
+    }
+    prev = bal;
+  }
+  return bank === gl ? { flip: false, unknown: true } : { flip: gl > bank, unknown: false };
+}
+
 /** Rows pasted from any sheet with a Date column and either an Amount column or Withdrawal/Deposit (Debit/Credit)
  *  columns – e.g. copied from the Bank tab of a rec workbook. Only used for pasted text. */
 function parseSimpleTable(grid: Grid): ImportResult | null {
@@ -291,18 +308,25 @@ function parseSimpleTable(grid: Grid): ImportResult | null {
   const iD = find('date', 'posting date', 'post date'), iA = find('amount'), iDesc = find('description', 'desc', 'details', 'memo'), iT = find('transaction', 'type', 'transaction type');
   const iW = h.findIndex(x => /^(withdrawals?|debits?)$/.test(x)), iDep = h.findIndex(x => /^(deposits?|credits?)$/.test(x));
   const txns: RawTxn[] = []; const warnings: string[] = []; const skipped: string[] = [];
+  const debitCredit = iA < 0 && /^debits?$/.test(h[iW]);
+  // A Debit column is money out on a bank statement but money in on a GL-style sheet: a Balance column tells which.
+  const debitIn = debitCredit ? debitIsMoneyIn(grid.slice(hi + 1), h.findIndex(x => /^(running )?balance$/.test(x)), iW, iDep) : { flip: false, unknown: false };
   for (const r of grid.slice(hi + 1)) {
     if (!r.some(c => str(c) !== '')) continue;
     const date = toIsoDate(r[iD]);
     let cents: number | null = null;
     if (iA >= 0) cents = parseMoney(r[iA]);
-    else { const w = parseMoney(r[iW]), d = parseMoney(r[iDep]); cents = w !== null && w !== 0 ? -Math.abs(w) : d !== null ? Math.abs(d) : null; }
+    else {
+      const w = parseMoney(r[iW]), d = parseMoney(r[iDep]), sg = debitIn.flip ? -1 : 1;
+      cents = w !== null && w !== 0 ? -Math.abs(w) * sg : d !== null ? Math.abs(d) * sg : null;
+    }
     if (!date || cents === null) { if (!/^(sub)?total\b/i.test(str(r[0]))) skipped.push(rowText(r)); continue; }
     const desc = str(r[iDesc] ?? '').replace(/\s+/g, ' ').trim(), type = str(iT >= 0 ? r[iT] : '').trim();
     txns.push({ date, type, desc, cents, srcKey: `T||${date}|${cents}|${desc}|${type}` });
   }
   if (!txns.length) return null;
   numberRepeats(txns); // two identical pasted rows are two transactions, as in the bank files
+  if (debitIn.unknown) warnings.push('Debit read as money out – check signs');
   warnings.push('Read as a plain bank table (Date / Description / Amount). Pick the company below.');
   return { kind: 'table', txns, sap: [], warnings, skipped };
 }
