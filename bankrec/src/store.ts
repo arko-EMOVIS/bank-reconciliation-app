@@ -369,7 +369,9 @@ class AppStore {
       const e = cur.meta[k].exportedAt;
       if (meta[k]?.exportedAt !== e && (e !== undefined || meta[k])) { if (meta === target.meta) meta = { ...meta }; meta[k] = { ...meta[k], exportedAt: e }; }
     }
-    return { ...target, prefs: cur.prefs, meta };
+    // removing a person also forgets the SAP users mapped to them (#158): undoing/redoing that step takes the mapping with it
+    const prefs = /^Remove .+ from People$/.test(step.label) ? { ...cur.prefs, sapUserOwner: target.prefs.sapUserOwner } : cur.prefs;
+    return { ...target, prefs, meta };
   }
   /** An open note box commits first, so Undo undoes that typing and the box can't re-apply it afterwards. */
   private commitTyping() { for (const f of [...this.beforeSave]) f(); }
