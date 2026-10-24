@@ -78,7 +78,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
         <label className="f"><span>Only When the Amount Is Exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? (Math.abs(r.amountCents) / 100).toFixed(2) : ''} placeholder="(any amount)"
           onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>
       </div>
-      <h4 className="m-1-0-0 fs-12 upper ls-wide c-text2">Then Fill In the Journal Entry With</h4>
+      <h4 className="m-1-0-0 fs-12 c-text2">Then Fill In the Journal Entry With</h4>
       <div className="grid g2">
         <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={r.coding.gl} onChange={e => c('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="e.g. 62270000" title="8 digits" className={r.coding.gl && glProblem(r.coding.gl) ? 'bad' : ''} />{r.coding.gl && glProblem(r.coding.gl) && <span className="err">{glProblem(r.coding.gl)}</span>}</label>
         <label className="f"><span>Assignment <span className="faint">optional</span></span><input type="text" value={r.coding.assignment ?? ''} onChange={e => c('assignment', e.target.value)} /></label>
