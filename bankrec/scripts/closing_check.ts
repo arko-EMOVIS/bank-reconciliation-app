@@ -183,7 +183,7 @@ console.log('#187 SAP lines no longer in SAP\'s open items');
   ok(!computeEntity(s1, '1279', '2026-09').sugg.get(b.id)?.sapIds.includes(id('100000020')), 'and out of matching');
   const ch = diffSince(base, s1);
   ok(ch.count === 1 && ch.groups[0].label === 'Marked Reversed in SAP', `one change for the backup counter ("${ch.groups.map(g => g.label).join(', ')}")`);
-  ok(store.past[store.past.length - 1].label === 'Marked 2 SAP Documents Reversed', `Undo History: "${store.past[store.past.length - 1].label}"`);
+  ok(store.undoSteps[0].label === 'Marked 2 SAP Documents Reversed', `Undo History: "${store.undoSteps[0].label}"`);
   store.undo();
   ok(!store.state.sap.find(x => x.doc === '100000020')!.reversed && store.state.bank[0].sapIds.length === 1, 'undo puts it back, matched');
   store.resolveMissingSap([{ id: id('100000021'), as: 'cleared' }]);
