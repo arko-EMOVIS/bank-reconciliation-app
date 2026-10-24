@@ -15,7 +15,7 @@ export const P_DELIVER = slash(path.join(TD, 'deliver'));      // seeded store (
 export const P_SAMPLE = slash(path.join(TD, 'deliver', 'sample')); // the Sep 2026 Emovis Tech sample
 export const P_OUT = slash(process.env.BR_OUT ? path.resolve(process.env.BR_OUT) : path.join(ROOT, 'out'));
 export const P_SCREENS = slash(path.join(P_OUT, 'screens'));
-export const APP_URL = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href;
+export const APP_URL = process.env.APP_URL || pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href;
 
 /** Create a folder (and parents) and return it unchanged – for output paths. */
 export const ensure = p => { fs.mkdirSync(p.endsWith(path.sep) || p.endsWith('/') ? p : path.dirname(p), { recursive: true }); return p; };
@@ -24,9 +24,12 @@ export const ensure = p => { fs.mkdirSync(p.endsWith(path.sep) || p.endsWith('/'
  *  event) call this on the browser context first; the app then shows "Download Started – Did It Save?" (#173). */
 export const plainDownloads = ctx => ctx.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
 
-const SANDBOX_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+// the cloud sandbox's Chromium: /opt/pw-browsers/chromium-<build>/chrome-linux*/chrome (the build number changes; take the newest)
+const PW = '/opt/pw-browsers';
+const SANDBOX_CHROME = (fs.existsSync(PW) ? fs.readdirSync(PW).filter(d => /^chromium-\d+$/.test(d)).sort((a, b) => +b.slice(9) - +a.slice(9)) : [])
+  .flatMap(d => ['chrome-linux64', 'chrome-linux'].map(x => `${PW}/${d}/${x}/chrome`)).find(f => fs.existsSync(f)) ?? '';
 export function launchOpts(extra = {}) {
-  const exe = process.env.CHROME_PATH || (fs.existsSync(SANDBOX_CHROME) ? SANDBOX_CHROME : '');
+  const exe = process.env.CHROME_PATH || SANDBOX_CHROME;
   const how = exe ? { executablePath: exe } : { channel: process.platform === 'win32' ? 'msedge' : 'chrome' };
   return { ...how, args: ['--no-sandbox'], ...extra };
 }

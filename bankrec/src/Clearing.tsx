@@ -5,6 +5,7 @@ import { store } from './store';
 import { CLEARING_COLS, clearedGL, clearingDays, clearingLines, clearingTsv, DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { copyText, CopyCell, Icon, Money } from './ui';
 import { fmtDate, monthLabel } from './core/util';
+import { sapDoc } from './core/je';
 
 export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity: string; ym: string; data: EntityData; toast: (m: string) => void; go: (v: string) => void }) {
   const ent = s.entities.find(e => e.code === entity)!;
@@ -113,7 +114,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
 
             {day.pending.length > 0 ? (
               <div className="clr-enter">
-                <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span><input type="text" inputMode="numeric" className="mono" value={doc} onChange={e => setDoc(e.target.value)} placeholder="e.g. 1500012345" /></label>
+                <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span><input type="text" inputMode="numeric" className="mono" value={doc} onChange={e => setDoc(sapDoc(e.target.value))} placeholder="e.g. 1500012345" /></label>
                 <div className="grow" />
                 <button className={`btn ${copied ? 'primary' : ''}`} title={copied ? undefined : 'Copy the entry and post it in SAP first'} onClick={() => { store.markCleared(day.pending.map(l => l.id), doc.trim()); toast(`Clearing for ${fmtDate(day.date)} marked entered`); goNext(); }}>
                   <Icon name="check" /> Mark as Entered – Next</button>
@@ -142,7 +143,7 @@ function ClearedDoc({ ids, doc, toast }: { ids: string[]; doc?: string; toast: (
   return (
     <div className="clr-docrow">
       <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span>
-        <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="e.g. 1500012345" aria-label="SAP Document of the clearing entry" /></label>
+        <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="e.g. 1500012345" aria-label="SAP Document of the clearing entry" /></label>
       <button type="button" className={`btn ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit}>{!dirty && saved && <Icon name="check" size={14} />}{!dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : 'Save'}</button>
     </div>
   );

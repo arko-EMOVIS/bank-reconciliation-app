@@ -76,6 +76,8 @@ export function daysBetween(a: string, b: string): number {
 export function fmtDate(iso: string): string {
   return `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}/${iso.slice(0, 4)}`;
 }
+/** When a backup / save happened – one format everywhere (#159): "Oct 23, 2026, 6:10 PM". */
+export const fmtStamp = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 export function monthLabel(ym: string): string {
   const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${names[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;

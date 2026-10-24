@@ -150,7 +150,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || document.querySelector('.scrim')) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(toast.show); }
       else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(toast.show); }
@@ -224,7 +224,7 @@ export default function App() {
       <main className="main">
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad" role="alert"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved. <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
-        {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – download a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Download Backup</button></div>}
+        {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
         {sv.needsPermission && !sv.error && <div className="banner">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         {sv.needsPermission && sv.error && <div className="banner bad" role="alert"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only. <button className="btn sm primary" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         {sv.backupFailed && <div className="banner bad" role="alert"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</div>}
@@ -269,7 +269,7 @@ export default function App() {
         <div className="body">{sv.handedUnsaved
           ? <><p>Bank Reconciliation is now open in another tab, but <b>the last changes made in this tab were NOT saved</b>{sv.failed ? ` (${sv.failed})` : ''} – the other tab has older data. Download a backup from this tab before you reload.</p></>
           : <p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p>}</div>
-        <footer>{sv.handedUnsaved && <button className="btn" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Download Backup</button>}<button className={`btn ${sv.handedUnsaved ? '' : 'primary'}`} onClick={() => location.reload()}>Reload</button></footer></div></div>}
+        <footer>{sv.handedUnsaved && <button className="btn" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn ${sv.handedUnsaved ? '' : 'primary'}`} onClick={() => location.reload()}>Reload</button></footer></div></div>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
       {!restore && !store.choice && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}

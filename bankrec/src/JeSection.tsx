@@ -4,7 +4,7 @@ import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
-import { buildJe, codingComplete, codingProblems, glProblem, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
+import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { descKey } from './core/normalize';
 import { fmtMoney } from './core/util';
 
@@ -25,7 +25,7 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
     const hit = store.setJeDoc(id, d);
     toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
   };
-  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="SAP Document" aria-label="SAP Document" />;
+  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="SAP Document" aria-label="SAP Document" />;
   const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as Posted';
   const btn = <button type="button" className={`btn ${compact ? 'sm' : ''} ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={!dirty && saved ? 'Saved' : undefined}>{!dirty && saved && <Icon name="check" size={14} />}{compact && !dirty && saved ? null : label}</button>;
   if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}{btn}</span>;
@@ -40,19 +40,19 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
 const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
 
 /** The five JE fields, in SAP row order everywhere: GL Account · Assignment · Text · Cost Center · WBS Element / Project #. */
-function JeFields({ c, set, t, showErrors, onBlur }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void }) {
+function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void }) {
   const gp = c.gl ? glProblem(c.gl) : showErrors ? 'Required' : '';
   const tp = !c.text?.trim() && showErrors ? 'Required' : '';
   const need = needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
   const ap = showErrors ? pr.assignment : '', op = pr.costObject && (showErrors || (c.costCenter?.trim() && c.wbs?.trim())) ? pr.costObject : '';
   const opt = (req: boolean) => (req ? <span title="One of Cost Center / WBS Element is required for this GL">*</span> : <span className="faint">optional</span>);
   return (
-    <div className="je-grid">
+    <div className="je-grid" onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
       <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="8 digits, e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f"><span>Assignment {need ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
       <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
-      <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', e.target.value)} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
-      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', e.target.value)} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
+      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );
@@ -64,7 +64,7 @@ export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const je = buildJe(t, ent); if (!je) return null;
   const has = (k: 'taxJurisdiction' | 'assignment' | 'costCenter' | 'wbs') => je.some(l => l[k]);
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th>Tax Jurisdiction</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th></tr></thead>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th></tr></thead>
       <tbody>{je.map((l, i) => <tr key={i}><td className="mono">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono">{l.wbs}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td></tr>)}</tbody></table></div>
   );
 }
@@ -149,7 +149,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
-        <JeFields c={c} set={set} t={t} showErrors={tried} />
+        <JeFields c={c} set={set} t={t} showErrors={tried} onEnter={save} />
         {remember && (
           <div className="col gap-2 pl-26px">
             <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
@@ -215,7 +215,7 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
       <div className={`je-opt ${any ? 'has' : ''}`}>
         {rule && !touched ? <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}
-        <JeFields c={c} set={set} t={t} onBlur={persist} />
+        <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
       </div>
     </div>

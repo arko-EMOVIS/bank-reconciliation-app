@@ -109,7 +109,7 @@ ok(t.expectedCleared === 12410011 && t.diffCleared === 0 && t.state === 'na' && 
 // #95 – confirming the full statement makes it tie out; another transaction imported afterwards undoes the confirmation
 st.meta[k] = { ...st.meta[k], stmtComplete: { through: t.lastTxnDate!, count: t.txnCount, at: new Date().toISOString() } };
 t = tieOut(st, '1279', '2026-09', sep.rows);
-ok(t.complete && t.state === 'ok' && t.label === '✓ Ties out', `statement confirmed complete → ${t.label}`);
+ok(t.complete && t.state === 'ok' && t.label === '✓ Ties Out', `statement confirmed complete → ${t.label}`);
 const lateTxn = { ...st.bank.find(b => b.entity === '1279' && b.date === t.lastTxnDate)!, id: 'late-pending-item' };
 const t2 = tieOut({ ...st, bank: [...st.bank, lateTxn] }, '1279', '2026-09', sep.rows);
 ok(!t2.complete && t2.completeLost && t2.state !== 'ok', `a transaction imported after confirming undoes it → ${t2.label}`);
@@ -117,10 +117,10 @@ ok(!t2.complete && t2.completeLost && t2.state !== 'ok', `a transaction imported
 /* 3. Excel export */
 console.log('3. rec workbook export');
 const xw = buildRecWorkbook(st, '1279', '2026-09', sep.rows);
-fs.writeFileSync(`${OUT}/09_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx`, await xlsxBuffer(xw));
+fs.writeFileSync(`${OUT}/09 2026 Emovis Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(xw));
 const octWb = buildRecWorkbook(st, '1279', '2026-10', oct.rows);
-fs.writeFileSync(`${OUT}/10_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx`, await xlsxBuffer(octWb));
-ok(fs.statSync(`${OUT}/09_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx`).size > 5000, 'Sep workbook written');
+fs.writeFileSync(`${OUT}/10 2026 Emovis Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(octWb));
+ok(fs.statSync(`${OUT}/09 2026 Emovis Tech US - Bank Reconciliation.xlsx`).size > 5000, 'Sep workbook written');
 fs.writeFileSync(`${OUT}/store.json`, JSON.stringify(st));
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

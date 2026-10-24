@@ -63,7 +63,7 @@ let backupJson = '';
   const [dl2] = await Promise.all([p.waitForEvent('download'), saveBackup(p)]);
   await dl2.saveAs(OUT + 'backup.json'); backupJson = fs.readFileSync(OUT + 'backup.json', 'utf8');
   await dlg.getByRole('button', { name: 'Yes, It Saved' }).click(); await p.waitForTimeout(400);
-  console.log('  pill', await pill(p), await p.locator('.toast').allInnerTexts()); ok(await pill(p) === 0, 'Yes, It Saved: the counter resets');
+  ok(await pill(p) === 0, 'Yes, It Saved: the counter resets');
   void dl;
   await c.close();
 }
