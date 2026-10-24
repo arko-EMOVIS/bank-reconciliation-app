@@ -1,8 +1,9 @@
-import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts, plainDownloads } from './paths.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: +(process.env.W || 1440), height: +(process.env.H || 900) }, acceptDownloads: true });
+await plainDownloads(c);
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
@@ -101,6 +102,8 @@ ok(blocked, 'the rest of the app cannot be used until the backup is saved');
 await p.screenshot({ path: O + `n-backup-required-${sc}.png` });
 const [bk] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Save a Backup and Continue/ }).click()]);
 await p.waitForTimeout(200);
+ok(await p.getByRole('alertdialog', { name: /Did It Save/ }).count() === 1 && await p.getByRole('alertdialog', { name: /Time for a Backup/ }).count() === 1, 'the pause stays until the download is confirmed');
+await p.getByRole('button', { name: 'Yes, It Saved' }).click(); await p.waitForTimeout(200);
 ok(/\.json$/.test(bk.suggestedFilename()) && await p.getByRole('alertdialog').count() === 0, 'saving the backup unlocks the app: ' + bk.suggestedFilename());
 // suggested owners next month: re-import same file into a fresh profile is overkill; check the button appears after clearing an owner
 ok(!errs.length, 'no page errors ' + errs.join(' | '));

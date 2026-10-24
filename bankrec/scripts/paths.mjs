@@ -20,6 +20,10 @@ export const APP_URL = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href
 /** Create a folder (and parents) and return it unchanged – for output paths. */
 export const ensure = p => { fs.mkdirSync(p.endsWith(path.sep) || p.endsWith('/') ? p : path.dirname(p), { recursive: true }); return p; };
 
+/** Headless Chromium has showSaveFilePicker but nothing answers it. Checks that expect a plain download (Playwright's 'download'
+ *  event) call this on the browser context first; the app then shows "Download Started – Did It Save?" (#173). */
+export const plainDownloads = ctx => ctx.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
+
 const SANDBOX_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 export function launchOpts(extra = {}) {
   const exe = process.env.CHROME_PATH || (fs.existsSync(SANDBOX_CHROME) ? SANDBOX_CHROME : '');
