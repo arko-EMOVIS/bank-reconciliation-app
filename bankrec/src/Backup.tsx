@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState } from './store';
 import { DATA_VERSION } from './core/migrate';
 import { Icon, Modal, bracketText } from './ui';
-import { monthLabel, recMonth } from './core/util';
+import { fmtStamp, monthLabel, recMonth } from './core/util';
 import { goTo } from './history';
 import type { ChangeGo } from './core/changes';
 import { useTestMode } from './testMode';
 
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+const when = (iso?: string) => (iso ? fmtStamp(iso) : '');
 
 function useDue(every = DEFAULT_BACKUP_EVERY) {
   const b = useBackupState();
@@ -84,8 +84,8 @@ export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRE
   return (
     <div className="banner backup" role="status">
       <Icon name="save" size={16} />
-      <span><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Download a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
-      <button className="btn sm primary" onClick={() => store.downloadBackup()}>Download Backup</button>
+      <span><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Save a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
+      <button className="btn sm primary" onClick={() => store.downloadBackup()}>Save a Backup</button>
       <button className="btn sm subtle" onClick={() => store.snoozeBackup()}>Later</button>
     </div>
   );
@@ -104,9 +104,9 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
   const blocked = unsaved && !dontNeed;
   const older = peek.ok && !!peek.r.store.updated && !!cur.updated && peek.r.store.updated < cur.updated;
   return (
-    <Modal title="Restore Backup" onClose={onClose}
+    <Modal title="Restore from a Backup" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        {peek.ok && <button className="btn primary" disabled={blocked} title={blocked ? 'Download a backup of your current data first, or tick that you don\'t need it' : undefined} onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace My Current Data</button>}</>}>
+        {peek.ok && <button className="btn primary" disabled={blocked} title={blocked ? 'Save a backup of your current data first, or tick that you don\'t need it' : undefined} onClick={() => { const notes = store.importJson(text); toast(notes[0] ?? 'Backup restored – everything is back as it was when you saved it'); onClose(); }}>Replace My Current Data</button>}</>}>
       {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
@@ -114,7 +114,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
         return (<>
           <div className="muted">{name}</div>
           <div className="kv">
-            <span className="k">Saved</span><span>{d.updated ? new Date(d.updated).toLocaleString() : 'unknown'}</span>
+            <span className="k">Saved</span><span>{d.updated ? when(d.updated) : 'unknown'}</span>
             <span className="k">Bank Transactions</span><span className="num">{d.bank.length}</span>
             <span className="k">SAP Documents</span><span className="num">{d.sap.length}</span>
             <span className="k">Coding Rules</span><span className="num">{d.rules.length} rules</span>
@@ -128,7 +128,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
           </div>}
           {hasData && <div className="col gap-2">
             <div className="row wrap">
-              <button className={`btn ${unsaved ? 'primary' : ''}`} onClick={async () => { const n = await store.downloadBackup(); if (n) setSavedFirst(true); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Download a Backup of My Current Data First</button>
+              <button className={`btn ${unsaved ? 'primary' : ''}`} onClick={async () => { const n = await store.downloadBackup(); if (n) setSavedFirst(true); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Save a Backup of My Current Data First</button>
               {savedFirst && <span className="c-ok fs-13">✓ Saved</span>}
             </div>
             {unsaved && <label className="chk fs-13"><input type="checkbox" checked={dontNeed} onChange={e => setDontNeed(e.target.checked)} /> I don't need my current data</label>}

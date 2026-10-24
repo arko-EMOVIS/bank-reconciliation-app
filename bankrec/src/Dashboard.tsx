@@ -121,18 +121,19 @@ function Welcome({ openImport, askRestore }: { openImport: () => void; askRestor
   return (
     <div className="empty maxw-640 mx-auto ta-left">
       <h2 className="fs-24">Welcome to Bank Reconciliation</h2>
-      <p>Everything stays on this computer. Start by bringing in the month's data:</p>
-      <ol className="lh-1_9">
+      <p className="phone-only">On a phone you can restore a backup file to see the overview. Importing and reconciling need a computer.</p>
+      <p className="desk-only">Everything stays on this computer. Start by bringing in the month's data:</p>
+      <ol className="lh-1_9 desk-only">
         <li>Drop the <b>bank export</b> for each company (Santander / RBC).</li>
         <li>Drop the <b>SAP GL export</b> for the outstanding-bank GL.</li>
         <li>Optional: drop last month's <b>completed rec workbooks</b> so it learns your notes, owners and coding.</li>
       </ol>
       <div className="row wrap">
-        <button className="btn primary" onClick={openImport}><Icon name="upload" duo /> Import Files</button>
+        <button className="btn primary desk-only" onClick={openImport}><Icon name="upload" duo /> Import Files</button>
         <button className="btn" onClick={() => ref.current?.click()}><Icon name="save" duo /> Restore from a Backup…</button>
         <input ref={ref} type="file" accept=".json,application/json" hidden data-testid="welcome-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
       </div>
-      <p className="faint fs-13">Picking up where you left off on another computer or browser? Restore your latest backup file – it brings back all data, matches, notes and settings.</p>
+      <p className="faint fs-13 desk-only">Picking up where you left off on another computer or browser? Restore your latest backup file – it brings back all data, matches, notes and settings.</p>
     </div>
   );
 }

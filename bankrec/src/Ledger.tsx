@@ -57,7 +57,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
       <div className="card of-clip">
         <div className="filters r-top-inherit">
           <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
-          <input type="search" className="search ml-auto" placeholder="Search SAP Document, text, user, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" />
+          <input type="search" className="search ml-auto" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" />
           <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
         </div>
         <div className="tbl-wrap">

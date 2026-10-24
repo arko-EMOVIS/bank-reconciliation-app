@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { autoFlagAnyway } from './flag_anyway.mjs';
-import { APP_URL, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
+import { APP_URL, P_DELIVER, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
 // #122 – QA screenshot grid: every screen, menu and dialog, plus hover / keyboard-focus crops of the main control types,
 // at several sizes and in all four theme set-ups (OS light/dark × app auto/toggled).
 // Output: out/qa/<TAG>/<size>-<theme>/<nn-state>.png   (TAG defaults to "now"; keep the first full run as "before")
@@ -29,6 +29,11 @@ export async function openApp(b, { W, H, os, pref }) {
 }
 
 export async function importSample(p) {
+  if (p.viewportSize().width <= 760) { // a phone has no Import (#161): restore the seeded backup, as someone on a phone would
+    await p.setInputFiles('[data-testid=welcome-restore]', P_DELIVER + 'BankRec-data.json');
+    await p.getByRole('button', { name: 'Replace My Current Data' }).click(); await p.waitForTimeout(1000);
+    return;
+  }
   await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(FILES);
   await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1800);
