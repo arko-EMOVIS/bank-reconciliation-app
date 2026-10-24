@@ -52,7 +52,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
       <div className="grid g-ent g-stats">
         <div className="card pad stat"><span>On the Books, Unmatched</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
         <div className="card pad stat"><span>Matched, Not Cleared Yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
-        <div className="card pad stat"><span>All Uncleared (the GL Export Total)</span><b><Money c={sum('notcleared')} /></b><span>what to enter as the SAP Bank Balance</span></div>
+        <div className="card pad stat"><span>All Uncleared (the GL Export Total)</span><b><Money c={sum('notcleared')} /></b><span>{ent?.clears ? 'plus the cleared balance = the SAP Bank Balance' : 'what to enter as the Current SAP Balance'}</span></div>
       </div>
       <div className="card of-clip">
         <div className="filters r-top-inherit">
