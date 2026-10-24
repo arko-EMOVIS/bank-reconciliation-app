@@ -97,7 +97,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           {t && <>
             <div className="co-row"><span>Bank Statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Month End' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
             <div className="co-row"><span>Full Statement In</span><span className={t.complete ? 'ok-t' : 'faint'}>{t.complete ? 'confirmed ✓' : 'not confirmed yet'}</span></div>
-            <div className="co-row"><span>Recorded Next Month ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
+            <div className="co-row"><span>To Be Recorded in {monthLabel(t.carriedOutTo)} ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
             <div className="co-row"><span>Bank Transactions Not in SAP Yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
             <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
           </>}

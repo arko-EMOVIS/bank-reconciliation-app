@@ -58,14 +58,16 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
         <div className="filters r-top-inherit">
           <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{chips.map(c => <button key={c.id} title={c.hint} className={`fchip mainf ${f === c.id ? 'on' : ''}`} onClick={() => setF(c.id)}>{c.label}<span className="n">{c.n}</span></button>)}</span>
           <input type="search" className="search ml-auto" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" />
-          <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Unmatched</button>
+          {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
+          <button className="btn sm" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Export Unmatched</button>
         </div>
         <div className="tbl-wrap">
           <table className="t">
             <thead><tr>{th('date', 'Posting Date')}{th('doc', 'SAP Document')}{th('text', 'Text')}{th('user', 'User', 'hide-sm')}{th('cents', 'Amount', 'r')}{th('age', 'Age', 'r hide-sm')}{th('bank', 'Matched?')}</tr></thead>
             <tbody>
               {sorted.map(({ x, bank, kind, age }) => (
-                <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}>
+                <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}
+                  tabIndex={bank ? 0 : undefined} title={bank ? 'Open the matched Bank Transaction' : undefined} onKeyDown={bank ? e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTxn(bank.id); } } : undefined}>
                   <td><DateCopy iso={x.date} /></td>
                   <td><span className="chip">{x.doc}</span></td>
                   <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</div></td>

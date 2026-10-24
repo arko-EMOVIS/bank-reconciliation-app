@@ -56,21 +56,41 @@ export function Money({ c, bold, plus, copy = true }: { c: number | undefined; b
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  // Escape closes it – unless a dropdown inside used the Escape to close itself
-  useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
-  // keyboard focus moves into the dialog (first box, else first button) and back to where it was on close
-  const box = useRef<HTMLDivElement>(null);
+const modalStack: symbol[] = [];
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** Shared dialog. `dirty` = what would be lost if it closed by accident (e.g. "the queued files"): a backdrop click then does
+ *  nothing and Escape asks "Discard …?" first (#176). Tab stays inside the dialog and focus returns to where it was on close (#184). */
+export function Modal({ title, onClose, children, footer, wide, dirty }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; dirty?: string | false }) {
+  const [ask, setAsk] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
+  const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
-    const was = document.activeElement as HTMLElement | null;
-    const b = box.current; (b?.querySelector<HTMLElement>('.body input:not([type=hidden]), .body textarea, .body button, footer button') ?? b)?.focus();
-    return () => { if (was?.isConnected) was.focus(); };
+    const id = Symbol('modal'); modalStack.push(id);
+    const back = document.activeElement as HTMLElement | null;
+    const h = (e: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== id) return;
+      if (e.key === 'Escape') { if (e.defaultPrevented) return; if (dirtyRef.current) setAsk(a => !a); else closeRef.current(); return; }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const els = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(x => x.offsetParent !== null || x === document.activeElement);
+      if (!els.length) { e.preventDefault(); return; }
+      const first = els[0], last = els[els.length - 1], cur = document.activeElement;
+      if (!ref.current.contains(cur)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener('keydown', h);
+    if (ref.current && !ref.current.contains(document.activeElement)) (ref.current.querySelector<HTMLElement>('.body input,.body textarea,.body select,.body .drop') ?? ref.current.querySelector<HTMLElement>('footer .primary,footer button'))?.focus();
+    return () => { window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1); if (back && document.contains(back)) back.focus(); };
   }, []);
   return (
-    <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} tabIndex={-1} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget && !dirty) onClose(); }}>
+      <div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
         <div className="body">{children}</div>
+        {ask && <div className="row wrap pad jc-between" role="alertdialog" aria-label="Discard changes?"><span>Discard {dirty}?</span>
+          <span className="row"><button className="btn" autoFocus onClick={() => setAsk(false)}>Keep Editing</button><button className="btn danger-fill" onClick={onClose}>Discard</button></span></div>}
         {footer && <footer>{footer}</footer>}
       </div>
     </div>

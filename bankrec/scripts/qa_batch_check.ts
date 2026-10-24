@@ -96,7 +96,7 @@ console.log('#144 re-dated transaction, remove one duplicate');
   store.state = st;
   ok(store.removeDuplicate(old.id) && !store.state.bank.some(b => b.id === old.id) && store.state.removed?.length === 1, '"Remove – Duplicate Import" drops the 9/30 copy and keeps its key');
   const ch = diffSince(st, store.state);
-  ok(ch.count === 1 && ch.groups[0].label === 'Duplicates removed', 'the backup counter lists it as one "Duplicates removed" change (not a deleted month)');
+  ok(ch.count === 1 && ch.groups[0].label === 'Duplicates Removed', 'the backup counter lists it as one "Duplicates removed" change (not a deleted month)');
   const back = applyImport(store.state, bankFile([['2026-09-29', 'ACH A', -100], ['2026-09-30', 'PENDING WIRE', -5000]]), 'to-0930.xlsx', '1279');
   ok(back.removedSkipped === 1 && back.addedTxns === 0, 're-importing the older export does not bring it back');
   const matched = store.state.bank[0]; matched.sapIds = ['s_x'];

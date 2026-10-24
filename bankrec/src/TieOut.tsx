@@ -163,7 +163,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
 
       <div className="col tie-items">
-        <h3 className="tie-items-h">Reconciling Items <span className="faint">click a list to open it, click a Bank Transaction to see it on Reconcile</span></h3>
+        <h3 className="tie-items-h">Reconciling Items <span className="faint">click a list to open it, click a Bank Transaction to see it on Transactions</span></h3>
         <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
         <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions Not in SAP Yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}

@@ -90,7 +90,7 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
-    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder="SAP ID" onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
+    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
       <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }
@@ -169,7 +169,7 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
                   <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
                   <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
                   <td>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
-                  <td className="row-acts"><button className="btn subtle sm" onClick={() => openTxn(t.id)}>Open</button></td>
+                  <td className="row-acts"><button className="btn subtle sm" title="Show this row on the Transactions tab" onClick={() => openTxn(t.id)}>Show Row</button></td>
                 </tr>); })}</tbody></table></div>
           </FoldCard>
         );
@@ -185,7 +185,7 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
       <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
       <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · Matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
       <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
-        <button className="btn subtle sm" title={t.desc || t.type} onClick={() => openTxn(t.id)}>Open</button></td>
+        <button className="btn subtle sm" title={`Show this row on the Transactions tab – ${t.desc || t.type}`} onClick={() => openTxn(t.id)}>Show Row</button></td>
     </tr>
   );
 }
