@@ -1,9 +1,10 @@
 import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const out=ensure(P_SCREENS); const D=P_SAMPLE;
 let fails = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
-const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage();
+const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); autoFlagAnyway(p);
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'Import Files'}).first().click();
@@ -26,6 +27,9 @@ const fr = p.locator('.paytbl tr', { hasText: '793.44' });
 const texts = await fr.locator('.copycell').allInnerTexts();
 const tv = await fr.getByLabel('SAP Text').inputValue(), iv = await fr.getByLabel('Vendor / Customer ID').inputValue();
 ok(texts.includes('9/22/2026') && texts.includes('793.44') && texts.includes('51193301') && tv === 'Payment to FedEx' && iv === '100245', `Payments tab: ${texts.filter(Boolean).join(' | ')} · text "${tv}" · ID ${iv}`);
+// #154: the ID box takes digits only, 6 at most
+await idBox.fill('V12-34567'); const iv2 = await idBox.inputValue(); await idBox.fill('100245'); await idBox.press('Enter'); await p.waitForTimeout(200);
+ok(iv2 === '123456', `Vendor / Customer ID box keeps digits only, max 6 ("V12-34567" → "${iv2}")`);
 // typing a custom text keeps it; the copy button next to it copies exactly that
 await fr.getByLabel('SAP Text').fill('Payment to FedEx inv 4471'); await fr.getByLabel('SAP Text').press('Enter'); await p.waitForTimeout(250);
 await p.locator('.paytbl tr', { hasText: '793.44' }).locator('.pay-text .copycell').click(); await p.waitForTimeout(150);

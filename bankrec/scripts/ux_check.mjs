@@ -1,9 +1,11 @@
-import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts, plainDownloads } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
-const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+await plainDownloads(c);
+const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
 await p.goto(APP_URL); await p.waitForTimeout(300);
@@ -19,11 +21,12 @@ ok(items.length === 2 && /Save a Backup/.test(items[0]) && /Restore from a Backu
 await p.screenshot({ path: O + `m-backup-menu-${sc}.png`, clip: { x: 700, y: 0, width: 740, height: 260 } });
 const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a Backup/ }).click()]);
 const path = O + '../_bk.json'; await dl.saveAs(path);
+await p.getByRole('button', { name: 'Yes, It Saved' }).click(); await p.waitForTimeout(150);
 ok(/\.json$/.test(dl.suggestedFilename()), 'Save a backup downloads ' + dl.suggestedFilename());
 await p.getByRole('button', { name: /^Backup/ }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
 ok(await p.getByRole('menu').count() === 0, 'Escape closes the menu');
 await p.setInputFiles('[data-testid=topbar-restore]', path); await p.waitForTimeout(300);
-ok(await p.getByRole('heading', { name: 'Restore Backup' }).count() === 1 || await p.getByText('Replace My Current Data').count() === 1, 'Restore from a backup opens the restore preview');
+ok(await p.getByRole('heading', { name: 'Restore from a Backup' }).count() === 1 || await p.getByText('Replace My Current Data').count() === 1, 'Restore from a backup opens the restore preview');
 await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(150);
 // sorting the reconcile list by amount
 const amts = async () => (await p.locator('tbody tr.r td:nth-child(3) .amt .v').allInnerTexts()).map(t => { const n = parseFloat(t.replace(/[(),+]/g, '')); return t.includes('(') ? -n : n; });
@@ -103,5 +106,18 @@ const bs = await p.evaluate(() => { const g = s => { const e = document.querySel
 ok(!/inset/.test(bs.imp.sh), 'Import: no inset glass edge (backlight is a pseudo-element now)');
 ok(Math.abs(bs.imp.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.imp.h} / ${bs.bk.h})`);
 await p.screenshot({ path: O + `m-topbar-${sc}.png`, clip: { x: 640, y: 0, width: 800, height: 72 } });
+// #158 – Settings → People: remove a person (not the current user; asks first when they own rows; undoable)
+await p.locator('tr.r.st-unsorted').first().locator('.pp', { hasText: 'Steve' }).click(); await p.waitForTimeout(150);
+await p.locator('nav').getByRole('button', { name: /^Settings/ }).click(); await p.waitForTimeout(250);
+ok(await p.getByRole('button', { name: 'Remove Arko', exact: true }).count() === 0, 'the current user has no remove button');
+await p.getByPlaceholder('Add a name').fill('Temp'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+await p.getByRole('button', { name: 'Remove Temp', exact: true }).click(); await p.waitForTimeout(150);
+ok(await p.getByRole('button', { name: 'Remove Temp', exact: true }).count() === 0 && await p.locator('.modal').count() === 0, 'someone with no rows is removed straight away');
+await p.getByRole('button', { name: 'Remove Steve', exact: true }).click(); await p.waitForTimeout(150);
+ok(/1 Bank Transaction is/.test(await p.locator('.modal').innerText()), 'removing someone who owns rows asks first and says how many');
+await p.locator('.modal').getByRole('button', { name: 'Remove Steve', exact: true }).click(); await p.waitForTimeout(150);
+ok(await p.locator('.chip', { hasText: 'Steve' }).count() === 0, 'Steve removed');
+await p.getByRole('button', { name: 'Undo Remove Steve from People' }).click(); await p.waitForTimeout(400);
+ok(await p.getByRole('button', { name: 'Remove Steve', exact: true }).count() === 1, 'undo brings Steve back');
 ok(!errs.length, 'no page errors ' + errs.join(' | '));
 console.log(fail ? `${fail} FAILED` : 'all UX checks passed'); await b.close();

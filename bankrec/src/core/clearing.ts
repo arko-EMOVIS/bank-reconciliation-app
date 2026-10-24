@@ -27,7 +27,7 @@ export function clearingDays(store: Store, entity: string, ym: string, rows: Row
   for (const r of rows) {
     if (r.carried === 'out') continue;
     for (const l of r.sapLines) {
-      if (seen.has(l.id) || l.cleared || l.entity !== entity) continue;
+      if (seen.has(l.id) || l.cleared || l.reversed || l.entity !== entity) continue;
       seen.add(l.id); lines.push(l);
     }
   }

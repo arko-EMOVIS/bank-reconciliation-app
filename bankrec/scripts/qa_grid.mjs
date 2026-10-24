@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import { APP_URL, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
+import { APP_URL, P_DELIVER, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
 // #122 – QA screenshot grid: every screen, menu and dialog, plus hover / keyboard-focus crops of the main control types,
 // at several sizes and in all four theme set-ups (OS light/dark × app auto/toggled).
 // Output: out/qa/<TAG>/<size>-<theme>/<nn-state>.png   (TAG defaults to "now"; keep the first full run as "before")
@@ -21,13 +22,18 @@ export async function openApp(b, { W, H, os, pref }) {
   if (pref !== 'auto') await c.addInitScript(t => { try { if (!localStorage.getItem('br-theme')) localStorage.setItem('br-theme', t); } catch { /* storage unavailable */ } }, pref);
   // toasts come and go with timing; keep them out of the screenshots so runs compare cleanly (the undo pop-up stays)
   await c.addInitScript(() => addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.toast:not(.undo-pop){visibility:hidden!important}'; document.head.append(st); }));
-  const p = await c.newPage(); const errs = [];
+  const p = await c.newPage(); autoFlagAnyway(p); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(APP_URL); await p.waitForTimeout(400);
   return { c, p, errs };
 }
 
 export async function importSample(p) {
+  if (p.viewportSize().width <= 760) { // a phone has no Import (#161): restore the seeded backup, as someone on a phone would
+    await p.setInputFiles('[data-testid=welcome-restore]', P_DELIVER + 'BankRec-data.json');
+    await p.getByRole('button', { name: 'Replace My Current Data' }).click(); await p.waitForTimeout(1000);
+    return;
+  }
   await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(FILES);
   await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1800);

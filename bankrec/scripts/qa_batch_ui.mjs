@@ -1,4 +1,5 @@
 import { APP_URL, P_OUT, P_SAMPLE, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 // QA batch 2026-10-16 in the browser: two tabs (#138), saving on close / failed saves (#139), pasted identical and
 // unreadable rows (#141), possible duplicate + remove (#140/#144), re-dated row (#144), missing company and a backup
 // dropped with exports (#142), clearing + unmatch (#146), month box after switching company (#149), import summary (#151),
@@ -10,7 +11,7 @@ const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 const b = await chromium.launch(launchOpts());
 const errs = [];
-const newPage = async c => { const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
+const newPage = async c => { const p = await c.newPage(); autoFlagAnyway(p); p.on('pageerror', e => errs.push(e.message)); return p; };
 const BANK = D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', SAP = D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx';
 const nav = (p, name) => p.locator('.nav button.item', { hasText: name }).click();
 async function importFiles(p, files, { done = true } = {}) {
@@ -103,7 +104,7 @@ console.log('#141 / #140 / #151 pasted rows, possible duplicate, summary');
   const sum = await p.getByTestId('import-summary').innerText();
   ok(/New\s*3/.test(sum) && /Skipped\s*1/.test(sum) && /NOT A DATE/.test(sum), 'summary stays open: 3 new (both wire fees), 1 skipped with its text');
   ok(await p.getByTestId('possible-dup-list').count() === 1, 'the same-date-and-amount row is listed as a possible duplicate with "Go to"');
-  await p.getByTestId('possible-dup-list').getByRole('button', { name: 'Go to' }).click(); await p.waitForTimeout(500);
+  await p.getByTestId('possible-dup-list').getByRole('button', { name: 'Go To' }).click(); await p.waitForTimeout(500);
   ok(await p.getByTestId('dup-box').count() === 1, 'Go to opens the row on Transactions with the Possible Duplicate box');
   const n0 = await p.locator('tr.r').count();
   await p.getByTestId('dup-box').getByRole('button', { name: 'Remove – Duplicate Import' }).click(); await p.waitForTimeout(400);
@@ -119,7 +120,7 @@ console.log('#144 re-dated row');
   await importFiles(p, [f1]);
   const sum = await importFiles(p, [f2], { done: false });
   ok(/re-dated/.test(sum) && await p.getByTestId('vanished-list').count() === 1, 'the "imported earlier, not in this export" warning is shown, with the row');
-  await p.getByTestId('vanished-list').getByRole('button', { name: 'Go to' }).click(); await p.waitForTimeout(500);
+  await p.getByTestId('vanished-list').getByRole('button', { name: 'Go To' }).click(); await p.waitForTimeout(500);
   await p.locator('.ptab-other').click(); await p.getByRole('menuitem', { name: /Remove – Duplicate Import/ }).click(); await p.waitForTimeout(400);
   const st = await stored(p);
   ok(!st.bank.some(x => x.date === '2026-10-02') && st.bank.some(x => x.date === '2026-10-03') && st.removed?.length === 1, 'the 10/2 copy is removed (Other → Remove – Duplicate Import), 10/3 stays');
@@ -197,7 +198,7 @@ console.log('#142 missing company, backup dropped with exports');
   console.log('#152 restore');
   await p.getByRole('button', { name: /^Import$/ }).click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([json]); await p.waitForTimeout(500);
-  const dlg = p.getByRole('dialog', { name: 'Restore Backup' });
+  const dlg = p.getByRole('dialog', { name: 'Restore from a Backup' });
   ok(/Your current data was last changed/.test(await dlg.getByTestId('restore-compare').innerText()), 'the dialog compares the backup with the current data');
   const replace = dlg.getByRole('button', { name: 'Replace My Current Data' });
   ok(await replace.isDisabled(), 'with changes in no backup, Replace waits for a backup first');

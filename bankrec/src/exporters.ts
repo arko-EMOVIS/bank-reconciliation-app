@@ -6,12 +6,14 @@ import { STATUS_LABEL } from './core/derive';
 import { saveFile } from './saveFile';
 import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
-import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf } from './core/util';
+import { fmtDate, fmtLongDate, fmtMoney, fmtStamp, monthLabel, monthOf } from './core/util';
 import { UNASSIGNED, unmatchedFor } from './core/unmatched';
 
+/** File-name part: characters Windows doesn't allow become spaces, repeated spaces collapse (#157). */
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fileBase = (store: Store, entity: string, ym: string) => {
   const e = store.entities.find(x => x.code === entity)!;
-  return `${ym.slice(5, 7)}_${ym.slice(0, 4)}_${e.name.replace(/[^A-Za-z0-9]+/g, '_')}`;
+  return safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)} ${e.name}`);
 };
 
 /* ===================================================================================================== */
@@ -33,7 +35,7 @@ function header(ws: ExcelJS.Worksheet, row: number, labels: string[], widths?: n
 }
 
 function statusText(r: Row): string {
-  if (r.carried === 'out') return `To be recorded in ${monthLabel(r.txn.carryTo!)}`;
+  if (r.carried === 'out') return r.after ? `After closing day – in ${monthLabel(r.recYm)}` : `To be recorded in ${monthLabel(r.recYm)}`;
   const base = r.status === 'matched' ? 'Matched' : r.status === 'netzero' ? 'Nets to $0 (no SAP entry)' : r.status === 'ignored' ? 'Ignored'
     : r.status === 'diff' ? 'Amount differs from SAP' : r.status === 'suggested' || r.status === 'near' ? 'Not in SAP – match not confirmed'
       : r.status === 'unsorted' ? 'Not in SAP – not sorted yet' : r.status === 'pay_posted' ? 'Payment posted – not in SAP export yet' : r.status === 'pay_ready' ? 'Not in SAP – payment to enter' : r.status === 'pay_suggested' ? 'Not in SAP – payment (remembered payee)' : r.status === 'je_posted' ? 'JE posted – not in SAP export yet' : r.status === 'je_exported' ? 'Not in SAP – JE exported' : r.status === 'je_ready' ? 'Not in SAP – JE drafted' : r.status === 'needs_coding' || r.status === 'coding_suggested' ? 'Not in SAP – JE needed' : STATUS_LABEL[r.status];
@@ -87,15 +89,21 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   header(wsB, 1, ['Date', 'Transaction', 'Description', 'Amount', 'Match Total', 'SAP Documents', 'Match Override', 'Notes', 'Responsible', 'Difference', 'Status', 'Ref'],
     [11, 24, 58, 15, 15, 24, 10, 30, 12, 13, 34, 7]);
   const sapN = sapLines.length + 1;   // last data row on the SAP sheet
+  // a group split this way only when all its rows are on this sheet (a group running into another month keeps the per-row SUMIFS)
+  const onSheet = new Set(ordered.map(r => r.txn.id));
+  const grouped = (r: Row) => (r.group && r.group.txnIds.length > 1 && r.group.txnIds.every(id => onSheet.has(id)) ? r.group : undefined);
   ordered.forEach((r, i) => {
     const row = i + 2, x = r.txn;
     const docs = [...new Set(r.sapLines.map(l => l.doc))];
-    const lineSum = r.sapLines.reduce((a, l) => a + l.cents, 0);
+    // rows matched together share their SAP Documents (#166): each row's Match Total is its own amount, the first row's takes the
+    // rest of the SAP total – so the column adds up to the SAP Documents once and the group's difference shows once
+    const g = grouped(r);
+    const lineSum = g ? (g.lead === x.id ? x.cents - g.diff : x.cents) : r.sapLines.reduce((a, l) => a + l.cents, 0);
     const override = r.status === 'netzero' || r.status === 'ignored' || r.carried === 'out' || (r.status === 'matched' && lineSum !== x.cents);
     const note = x.note || (r.status === 'netzero' ? 'Nets to $0 with an offsetting transaction' : '');
     const rr = wsB.getRow(row);
     rr.values = [utc(x.date), x.type, x.desc, x.cents / 100,
-      { formula: `SUMIFS(SAP!$D$2:$D$${sapN},SAP!$J$2:$J$${sapN},"*"&L${row}&"*")`, result: lineSum / 100 } as ExcelJS.CellFormulaValue,
+      g ? lineSum / 100 : { formula: `SUMIFS(SAP!$D$2:$D$${sapN},SAP!$J$2:$J$${sapN},"*"&L${row}&"*")`, result: lineSum / 100 } as ExcelJS.CellFormulaValue,
       docs.join(', '), override ? 'Yes' : '', note, x.responsible,
       { formula: `D${row}-E${row}`, result: (x.cents - lineSum) / 100 } as ExcelJS.CellFormulaValue,
       statusText(r), ref.get(x.id)!];
@@ -103,7 +111,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   const lastB = ordered.length + 1;
   const tot = wsB.getRow(lastB + 1);
   tot.getCell(1).value = 'Total'; tot.getCell(4).value = { formula: `SUBTOTAL(109,D2:D${lastB})`, result: ordered.reduce((a, r) => a + r.txn.cents, 0) / 100 };
-  tot.getCell(5).value = { formula: `SUBTOTAL(109,E2:E${lastB})`, result: ordered.reduce((a, r) => a + r.sapLines.reduce((x, l) => x + l.cents, 0), 0) / 100 };
+  tot.getCell(5).value = { formula: `SUBTOTAL(109,E2:E${lastB})`, result: ordered.reduce((a, r) => { const g = grouped(r); return a + (g ? (g.lead === r.txn.id ? r.txn.cents - g.diff : r.txn.cents) : r.sapLines.reduce((x, l) => x + l.cents, 0)); }, 0) / 100 };
   tot.font = { bold: true };
   for (const c of [1]) wsB.getColumn(c).numFmt = DATE;
   for (const c of [4, 5, 10]) wsB.getColumn(c).numFmt = MONEY;
@@ -142,6 +150,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wsT.getCell('A1').value = `Bank Reconciliation – ${e.code} ${e.name} – ${monthLabel(ym)}`; wsT.getCell('A1').font = { bold: true, size: 14 };
   wsT.getCell('A2').value = e.clears ? `Outstanding GL ${e.outstandingGL} · cleared bank GL ${clearedGL(e)}` : `Bank GL ${e.bankGL || '—'} (no month-end clearing – ties to the current SAP balance)`;
   wsT.getCell('A2').font = { color: { argb: 'FF666666' } };
+  // period (closing day, #186) and whether it tied when exported (#182)
+  const tied = t.state === 'ok';
+  wsT.getCell('A3').value = `Period Ending ${fmtLongDate(t.close)} · ${tied ? 'Ties Out' : t.label.replace(/^✓ /, '')} (as of ${fmtStamp(new Date().toISOString())})`;
+  wsT.getCell('A3').font = { bold: true, color: { argb: tied ? 'FF006100' : 'FF9C0006' } };
   // reconciling item lists go below the summary; lay them out first so the summary can point at their totals
   const lists: { key: string; title: string; items: TieItem[] }[] = [
     { key: 'out', title: `To Be Recorded in ${monthLabel(t.carriedOutTo)} (on this statement, books already closed)`, items: t.carriedOut },
@@ -149,7 +161,8 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     { key: 'diff', title: 'Amount Differences (bank minus matched SAP Documents)', items: t.diffs },
     { key: 'ign', title: 'Ignored / Nets to $0 (not in SAP – part of a difference unless the Nets to $0 rows add up to 0.00)', items: t.ignoredNz },
     ...(e.clears ? [{ key: 'pend', title: 'Matched SAP Documents – Clearing Not Entered Yet', items: t.pendingClear }] : []),
-    { key: 'open', title: `SAP Documents Not Matched Yet (posted on or before ${fmtDate(monthEnd(ym))})`, items: t.sapOpen },
+    { key: 'open', title: `SAP Documents Not Matched Yet (posted on or before ${fmtDate(t.close)})`, items: t.sapOpen },
+    ...(t.sapAfter.length ? [{ key: 'sapafter', title: `SAP Documents Posted After Closing Day (after ${fmtDate(t.close)} – not counted)`, items: t.sapAfter }] : []),
     ...(t.carriedIn.length ? [{ key: 'in', title: `Carried In from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
   ];
   const summaryRows = e.clears ? 30 : 20;   // last row used by the summary block below
@@ -177,33 +190,37 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     if (opts.check) wsT.getCell(`C${row}`).font = { bold: true, color: { argb: 'FF9C0006' } };
   };
   const F = (formula: string, result?: number) => ({ formula, result: result === undefined ? '' : result / 100 }) as ExcelJS.CellFormulaValue;
-  const through = t.bankEndDate && monthOf(t.bankEndDate) === ym ? t.bankEndDate : monthEnd(ym);
+  const through = t.bankEndDate && t.bankEndDate >= t.start && t.bankEndDate <= t.close ? t.bankEndDate : t.close;
   wsT.getCell('B4').value = 'Bank Statement'; wsT.getCell('B4').font = { bold: true, color: { argb: PINK } };
   S(5, 'Bank Beginning Balance', v(t.begin), { input: true });
-  S(6, `Bank Activity – Bank Tab, Dated ${fmtDate(`${ym}-01`)} to ${fmtDate(through)}`, F(`SUMIFS(Bank!$D$2:$D$${lastB},Bank!$A$2:$A$${lastB},">="&DATE(${ym.slice(0, 4)},${+ym.slice(5, 7)},1),Bank!$A$2:$A$${lastB},"<="&DATE(${through.slice(0, 4)},${+through.slice(5, 7)},${+through.slice(8, 10)}))`, t.activity));
+  S(6, `Bank Activity – Bank Tab, Dated ${fmtDate(t.start)} to ${fmtDate(through)}`, F(`SUMIFS(Bank!$D$2:$D$${lastB},Bank!$A$2:$A$${lastB},">="&DATE(${t.start.slice(0, 4)},${+t.start.slice(5, 7)},${+t.start.slice(8, 10)}),Bank!$A$2:$A$${lastB},"<="&DATE(${through.slice(0, 4)},${+through.slice(5, 7)},${+through.slice(8, 10)}))`, t.activity));
   S(7, 'Calculated Ending Balance', F('C5+C6', t.calcEnd), { bold: true });
   S(8, 'Bank Ending Balance per Statement', v(t.bankEnd), { input: true });
   S(9, 'Difference (should be 0)', F('IF(OR(C5="",C8=""),"",C7-C8)', t.bankCheck), { check: true });
+  if (t.beginFromPrev) wsT.getCell('D5').value = `From ${monthLabel(t.prevYm)} (last month's ending)`;
+  if (t.endNote) wsT.getCell('D8').value = t.endNote;
+  // continuity (#185): this month's beginning balance against last month's ending
+  if (t.contDiff) { wsT.getCell('B10').value = `Beginning Balance Doesn't Match Last Month's Ending Balance (${fmtMoney(t.prevEnd)}) by ${fmtMoney(t.contDiff)}`; wsT.getCell('B10').font = { bold: true, color: { argb: 'FF9C0006' } }; }
   let row = 11;
   if (e.clears) {
     wsT.getCell(`B${row}`).value = `SAP Cleared Balance (${clearedGL(e)}) – Month-End Tie-Out`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
     S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-    S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
-    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(`-${subtotal.pend}`, -t.pendingClearCents));
-    S(row, 'Expected SAP Cleared Balance', F(`SUM(C${row - 5}:C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
+    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+    S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
+    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(subtotal.pend, t.pendingClearCents));
+    S(row, 'Expected SAP Cleared Balance', F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}-C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
     S(row, 'SAP Cleared Bank Balance', v(t.sapCleared), { input: true }); const act = row++;
     S(row++, 'Difference (should be 0)', F(`IF(C${act}="","",C${act}-C${exp})`, t.diffCleared), { check: true });
     row++;
   }
   wsT.getCell(`B${row}`).value = e.clears ? 'SAP Bank Balance (Book, incl. items not cleared)' : `Current SAP Balance (${e.bankGL || 'bank GL'})`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
   S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-  S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
+  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+  S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
   S(row++, 'Add: SAP Documents Not Matched Yet', F(subtotal.open, t.sapOpenCents));
-  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`SUM(C${row - 5}:C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
+  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}+C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
   S(row, e.clears ? 'SAP Bank Balance' : 'Current SAP Balance', v(t.sapBank), { input: true }); const actB = row++;
   S(row++, 'Difference (should be 0)', F(`IF(C${actB}="","",C${actB}-C${expB})`, t.diffBook), { check: true });
   wsT.getCell(`B${row + 0}`).value = `Yellow cells are balances keyed in from the bank statement and SAP. Prepared ${fmtDate(new Date().toISOString().slice(0, 10))} with Bank Reconciliation.`;
@@ -219,10 +236,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   return applyFont(wb);
 }
 
-/** Build and download "<MM>_<YYYY>_<Company>_-_Bank_Reconciliation.xlsx". Returns the file name. */
+/** Build and download "<MM> <YYYY> <Company> - Bank Reconciliation.xlsx". Returns the file name. */
 export async function exportRec(store: Store, entity: string, ym: string, rows: Row[]): Promise<string> {
   const wb = buildRecWorkbook(store, entity, ym, rows);
-  const name = `${fileBase(store, entity, ym)}_-_Bank_Reconciliation.xlsx`;
+  const name = `${fileBase(store, entity, ym)} - Bank Reconciliation.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return name;
 }
@@ -281,8 +298,8 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
 
 export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string): Promise<{ name: string; bank: number; sap: number }> {
   const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
-  const co = entities.length === 1 ? `_${(store.entities.find(e => e.code === entities[0])?.name ?? entities[0]).replace(/[^A-Za-z0-9]+/g, '_')}` : '';
-  const name = `${ym.slice(5, 7)}_${ym.slice(0, 4)}${co}_Unmatched_-_${(person ?? 'Everyone').replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`;
+  const co = entities.length === 1 ? ` ${store.entities.find(e => e.code === entities[0])?.name ?? entities[0]}` : '';
+  const name = `${safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)}${co} Unmatched - ${person ?? 'Everyone'}`)}.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }

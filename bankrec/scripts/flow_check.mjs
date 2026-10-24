@@ -1,8 +1,9 @@
-import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts, plainDownloads } from './paths.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: +(process.env.W || 1440), height: +(process.env.H || 900) }, acceptDownloads: true });
+await plainDownloads(c);
 const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
@@ -47,10 +48,11 @@ await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('inpu
 const sugRow = p.locator('tr.r.st-suggested').first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];
 const matched0 = await p.locator('tr.r.st-matched').count();
 await sugRow.locator('.qb', { hasText: 'Match' }).click(); await p.waitForTimeout(200);
-ok(await p.locator('tr.r.st-matched').count() === matched0 && await p.locator('.panel .ptab.on', { hasText: 'Match' }).count() === 1, `Match button opens the Match tab without matching (${sugText.slice(0, 30)})`);
-await p.locator('tr.r.sel .desc').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+ok(await p.locator('tr.r.st-matched').count() === matched0 + 1, `row Match button accepts the suggestion like Enter (${sugText.slice(0, 30)})`);
+const matched1 = await p.locator('tr.r.st-matched').count();
+await p.locator('tr.r.st-suggested .desc').first().click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
-ok(await p.locator('tr.r.st-matched').count() >= 1, 'Enter accepts the suggestion');
+ok(await p.locator('tr.r.st-matched').count() > matched1, 'Enter accepts the suggestion');
 // #70 – "Review N suggestions" sorts surest first and selects the first row; clicking again goes back
 await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(150);
 const rev = p.locator('button', { hasText: /^Review \d+ Suggestions?$/ });
@@ -101,6 +103,8 @@ ok(blocked, 'the rest of the app cannot be used until the backup is saved');
 await p.screenshot({ path: O + `n-backup-required-${sc}.png` });
 const [bk] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Save a Backup and Continue/ }).click()]);
 await p.waitForTimeout(200);
+ok(await p.getByRole('alertdialog', { name: /Did It Save/ }).count() === 1 && await p.getByRole('alertdialog', { name: /Time for a Backup/ }).count() === 1, 'the pause stays until the download is confirmed');
+await p.getByRole('button', { name: 'Yes, It Saved' }).click(); await p.waitForTimeout(200);
 ok(/\.json$/.test(bk.suggestedFilename()) && await p.getByRole('alertdialog').count() === 0, 'saving the backup unlocks the app: ' + bk.suggestedFilename());
 // suggested owners next month: re-import same file into a fresh profile is overkill; check the button appears after clearing an owner
 ok(!errs.length, 'no page errors ' + errs.join(' | '));

@@ -2,7 +2,7 @@ import type { BankTxn, Entity, SapItem, Store } from './types';
 import type { Suggestion } from './match';
 import { noteKey, ruleFor } from './rules';
 import { codingComplete } from './je';
-import { monthEnd, monthLabel, monthOf, recMonth } from './util';
+import { closingDayOf, monthLabel, monthOf, periodOf, recMonth } from './util';
 
 export type Status =
   | 'matched' | 'diff' | 'suggested' | 'near' | 'needs_coding' | 'coding_suggested' | 'je_ready' | 'je_exported' | 'je_posted' | 'pay_suggested' | 'pay_ready' | 'pay_posted' | 'unsorted' | 'netzero' | 'ignored' | 'carried' | 'theirs';
@@ -35,45 +35,88 @@ export interface Row {
   ruleId?: string;
   sapLines: SapItem[];
   groupTie: boolean;
-  /** 'out': on this month's statement but recorded in a later month. 'in': brought over from an earlier month. */
+  /** 'out': on this month's statement but recorded in a later month (carried over, or after the closing day – see `after`).
+   *  'in': carried over from an earlier month. */
   carried?: 'in' | 'out';
+  /** dated after this month's closing day: belongs to the next month's rec (#186) – not on this month's bank statement either */
+  after?: boolean;
+  /** the rec month this Bank Transaction is worked in */
+  recYm: string;
+  /** Bank Transactions and SAP Documents matched together (a split, a lump or both): the difference is counted once per group (#166) */
+  group?: MatchGroup;
 }
+
+/** One match group: bank rows that share SAP Documents, with the SAP Documents they share. `lead` carries the group's difference. */
+export interface MatchGroup { txnIds: string[]; sapIds: string[]; bankCents: number; sapCents: number; diff: number; lead: string }
 
 export function periodKey(entity: string, ym: string) { return `${entity}|${ym}`; }
 
 export function periods(store: Store, entity: string): string[] {
-  return [...new Set(store.bank.filter(b => b.entity === entity).flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse();
+  return [...new Set(store.bank.filter(b => b.entity === entity).flatMap(b => [monthOf(b.date), recMonth(b, store.meta)]))].sort().reverse();
 }
 
-/** Bank Transactions that belong on this month's rec: everything worked this month, plus lines on this month's statement that were carried to a later month. */
+/** Bank Transactions that belong on this month's rec: everything worked this month, plus lines on this month's statement that were
+ *  carried to a later month, plus lines dated this month after the closing day (shown as going to next month). */
 export function recTxns(store: Store, entity: string, ym: string): BankTxn[] {
-  return store.bank.filter(b => b.entity === entity && (recMonth(b) === ym || monthOf(b.date) === ym));
+  return store.bank.filter(b => {
+    if (b.entity !== entity) return false;
+    const nat = periodOf(store.meta, entity, b.date);
+    return (b.carryTo ?? nat) === ym || nat === ym || (monthOf(b.date) === ym && nat > ym);
+  });
 }
-export const carriedLabel = (t: BankTxn, ym: string) =>
-  t.carryTo && t.carryTo !== ym ? `Recorded in ${monthLabel(t.carryTo)}` : t.carryTo === ym ? `Carried over from ${monthLabel(monthOf(t.date))}` : '';
+export const carriedLabel = (t: BankTxn, ym: string, meta: Store['meta']) => {
+  const rec = recMonth(t, meta), nat = periodOf(meta, t.entity, t.date);
+  if (rec !== ym) return nat === ym ? `Recorded in ${monthLabel(rec)}` : `After Closing Day – In ${monthLabel(rec)}`;
+  return t.carryTo === ym && nat !== ym ? `Carried over from ${monthLabel(nat)}` : '';
+};
+
+/** Match groups (#166): bank rows linked through shared SAP Documents. Only groups with more than one row or line are returned, keyed by txn id. */
+export function matchGroups(store: Store, txns: BankTxn[]): Map<string, MatchGroup> {
+  const sapById = new Map(store.sap.map(s => [s.id, s]));
+  const bySap = new Map<string, BankTxn[]>();
+  for (const b of store.bank) for (const id of b.sapIds) (bySap.get(id) ?? bySap.set(id, []).get(id)!).push(b);
+  const out = new Map<string, MatchGroup>();
+  for (const t of txns) {
+    if (!t.sapIds.length || out.has(t.id)) continue;
+    const rows = new Map<string, BankTxn>(), saps = new Set<string>();
+    const todo = [t];
+    while (todo.length) {
+      const b = todo.pop()!;
+      if (rows.has(b.id)) continue;
+      rows.set(b.id, b);
+      for (const id of b.sapIds) { saps.add(id); for (const o of bySap.get(id) ?? []) if (!rows.has(o.id)) todo.push(o); }
+    }
+    const list = [...rows.values()].sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1));
+    const bankCents = list.reduce((a, b) => a + b.cents, 0);
+    const sapCents = [...saps].reduce((a, id) => a + (sapById.get(id)?.cents ?? 0), 0);
+    const g: MatchGroup = { txnIds: list.map(b => b.id), sapIds: [...saps], bankCents, sapCents, diff: bankCents - sapCents, lead: list[0].id };
+    for (const b of list) out.set(b.id, g);
+  }
+  return out;
+}
 
 export function buildRows(store: Store, entity: string, ym: string, sugg: Map<string, Suggestion>): Row[] {
   const me = meOf(store);
   const sapById = new Map(store.sap.map(s => [s.id, s]));
   const txns = recTxns(store, entity, ym);
-  // bank sum per SAP id (for lump SAP Documents covered by several bank rows)
-  const bankSumBySap = new Map<string, number>();
-  for (const b of store.bank) for (const id of b.sapIds) bankSumBySap.set(id, (bankSumBySap.get(id) ?? 0) + b.cents);
+  const groups = matchGroups(store, txns);
   const rows: Row[] = txns.map(t => {
     const sapLines = t.sapIds.map(id => sapById.get(id)).filter((x): x is SapItem => !!x);
     let status: Status;
     let groupTie = false;
     let sug: Suggestion | undefined;
     let ruleId: string | undefined;
-    const carried: Row['carried'] = recMonth(t) !== ym ? 'out' : t.carryTo === ym ? 'in' : undefined;
+    const recYm = recMonth(t, store.meta), nat = periodOf(store.meta, entity, t.date);
+    const after = recYm !== ym && nat !== ym;
+    const carried: Row['carried'] = recYm !== ym ? 'out' : t.carryTo === ym && nat !== ym ? 'in' : undefined;
+    const group = groups.get(t.id);
     if (carried === 'out') status = 'carried';
     else if (t.ignore) status = 'ignored';
     else if (t.netZero) status = 'netzero';
     else if (t.sapIds.length) {
       const sapSum = sapLines.reduce((a, s) => a + s.cents, 0);
-      const shared = t.sapIds.every(id => store.bank.filter(b => b.sapIds.includes(id)).length > 1);
       if (sapSum === t.cents) { status = 'matched'; groupTie = true; }
-      else if (shared && sapSum === (bankSumBySap.get(t.sapIds[0]) ?? NaN)) { status = 'matched'; groupTie = true; }
+      else if (group && group.txnIds.length > 1 && group.diff === 0) { status = 'matched'; groupTie = true; }
       else if (codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       else status = 'diff';
     } else if (t.payment) {
@@ -97,7 +140,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
         if (r) { status = 'coding_suggested'; ruleId = r.id; } else if (store.vendor[noteKey(t)]?.payment) status = 'pay_suggested'; else status = 'unsorted';
       }
     }
-    return { txn: t, status, sug, ruleId, sapLines, groupTie, carried };
+    return { txn: t, status, sug, ruleId, sapLines, groupTie, carried, after: after || undefined, recYm, group };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;
@@ -125,7 +168,8 @@ export function summarize(store: Store, entity: string, ym: string, rows: Row[])
     if (r.status === 'suggested' && r.sug?.kind === 'net-zero') { /* nets out */ }
   }
   const used = new Set(store.bank.flatMap(b => b.sapIds));
-  const sapUnmatched = store.sap.filter(s => s.entity === entity && !s.cleared && !used.has(s.id) && s.date <= monthEnd(ym));
+  const close = closingDayOf(store.meta, entity, ym);
+  const sapUnmatched = store.sap.filter(s => s.entity === entity && !s.cleared && !s.reversed && !used.has(s.id) && s.date <= close);
   const open = rows.filter(r => OPEN_STATUSES.includes(r.status)).length;
   return {
     total: rows.length, byStatus, attention: rows.filter(r => ATTENTION.includes(r.status)).length, done: rows.length - open,
@@ -134,3 +178,20 @@ export function summarize(store: Store, entity: string, ym: string, rows: Row[])
 }
 
 export function entityOf(store: Store, code: string): Entity | undefined { return store.entities.find(e => e.code === code); }
+
+/** What changing a closing day would move (#186): Bank Transactions of this company whose rec month changes, and where to. */
+export function closingMoves(store: Store, entity: string, ym: string, day: string | undefined): { moved: number; to: Map<string, number> } {
+  const k = periodKey(entity, ym);
+  const meta = { ...store.meta, [k]: { ...store.meta[k], closingDay: day } };
+  const to = new Map<string, number>();
+  let moved = 0;
+  for (const b of store.bank) {
+    if (b.entity !== entity) continue;
+    const was = recMonth(b, store.meta), now = recMonth(b, meta);
+    if (was === now) continue;
+    moved++;
+    const key = was === ym ? `out|${now}` : `in|${was}`;
+    to.set(key, (to.get(key) ?? 0) + 1);
+  }
+  return { moved, to };
+}
