@@ -1,10 +1,11 @@
 import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts, plainDownloads } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const sc = process.argv[2] || 'light';
 const c = await b.newContext({ colorScheme: sc, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
 await plainDownloads(c);
-const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; const O = ensure(P_SCREENS); let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
 await p.goto(APP_URL); await p.waitForTimeout(300);

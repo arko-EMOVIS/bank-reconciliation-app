@@ -1,4 +1,5 @@
 import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts, plainDownloads } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 // Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ const first = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f)[
 const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
 await plainDownloads(ctx);
-const page = await ctx.newPage();
+const page = await ctx.newPage(); autoFlagAnyway(page);
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
