@@ -6,6 +6,7 @@ import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, u
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Icon, Modal, Select, Money, useSort } from './ui';
+import { setTestMode, useTestMode } from './testMode';
 import { ruleFor, ruleLabel } from './core/rules';
 
 export function Rules({ s, toast }: { s: Store; toast: (m: string) => void }) {
@@ -99,6 +100,7 @@ const readLock = () => { try { return localStorage.getItem(LOCK_KEY) === '1'; } 
 export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: (m: string) => void; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
   const sv = useSaveState();
   const bk = useBackupState();
+  const testMode = useTestMode();
   const restoreRef = useRef<HTMLInputElement>(null);
   const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
@@ -177,6 +179,10 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           </section>
           <section className="bk-sec">
             <h4>Reminders</h4>
+            <div className="row wrap" data-testid="test-mode-row">
+              <button type="button" className={`btn sm ${testMode ? 'on' : ''}`} aria-pressed={testMode} onClick={() => setTestMode(!testMode)}>Test Mode: {testMode ? 'On' : 'Off'}</button>
+              <span className="faint fs-12_5">Turns off backup reminders while you try the app. Turn it off before real use.</span>
+            </div>
             <div className="bk-sel">
               <span>Remind Me After</span>
               <Select value={s.prefs.backupEvery ?? DEFAULT_BACKUP_EVERY} aria-label="Remind Me After" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...((s.prefs.backupRequired ?? DEFAULT_BACKUP_REQUIRED) <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>

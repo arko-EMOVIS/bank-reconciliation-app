@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 import { APP_URL, P_OUT, P_SAMPLE, ensure, launchOpts } from './paths.mjs';
 // #122 – QA screenshot grid: every screen, menu and dialog, plus hover / keyboard-focus crops of the main control types,
 // at several sizes and in all four theme set-ups (OS light/dark × app auto/toggled).
@@ -21,7 +22,7 @@ export async function openApp(b, { W, H, os, pref }) {
   if (pref !== 'auto') await c.addInitScript(t => { try { if (!localStorage.getItem('br-theme')) localStorage.setItem('br-theme', t); } catch { /* storage unavailable */ } }, pref);
   // toasts come and go with timing; keep them out of the screenshots so runs compare cleanly (the undo pop-up stays)
   await c.addInitScript(() => addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.toast:not(.undo-pop){visibility:hidden!important}'; document.head.append(st); }));
-  const p = await c.newPage(); const errs = [];
+  const p = await c.newPage(); autoFlagAnyway(p); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(APP_URL); await p.waitForTimeout(400);
   return { c, p, errs };

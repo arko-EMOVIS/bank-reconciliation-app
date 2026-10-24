@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENTION, STATUS_LABEL, isTheirs, meOf, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
-import { Badge, Icon, Money, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
+import { Badge, Icon, Modal, Money, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
 import { GlPane } from './GlPane';
 import { PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
-import type { Store } from './core/types';
+import type { SapItem, Store } from './core/types';
 import { noteKey, respKey } from './core/rules';
 import { subType } from './core/normalize';
 import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm } from './core/util';
@@ -55,6 +55,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const [who, setWho] = useState<string>(''); // '' everyone · person · '-' unassigned
   const [review, setReview] = useState(false); // "Review suggestions": surest suggestions first – only changes the order, never the data
   const [selId, setSelId] = useState<string | undefined>(focusId);
+  const [ask, setAsk] = useState<FlagAsk | null>(null); // #165 – "Already in SAP?" before flagging a row that has a suggested match
+  useEffect(() => { const h = (e: Event) => setAsk((e as CustomEvent<FlagAsk>).detail); window.addEventListener('br-flag-ask', h); return () => window.removeEventListener('br-flag-ask', h); }, []);
     const listRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
   const { rows, summary } = data;
@@ -126,13 +128,13 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || ask) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (e.key === 'n') { e.preventDefault(); nextAttention(); }
       else if (/^[1-9]$/.test(e.key) && sel && s.people[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = s.people[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
-      else if (e.key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); store.markForJe([sel.txn.id]); toast('Marked as needing a JE'); setTimeout(nextAttention, 0); }
-      else if (e.key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
+      else if (e.key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'je', { next: true })) return; store.markForJe([sel.txn.id]); toast('Marked as needing a JE'); setTimeout(nextAttention, 0); }
+      else if (e.key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'pay', { next: true })) return; const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
       else if (e.key === 'Enter' && sel?.sug && sel.sug.kind !== 'near' && !sel.txn.sapIds.length && !sel.txn.netZero) { e.preventDefault(); const pair = sel.sug.kind === 'net-zero' && sel.sug.pairId ? data.sugg.get(sel.sug.pairId) : undefined; store.acceptSuggestions(pair ? [sel.sug, pair] : [sel.sug]); toast('Match accepted'); setTimeout(nextAttention, 0); }
     };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
@@ -177,6 +179,22 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           </table>
         </div>
       </div>
+      {ask && (() => {
+        const r = rows.find(x => x.txn.id === ask.id); if (!r) return null;
+        const close = () => setAsk(null);
+        return (
+          <Modal title="Already in SAP?" onClose={close}
+            footer={<><button className="btn" autoFocus onClick={close}>Cancel</button>
+              <button className="btn primary" onClick={() => {
+                close();
+                if (ask.kind === 'je') { store.markForJe([r.txn.id]); toast('Marked as needing a JE'); }
+                else togglePayment(r.txn, s, toast);
+                if (ask.next) setTimeout(nextAttention, 0);
+                if (ask.panel) setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: ask.kind })), 0); // the open panel goes to its Journal Entry / Payment tab
+              }}>Flag Anyway</button></>}>
+            <p>{alreadyInSapText(r, sapById, ask.kind)}</p>
+          </Modal>);
+      })()}
       {sel ? <Panel key={sel.txn.id} row={sel} store={s} entity={entity} onNext={nextAttention} onClose={() => setSelId(undefined)} toast={toast} data={data} openJe={openJe} />
         : <div className={`panel ${wide ? '' : 'hidden'}`}><div className="empty p-40px-10px"><h2 className="fs-16">Pick a Bank Transaction</h2><div>Its matching SAP Documents show up here.</div></div></div>}
     </div>
@@ -210,6 +228,22 @@ function TxnRow({ r, selected, onSelect, sapById, me, people, sugOwner, assign, 
   );
 }
 
+type FlagAsk = { id: string; kind: 'je' | 'pay'; next?: boolean; panel?: boolean };
+/** #165 – a row with a suggested SAP match may already be in SAP, so flagging it as a Journal Entry / Payment asks first. */
+const alreadyInSap = (r: Row) => r.status === 'suggested' && !!r.sug && r.sug.kind !== 'net-zero' && !r.txn.sapIds.length && r.carried !== 'out';
+/** Opens the "Already in SAP?" dialog and returns true when the row needs it (the caller then does nothing else). */
+function askFlag(r: Row, kind: FlagAsk['kind'], opt: { next?: boolean; panel?: boolean } = {}): boolean {
+  if (!alreadyInSap(r)) return false;
+  window.dispatchEvent(new CustomEvent<FlagAsk>('br-flag-ask', { detail: { id: r.txn.id, kind, ...opt } }));
+  return true;
+}
+function alreadyInSapText(r: Row, sapById: Map<string, SapItem>, kind: FlagAsk['kind']): string {
+  const docs = (r.sug?.sapIds ?? []).map(id => sapById.get(id)).filter((x): x is SapItem => !!x);
+  const same = docs.length > 0 && Math.abs(docs.reduce((a, d) => a + d.cents, 0)) === Math.abs(r.txn.cents);
+  const bits = [docs.length ? `Doc ${docs[0].doc}${docs.length > 1 ? ` +${docs.length - 1}` : ''}` : '', same ? 'same amount' : '', docs[0] ? fmtDate(docs[0].date) : ''].filter(Boolean).join(', ');
+  return `This looks like it's already in SAP${bits ? ` (${bits})` : ''}. ${kind === 'je' ? 'Flag for a Journal Entry anyway?' : 'Flag as a payment anyway?'}`;
+}
+
 function togglePayment(t: Row['txn'], s: Store, toast: (m: string) => void) {
   const on = !t.payment; flagPayment(t, s, on);
   const rem = on ? s.vendor[noteKey(t)]?.payment : undefined;
@@ -232,7 +266,7 @@ function QuickSort({ r, theirs, toast, onOpen }: { r: Row; theirs: boolean; toas
   if (r.carried === 'out' || ['matched', 'netzero', 'ignored', 'diff'].includes(r.status)) return null;
   const isJe = t.route === 'je' || !!t.coding;
   const isPay = !!t.payment;
-  const flagPay = () => togglePayment(t, s, toast);
+  const flagPay = () => { if (!isPay && askFlag(r, 'pay')) return; togglePayment(t, s, toast); };
   return (
     <span className="qs" role="group" aria-label="Sort this transaction">
       <button type="button" className="qb" title={isJe || isPay ? 'Take the flag off and pick the SAP Document to match' : 'Open it to pick the SAP Document to match'} onClick={() => {
@@ -240,7 +274,7 @@ function QuickSort({ r, theirs, toast, onOpen }: { r: Row; theirs: boolean; toas
         onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0);
         if (!unflag(t, s, toast)) toast('Pick the SAP Document to match');
       }}>Match</button>
-      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a Journal Entry (J) – it is assigned to someone else' : 'Flag for a Journal Entry (J)'} onClick={() => { store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
+      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a Journal Entry (J) – it is assigned to someone else' : 'Flag for a Journal Entry (J)'} onClick={() => { if (!isJe && askFlag(r, 'je')) return; store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
       <button type="button" className={`qb ${isPay ? 'on' : ''}`} aria-pressed={isPay} title={isPay ? 'Flagged as a payment – click to undo' : 'Flag as a payment (P)'} onClick={flagPay}>Pay</button>
     </span>
   );
@@ -282,12 +316,14 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   // the Journal Entry and Payment tabs are also the flags: clicking one flags the transaction, clicking it again while it's open unflags it
   const clickJe = () => {
     nav.patch({ mode: 'je' }); // so undo of the flag comes back to this tab
+    if (!jeOn && askFlag(row, 'je', { panel: true })) return;
     if (!jeOn) { store.markForJe([t.id]); toast('Flagged for Journal Entries'); }
     else if (mode === 'je') { store.markForJe([t.id], false); toast('Not a Journal Entry'); }
     setMode('je');
   };
   const clickPay = () => {
     nav.patch({ mode: 'pay' });
+    if (!payOn && askFlag(row, 'pay', { panel: true })) return;
     if (!payOn) { flagPayment(t, st, true); const rem = st.vendor[noteKey(t)]?.payment; toast(rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment'); }
     else if (mode === 'pay') { flagPayment(t, st, false); toast('Not a payment'); }
     setMode('pay');
