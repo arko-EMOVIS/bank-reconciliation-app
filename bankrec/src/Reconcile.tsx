@@ -80,7 +80,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const showAll = () => { setMain('all'); setSub(''); setQ(''); setWho(''); setHiddenId(undefined); };
   const mainTest = MAINS.find(x => x.id === main)!.test;
   const needle = q.trim().toLowerCase();
-  const hitsQ = (r: Row) => !needle || `${r.txn.desc} ${r.txn.type} ${r.txn.note} ${r.txn.responsible} ${r.sapLines.map(l => l.doc + ' ' + l.text).join(' ')} ${fmtMoney(r.txn.cents)} ${r.txn.cents / 100}`.toLowerCase().includes(needle);
+  const hitsQ = (r: Row) => !needle || `${r.txn.desc} ${r.txn.type} ${r.txn.note} ${r.txn.responsible} ${r.sapLines.map(l => l.doc + ' ' + l.text).join(' ')} ${(r.sug?.sapIds ?? []).map(id => sapById.get(id)?.doc ?? '').join(' ')} ${fmtMoney(r.txn.cents)} ${r.txn.cents / 100}`.toLowerCase().includes(needle);
   const inSearch = useMemo(() => rows.filter(hitsQ), [rows, needle]); // eslint-disable-line react-hooks/exhaustive-deps
   // the counts on the filter buttons follow the search (#181)
   const mainCounts = useMemo(() => Object.fromEntries(MAINS.map(f => [f.id, inSearch.filter(r => f.test(r)).length])) as Record<Main, number>, [inSearch]);
@@ -136,13 +136,15 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || document.querySelector('.scrim')) return; // not behind a dialog
+      if (e.key === 'Enter' && el.closest('button, a, [role=combobox], [role=listbox], [role=option]')) return; // Enter presses the focused control, it doesn't accept a match
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key; // J / P / N work with Shift or Caps Lock too
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'n') { e.preventDefault(); nextAttention(); }
+      else if (key === 'n') { e.preventDefault(); nextAttention(); }
       else if (/^[1-9]$/.test(e.key) && sel && s.people[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = s.people[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
-      else if (e.key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); store.markForJe([sel.txn.id]); toast('Marked as needing a JE'); setTimeout(nextAttention, 0); }
-      else if (e.key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
+      else if (key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); store.markForJe([sel.txn.id]); toast('Flagged for Journal Entries'); setTimeout(nextAttention, 0); }
+      else if (key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
       else if (e.key === 'Enter' && sel?.sug && sel.sug.kind !== 'near' && !sel.txn.sapIds.length && !sel.txn.netZero) { e.preventDefault(); const pair = sel.sug.kind === 'net-zero' && sel.sug.pairId ? data.sugg.get(sel.sug.pairId) : undefined; store.acceptSuggestions(pair ? [sel.sug, pair] : [sel.sug]); toast('Match accepted'); setTimeout(nextAttention, 0); }
     };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
@@ -162,7 +164,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s Open Items` : 'Open Items'}</button>
         </div>
-        <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint fs-12">Narrow to</span>
+        <div className="filters sub" role="group" aria-label="Narrow down"><span className="faint fs-12">Narrow To</span>
           {SUBS.filter(f => subCounts[f.id] > 0 || sub === f.id).map(f => <button key={f.id} title={f.hint} className={`fchip ${sub === f.id ? 'on' : ''}`} aria-pressed={sub === f.id} onClick={() => setSub(sub === f.id ? '' : f.id)}>{f.label}<span className="n">{subCounts[f.id]}</span></button>)}
         </div>
         {hiddenId && hiddenId === selId && !visible.some(v => v.txn.id === hiddenId) && (
@@ -174,7 +176,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
             {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
-            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} after {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
+            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} After {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
             <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
           </div>
         )}
@@ -183,7 +185,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
-              {!visible.length && <tr><td colSpan={7}><div className="empty p-40px">{main === 'open' && !sub && !q ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : (q ? `No transactions match “${q.trim()}”.` : 'No transactions match.')}</div></td></tr>}
+              {!visible.length && <tr><td colSpan={7}><div className="empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
             </tbody>
           </table>
         </div>

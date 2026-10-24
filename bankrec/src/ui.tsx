@@ -69,7 +69,7 @@ export function Modal({ title, onClose, children, footer, wide, dirty }: { title
     const back = document.activeElement as HTMLElement | null;
     const h = (e: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== id) return;
-      if (e.key === 'Escape') { if (dirtyRef.current) setAsk(a => !a); else closeRef.current(); return; }
+      if (e.key === 'Escape') { if (e.defaultPrevented) return; if (dirtyRef.current) setAsk(a => !a); else closeRef.current(); return; }
       if (e.key !== 'Tab' || !ref.current) return;
       const els = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(x => x.offsetParent !== null || x === document.activeElement);
       if (!els.length) { e.preventDefault(); return; }
@@ -184,6 +184,7 @@ function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: 
   useEffect(() => { if (open) list.current?.children[act]?.scrollIntoView({ block: 'nearest' }); }, [act, open, pos]);
   const key = (e: React.KeyboardEvent) => {
     const n = opts.length; if (!n) return;
+    if (e.key === 'Escape' && !open) return; // a closed dropdown leaves Escape to the dialog around it
     if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) {
       if (e.key === 'Tab') { setOpen(false); return; }
       e.preventDefault();

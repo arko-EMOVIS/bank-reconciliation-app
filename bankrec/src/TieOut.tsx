@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PeriodMeta, Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
@@ -7,11 +7,23 @@ import { tieOut, type TieItem, type TieOut } from './core/tieout';
 import { fmtDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
 import { Icon, Money, useSort, DateCopy, bracketText } from './ui';
 
+const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+
 function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const last = useRef({ value, onCommit }); last.current = { value, onCommit };
+  /** Save what is typed (unreadable text puts the saved balance back). Also runs before every save, so a reload or closing the tab keeps it. */
+  const commit = () => {
+    const el = ref.current; if (!el) return;
+    const t = el.value.trim(); const c = t === '' ? undefined : parseMoney(t);
+    if (c === null) { el.value = fmtBal(last.current.value); return; }
+    if (c !== last.current.value) last.current.onCommit(c);
+  };
+  useEffect(() => store.onBeforeSave(commit), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <label className="f tie-in" htmlFor={id}><span className="tie-l">{label}</span>
-      <input id={id} type="text" inputMode="decimal" key={id + String(value)} defaultValue={value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''} placeholder="enter balance"
-        onBlur={e => { const t = e.target.value.trim(); const c = t === '' ? undefined : parseMoney(t); if (c === null) return; if (c !== value) onCommit(c); }}
+      <input ref={ref} id={id} type="text" inputMode="decimal" key={id + String(value)} defaultValue={fmtBal(value)} placeholder="enter balance"
+        onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>
     </label>
@@ -68,7 +80,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         </div>
         {glTotal !== undefined && t.sapBank !== glTotal && (
           <div className="row wrap muted fs-13">
-            The SAP Documents you imported for {monthLabel(ym)} add up to <b><Money c={glTotal} /></b>.
+            The SAP Documents imported through {fmtDate(monthEnd(ym))} add up to <b><Money c={glTotal} /></b>
             <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP Bank Balance</button>
           </div>
         )}
@@ -102,10 +114,10 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <div className="row jc-between"><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="Ties" bad="Off by" /></div>
             <div className="kv">
               <Line k="Bank Ending Balance" v={t.bankEnd} />
-              <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-              <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
-              {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={-t.diffCents} sign="−" onClick={() => toggle('diff')} />}
-              <Line k="Matched, Clearing Not Entered Yet" n={t.pendingClear.length} v={-t.pendingClearCents} sign="−" onClick={() => toggle('pend')} />
+              <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
+              <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
+              {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
+              <Line k="Matched, Clearing Not Entered Yet" n={t.pendingClear.length} v={t.pendingClearCents} sign="−" onClick={() => toggle('pend')} />
               <Line k="Expected SAP Cleared Balance" v={t.expectedCleared} sum />
               <Line k="SAP Cleared Bank Balance" v={t.sapCleared} />
               <Line k="Difference" v={t.diffCleared} strong />
@@ -118,9 +130,9 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
           <div className="row jc-between"><h3>{t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'}</h3><Check d={t.diffBook} ok="Ties" bad="Off by" /></div>
           <div className="kv">
             <Line k="Bank Ending Balance" v={t.bankEnd} />
-            <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={-t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-            <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={-t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
-            {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={-t.diffCents} sign="−" onClick={() => toggle('diff')} />}
+            <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
+            <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
+            {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
             <Line k="SAP Documents Not Matched Yet" n={t.sapOpen.length} v={t.sapOpenCents} sign="+" onClick={() => toggle('open')} />
             <Line k={`Expected ${t.clears ? 'SAP Bank Balance' : 'SAP Balance'}`} v={t.expectedBook} sum />
             <Line k={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} v={t.sapBank} />

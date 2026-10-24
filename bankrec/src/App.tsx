@@ -149,7 +149,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || document.querySelector('.scrim')) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(toast.show); }
       else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(toast.show); }
@@ -222,7 +222,7 @@ export default function App() {
       <main className="main">
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad" role="alert"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved. <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
-        {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – download a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Download Backup</button></div>}
+        {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
         {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}

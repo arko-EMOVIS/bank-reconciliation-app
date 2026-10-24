@@ -69,7 +69,7 @@ await udl.saveAs(OUT + udl.suggestedFilename());
 const uw = new ExcelJS.Workbook(); await uw.xlsx.readFile(OUT + udl.suggestedFilename());
 const ub = uw.getWorksheet('Unmatched Bank'), us = uw.getWorksheet('Unmatched SAP');
 const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) steveRows.push(r.getCell(4).value + ' | ' + r.getCell(9).value); });
-ok(udl.suggestedFilename() === '09_2026_Emovis_Tech_US_Unmatched_-_Steve.xlsx', 'file ' + udl.suggestedFilename());
+ok(udl.suggestedFilename() === '09 2026 Emovis Tech US Unmatched - Steve.xlsx', 'file ' + udl.suggestedFilename());
 ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| Steve'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
 const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items'); await page.click('.modal button:has-text("Export Everyone")'); })()]);
 await udl2.saveAs(OUT + udl2.suggestedFilename());
@@ -90,7 +90,7 @@ for (let i = 0; i < 150; i++) {
   if (!(await page.locator('.panel .sug button.primary').count()) || /Attach Anyway/.test(ptxt)) continue;
   await page.keyboard.press('Enter'); await page.waitForTimeout(120);
 }
-const carryBtn = page.locator('button', { hasText: /Move \d+ after 9\/28\/2026 to Oct 2026/ });
+const carryBtn = page.locator('button', { hasText: /Move \d+ After 9\/28\/2026 to Oct 2026/ });
 ok(await carryBtn.count() === 1, 'quick action offers to record the post-close lines in October: ' + (await carryBtn.innerText().catch(() => '—')));
 await shot('02-reconcile-carry-offer');
 await carryBtn.click(); await page.waitForTimeout(300);
@@ -143,17 +143,17 @@ for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], [
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
 const label0 = (await page.locator('.tie .badge').first().innerText()).trim();
-ok(/not confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
+ok(/Not Confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
 await page.locator('.tie-complete input[type=checkbox]').check(); await page.waitForTimeout(200);
 const label = (await page.locator('.tie .badge').first().innerText()).trim();
-ok(label === '✓ Ties out', 'tie-out after confirming the full statement: ' + label);
+ok(label === '✓ Ties Out', 'tie-out after confirming the full statement: ' + label);
 await page.click('button.lnk:has-text("Bank items not in SAP yet")').catch(() => {}); await page.waitForTimeout(150);
 await shot('06-tieout');
 
 console.log('Export');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]);
 const recName = dl.suggestedFilename(); await dl.saveAs(OUT + recName);
-ok(recName === '09_2026_Emovis_Tech_US_-_Bank_Reconciliation.xlsx', 'export file name ' + recName);
+ok(recName === '09 2026 Emovis Tech US - Bank Reconciliation.xlsx', 'export file name ' + recName);
 
 console.log('October');
 await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
@@ -163,7 +163,7 @@ const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
 ok(octRows.length === 4 && octRows.every(r => /from Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
 await shot('07-october');
 const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]);
-await dl2.saveAs(OUT + dl2.suggestedFilename()); ok(dl2.suggestedFilename().startsWith('10_2026_'), 'October rec export ' + dl2.suggestedFilename());
+await dl2.saveAs(OUT + dl2.suggestedFilename()); ok(dl2.suggestedFilename().startsWith('10 2026 '), 'October rec export ' + dl2.suggestedFilename());
 
 console.log('Backups');
 // only data changes count toward the backup reminder: switching the theme, exporting or copying doesn't
@@ -194,7 +194,7 @@ const pill = await page.locator('.btn.due').count();
 console.log('  backup reminder banner:', banner, ' button highlighted:', pill);
 ok(banner === 1 && pill === 1, `reminder shows after 10+ changes (${c0})`);
 await shot('08-backup-due');
-const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Download Backup")')]);
+const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Save a Backup")')]);
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
 ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);

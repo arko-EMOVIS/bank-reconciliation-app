@@ -46,8 +46,8 @@ export function describe(prev: Store, next: Store, prefer?: string): { label: st
   const sapBefore = new Map(prev.sap.map(s => [s.id, s]));
   const sapChanged = next.sap.filter(s => { const p = sapBefore.get(s.id); return p && p !== s && !same(p, s); });
   if (sapChanged.length) {
-    const on = sapChanged.filter(s => s.clearedInApp).length;
-    return { label: on ? 'Mark Cleared' : 'Unmark Cleared', detail: `${sapChanged.length} SAP Document${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
+    const on = sapChanged.filter(s => s.clearedInApp).length, edit = sapChanged.every(s => s.clearedInApp && sapBefore.get(s.id)!.clearedInApp);
+    return { label: edit ? 'Edit Clearing SAP Document' : on ? 'Mark Clearing Entered' : 'Undo Clearing Entered', detail: `${sapChanged.length} SAP Document${sapChanged.length === 1 ? '' : 's'}`, entity: sapChanged[0].entity, view: 'clearing' };
   }
   if (!same(prev.rules, next.rules)) return { label: next.rules.length > prev.rules.length ? 'Add Coding Rule' : next.rules.length < prev.rules.length ? 'Delete Coding Rule' : 'Edit Coding Rule', detail: '', view: 'rules', key: next.rules.length === prev.rules.length ? 'rules' : undefined };
   if (!same(prev.meta, next.meta)) return { label: 'Edit Month End', detail: 'Balances or month settings', view: 'tieout', key: 'meta' };

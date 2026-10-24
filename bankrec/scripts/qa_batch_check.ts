@@ -186,5 +186,24 @@ console.log('#150 ignored and lone Nets to $0 on Month End');
   ok(t.netZeroCents === -1500, 'the lone Nets to $0 row is flagged (Nets to $0 rows add up to −15.00, not 0.00)');
 }
 
+console.log('QA 2026-10-23: editing a matched payment or posted JE keeps its match');
+{
+  const { store } = await import('../src/store');
+  const st = emptyStore();
+  applyImport(st, bankFile([['2026-09-22', 'FEDEX', -79344], ['2026-09-23', 'FEES FOR ACCOUNT ANALYSIS', -73338]]), 'b.xlsx', '1279');
+  store.state = st;
+  const [p, j] = store.state.bank;
+  const patch = (id: string, x: object) => { store.state = { ...store.state, bank: store.state.bank.map(b => (b.id === id ? { ...b, ...x } : b)) }; };
+  const get = (id: string) => store.state.bank.find(b => b.id === id)!;
+  store.setPayment(p.id, { kind: 'out', party: 'vendor', name: 'FedEx', partyId: '' });
+  patch(p.id, { jeDoc: '1500000294', sapIds: ['s_pay'] });
+  store.setPayment(p.id, { ...get(p.id).payment!, partyId: '100245' });
+  ok(get(p.id).sapIds.join() === 's_pay' && get(p.id).payment!.partyId === '100245', 'changing a matched payment\'s Vendor / Customer ID keeps the match');
+  store.setCoding(j.id, { gl: '21000000', text: 'Bank fees' });
+  patch(j.id, { jeDoc: '100000873', jeState: 'posted', sapIds: ['s_je'] });
+  store.setCoding(j.id, { gl: '21000000', text: 'Bank fees Sep' });
+  ok(get(j.id).sapIds.join() === 's_je', 'Update Entry on a posted, matched JE keeps the match');
+}
+
 console.log(fails ? `${fails} QA batch check(s) FAILED` : 'all QA batch checks passed');
 process.exit(fails ? 1 : 0);

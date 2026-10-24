@@ -9,9 +9,11 @@ import { tieOut, type TieItem } from './core/tieout';
 import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf } from './core/util';
 import { UNASSIGNED, unmatchedFor } from './core/unmatched';
 
+/** File-name part: characters Windows doesn't allow become spaces, repeated spaces collapse (#157). */
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fileBase = (store: Store, entity: string, ym: string) => {
   const e = store.entities.find(x => x.code === entity)!;
-  return `${ym.slice(5, 7)}_${ym.slice(0, 4)}_${e.name.replace(/[^A-Za-z0-9]+/g, '_')}`;
+  return safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)} ${e.name}`);
 };
 
 /* ===================================================================================================== */
@@ -188,22 +190,22 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   if (e.clears) {
     wsT.getCell(`B${row}`).value = `SAP Cleared Balance (${clearedGL(e)}) – Month-End Tie-Out`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
     S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-    S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
-    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(`-${subtotal.pend}`, -t.pendingClearCents));
-    S(row, 'Expected SAP Cleared Balance', F(`SUM(C${row - 5}:C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
+    S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+    S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+    S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
+    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(subtotal.pend, t.pendingClearCents));
+    S(row, 'Expected SAP Cleared Balance', F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}-C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
     S(row, 'SAP Cleared Bank Balance', v(t.sapCleared), { input: true }); const act = row++;
     S(row++, 'Difference (should be 0)', F(`IF(C${act}="","",C${act}-C${exp})`, t.diffCleared), { check: true });
     row++;
   }
   wsT.getCell(`B${row}`).value = e.clears ? 'SAP Bank Balance (Book, incl. items not cleared)' : `Current SAP Balance (${e.bankGL || 'bank GL'})`; wsT.getCell(`B${row}`).font = { bold: true, color: { argb: PINK } }; row++;
   S(row++, 'Bank Ending Balance', F('C8', t.bankEnd));
-  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(`-${subtotal.out}`, -t.carriedOutCents));
-  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(`-${subtotal.unrec}`, -t.unrecordedCents));
-  S(row++, 'Less: Amount Differences', F(`-${subtotal.diff}`, -t.diffCents));
+  S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
+  S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
+  S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
   S(row++, 'Add: SAP Documents Not Matched Yet', F(subtotal.open, t.sapOpenCents));
-  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`SUM(C${row - 5}:C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
+  S(row, `Expected ${e.clears ? 'SAP Bank Balance' : 'SAP Balance'}`, F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}+C${row - 1})`, t.expectedBook), { bold: true }); const expB = row++;
   S(row, e.clears ? 'SAP Bank Balance' : 'Current SAP Balance', v(t.sapBank), { input: true }); const actB = row++;
   S(row++, 'Difference (should be 0)', F(`IF(C${actB}="","",C${actB}-C${expB})`, t.diffBook), { check: true });
   wsT.getCell(`B${row + 0}`).value = `Yellow cells are balances keyed in from the bank statement and SAP. Prepared ${fmtDate(new Date().toISOString().slice(0, 10))} with Bank Reconciliation.`;
@@ -219,10 +221,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   return applyFont(wb);
 }
 
-/** Build and download "<MM>_<YYYY>_<Company>_-_Bank_Reconciliation.xlsx". Returns the file name. */
+/** Build and download "<MM> <YYYY> <Company> - Bank Reconciliation.xlsx". Returns the file name. */
 export async function exportRec(store: Store, entity: string, ym: string, rows: Row[]): Promise<string> {
   const wb = buildRecWorkbook(store, entity, ym, rows);
-  const name = `${fileBase(store, entity, ym)}_-_Bank_Reconciliation.xlsx`;
+  const name = `${fileBase(store, entity, ym)} - Bank Reconciliation.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return name;
 }
@@ -281,8 +283,8 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
 
 export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string): Promise<{ name: string; bank: number; sap: number }> {
   const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
-  const co = entities.length === 1 ? `_${(store.entities.find(e => e.code === entities[0])?.name ?? entities[0]).replace(/[^A-Za-z0-9]+/g, '_')}` : '';
-  const name = `${ym.slice(5, 7)}_${ym.slice(0, 4)}${co}_Unmatched_-_${(person ?? 'Everyone').replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`;
+  const co = entities.length === 1 ? ` ${store.entities.find(e => e.code === entities[0])?.name ?? entities[0]}` : '';
+  const name = `${safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)}${co} Unmatched - ${person ?? 'Everyone'}`)}.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }
