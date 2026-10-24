@@ -2,14 +2,15 @@ import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
 import type { BankTxn, Coding, Entity, ImportResult, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
-import { saveFile } from './saveFile';
+import { saveFile, saveFileChecked } from './saveFile';
 import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { subsetSums, type Suggestion } from './core/match';
-import { hash, monthOf, recMonth } from './core/util';
+import { fmtDate, hash, monthEnd, monthLabel, monthOf, periodOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
 import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
 import { holdsLock } from './single';
+import { sameData } from './core/compare';
 import { meOf } from './core/derive';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
@@ -40,6 +41,11 @@ function idb(): Promise<IDBDatabase> {
 }
 async function idbGet<T>(k: string): Promise<T | undefined> {
   try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction(KV).objectStore(KV).get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error); }); } catch { return undefined; }
+}
+/** Like idbGet but a failed read throws (Chrome's "Failed to read large IndexedDB value") instead of looking like "nothing saved". */
+async function idbRead<T>(k: string): Promise<T | undefined> {
+  const db = await idb();
+  return new Promise((res, rej) => { const q = db.transaction(KV).objectStore(KV).get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error ?? new Error('Failed to read the saved data')); });
 }
 async function idbSet(k: string, v: unknown): Promise<void> {
   try { await idbPut([[k, v]]); } catch { /* storage blocked – app still works in memory */ }
@@ -90,9 +96,26 @@ export type SaveState = {
   conflict?: boolean;
   /** "Use It Here" was clicked in another tab – this one handed over and stopped saving */
   stopped?: boolean;
+  /** ...and this tab's last changes could not be saved, so the other tab starts from older data */
+  handedUnsaved?: boolean;
   /** navigator.storage.persisted(): the browser won't clear the data under storage pressure */
   persisted?: boolean;
+  /** #175 – the saved data in this browser couldn't be read; nothing is saved until the user chooses what to do */
+  unreadable?: { reason: string; kept: boolean };
+  /** #173 – the backup counter / baseline couldn't be stored (storage full) – it may be out of date after a reload */
+  backupFailed?: boolean;
 };
+/** #171 / #174 – the browser copy and a data file differ (or a file is about to be opened / linked): the user compares and chooses. */
+export type DataChoice = {
+  kind: 'startup' | 'reconnect' | 'open' | 'link';
+  fileName: string;
+  /** the file's data – null when the file is empty or couldn't be read */
+  file: Store | null; fileError?: string;
+  /** open / link: the file picked but not linked yet */
+  handle?: FileHandle; modified?: number;
+};
+/** #173 – a plain download can't tell us whether the file was saved, so the user is asked. */
+export type BackupAsk = { name: string; resolve: (saved: boolean) => void };
 /** Changes since the last downloaded backup (kept outside the data so a backup never carries its own counter).
  *  With a baseline (a copy of the data at the last backup) `changes` is the number of items that differ from it, so
  *  turning something on and back off is 0. Without one (data from before this version) it counts clicks until the next backup.
@@ -115,6 +138,10 @@ class AppStore {
   private summaryFor?: Store;
   private summaryCache?: ChangeSummary;
   loadNotes: string[] = [];
+  choice?: DataChoice;
+  backupAsk?: BackupAsk;
+  /** the unreadable copy as text, when it could be read but not understood (for Download Raw Data) */
+  private rawText?: string;
   private listeners = new Set<() => void>();
   private past: Step[] = [];
   private future: Step[] = [];
@@ -140,31 +167,44 @@ class AppStore {
   get redoSteps(): readonly Step[] { return [...this.future].reverse(); }
 
   async init() {
-    const raw = await idbGet<Store>('store');
+    let raw: Store | undefined;
+    let opened = true;
+    try { await idb(); } catch { opened = false; } // storage blocked: the app works in memory (saves report the failure)
+    if (opened) { try { raw = await idbRead<Store>('store'); } catch (e) { this.save = { ...this.save, unreadable: { reason: String((e as Error)?.message || e || 'Failed to read the saved data'), kept: false } }; } }
     let saved: Store | undefined;
-    if (raw) { try { const r = loadAny(raw); saved = r.store; this.state = r.store; this.loadNotes = r.notes; } catch { /* unreadable – start empty */ } }
+    if (raw) {
+      try { const r = loadAny(raw); saved = r.store; this.state = r.store; this.loadNotes = r.notes; }
+      catch (e) {
+        // #175 – keep the unreadable copy under its own key and don't start empty over it
+        try { this.rawText = JSON.stringify(raw); } catch { /* not text */ }
+        let kept = false; try { await idbPut([['store.unreadable', raw]]); kept = true; } catch { /* storage full */ }
+        this.save = { ...this.save, unreadable: { reason: String((e as Error)?.message || e || 'The saved data is not in a format this app understands'), kept } };
+      }
+    }
     const bk = await idbGet<BackupState>('backup');
     this.backup = { changes: 0, ...bk };
     const base = await idbGet<Store>('backupBase');
     if (base) { try { this.base = loadAny(base).store; } catch { /* unreadable – click counting until the next backup */ } }
     const imp = await idbGet<{ bank: BankTxn[]; sap: SapItem[]; meta?: Record<string, PeriodMeta> }>('backupImported');
     if (this.base && imp) this.imported = { bank: new Map(imp.bank.map(b => [b.id, b])), sap: new Map(imp.sap.map(x => [x.id, x])), meta: imp.meta ?? {} };
-    else if (!raw && !bk) this.base = emptyStore(); // a fresh copy of the app: count from nothing (old copies keep clicks until their next backup)
+    else if (!raw && !bk && !this.save.unreadable) this.base = emptyStore(); // a fresh copy of the app: count from nothing (old copies keep clicks until their next backup)
     const h = await idbGet<FileHandle>('handle');
     if (h) {
       this.handle = h;
-      this.save = { mode: 'file', fileName: h.name };
+      this.save = { ...this.save, mode: 'file', fileName: h.name };
       try {
         const perm = await h.queryPermission?.({ mode: 'readwrite' });
-        if (perm === 'granted') {
+        if (perm === 'granted' && !this.save.unreadable) {
           const f = await h.getFile();
           this.fileStamp = f.lastModified;
           const txt = await f.text();
           if (txt.trim()) {
             const fromFile = loadAny(txt).store;
-            if (!saved || (fromFile.updated ?? '') >= (saved.updated ?? '')) this.state = fromFile;
+            if (!saved) this.state = fromFile;
+            // #171 – never pick a winner by clock: when the two copies differ, the user compares and chooses
+            else if (!sameData(fromFile, saved)) this.choice = { kind: 'startup', fileName: h.name, file: fromFile };
           }
-        } else this.save.needsPermission = true;
+        } else if (perm !== 'granted') this.save.needsPermission = true;
       } catch { this.save.needsPermission = true; }
     }
     // what's in storage right now is what this tab starts from
@@ -204,7 +244,7 @@ class AppStore {
   private async write() {
     for (const f of [...this.beforeSave]) f();
     if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
-    if (this.save.stopped || this.save.conflict) return;
+    if (this.save.stopped || this.save.conflict || this.save.unreadable || this.choice) return; // #175 / #171: nothing is written until the user has chosen
     // #138 – never save over newer data written by another tab (or another computer, through the data file)
     const fileOk = this.handle && !this.save.needsPermission;
     try {
@@ -225,14 +265,14 @@ class AppStore {
         await w.close();
         try { this.fileStamp = (await this.handle!.getFile()).lastModified; } catch { this.fileStamp = undefined; }
         this.save = { ...this.save, lastSaved: new Date().toISOString(), error: undefined };
-      } catch (e) { this.save = { ...this.save, needsPermission: true, error: String(e) }; }
+      } catch (e) { this.save = { ...this.save, needsPermission: true, error: String((e as Error)?.message || e) }; }
     } else if (!this.save.failed) this.save = { ...this.save, lastSaved: new Date().toISOString() };
     this.emit();
   }
   /** The tab is closing: callbacks may never run again, so write in this very task. Safe without reading the stamp
    *  first only while this tab holds the editor lock (no other tab can save); otherwise the normal guarded save. */
   private saveNow() {
-    if (!holdsLock() || !dbNow || this.handle || this.save.stopped || this.save.conflict) { void this.flush(); return; }
+    if (!holdsLock() || !dbNow || this.save.stopped || this.save.conflict || this.save.unreadable || this.choice) { void this.flush(); return; }
     if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
     let updated = new Date().toISOString();
     if (this.stamp && updated <= this.stamp) updated = new Date(Date.parse(this.stamp) + 1).toISOString();
@@ -243,12 +283,14 @@ class AppStore {
       tx.onerror = tx.onabort = () => { this.save = { ...this.save, failed: String(tx.error?.message || 'Storage refused') }; this.emit(); };
       (tx as IDBTransaction & { commit?: () => void }).commit?.(); // commit now – a transaction still open when the tab goes away is dropped
     } catch (e) { this.save = { ...this.save, failed: String((e as Error)?.message || e) }; this.emit(); }
+    if (this.handle) void this.flush(); // the browser copy is already written; the data file follows (#171)
   }
   private refuse() { this.save = { ...this.save, conflict: true }; this.emit(); }
   /** "Use It Here" in another tab: save what's pending, then stop saving for good (the page asks to reload). */
   async handOver() {
     await this.flush();
-    this.save = { ...this.save, stopped: true }; this.emit();
+    // #175 – say so when this tab's last changes were NOT saved: the other tab then starts from older data
+    this.save = { ...this.save, stopped: true, handedUnsaved: !!(this.save.failed || this.save.conflict || this.save.unreadable) }; this.emit();
   }
 
   private set(next: Store, opts: { history?: boolean; count?: boolean; label?: string } = {}) {
@@ -273,7 +315,7 @@ class AppStore {
   }
   /** After any data change: recount against the baseline (debounced – the diff walks every row), or count a click without one. */
   private bump() {
-    if (!this.base) { this.backup = { ...this.backup, changes: this.backup.changes + 1 }; void idbSet('backup', this.backup); return; }
+    if (!this.base) { this.backup = { ...this.backup, changes: this.backup.changes + 1 }; this.keep('backup', this.backup); return; }
     if (this.diffTimer) clearTimeout(this.diffTimer);
     this.diffTimer = setTimeout(() => this.recount(), 120);
   }
@@ -284,7 +326,7 @@ class AppStore {
     const snoozeAt = n === 0 ? undefined : this.backup.snoozeAt;
     if (n === this.backup.changes && snoozeAt === this.backup.snoozeAt) return;
     this.backup = { ...this.backup, changes: n, snoozeAt };
-    void idbSet('backup', this.backup);
+    this.keep('backup', this.backup);
     if (!quiet) this.emit();
   }
   /** What is different from the last backup, grouped (undefined until the first backup with this version). */
@@ -300,95 +342,176 @@ class AppStore {
     if (next.sap !== this.state.sap && next.sap.length) { const known = this.baseIds().sap; for (const x of next.sap) if (!known.has(x.id) && !sap.has(x.id)) { sap.set(x.id, x); n++; } }
     // balances an import fills in (bank ending balance…) belong to the import, not to a separate tie-out edit
     if (n && next.meta !== this.state.meta) for (const k of Object.keys(next.meta)) if (next.meta[k] !== this.state.meta[k]) meta[k] = next.meta[k];
-    if (n) void idbSet('backupImported', { bank: [...bank.values()], sap: [...sap.values()], meta });
+    if (n) this.keep('backupImported', { bank: [...bank.values()], sap: [...sap.values()], meta });
   }
   private ids?: { bank: Set<string>; sap: Set<string> };
   private baseIds() { return (this.ids ??= { bank: new Set(this.base!.bank.map(b => b.id)), sap: new Set(this.base!.sap.map(x => x.id)) }); }
+  /** Store the backup counter / baseline. A refusal (storage full) is surfaced instead of ignored (#173). */
+  private keep(k: string, v: unknown) {
+    void idbPut([[k, v]]).then(
+      () => { if (this.save.backupFailed) { this.save = { ...this.save, backupFailed: false }; this.emit(); } },
+      () => { if (!this.save.backupFailed) { this.save = { ...this.save, backupFailed: true }; this.emit(); } });
+  }
   /** The current data becomes the "nothing changed" point. */
   private setBase(s: Store) {
     this.base = s; this.summaryFor = undefined; this.ids = undefined;
-    this.imported = { bank: new Map(), sap: new Map(), meta: {} }; void idbSet('backupImported', { bank: [], sap: [], meta: {} });
+    this.imported = { bank: new Map(), sap: new Map(), meta: {} }; this.keep('backupImported', { bank: [], sap: [], meta: {} });
     if (this.diffTimer) { clearTimeout(this.diffTimer); this.diffTimer = undefined; }
-    void idbSet('backupBase', s);
+    this.keep('backupBase', s);
   }
+  /** #172 – settings and the "exported" mark are not part of undo: whatever is current stays, whichever snapshot comes back.
+   *  Wholesale replacements (restore, delete all) bring their own settings back. */
+  private keepCurrent(target: Store, step: Step): Store {
+    if (WHOLESALE.includes(step.label)) return target;
+    const cur = this.state;
+    let meta = target.meta;
+    for (const k of Object.keys(cur.meta)) {
+      const e = cur.meta[k].exportedAt;
+      if (meta[k]?.exportedAt !== e && (e !== undefined || meta[k])) { if (meta === target.meta) meta = { ...meta }; meta[k] = { ...meta[k], exportedAt: e }; }
+    }
+    // removing a person also forgets the SAP users mapped to them (#158): undoing/redoing that step takes the mapping with it
+    const prefs = /^Remove .+ from People$/.test(step.label) ? { ...cur.prefs, sapUserOwner: target.prefs.sapUserOwner } : cur.prefs;
+    return { ...target, prefs, meta };
+  }
+  /** An open note box commits first, so Undo undoes that typing and the box can't re-apply it afterwards. */
+  private commitTyping() { for (const f of [...this.beforeSave]) f(); }
   /** Undo the last step and take the user to where it was made. Returns the step, or undefined if there was nothing to undo. */
   undo(): Step | undefined {
+    this.commitTyping();
     const p = this.past.pop(); if (!p) return;
     this.future.push({ ...p, state: this.state });
-    this.state = p.state; this.bump(); this.emit(); this.persist(); goTo(p.loc);
+    this.state = this.keepCurrent(p.state, p); this.bump(); this.emit(); this.persist(); goTo(p.loc);
     return p;
   }
   redo(): Step | undefined {
+    this.commitTyping();
     const f = this.future.pop(); if (!f) return;
     this.past.push({ ...f, state: this.state, key: undefined });
-    this.state = f.state; this.bump(); this.emit(); this.persist(); goTo(f.loc);
+    this.state = this.keepCurrent(f.state, f); this.bump(); this.emit(); this.persist(); goTo(f.loc);
     return f;
   }
   /** Undo several steps at once (from the history menu). */
-  undoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = s.state; last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
-  redoTo(n: number): Step | undefined { let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.future.pop(); if (!s) break; this.past.push({ ...s, state: this.state, key: undefined }); this.state = s.state; last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
+  undoTo(n: number): Step | undefined { const before = this.past.length; this.commitTyping(); n += Math.max(0, this.past.length - before); let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.past.pop(); if (!s) break; this.future.push({ ...s, state: this.state }); this.state = this.keepCurrent(s.state, s); last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
+  redoTo(n: number): Step | undefined { this.commitTyping(); let last: Step | undefined; for (let i = 0; i < n; i++) { const s = this.future.pop(); if (!s) break; this.past.push({ ...s, state: this.state, key: undefined }); this.state = this.keepCurrent(s.state, s); last = s; } if (last) { this.bump(); this.emit(); this.persist(); goTo(last.loc); } return last; }
 
   /* ---- data file / backup ---- */
-  async linkNewFile(): Promise<boolean> {
+  /** Point saving at a data file (nothing is read or written here). */
+  private async linkHandle(h: FileHandle, modified?: number) {
+    this.handle = h; this.fileStamp = modified;
+    this.save = { ...this.save, mode: 'file', fileName: h.name, needsPermission: false, error: undefined };
+    await idbSet('handle', h);
+  }
+  /** 'done': linked; 'choose': the file already holds different data – the compare dialog decides; false: not available. Throws when the picker is cancelled. */
+  async linkNewFile(): Promise<'done' | 'choose' | false> {
     const w = window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileHandle> };
     if (!w.showSaveFilePicker) return false;
     const h = await w.showSaveFilePicker({ suggestedName: 'Bank-Reconciliation-data.json', types: [{ description: 'Bank Reconciliation data', accept: { 'application/json': ['.json'] } }] });
-    this.handle = h; this.save = { ...this.save, mode: 'file', fileName: h.name }; this.fileStamp = undefined;
-    await idbSet('handle', h); await this.flush(); this.linkedBase(); return true;
+    // #174 – an existing file is never overwritten without a comparison
+    let file: Store | null = null, fileError: string | undefined, modified: number | undefined, txt = '';
+    try { const f = await h.getFile(); modified = f.lastModified; txt = await f.text(); } catch { /* new file */ }
+    if (txt.trim()) { try { file = loadAny(txt).store; } catch (e) { fileError = String((e as Error)?.message || e); } }
+    if (!txt.trim() || (file && sameData(file, this.state))) { await this.linkHandle(h, modified); await this.flush(); this.linkedBase(); return 'done'; }
+    this.choice = { kind: 'link', fileName: h.name, file, fileError, handle: h, modified }; this.emit();
+    return 'choose';
   }
-  async openDataFile(): Promise<boolean> {
+  async openDataFile(): Promise<'done' | 'choose' | false> {
     const w = window as unknown as { showOpenFilePicker?: (o: unknown) => Promise<FileHandle[]> };
     if (!w.showOpenFilePicker) return false;
     const [h] = await w.showOpenFilePicker({ types: [{ description: 'Bank Reconciliation data', accept: { 'application/json': ['.json'] } }] });
     const file = await h.getFile();
-    const txt = await file.text();
-    this.fileStamp = file.lastModified;
-    const data = loadAny(txt).store;
-    this.handle = h; this.save = { ...this.save, mode: 'file', fileName: h.name };
-    await idbSet('handle', h);
-    this.set(data, { count: false });
-    await this.flush(); this.linkedBase(); return true;
+    const data = loadAny(await file.text()).store;
+    const c: DataChoice = { kind: 'open', fileName: h.name, file: data, handle: h, modified: file.lastModified };
+    // #174 – replacing everything is confirmed unless there is nothing to lose
+    this.choice = c;
+    if (sameData(this.state, emptyStore())) { await this.resolveChoice('file'); return 'done'; }
+    this.emit();
+    return 'choose';
   }
   /** Linking a data file saves everything to it, like a backup. */
-  private linkedBase() { this.setBase(this.state); this.backup = { ...this.backup, changes: 0, snoozeAt: undefined }; void idbSet('backup', this.backup); this.emit(); }
+  private linkedBase() { this.setBase(this.state); this.backup = { ...this.backup, changes: 0, snoozeAt: undefined }; this.keep('backup', this.backup); this.emit(); }
+  /** The user's answer in the compare dialog: use the file's copy, use the browser's copy (overwrites the file), or leave things as they are. */
+  async resolveChoice(pick: 'file' | 'browser' | 'cancel'): Promise<void> {
+    const c = this.choice; if (!c) return;
+    this.choice = undefined;
+    if (pick === 'cancel') {
+      if (c.kind === 'startup' || c.kind === 'reconnect') this.save = { ...this.save, needsPermission: true }; // stay on the browser copy, file untouched
+      this.emit(); return;
+    }
+    const fresh = c.kind === 'open' || c.kind === 'link';
+    if (fresh) await this.linkHandle(c.handle!, c.modified); else this.save = { ...this.save, needsPermission: false, error: undefined };
+    if (pick === 'file' && c.file) {
+      this.set(c.file, { history: false, count: !fresh });
+      this.past = []; this.future = []; // undoing across this would write the old data into the file
+    }
+    this.emit();
+    await this.flush();
+    if (fresh) this.linkedBase();
+  }
   async reconnect(): Promise<void> {
-    if (!this.handle) return;
+    if (!this.handle || this.choice) return;
     const perm = await this.handle.requestPermission?.({ mode: 'readwrite' });
     if (perm !== 'granted') return;
-    this.save = { ...this.save, needsPermission: false };
-    // the file may have been saved from another computer since: the newer copy wins, as at start-up
-    try {
-      const f = await this.handle.getFile(); const txt = await f.text();
-      this.fileStamp = f.lastModified;
-      if (txt.trim()) {
-        const fromFile = loadAny(txt).store;
-        if ((fromFile.updated ?? '') > (this.state.updated ?? '')) { this.state = fromFile; this.past = []; this.future = []; this.emit(); return; }
-      }
-    } catch { /* unreadable – overwrite it with this copy */ }
+    // #171 – never overwrite or replace by clock order: read the file, and when it differs the user chooses
+    let f: File, txt: string;
+    try { f = await this.handle.getFile(); txt = await f.text(); }
+    catch (e) { this.save = { ...this.save, error: `The data file couldn't be read (${String((e as Error)?.message || e)}) – changes are saved in this browser only` }; this.emit(); return; }
+    this.fileStamp = f.lastModified;
+    if (txt.trim()) {
+      let file: Store | null = null, fileError: string | undefined;
+      try { file = loadAny(txt).store; } catch (e) { fileError = String((e as Error)?.message || e); }
+      if (!file || !sameData(file, this.state)) { this.choice = { kind: 'reconnect', fileName: this.handle.name, file, fileError }; this.emit(); return; }
+    }
+    this.save = { ...this.save, needsPermission: false, error: undefined };
     await this.flush();
   }
   async unlinkFile() { this.handle = undefined; this.fileStamp = undefined; this.save = { ...this.save, mode: 'browser', fileName: undefined, needsPermission: false, error: undefined }; await idbDel('handle'); this.emit(); }
   exportJson(): string { return JSON.stringify({ ...this.state, updated: new Date().toISOString() }); }
-  /** Download the full backup (all data + settings) and reset the reminder. */
+  /** Save a file through the picker or a download; a plain download can't report success, so the user is asked (#173). */
+  private async saveVia(name: string, text: string): Promise<boolean> {
+    const r = await saveFileChecked(name, new Blob([text], { type: 'application/json' }));
+    if (r === 'cancelled') return false;
+    if (r === 'saved') return true;
+    return new Promise<boolean>(res => { this.backupAsk = { name, resolve: ok => { this.backupAsk = undefined; this.emit(); res(ok); } }; this.emit(); });
+  }
+  private stampName(tag = '') {
+    const d = new Date(); const pad = (n: number) => String(n).padStart(2, '0');
+    return `Bank-Reconciliation-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${tag}.json`;
+  }
+  /** Save the full backup (all data + settings); the reminder resets only once it is known to be saved. Returns the file name, or null. */
   async downloadBackup(): Promise<string | null> {
-    const stamp = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const name = `Bank-Reconciliation-backup-${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}.json`;
-    const blob = new Blob([this.exportJson()], { type: 'application/json' });
-    if (!(await saveFile(name, blob))) return null; // declined in the viewer: not backed up
-    this.markBackedUp();
+    if (this.backupAsk) return null;
+    const name = this.stampName(); const snap = this.state;
+    if (!(await this.saveVia(name, this.exportJson()))) return null;
+    this.markBackedUp(snap);
     return name;
   }
-  markBackedUp() { this.setBase(this.state); this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup); this.emit(); }
-  snoozeBackup() { this.backup = { ...this.backup, snoozeAt: this.backup.changes }; void idbSet('backup', this.backup); this.emit(); }
+  /** Save a copy of some other data (the file's copy, the browser's copy) without touching the backup counter. */
+  async saveCopy(data: Store, tag: string): Promise<string | null> {
+    if (this.backupAsk) return null;
+    const name = this.stampName('-' + tag);
+    return (await this.saveVia(name, JSON.stringify(data))) ? name : null;
+  }
+  /** #175 – the unreadable data as text, if it can be read at all. */
+  async rawData(): Promise<string | null> {
+    try { if (this.rawText) return this.rawText; const r = await idbRead<unknown>('store'); return r === undefined ? null : JSON.stringify(r); } catch { return null; }
+  }
+  /** #175 – leave the unreadable data where it is and start with an empty app (the first save replaces it). */
+  startEmpty() { this.save = { ...this.save, unreadable: undefined }; this.emit(); }
+  markBackedUp(snap: Store = this.state) {
+    this.setBase(snap); this.backup = { lastAt: new Date().toISOString(), changes: 0 }; this.keep('backup', this.backup);
+    if (snap !== this.state) this.recount(true); // edits made while the backup was being saved still count
+    this.emit();
+  }
+  snoozeBackup() { this.backup = { ...this.backup, snoozeAt: this.backup.changes }; this.keep('backup', this.backup); this.emit(); }
   /** Read a backup without applying it (for the confirmation screen). */
   peekBackup(txt: string) { return loadAny(txt); }
   /** Replace everything with a backup (any version). Undo-able. */
   importJson(txt: string): string[] {
     const r = loadAny(txt);
+    this.save = { ...this.save, unreadable: undefined }; // #175 – restoring is one of the ways out of the unreadable-data screen
     this.set(r.store, { count: false, label: 'Restore from a backup' });
     this.setBase(this.state);
-    this.backup = { lastAt: new Date().toISOString(), changes: 0 }; void idbSet('backup', this.backup);
+    this.backup = { lastAt: new Date().toISOString(), changes: 0 }; this.keep('backup', this.backup);
     this.emit();
     return r.notes;
   }
@@ -641,12 +764,41 @@ class AppStore {
   }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
   deletePeriod(entity: string, ym: string) {
-    this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b) === ym)) });
+    this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b, this.state.meta) === ym)) });
   }
 
   /* ---- carry-over: closed early, record these in a later month ---- */
   carry(ids: string[], toYm: string | undefined) {
-    this.patchTxns(ids, b => ({ carryTo: toYm && toYm !== monthOf(b.date) ? toYm : undefined }));
+    this.patchTxns(ids, b => ({ carryTo: toYm && toYm !== periodOf(this.state.meta, b.entity, b.date) ? toYm : undefined }));
+  }
+
+  /* ---- closing day (cut-off, #186): blank = last day of the month ---- */
+  setClosingDay(entity: string, ym: string, day: string | undefined) {
+    const k = `${entity}|${ym}`;
+    const cur = this.state.meta[k] ?? {};
+    const closingDay = day && day !== monthEnd(ym) ? day : undefined;
+    if ((cur.closingDay ?? undefined) === closingDay) return;
+    this.set({ ...this.state, meta: { ...this.state.meta, [k]: { ...cur, closingDay } } },
+      { label: closingDay ? `Set Closing Day ${entity} ${monthLabel(ym)} to ${fmtDate(closingDay)}` : `Reset Closing Day ${entity} ${monthLabel(ym)} to Last Day` });
+  }
+
+  /* ---- SAP lines that dropped out of SAP's open items (#187) ---- */
+  resolveMissingSap(choices: { id: string; as: 'reversed' | 'cleared' }[]) {
+    const at = new Date().toISOString();
+    const rev = new Set(choices.filter(c => c.as === 'reversed').map(c => c.id)), clr = new Set(choices.filter(c => c.as === 'cleared').map(c => c.id));
+    if (!rev.size && !clr.size) return;
+    const docOf = new Map(this.state.sap.filter(x => rev.has(x.id)).map(x => [x.id, x.doc]));
+    const sap = this.state.sap.map(x => (rev.has(x.id) ? { ...x, reversed: { at } } : clr.has(x.id) ? { ...x, cleared: true, clearedInSap: { at } } : x));
+    // a Bank Transaction matched to a reversed SAP Document is unmatched, with a note saying why
+    const bank = this.state.bank.map(b => {
+      const gone = b.sapIds.filter(id => rev.has(id));
+      if (!gone.length) return b;
+      const sapIds = b.sapIds.filter(id => !rev.has(id));
+      const why = `SAP Document ${[...new Set(gone.map(id => docOf.get(id)))].join(', ')} reversed in SAP – unmatched`;
+      return { ...b, sapIds, matchedBy: sapIds.length ? b.matchedBy : undefined, note: b.note ? `${b.note} · ${why}` : why };
+    });
+    const parts = [rev.size && `${rev.size} SAP Document${rev.size === 1 ? '' : 's'} Reversed`, clr.size && `${clr.size} SAP Document${clr.size === 1 ? '' : 's'} Cleared in SAP`].filter(Boolean);
+    this.set({ ...this.state, sap, bank }, { label: `Marked ${parts.join(', ')}` });
   }
 
   /* ---- clearing JEs entered in SAP ---- */
@@ -665,7 +817,11 @@ class AppStore {
   deleteSapFor(entity: string) { this.set({ ...this.state, sap: this.state.sap.filter(s => s.entity !== entity) }); }
 }
 
+/** Steps that replace everything, settings included – undoing them brings the old settings back too (#172). */
+const WHOLESALE = ['Restore from a backup', 'Delete all data'];
 export const store = new AppStore();
+export function useChoice(): DataChoice | undefined { useSyncExternalStore(store.subscribe, store.getVersion); return store.choice; }
+export function useBackupAsk(): BackupAsk | undefined { useSyncExternalStore(store.subscribe, store.getVersion); return store.backupAsk; }
 export function useStore(): Store { useSyncExternalStore(store.subscribe, store.getVersion); return store.state; }
 export function useSaveState(): SaveState { useSyncExternalStore(store.subscribe, store.getVersion); return store.save; }
 export function useBackupState(): BackupState { useSyncExternalStore(store.subscribe, store.getVersion); return store.backup; }
@@ -678,7 +834,7 @@ export function linkJeDocs(w: Store): number {
   const byId = new Map(w.sap.map(x => [x.id, x]));
   w.bank = w.bank.map(b => {
     if (!b.jeDoc || b.sapIds.some(id => byId.get(id)?.doc.trim() === b.jeDoc)) return b;
-    const lines = w.sap.filter(x => x.entity === b.entity && x.doc.trim() === b.jeDoc && !used.has(x.id));
+    const lines = w.sap.filter(x => x.entity === b.entity && x.doc.trim() === b.jeDoc && !x.reversed && !used.has(x.id));
     if (!lines.length) return b;
     // what's still missing: the whole amount, or the difference left after the lines already matched
     const want = b.cents - b.sapIds.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0);

@@ -1,9 +1,10 @@
 import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 // Undo / redo: every step goes back to where it was made (screen, row, panel tab), restores the values, and redo replays it.
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const c = await b.newContext({ viewport: { width: 1920, height: 1080 } });
-const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 await p.goto(APP_URL);
@@ -20,6 +21,7 @@ await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTim
 const row = p.locator('tr.r').nth(5); const id = await row.getAttribute('id');
 const desc = (await row.locator('.desc').innerText()).split('\n')[0].trim();
 await row.locator('.qb', { hasText: 'JE' }).click(); await p.waitForTimeout(200);
+await p.getByRole('button', { name: 'Flag Anyway' }).click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(150); // #165 – a suggested row asks first
 ok(await p.locator(`#${id} .qb.on`).count() === 1, `flagged "${desc}" for JE`);
 await nav('Month End'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
@@ -54,6 +56,7 @@ await p.locator('body').click({ position: { x: 5, y: 5 } });
 const row2 = p.locator('tr.r.st-unsorted, tr.r.st-suggested').nth(3); const id2 = await row2.getAttribute('id');
 await row2.locator('.desc').click(); await p.waitForTimeout(200);
 await p.locator('.ptabs .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(150);
+await p.getByRole('button', { name: 'Flag Anyway' }).click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(150); // #165 – a suggested row asks first
 await p.waitForTimeout(250); // the Payment button flags it
 await p.locator('.ptabs .ptab', { hasText: 'Other' }).click(); await nav('General Ledger'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
@@ -92,6 +95,7 @@ ok(await p.locator('button', { hasText: /sure thing/ }).count() === 0, 'no bulk 
   const r = p.locator('tr.r.st-suggested').first(); const rid = await r.getAttribute('id');
   await r.locator('.desc').click(); await p.waitForTimeout(150);
   await p.locator('.panel .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(200);
+  await p.getByRole('button', { name: 'Flag Anyway' }).click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(200); // #165
   ok(await p.locator(`#${rid} .qb.on`, { hasText: 'Pay' }).count() === 1, 'flagged as a Payment from the panel');
   await p.locator('.panel .ptab', { hasText: 'Match' }).click(); await p.waitForTimeout(250);
   ok(await p.locator(`#${rid} .qb.on`).count() === 0 && await p.locator('.panel .ptab.flag').count() === 0, 'Match in the panel removes the Payment flag (no flag dot)');

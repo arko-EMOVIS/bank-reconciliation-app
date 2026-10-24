@@ -104,7 +104,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     ? `Pick the Company for ${plural(missing.length, 'File')}`
     : `Import ${ready.length || ''} File${ready.length === 1 ? '' : 's'}`;
   return (
-    <Modal title="Import" onClose={onClose} wide
+    <Modal title="Import" onClose={onClose} wide dirty={items.length || backups.length || paste.trim() ? (items.length || backups.length ? 'the queued files' : 'the pasted rows') : false}
       footer={<><button className="btn" onClick={onClose}>Close</button>
         {missing.length > 0 && ready.length > 0 && <button className="btn" onClick={() => doImport(ready)} title={`${plural(missing.length, 'file has', 'files have')} no company and won't be imported`}>Import the Other {ready.length} Anyway</button>}
         <button className="btn primary" disabled={!ready.length || missing.length > 0} onClick={() => doImport(ready)}><Icon name="down" /> {label}</button></>}>
@@ -135,7 +135,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
       </div>
 
       {items.length > 0 && (
-        <div className="card of-auto">
+        <div className="card imp-queue">
           <table className="t">
             <thead><tr>{th('file', 'File')}{th('kind', 'Detected')}{th('rows', 'Rows', 'r')}{th('co', 'Company')}<th /></tr></thead>
             <tbody>{sortedItems.map(i => {
@@ -181,6 +181,36 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
 }
 
 /** #151 – what each file did, until the user closes it: rows in the file, new, already in, re-worded, skipped, warnings. */
+type Gone = 'keep' | 'reversed' | 'cleared';
+const GONE: { id: Gone; label: string; hint: string }[] = [
+  { id: 'keep', label: 'Keep as Is', hint: 'Leave it open – asked again on the next import' },
+  { id: 'reversed', label: 'Reversed in SAP', hint: 'Out of matching and balances (kept in history with a Reversed badge); a Bank Transaction matched to it is unmatched' },
+  { id: 'cleared', label: 'Cleared in SAP', hint: 'Marked cleared, as if the export had it cleared – it leaves Clearing and counts in the cleared balance' },
+];
+
+/** SAP lines that dropped out of SAP's open items (#187): per line Keep as Is / Reversed in SAP / Cleared in SAP, plus Apply to All. */
+function MissingSap({ s, ids, pick, setPick }: { s: Store; ids: string[]; pick: Record<string, Gone>; setPick: (f: (p: Record<string, Gone>) => Record<string, Gone>) => void }) {
+  const byId = new Map(s.sap.map(x => [x.id, x]));
+  const lines = ids.map(id => byId.get(id)).filter((x): x is NonNullable<typeof x> => !!x);
+  const all = (g: Gone) => setPick(p => ({ ...p, ...Object.fromEntries(lines.map(x => [x.id, g])) }));
+  return (
+    <div className="col gap-2 imp-missing" data-testid="missing-sap">
+      <div className="row wrap jc-between"><b className="fs-14">{plural(lines.length, 'SAP Document Is', 'SAP Documents Are')} No Longer in SAP's Open Items</b>
+        <span className="row gap-2 fs-13"><span className="muted">Apply to All</span>{GONE.map(g => <button key={g.id} className="btn sm" title={g.hint} onClick={() => all(g.id)}>{g.label}</button>)}</span></div>
+      <div className="faint fs-13">Open in the app and dated inside this export's dates, but not in it – reversed or cleared directly in SAP?</div>
+      <ul className="imp-list plain">{lines.map(x => {
+        const v = pick[x.id] ?? 'keep';
+        return (
+          <li key={x.id} className="row wrap imp-go" data-testid="missing-line">
+            <span className="mono">{x.doc}</span><span className="num">{fmtDate(x.date)}</span><span className="num">{fmtMoney(x.cents)}</span><span className="grow-1">{x.text || x.header}</span>
+            <span className="seg-pick" role="radiogroup" aria-label={`SAP Document ${x.doc}`}>{GONE.map(g => (
+              <button key={g.id} role="radio" aria-checked={v === g.id} title={g.hint} className={`btn sm ${v === g.id ? 'on' : ''}`} onClick={() => setPick(p => ({ ...p, [x.id]: g.id }))}>{g.label}</button>))}</span>
+          </li>);
+      })}</ul>
+    </div>
+  );
+}
+
 function ImportSummary({ s, reps, left, onDone, onGoTo }: { s: Store; reps: ImportReport[]; left: Item[]; onDone: () => void; onGoTo: (entity: string, txnId: string) => void }) {
   const byId = new Map(s.bank.map(b => [b.id, b]));
   const tot = (f: (r: ImportReport) => number) => reps.reduce((a, r) => a + f(r), 0);
@@ -193,8 +223,16 @@ function ImportSummary({ s, reps, left, onDone, onGoTo }: { s: Store; reps: Impo
         <button className="btn sm" onClick={() => onGoTo(t.entity, t.id)}>Go To</button>
       </li>);
   };
+  // SAP lines no longer in SAP's open items (#187): Keep as Is unless the user picks Reversed / Cleared in SAP; applied on Done
+  const missing = [...new Set(reps.flatMap(r => r.missingSap))];
+  const [pick, setPick] = useState<Record<string, Gone>>({});
+  const finish = () => {
+    const choices = missing.filter(id => pick[id] && pick[id] !== 'keep').map(id => ({ id, as: pick[id] as 'reversed' | 'cleared' }));
+    if (choices.length) store.resolveMissingSap(choices);
+    onDone();
+  };
   return (
-    <Modal title="Import Summary" onClose={onDone} wide footer={<button className="btn primary" autoFocus onClick={onDone}>Done</button>}>
+    <Modal title="Import Summary" onClose={finish} wide footer={<button className="btn primary" autoFocus onClick={finish}>Done</button>}>
       <div className="col gap-3" data-testid="import-summary">
         {reps.map((r, k) => {
           const bank = r.kind !== 'sap';
@@ -227,6 +265,7 @@ function ImportSummary({ s, reps, left, onDone, onGoTo }: { s: Store; reps: Impo
               {r.warnings.map((w, i) => <div key={i} className="fs-13 c-warn">{w}</div>)}
               {r.vanished.length > 0 && <ul className="imp-list plain" data-testid="vanished-list">{r.vanished.map(id => goRow(id, 'not in this export'))}</ul>}
               {r.possibleDups.length > 0 && <ul className="imp-list plain" data-testid="possible-dup-list">{r.possibleDups.map(id => goRow(id, 'possible duplicate'))}</ul>}
+              {r.missingSap.length > 0 && <MissingSap s={s} ids={r.missingSap} pick={pick} setPick={setPick} />}
             </div>);
         })}
         {left.map(i => (

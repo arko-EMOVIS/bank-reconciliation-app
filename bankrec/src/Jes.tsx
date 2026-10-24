@@ -63,7 +63,8 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
               const t = r.txn;
               const je = codingComplete(t.coding, t.cents) ? buildJe(t, ent) : null;
               return (
-                <tr key={t.id} data-txn={t.id} className={`r st-${r.status} ${t.id === selId ? 'sel' : ''} ${stageOf(r) === 'posted' ? 'entered' : ''}`} onClick={() => setSelId(t.id)}>
+                <tr key={t.id} data-txn={t.id} className={`r st-${r.status} ${t.id === selId ? 'sel' : ''} ${stageOf(r) === 'posted' ? 'entered' : ''}`} onClick={() => setSelId(t.id)}
+                  tabIndex={t.id === selId ? 0 : -1} aria-selected={t.id === selId} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelId(t.id); } }}>
                   <td><DateCopy iso={t.date} short /></td>
                   <td className="dcol"><div className="desc">{t.desc || t.type}<small>{subType(t)}</small></div></td>
                   <td className="r"><Money c={jeAmt(r)} /></td>
@@ -82,8 +83,8 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   <button className="btn sm" onClick={next}>Next to Fill In <Icon name="next" size={14} /></button></div>
                 <div className="je-head-l2"><span className="bigamt num"><Money c={sel.txn.cents} plus /></span><span className="je-head-desc" title={sel.txn.desc || sel.txn.type}>{sel.txn.desc || sel.txn.type}</span></div>
                 <div className="row wrap faint fs-12_5">{sel.txn.note && <span>Note: {sel.txn.note}</span>}
-                  <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Reconcile</button>
-                  {sel.status !== 'diff' && <button className="lnk" onClick={() => { store.markForJe([sel.txn.id], false); toast('Moved back to Reconcile to sort'); }}>Not a JE</button>}</div>
+                  <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Transactions</button>
+                  {sel.status !== 'diff' && <button className="lnk" onClick={() => { store.markForJe([sel.txn.id], false); toast('Moved back to Transactions to sort'); }}>Not a JE</button>}</div>
               </div>
               <JeSection key={sel.txn.id + sel.status} row={sel} store={s} ent={ent} diff={sel.status === 'diff' ? sel.txn.cents - sel.sapLines.reduce((a, l) => a + l.cents, 0) : sel.txn.coding?.diffCents} toast={toast} onNext={next} />
             </div>

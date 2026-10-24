@@ -73,7 +73,7 @@ let sep = computeEntity(st, '1279', '2026-09');
 ok(sep.rows.filter(r => r.carried === 'out').length === 4 && sep.rows.filter(r => r.status === 'carried').length === 4, 'Sep shows 4 lines as “recorded in Oct”');
 const oct = computeEntity(st, '1279', '2026-10');
 ok(oct.rows.length === 4 && oct.rows.every(r => r.carried === 'in'), 'Oct rec list contains the 4 carried-in lines');
-ok(st.bank.filter(b => recMonth(b) === '2026-10').length === 4, 'recMonth = Oct for carried lines');
+ok(st.bank.filter(b => recMonth(b, st.meta) === '2026-10').length === 4, 'recMonth = Oct for carried lines');
 const unmatchedSep = sep.rows.filter(r => !r.carried && !r.sapLines.length && r.status !== 'netzero');
 ok(unmatchedSep.length === 0, `every Sep line is matched (${unmatchedSep.map(r => r.txn.desc.slice(0, 20)).join('; ')})`);
 

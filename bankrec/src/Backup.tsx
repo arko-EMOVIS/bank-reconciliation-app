@@ -6,6 +6,7 @@ import { Icon, Modal, bracketText } from './ui';
 import { fmtStamp, monthLabel, recMonth } from './core/util';
 import { goTo } from './history';
 import type { ChangeGo } from './core/changes';
+import { useTestMode } from './testMode';
 
 const when = (iso?: string) => (iso ? fmtStamp(iso) : '');
 
@@ -40,7 +41,9 @@ export function ChangeList({ onGo }: { onGo?: (g: ChangeGo) => void }) {
 
 /** Top-bar Backup menu: save a backup (one click) or restore one. Turns pink with a count once a backup is due. */
 export function BackupButton({ every, toast, onRestore }: { every?: number; toast: (m: string) => void; onRestore: (f: File) => void }) {
-  const { b, due } = useDue(every);
+  const { b, due: dueRaw } = useDue(every);
+  const test = useTestMode();
+  const due = dueRaw && !test; // #188 – Test Mode mutes the pink "due" look; the count stays
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null); const menu = useRef<HTMLDivElement>(null); const file = useRef<HTMLInputElement>(null);
   const [pos, setPos] = useState({ top: 0, right: 0 });
@@ -76,7 +79,8 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
 
 export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRED }: { hasData: boolean; every?: number; required?: number }) {
   const { b, due } = useDue(every);
-  if (!hasData || !due || b.changes >= required) return null;
+  const test = useTestMode();
+  if (test || !hasData || !due || b.changes >= required) return null;
   return (
     <div className="banner backup" role="status">
       <Icon name="save" size={16} />
@@ -106,7 +110,7 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
       {!peek.ok && <div className="badge b-bad ws-normal p-2-3">{peek.err}</div>}
       {peek.ok && (() => {
         const d = peek.r.store;
-        const months = [...new Set(d.bank.map(recMonth))].sort();
+        const months = [...new Set(d.bank.map(b => recMonth(b, d.meta)))].sort();
         return (<>
           <div className="muted">{name}</div>
           <div className="kv">
@@ -139,7 +143,8 @@ export function RestoreModal({ text, name, onClose, toast }: { text: string; nam
 /** At the required number of changes the app pauses until a backup is saved – a forced checkpoint. */
 export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, toast }: { hasData: boolean; required?: number; toast: (m: string) => void }) {
   const b = useBackupState();
-  if (!hasData || b.changes < required) return null;
+  const test = useTestMode();
+  if (test || !hasData || b.changes < required) return null;
   return (
     <div className="scrim" role="presentation">
       <div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="bk-req-t" aria-describedby="bk-req-d">

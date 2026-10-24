@@ -1,4 +1,5 @@
-import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
+import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts, plainDownloads } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 // Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -20,7 +21,8 @@ const OUT = SP + 'e2e2/'; fs.mkdirSync(OUT, { recursive: true });
 const first = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f)[0];
 const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
-const page = await ctx.newPage();
+await plainDownloads(ctx);
+const page = await ctx.newPage(); autoFlagAnyway(page);
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
@@ -142,10 +144,10 @@ await page.click('nav >> text=Month End'); await page.waitForTimeout(300);
 for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], ['tie-sapclr', '124,100.11']]) { await page.fill('#' + id, v); await page.press('#' + id, 'Tab'); await page.waitForTimeout(150); }
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
-const label0 = (await page.locator('.tie .badge').first().innerText()).trim();
+const label0 = (await page.locator('.tie-bal-h .badge').first().innerText()).trim();
 ok(/Not Confirmed/.test(label0), 'tie-out waits for the full statement: ' + label0);
 await page.locator('.tie-complete input[type=checkbox]').check(); await page.waitForTimeout(200);
-const label = (await page.locator('.tie .badge').first().innerText()).trim();
+const label = (await page.locator('.tie-bal-h .badge').first().innerText()).trim();
 ok(label === '✓ Ties Out', 'tie-out after confirming the full statement: ' + label);
 await page.click('button.lnk:has-text("Bank items not in SAP yet")').catch(() => {}); await page.waitForTimeout(150);
 await shot('06-tieout');
@@ -162,14 +164,18 @@ await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200)
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
 ok(octRows.length === 4 && octRows.every(r => /from Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
 await shot('07-october');
-const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]);
+// Oct doesn't tie: export asks first (#182)
+await page.click('button[aria-label="Export the rec to Excel"]');
+await page.waitForSelector('[data-testid=export-ask]');
+ok(true, 'export of a month that does not tie asks first ("Export Anyway?")');
+const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('.modal button:has-text("Export Anyway")')]);
 await dl2.saveAs(OUT + dl2.suggestedFilename()); ok(dl2.suggestedFilename().startsWith('10 2026 '), 'October rec export ' + dl2.suggestedFilename());
 
 console.log('Backups');
 // only data changes count toward the backup reminder: switching the theme, exporting or copying doesn't
 const changes = async () => page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('backup'); g.onsuccess = () => r(g.result?.changes ?? 0); }); });
 const c0 = await changes();
-await Promise.all([page.waitForEvent('download'), page.click('button[aria-label="Export the rec to Excel"]')]); await page.waitForTimeout(300);
+await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button[aria-label="Export the rec to Excel"]'); const ask = page.locator('.modal button:has-text("Export Anyway")'); if (await ask.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false)) await ask.click(); })()]); await page.waitForTimeout(300);
 await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 for (const th of ['Dark', 'Match Windows']) { await page.locator('[role=combobox][aria-label="Theme"]').click(); await page.locator('[role=option]', { hasText: th }).click(); await page.waitForTimeout(200); }
 ok(await changes() === c0, `Excel export and theme switches leave the backup counter at ${c0}`);
@@ -196,6 +202,7 @@ ok(banner === 1 && pill === 1, `reminder shows after 10+ changes (${c0})`);
 await shot('08-backup-due');
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.banner.backup button:has-text("Save a Backup")')]);
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
+await page.getByRole('button', { name: 'Yes, It Saved' }).click(); await page.waitForTimeout(200);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
 ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');

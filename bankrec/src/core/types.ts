@@ -78,6 +78,10 @@ export interface SapItem {
   cleared: boolean;        // cleared per the SAP export
   /** Cleared by a clearing JE entered from the Clearing tab */
   clearedInApp?: { at: string; doc?: string };
+  /** reversed in SAP (#187): dropped out of SAP's open items and the user said it was reversed – kept for history, out of matching and balances */
+  reversed?: { at: string };
+  /** marked cleared by the user when it dropped out of SAP's open items (#187) – `cleared` is set too */
+  clearedInSap?: { at: string };
 }
 
 export interface Rule {
@@ -109,6 +113,12 @@ export interface PeriodMeta {
   stmtComplete?: { through: string; count: number; at: string };
   /** when the rec workbook for this month was last exported */
   exportedAt?: string;
+  /** closing day (cut-off, #186): the last date whose Bank Transactions belong to this month's rec. Blank = last day of the month. */
+  closingDay?: string;
+  /** end-of-day balances from bank files (RBC / Santander running balances, BAI closing ledger), by date – used for the closing-day balance */
+  dayEnd?: Record<string, number>;
+  /** first transaction date of the bank file the beginning balance came from (#167): a file starting later doesn't overwrite it */
+  beginFrom?: string;
 }
 
 export interface Prefs {
@@ -163,5 +173,7 @@ export interface ImportResult {
   openingCents?: number;
   closingCents?: number;
   closingDate?: string;
+  /** end-of-day balances in the file (date -> cents), when it has them */
+  dayEnd?: Record<string, number>;
   warnings: string[];
 }

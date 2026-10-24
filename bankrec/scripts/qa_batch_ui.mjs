@@ -1,4 +1,5 @@
 import { APP_URL, P_OUT, P_SAMPLE, P_UPLOADS, ensure, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 // QA batch 2026-10-16 in the browser: two tabs (#138), saving on close / failed saves (#139), pasted identical and
 // unreadable rows (#141), possible duplicate + remove (#140/#144), re-dated row (#144), missing company and a backup
 // dropped with exports (#142), clearing + unmatch (#146), month box after switching company (#149), import summary (#151),
@@ -10,7 +11,7 @@ const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 const b = await chromium.launch(launchOpts());
 const errs = [];
-const newPage = async c => { const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
+const newPage = async c => { const p = await c.newPage(); autoFlagAnyway(p); p.on('pageerror', e => errs.push(e.message)); return p; };
 const BANK = D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', SAP = D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx';
 const nav = (p, name) => p.locator('.nav button.item', { hasText: name }).click();
 async function importFiles(p, files, { done = true } = {}) {

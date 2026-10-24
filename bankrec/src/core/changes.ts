@@ -14,18 +14,18 @@ const short = (s: string, n = 40) => (s.length > n ? s.slice(0, n - 1).trimEnd()
 /** What a change to one Bank Transaction is called: `label` for the undo history, `group` for the backup summary. */
 export function txnChange(a: BankTxn, b: BankTxn, n = 1): { label: string; group: string; key?: string; view?: string; extra?: string } {
   if (!same(a.sapIds, b.sapIds)) return b.sapIds.length ? { label: n > 1 ? `Match ${n}` : 'Match', group: 'Matched' } : { label: 'Unmatch', group: 'Unmatched' };
-  if (!!a.netZero !== !!b.netZero) return b.netZero ? { label: 'Net to $0', group: 'Netted to $0' } : { label: 'Undo net to $0', group: 'Net to $0 undone' };
-  if (!!a.ignore !== !!b.ignore) return b.ignore ? { label: 'Ignore', group: 'Ignored' } : { label: 'Stop ignoring', group: 'No longer ignored' };
-  if ((a.carryTo || '') !== (b.carryTo || '')) return b.carryTo ? { label: `Carry to ${monthLabel(b.carryTo)}`, group: 'Carried to a later month', extra: `to ${monthLabel(b.carryTo)}` } : { label: 'Keep in this month', group: 'Kept in their month' };
-  if (!!a.payment !== !!b.payment) return b.payment ? { label: 'Flag as payment', group: 'Flagged as payments' } : { label: 'Remove payment flag', group: 'Payment flags removed', view: 'reconcile' };
-  if ((a.route || '') !== (b.route || '')) return b.route === 'je' ? { label: 'Flag for Journal Entry', group: 'Flagged for a JE' } : { label: 'Remove JE flag', group: 'JE flags removed' };
-  if ((a.jeDoc || '') !== (b.jeDoc || '')) return b.jeDoc ? { label: `SAP Document ${b.jeDoc}`, group: 'SAP Documents entered', key: `doc:${b.id}`, extra: `doc ${b.jeDoc}` } : { label: 'Clear SAP Document', group: 'SAP Documents cleared', key: `doc:${b.id}` };
-  if (!same(a.coding, b.coding)) return { label: a.coding ? 'Edit JE details' : 'Fill in JE', group: b.coding ? 'JEs filled in' : 'JEs removed', key: `coding:${b.id}` };
-  if ((a.jeState || '') !== (b.jeState || '')) return { label: b.jeState === 'posted' ? 'Mark posted' : b.jeState === 'exported' ? 'Mark JE copied' : 'Mark JE draft', group: b.jeState === 'posted' ? 'Marked posted' : 'Marked not posted' };
-  if (!same(a.payment, b.payment)) return { label: 'Edit payment details', group: 'Payment details edited', key: `pay:${b.id}` };
+  if (!!a.netZero !== !!b.netZero) return b.netZero ? { label: 'Net to $0', group: 'Netted to $0' } : { label: 'Undo Net to $0', group: 'Net to $0 Undone' };
+  if (!!a.ignore !== !!b.ignore) return b.ignore ? { label: 'Ignore', group: 'Ignored' } : { label: 'Stop Ignoring', group: 'No Longer Ignored' };
+  if ((a.carryTo || '') !== (b.carryTo || '')) return b.carryTo ? { label: `Carry to ${monthLabel(b.carryTo)}`, group: 'Carried to a Later Month', extra: `to ${monthLabel(b.carryTo)}` } : { label: 'Keep in This Month', group: 'Kept in Their Month' };
+  if (!!a.payment !== !!b.payment) return b.payment ? { label: 'Flag as Payment', group: 'Flagged as Payments' } : { label: 'Remove Payment Flag', group: 'Payment Flags Removed', view: 'reconcile' };
+  if ((a.route || '') !== (b.route || '')) return b.route === 'je' ? { label: 'Flag for Journal Entry', group: 'Flagged for Journal Entry' } : { label: 'Remove JE Flag', group: 'JE Flags Removed' };
+  if ((a.jeDoc || '') !== (b.jeDoc || '')) return b.jeDoc ? { label: `SAP Document ${b.jeDoc}`, group: 'SAP Documents Entered', key: `doc:${b.id}`, extra: `doc ${b.jeDoc}` } : { label: 'Clear SAP Document', group: 'SAP Documents Cleared', key: `doc:${b.id}` };
+  if (!same(a.coding, b.coding)) return { label: a.coding ? 'Edit JE Details' : 'Fill in JE', group: b.coding ? 'JEs Filled in' : 'JEs Removed', key: `coding:${b.id}` };
+  if ((a.jeState || '') !== (b.jeState || '')) return { label: b.jeState === 'posted' ? 'Mark Posted' : b.jeState === 'exported' ? 'Mark JE Copied' : 'Mark JE Draft', group: b.jeState === 'posted' ? 'Marked Posted' : 'Marked Not Posted' };
+  if (!same(a.payment, b.payment)) return { label: 'Edit Payment Details', group: 'Payment Details Edited', key: `pay:${b.id}` };
   if ((a.responsible || '') !== (b.responsible || '')) return b.responsible ? { label: `Assign to ${b.responsible}`, group: 'Assigned', extra: `to ${b.responsible}` } : { label: 'Unassign', group: 'Unassigned' };
-  if ((a.note || '') !== (b.note || '')) return { label: 'Edit note', group: 'Notes edited', key: `note:${b.id}` };
-  return { label: 'Edit transaction', group: 'Transactions edited' };
+  if ((a.note || '') !== (b.note || '')) return { label: 'Edit note', group: 'Notes Edited', key: `note:${b.id}` };
+  return { label: 'Edit Transaction', group: 'Transactions Edited' };
 }
 
 /* Fields an import owns (a newer export re-words a row): counted with the import file, not as a user change. */
@@ -51,11 +51,12 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
   const txnItem = (b: BankTxn, extra?: string): ChangeItem => ({
     text: short(b.desc || b.type || 'Bank Transaction'),
     detail: [b.entity, fmtDate(b.date), fmtMoney(b.cents, { sym: true }), extra].filter(Boolean).join(' · '),
-    go: { view: 'reconcile', entity: b.entity, ym: recMonth(b), txnId: b.id },
+    go: { view: 'reconcile', entity: b.entity, ym: recMonth(b, cur.meta), txnId: b.id },
   });
 
   // Bank Transactions
   const files = new Map<string, BankTxn>();   // import file -> a row from it
+  const reversedNow = new Set(base.sap !== cur.sap ? cur.sap.filter(s => s.reversed).map(s => s.id) : []);
   if (base.bank !== cur.bank) {
     const before = new Map(base.bank.map(b => [b.id, b]));
     const now = new Set<string>();
@@ -66,6 +67,8 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       if (a === b) continue;
       if (imported(a, b) && !files.has(b.source)) files.set(b.source, b);
       if (same(work(a), work(b))) continue;
+      // unmatched because its SAP Document was marked Reversed in SAP (#187): part of that one change
+      if (a.sapIds.length > b.sapIds.length && same({ ...work(a), sapIds: [], note: '' }, { ...work(b), sapIds: [], note: '' }) && a.sapIds.filter(id => !b.sapIds.includes(id)).every(id => reversedNow.has(id))) continue;
       const c = txnChange(a, b);
       add(c.group, txnItem(b, c.extra));
     }
@@ -74,12 +77,12 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     const gone = new Map<string, BankTxn>();
     for (const a of base.bank) {
       if (now.has(a.id)) continue;
-      if (dup.has(`${a.entity}|${a.srcKey}`)) { add('Duplicates removed', { text: short(a.desc || a.type), detail: `${a.entity} · ${a.date}`, go: { view: 'reconcile', entity: a.entity, ym: recMonth(a) } }); continue; }
-      const k = `${a.entity}|${recMonth(a)}`; if (!gone.has(k)) gone.set(k, a);
+      if (dup.has(`${a.entity}|${a.srcKey}`)) { add('Duplicates Removed', { text: short(a.desc || a.type), detail: `${a.entity} · ${a.date}`, go: { view: 'reconcile', entity: a.entity, ym: recMonth(a, base.meta) } }); continue; }
+      const k = `${a.entity}|${recMonth(a, base.meta)}`; if (!gone.has(k)) gone.set(k, a);
     }
-    for (const [k, a] of gone) { const ym = k.split('|')[1]; add('Months deleted', { text: `${a.entity} · ${monthLabel(ym)}`, detail: 'Bank Transactions removed', go: { view: 'reconcile', entity: a.entity, ym } }); }
+    for (const [k, a] of gone) { const ym = k.split('|')[1]; add('Months Deleted', { text: `${a.entity} · ${monthLabel(ym)}`, detail: 'Bank Transactions removed', go: { view: 'reconcile', entity: a.entity, ym } }); }
   }
-  for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b) } });
+  for (const [f, b] of files) add('Imports', { text: short(f || 'Bank file'), detail: `Bank Transactions · ${b.entity}`, go: { view: 'reconcile', entity: b.entity, ym: recMonth(b, cur.meta) } });
 
   // SAP Documents
   if (base.sap !== cur.sap) {
@@ -92,22 +95,30 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       let a = before.get(s.id);
       if (!a) { newFor.set(s.entity, (newFor.get(s.entity) ?? 0) + 1); a = imp.sap.get(s.id); if (!a) continue; }
       if (a === s || same(a, s)) continue;
+      // lines that dropped out of SAP's open items, marked Reversed / Cleared in SAP together: one change (#187)
+      if (!same(a.reversed, s.reversed) || !same(a.clearedInSap, s.clearedInSap)) {
+        const g = s.reversed || a.reversed ? (s.reversed ? 'Marked Reversed in SAP' : 'Reversed in SAP Undone') : s.clearedInSap ? 'Marked Cleared in SAP' : 'Cleared in SAP Undone';
+        const k = `${g}|${s.entity}|${(s.reversed ?? a.reversed ?? s.clearedInSap ?? a.clearedInSap)!.at}`;
+        const c = clearings.get(k);
+        if (c) { c.n++; if (s.date > c.day) c.day = s.date; } else clearings.set(k, { g, entity: s.entity, day: s.date, n: 1 });
+        continue;
+      }
       if (!same(a.clearedInApp, s.clearedInApp) && same({ ...a, clearedInApp: undefined }, { ...s, clearedInApp: undefined })) {
         // #119 – a clearing is one change however many lines it covers: lines marked together share clearedInApp.at.
         // Unmarking it is one change too; entering or editing its SAP Document is part of the same item.
-        const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Clearing entered' : 'Clearing un-entered') : 'Clearing details edited';
+        const g = !!a.clearedInApp !== !!s.clearedInApp ? (s.clearedInApp ? 'Clearing Entered' : 'Clearing Un-Entered') : 'Clearing Details Edited';
         const k = `${g}|${s.entity}|${(s.clearedInApp ?? a.clearedInApp)!.at}`;
         const c = clearings.get(k);
         if (c) { c.n++; if (s.date > c.day) c.day = s.date; } else clearings.set(k, { g, entity: s.entity, day: s.date, n: 1, doc: s.clearedInApp?.doc });
         continue;
       }
-      add('Clearing details edited', { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
+      add('Clearing Details Edited', { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'clearing', entity: s.entity, ym: '' } });
     }
     for (const c of clearings.values()) add(c.g, { text: `${c.entity} · ${fmtDate(c.day)} · ${c.n} line${c.n === 1 ? '' : 's'}`, detail: c.doc ? `SAP Document ${c.doc}` : '', go: { view: 'clearing', entity: c.entity, ym: monthOf(c.day) } });
     for (const [e, n] of newFor) add('Imports', { text: `SAP line items · ${e}`, detail: `${n} new`, go: { view: 'ledger', entity: e, ym: '' } });
     const goneFor = new Map<string, number>();
     for (const a of base.sap) if (!now.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);
-    for (const [e, n] of goneFor) add('SAP Documents deleted', { text: e, detail: `${n} removed` });
+    for (const [e, n] of goneFor) add('SAP Documents Deleted', { text: e, detail: `${n} removed` });
   }
 
   // Coding rules (how often a rule was used is bookkeeping, not an edit)
@@ -118,9 +129,9 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     for (const r of cur.rules) {
       const a = before.get(r.id);
       if (!a) add('Rules Added', { text: ruleName(r), detail: '', go });
-      else if (a !== r && !same(ruleData(a), ruleData(r))) add('Rules edited', { text: ruleName(r), detail: '', go });
+      else if (a !== r && !same(ruleData(a), ruleData(r))) add('Rules Edited', { text: ruleName(r), detail: '', go });
     }
-    for (const a of base.rules) if (!ids.has(a.id)) add('Rules deleted', { text: ruleName(a), detail: '' });
+    for (const a of base.rules) if (!ids.has(a.id)) add('Rules Deleted', { text: ruleName(a), detail: '' });
   }
 
   // Settings
@@ -146,14 +157,14 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       const a = imp.meta?.[k] ?? base.meta[k], b = cur.meta[k];
       if (a === b || same({ ...a, exportedAt: undefined }, { ...b, exportedAt: undefined })) continue;
       const [entity, ym] = k.split('|');
-      add('Month-end tie-out', { text: `${entity} · ${ym ? monthLabel(ym) : ''}`, detail: 'Balances or month settings', go: { view: 'tieout', entity, ym: ym ?? '' } });
+      add('Month End', { text: `${entity} · ${ym ? monthLabel(ym) : ''}`, detail: 'Balances or month settings', go: { view: 'tieout', entity, ym: ym ?? '' } });
     }
   }
 
   // Remembered details (vendor) are learned from row edits – a note, owner or payee typed on a row – so they are that
   // row's change, not one of their own (and they stay after the row is set back, which would keep "on and off" from netting to 0).
 
-  const order = ['Imports', 'Matched', 'Unmatched', 'JEs filled in', 'Flagged for a JE', 'Flagged as payments', 'Payment details edited', 'SAP Documents entered', 'Marked posted', 'Netted to $0', 'Ignored', 'Assigned', 'Notes edited'];
+  const order = ['Imports', 'Matched', 'Unmatched', 'JEs Filled in', 'Flagged for Journal Entry', 'Flagged as Payments', 'Payment Details Edited', 'SAP Documents Entered', 'Marked Posted', 'Netted to $0', 'Ignored', 'Assigned', 'Notes Edited'];
   const rank = (g: string) => { const i = order.indexOf(g); return i < 0 ? order.length : i; };
   const list = [...groups].map(([label, items]) => ({ label, items })).sort((a, b) => rank(a.label) - rank(b.label));
   return { count: list.reduce((n, g) => n + g.items.length, 0), groups: list };

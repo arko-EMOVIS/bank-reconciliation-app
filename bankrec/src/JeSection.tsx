@@ -6,7 +6,7 @@ import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { descKey } from './core/normalize';
-import { fmtMoney } from './core/util';
+import { fmtDate, fmtMoney, postingDate } from './core/util';
 
 /** Tab-separated JE lines, ready to paste into SAP FB50: 29 columns, no header, no date (see `jeCopyRows`). */
 export function jeCopyText(t: BankTxn, ent: Entity): string {
@@ -25,7 +25,7 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
     const hit = store.setJeDoc(id, d);
     toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
   };
-  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder="SAP Document" aria-label="SAP Document" />;
+  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder={compact ? 'SAP Doc #' : 'SAP Document'} aria-label="SAP Document" />;
   const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as Posted';
   const btn = <button type="button" className={`btn ${compact ? 'sm' : ''} ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={!dirty && saved ? 'Saved' : undefined}>{!dirty && saved && <Icon name="check" size={14} />}{compact && !dirty && saved ? null : label}</button>;
   if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}{btn}</span>;
@@ -48,11 +48,11 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: 
   const opt = (req: boolean) => (req ? <span title="One of Cost Center / WBS Element is required for this GL">*</span> : <span className="faint">optional</span>);
   return (
     <div className="je-grid" onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
-      <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="8 digits, e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
+      <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f"><span>Assignment {need ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
       <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
-      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="e.g. 1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );
@@ -71,10 +71,12 @@ export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
 
 /** Copy boxes for one JE: date, text and the SAP entry. Each flashes briefly to confirm the copy. */
 export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onCopied?: () => void }) {
+  const meta = useStore().meta;
   const je = buildJe(t, ent); if (!je) return null;
+  const date = postingDate(t, meta);
   return (
     <div className="je-copy">
-      <div><span className="k">Date</span><CopyCell value={fmtSapDate(t.date)} label="date" /></div>
+      <div><span className="k">Date</span><CopyCell value={fmtSapDate(date)} label="date" />{date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>}</div>
       <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
       <div className="full"><span className="k">SAP Entry</span>
         <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); onCopied?.(); }}><JeTable t={t} ent={ent} /></CopyCell></div>

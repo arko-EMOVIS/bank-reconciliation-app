@@ -1,8 +1,9 @@
 import { APP_URL, P_SAMPLE, launchOpts } from './paths.mjs';
+import { autoFlagAnyway } from './flag_anyway.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const c = await b.newContext({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'] });
-const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 await p.goto(APP_URL);

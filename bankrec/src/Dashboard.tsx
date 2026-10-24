@@ -2,17 +2,17 @@ import { useMemo, useRef, useState } from 'react';
 import type { Entity, Store } from './core/types';
 import { computeEntity, type EntityData } from './compute';
 import { periodKey, recTxns } from './core/derive';
-import { tieOut, type TieOut } from './core/tieout';
+import { closingAlert, tieOut, todayIso, type TieOut } from './core/tieout';
 import { clearingDays } from './core/clearing';
 import { Icon, Money, StackBar } from './ui';
-import { fmtDate, monthLabel } from './core/util';
+import { fmtDate, fmtLongDate, fmtMoney, monthLabel } from './core/util';
 
 type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number }; state: 'closed' | 'tied' | 'off' | 'open' | 'none'; exported?: string };
 
 /** Month-end overview: every company's bank balance, book balance and where its rec stands. */
-export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
+export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone }: {
   s: Store; ym: string; entity: string; setEntity: (e: string) => void; go: (v: string) => void; openTxn: (entity: string, id: string) => void; openImport: () => void; askRestore: (f: File) => void;
-  openUnmatched: (person?: string) => void; exportRec: () => void;
+  openUnmatched: (person?: string) => void; exportRec: () => void; phone?: boolean;
 }) {
   const cos = useMemo<Co[]>(() => s.entities.map(e => {
     if (!recTxns(s, e.code, ym).length) return { e, open: { sort: 0, je: 0, pay: 0, clear: 0, clearDays: 0 }, state: 'none' as const };
@@ -29,9 +29,10 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
     const last = [...d.rows].filter(r => r.txn.balanceCents !== undefined && r.carried !== 'in').sort((a, b) => (a.txn.date < b.txn.date ? 1 : -1))[0];
     const bank = t.bankEnd ?? last?.txn.balanceCents;
     const book = e.clears ? (t.sapCleared ?? t.sapBank) : t.sapBank;
-    const diff = e.clears ? (t.diffCleared ?? t.diffBook) : t.diffBook;
+    // clearing companies tie on the cleared balance; the book balance is only the optional second check (#164)
+    const diff = e.clears ? t.diffCleared : t.diffBook;
     const work = open.sort + open.je + open.pay + open.clear;
-    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work || !t.complete ? 'tied' : 'closed';
+    const state = diff === undefined ? 'open' : diff !== 0 || (t.bankCheck ?? 0) !== 0 ? 'off' : work || !t.complete || t.begin === undefined ? 'tied' : 'closed';
     return { e, d, t, bank, bankAsOf: t.bankEnd !== undefined ? t.asOf : last?.txn.date, book, diff, open, state, exported: s.meta[periodKey(e.code, ym)]?.exportedAt };
   }), [s, ym]);
   if (!s.bank.length) return <Welcome openImport={openImport} askRestore={askRestore} />;
@@ -47,7 +48,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore }: {
         <StackBar parts={[{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }]} />
       </div>
       <div className="dash-grid">
-        {cos.map(c => <CoCard key={c.e.code} c={c} ym={ym} open={open} />)}
+        {cos.map(c => <CoCard key={c.e.code} c={c} ym={ym} open={open} phone={phone} />)}
       </div>
     </div>
   );
@@ -57,7 +58,14 @@ const STATE: Record<Co['state'], { label: string; cls: string }> = {
   closed: { label: 'Reconciled', cls: 'b-ok' }, tied: { label: 'Balances Tie · Work Open', cls: 'b-pur' }, off: { label: 'Doesn\'t Tie', cls: 'b-bad' }, open: { label: 'In Progress', cls: 'b-warn' }, none: { label: 'No Data This Month', cls: 'b-mute' },
 };
 
-function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: string) => void }) {
+/** #183 – "In Progress" says nothing a reviewer can use: show what is left to sort and whether the balances tie (from the tie-out). */
+function progressText(c: Co): string {
+  const off = c.diff !== undefined ? (c.diff === 0 ? 'Ties Out' : `Off by ${fmtMoney(c.diff)}`)
+    : c.t?.bankCheck !== undefined ? (c.t.bankCheck === 0 ? 'Bank Activity Ties' : `Bank Off by ${fmtMoney(c.t.bankCheck)}`) : 'Balances Needed';
+  return [c.open.sort ? `${c.open.sort} to Sort` : '', off].filter(Boolean).join(' · ');
+}
+
+function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string, v: string) => void; phone?: boolean }) {
   const [more, setMore] = useState(false);
   const st = STATE[c.state];
   const { e, t } = c;
@@ -70,8 +78,9 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
     <div className={`card co-card st-${c.state}${more ? ' more' : ''}`}>
       <div className="co-top">
         <div><div className="co-name">{e.name}</div><div className="faint co-code">{e.code} · {e.currency}</div></div>
-        <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {st.label}</span>
+        <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {c.state === 'open' ? progressText(c) : st.label}</span>
       </div>
+      {!none && t && <CloseNotes t={t} />}
       {none ? <div className="muted fs-13">No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
         <div className="co-hero">
           <span className="k">Difference</span>
@@ -79,15 +88,17 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           <span className="sub">{c.diff === undefined ? 'needs both balances' : c.diff === 0 ? 'bank and SAP agree' : 'bank and SAP differ'}</span>
         </div>
         <div className="co-figs">
-          <div><span className="k">Bank Balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="amt-empty">–</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : 'enter on Month End'}</span></div>
-          <div><span className="k">{e.clears ? 'SAP Cleared Balance' : 'SAP Balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="amt-empty">–</span>}<span className="sub">{c.book !== undefined ? 'per books' : 'enter on Month End'}</span></div>
+          <div><span className="k">Bank Balance</span>{c.bank !== undefined ? <Money c={c.bank} /> : <span className="amt-empty">–</span>}<span className="sub">{c.bankAsOf ? `as of ${fmtDate(c.bankAsOf)}` : phone ? 'enter on a computer' : 'enter on Month End'}</span></div>
+          <div><span className="k">{e.clears ? 'SAP Cleared Balance' : 'SAP Balance'}</span>{c.book !== undefined ? <Money c={c.book} /> : <span className="amt-empty">–</span>}<span className="sub">{c.book !== undefined ? 'per books' : phone ? 'enter on a computer' : 'enter on Month End'}</span></div>
         </div>
         <div className="co-prog">
           <StackBar parts={[{ n: done, cls: 'seg-ok', title: 'Matched' }, { n: total - done, cls: 'seg-mute', title: 'Open' }]} />
           <span className="faint fs-12">{done} of {total} transactions matched</span>
         </div>
         <div className="co-todo">
-          {todo.map(([label, n, v]) => <button key={v} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
+          {todo.map(([label, n, v]) => phone // a phone can't open those screens: plain text, not a button
+            ? <span key={v} className={`todo plain ${n ? '' : 'zero'}`}><b>{n}</b> {label}</span>
+            : <button key={v} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
         </div>
         <button className="co-toggle" aria-expanded={more} aria-controls={id} onClick={() => setMore(m => !m)}>{more ? 'Hide Details' : 'Show Details'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
         {more && <div className="co-more" id={id}>
@@ -95,7 +106,7 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           {t && <>
             <div className="co-row"><span>Bank Statement</span><span className={t.bankCheck === undefined ? 'faint' : t.bankCheck === 0 ? 'ok-t' : 'bad-t'}>{t.bankCheck === undefined ? 'enter balances on Month End' : t.bankCheck === 0 ? 'ties ✓' : <Money c={t.bankCheck} />}</span></div>
             <div className="co-row"><span>Full Statement In</span><span className={t.complete ? 'ok-t' : 'faint'}>{t.complete ? 'confirmed ✓' : 'not confirmed yet'}</span></div>
-            <div className="co-row"><span>Recorded Next Month ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
+            <div className="co-row"><span>To Be Recorded in {monthLabel(t.carriedOutTo)} ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
             <div className="co-row"><span>Bank Transactions Not in SAP Yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
             <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
           </>}
@@ -103,6 +114,19 @@ function CoCard({ c, ym, open }: { c: Co; ym: string; open: (code: string, v: st
           <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
         </div>}
       </>)}
+    </div>
+  );
+}
+
+/** Closing day (#186) and month-to-month continuity (#185) on a company card. */
+function CloseNotes({ t }: { t: TieOut }) {
+  const alert = closingAlert(t, todayIso());
+  if (!alert && t.closeIsMonthEnd && !t.contDiff) return null;
+  return (
+    <div className="row wrap gap-1 co-close" data-testid="co-close">
+      {!t.closeIsMonthEnd && <span className="badge b-mute">Closing Day {fmtLongDate(t.close).replace(/, \d{4}$/, '')}</span>}
+      {alert && <span className={`badge ws-normal ${alert.bad ? 'b-bad' : 'b-warn'}`}>{alert.text}</span>}
+      {!!t.contDiff && <span className="badge ws-normal b-bad">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
     </div>
   );
 }

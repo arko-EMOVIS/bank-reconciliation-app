@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
-import { monthLabel, monthName, monthOf, recMonth } from './core/util';
+import { fmtMoney, monthLabel, monthName, monthOf, recMonth } from './core/util';
+import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, useToast, Select, useSlider } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
+import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
 import { Jes } from './Jes';
 import { Ledger } from './Ledger';
@@ -17,6 +19,7 @@ import { ImportDialog } from './ImportDialog';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
 import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
+import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
 import { UnmatchedDialog } from './Unmatched';
 import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
@@ -79,6 +82,7 @@ export default function App() {
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [exportAsk, setExportAsk] = useState<string[] | null>(null);
   const navRef = useRef<HTMLElement>(null);
   // #91 – jumping to another screen from a row or link remembers where you were; "Back" returns there (screen, company, month, row, scroll)
   const [back, setBack] = useState<{ view: View; entity: string; ym: string; scroll: number; txnId?: string }[]>([]);
@@ -87,6 +91,7 @@ export default function App() {
   useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0'));
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
   const toast = useToast();
+  const testMode = useTestMode();
 
   useEffect(() => { void store.init().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,7 +100,7 @@ export default function App() {
   useEffect(() => { if (!entity || !s.entities.some(e => e.code === entity)) setEntity(ents[0]?.code ?? s.entities[0]?.code ?? ''); }, [ents, entity, s.entities]);
   // after a restore / import, don't leave a company with no data selected
   useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
-  const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b)]))].sort().reverse(), [s.bank]);
+  const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b, s.meta)]))].sort().reverse(), [s.bank, s.meta]);
   useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]);
 
   // #149 – switching company goes to a month that company has: the same month if it has it, otherwise its latest
@@ -107,7 +112,7 @@ export default function App() {
     if (ps.length && !ps.includes(ym)) setYm(ps[0]);
   }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
-  const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
+  const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b, s.meta) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
   const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
   const payCount = data?.rows.filter(r => r.carried !== 'out' && ['pay_suggested', 'pay_ready'].includes(r.status)).length ?? 0;
 
@@ -170,6 +175,7 @@ export default function App() {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return <div className="empty">Loading…</div>;
+  if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
@@ -189,8 +195,15 @@ export default function App() {
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
-  const doExport = async () => {
+  const doExport = async (anyway = false) => {
     if (!data) return;
+    // Month End doesn't tie (or last month's ending doesn't carry over): ask first (#182, #185)
+    if (!anyway) {
+      const t = tieOut(s, entity, ym, data.rows);
+      const why = [t.state === 'ok' ? '' : `Month End: ${t.label.replace(/^✓ /, '')}`, t.contDiff ? `The Beginning Balance doesn't match last month's ending balance by ${fmtMoney(t.contDiff)}` : ''].filter(Boolean);
+      if (why.length) { setExportAsk(why); return; }
+    }
+    setExportAsk(null);
     setBusy(true);
     try { const name = await exportRec(s, entity, ym, data.rows); store.setMeta(periodKey(entity, ym), { exportedAt: new Date().toISOString() }, { history: false, count: false }); toast.show(`Saved ${name}`); }
     catch (e) { toast.show(`Export failed: ${String((e as Error).message || e)}`); }
@@ -223,7 +236,9 @@ export default function App() {
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad" role="alert"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved. <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
         {sv.failed && !sv.conflict && <div className="banner bad" role="alert"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}). <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
-        {sv.needsPermission && <div className="banner">Your data file needs permission again this session. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && !sv.error && <div className="banner">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect. <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && sv.error && <div className="banner bad" role="alert"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only. <button className="btn sm primary" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.backupFailed && <div className="banner bad" role="alert"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</div>}
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
           <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
@@ -236,14 +251,16 @@ export default function App() {
           )}
           <span className="grow" />
           {!phone && <UndoBar toast={toast.show} />}
+          {testMode && !phone && <button type="button" className="badge b-warn test-badge" data-testid="test-badge" title="Test Mode is on: backup reminders are off. Click to open the setting." onClick={() => jump('settings')}>Test Mode</button>}
           <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
           {!phone && <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> Export</button>}
           {!phone && <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>}
         </div>
+        {phone && testMode && <div className="test-strip badge b-warn" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note">Overview only on a phone. Open this on a computer to reconcile.</div>}
         <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
-          {view === 'dashboard' && <Dashboard s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
+          {view === 'dashboard' && <Dashboard phone={phone} s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
           {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
@@ -258,15 +275,24 @@ export default function App() {
       </main>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
         onDone={(e, month) => { setImportOpen(false); if (e) { prevEntity.current = e; setEntity(e); } if (month) setYm(month); setView('reconcile'); }}
-        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t)); } openTxn(e, id); }} />}
+        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
       <UnmatchConfirm toast={toast.show} />
       {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
         <header><h2 id="stop-t">Opened in Another Tab</h2></header>
-        <div className="body"><p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p></div>
-        <footer><button className="btn primary" onClick={() => location.reload()}>Reload</button></footer></div></div>}
+        <div className="body">{sv.handedUnsaved
+          ? <><p>Bank Reconciliation is now open in another tab, but <b>the last changes made in this tab were NOT saved</b>{sv.failed ? ` (${sv.failed})` : ''} – the other tab has older data. Download a backup from this tab before you reload.</p></>
+          : <p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p>}</div>
+        <footer>{sv.handedUnsaved && <button className="btn" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn ${sv.handedUnsaved ? '' : 'primary'}`} onClick={() => location.reload()}>Reload</button></footer></div></div>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
+      {exportAsk && <Modal title="Month End Doesn't Tie Out – Export Anyway?" onClose={() => setExportAsk(null)}
+        footer={<><button className="btn" autoFocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary" onClick={() => void doExport(true)}>Export Anyway</button></>}>
+        <div className="col gap-2" data-testid="export-ask">{exportAsk.map((x, i) => <div key={i}>{bracketText(x)}</div>)}
+          <div className="faint fs-13">The workbook's Month End sheet shows this status, so it's clear it didn't tie when exported.</div></div>
+      </Modal>}
       {restore && <RestoreModal text={restore.text} name={restore.name} onClose={() => setRestore(null)} toast={toast.show} />}
-      {!restore && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
+      {!restore && !store.choice && <BackupRequired hasData={s.bank.length > 0} required={s.prefs.backupRequired} toast={toast.show} />}
+      <DataChoiceModal toast={toast.show} />
+      <BackupConfirm />
       {toast.node}
       {!phone && <DescTip />}
     </div>

@@ -7,7 +7,7 @@ import { monthLabel, recMonth } from './core/util';
 
 /** Pick everyone or one person, then download their unmatched Bank Transactions + unmatched SAP Documents. */
 export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }: { s: Store; ym: string; entity: string; initialPerson?: string; onClose: () => void; toast: (m: string) => void }) {
-  const withData = useMemo(() => s.entities.filter(e => s.bank.some(b => b.entity === e.code && (recMonth(b) === ym || b.date.startsWith(ym)))).map(e => e.code), [s, ym]);
+  const withData = useMemo(() => s.entities.filter(e => s.bank.some(b => b.entity === e.code && (recMonth(b, s.meta) === ym || b.date.startsWith(ym)))).map(e => e.code), [s, ym]);
   const [scope, setScope] = useState<'one' | 'all'>(withData.length > 1 && !withData.includes(entity) ? 'all' : 'one');
   const [person, setPerson] = useState<string>(initialPerson ?? '');
   const [busy, setBusy] = useState(false);

@@ -73,7 +73,7 @@
   --info: #ce0057; --info-bg: #fde7f0; --mute: #66535d; --mute-bg: #f0e8ec; --pur: #992f87; --pur-bg: #f6e6f3;
   /* #110 – status chips (option D): text / fill / bar per group */
   --sc-sort-t: #7f4d00; --sc-sort-f: #ffe39a; --sc-sort-b: #d99a00;
-  --sc-sug-t: #b0004a; --sc-sug-b: #b0004a;
+  --sc-sug-f: #b0004a; --sc-sug-t: #fff; --sc-sug-b: #b0004a;
   --sc-ok-t: #0e6b1c; --sc-ok-f: #cbeccf; --sc-ok-b: #2f9e44;
   --sc-bad-t: #b3001b; --sc-bad-f: #fcccd2; --sc-bad-b: #d4182f;
   --sc-je-t: #b0004a; --sc-je-f: #fbd0e1; --sc-je-b: #d6246f;
@@ -119,7 +119,7 @@
   --ok: #6ccb6c; --ok-bg: rgba(108,203,108,.13); --warn: #f2b84b; --warn-bg: rgba(242,184,75,.13); --bad: #ff8a80; --bad-bg: rgba(255,138,128,.14); --danger-fill: #c62828;
   --info: #ff5c9d; --info-bg: rgba(255,92,157,.12); --mute: #b9b9b9; --mute-bg: rgba(255,255,255,.07); --pur: #e39bd7; --pur-bg: rgba(227,155,215,.14);
   --sc-sort-t: #ffcf5c; --sc-sort-f: rgba(255,200,70,.20); --sc-sort-b: #ffcf5c;
-  --sc-sug-t: #ff7eb0; --sc-sug-b: #ff7eb0;
+  --sc-sug-f: #ff7eb0; --sc-sug-t: #1a0a11; --sc-sug-b: #ff7eb0;
   --sc-ok-t: #7fdc8e; --sc-ok-f: rgba(110,210,125,.20); --sc-ok-b: #7fdc8e;
   --sc-bad-t: #ff7d8c; --sc-bad-f: rgba(255,70,90,.22); --sc-bad-b: #ff7d8c;
   --sc-je-t: #ff7eb0; --sc-je-f: rgba(255,92,157,.22); --sc-je-b: #ff7eb0;
@@ -383,7 +383,8 @@ td.r .amt { margin: -3px -9px -3px 0; }
 .b-pur { background: var(--pur-bg); color: var(--pur); }
 .b-mute { background: var(--mute-bg); color: var(--mute); }
 .b-unsorted { background: var(--sc-sort-f); color: var(--sc-sort-t); }
-.b-suggested, .b-near, .b-pay_suggested { background: transparent; color: var(--sc-sug-t); border: 1.5px dashed var(--sc-sug-t); }
+/* suggestions (#189): solid pink with the stars icon – badges, the suggested SAP Document chip on Transactions, the "Suggested" label in the SAP list */
+.b-suggested, .b-near, .b-pay_suggested, .sug-fill { display: inline-flex; align-items: center; gap: 3px; background: var(--sc-sug-f); color: var(--sc-sug-t); border-color: transparent; }
 .b-matched, .b-netzero { background: var(--sc-ok-f); color: var(--sc-ok-t); }
 .b-diff { background: var(--sc-bad-f); color: var(--sc-bad-t); }
 .b-needs_coding, .b-coding_suggested, .b-je_ready, .b-je_exported, .b-je_posted, .b-pay_ready, .b-pay_posted { background: var(--sc-je-f); color: var(--sc-je-t); }
@@ -420,6 +421,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .sec-sub { font-size: 12.5px; font-weight: 400; color: var(--text3); }
 .stat { display: flex; flex-direction: column; } .stat b { font-size: 22px; font-weight: 600; letter-spacing: -.4px; } .stat > span { font-size: 12px; color: var(--text2); } /* #126 – direct children only: the amount chip inside <b> keeps the 22px size */
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: 13.5px; } .kv .k { color: var(--text2); }
+.cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 18px; font-size: 13.5px; align-items: baseline; } .cmp .k { color: var(--text2); } .cmp .num { text-align: left; } .cmp-row { display: contents; }
 .kv .sum { border-top: 1px solid var(--border2); padding-top: 6px; font-weight: 600; }
 .tie .kv > .num { justify-self: end; } /* amounts line up on the right in every Month End card */
 .tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; } /* the total rule runs under the gap too */
@@ -435,6 +437,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .modal header { display: flex; align-items: center; gap: 10px; padding: var(--s-4) var(--s-5) 10px; } .modal header h2 { margin: 0; font-size: 18px; flex: 1; }
 .modal .body { display: flex; flex-direction: column; gap: 14px; padding: 6px var(--s-5) var(--s-4); overflow: auto; overflow-x: hidden; }
 .modal .body > * { min-width: 0; max-width: 100%; }
+.modal .body > .imp-queue { flex: none; overflow-x: auto; } /* the queued-file list grows with the files; the dialog body scrolls (#177) */
 .modal footer { display: flex; gap: 10px; justify-content: flex-end; padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border); }
 .block-modal { width: min(520px, 100%); }
 .drop { padding: 26px; text-align: center; color: var(--text2); background: var(--bg3); border: 2px dashed var(--border2); border-radius: var(--r); }
@@ -681,6 +684,10 @@ label.f.clr-doc { width: 200px; flex: none; }
 .tie-bal { gap: 14px; }
 .tie-bal-h { justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .tie-bal-h h3 { margin: 0; }
+.tie-close { align-items: center; font-size: 13px; }
+.co-close { margin-top: calc(-1 * var(--s-1)); }
+.tie-date { width: auto; padding: var(--s-1) var(--s-2); font-variant-numeric: tabular-nums; }
+.tie-cont { gap: var(--s-2); align-items: center; }
 /* #104 – the four balances run across the card; label, hint and input each on their own row, so every input lines up */
 /* #124 – the four balances in one row: title with its subtext stacked to the left of a compact box (owner's sketch); two per row when narrow */
 .tie-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: center; }
@@ -740,6 +747,7 @@ label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gr
 .todo { all: unset; box-sizing: border-box; cursor: pointer; padding: 4px 10px; border-radius: var(--r-pill); border: 1px solid var(--border2); font-size: 12.5px; color: var(--text2); transition: border-color .15s; }
 .todo b { color: var(--text); font-weight: 650; } .todo:not(.zero) b { color: var(--accent-text); }
 .todo:hover { border-color: var(--accent); }
+.todo.plain { cursor: default; padding-left: 0; padding-right: 8px; border-color: transparent; } .todo.plain:hover { border-color: transparent; } /* #183 – phone: text, not a button */
 .todo.zero { opacity: .55; }
 .todo:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .co-toggle { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; margin: 0 -4px -6px; border-radius: var(--r-md); font-size: 12.5px; font-weight: 600; color: var(--text2); }
@@ -944,7 +952,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   .pay-id input { width: 84px; } .paytbl th .th-sort { white-space: normal; }
   .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: 12px; } /* the bank description moves under the date */
-  .pay-text input { width: 130px; } .paytbl .doc-in input { width: 110px; } /* room for "Payment to NAME" and the SAP Document placeholder */
+  .pay-text input { width: 100px; } .paytbl td.row-acts .btn.sm { padding: 0 5px; } .paytbl .doc-in input { width: 100px; } /* room for "Payment to NAME" and the SAP Document placeholder */
   .paytbl td.row-acts .btn.sm { padding: 0 8px; }
   .tie-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* #124 – two balances per row */
 }
@@ -953,6 +961,9 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .app { grid-template-columns: 200px 1fr; } .nav { padding-left: var(--s-2); padding-right: var(--s-2); } .nav button.item { gap: var(--s-2); padding-left: 10px; padding-right: 10px; white-space: nowrap; }
   .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 160px; } /* Import stays on the first line */
   .split { grid-template-columns: minmax(0, 1fr) 346px; }
+  .ttl .sub { display: none; } /* #180 – the page subtitle wrapped to 3 lines; the page title says enough */
+  .rec-tbl .desc { max-width: 260px; } .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
+  .split table.rec-tbl th:not(.sortable), .split table.rec-tbl td, .rec-tbl th .th-sort { padding-left: 4px; padding-right: 4px; } .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 10px; }
   .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
   .je-tbl .lo-col { display: none; } /* Journal Entries keeps its 420px panel (the SAP entry preview needs it); the list drops GL, Text and SAP entry, which the panel shows */
   table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }
@@ -992,7 +1003,10 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .topbar:has(.back-btn) .ttl .sub { display: none; } /* the Back button takes the subtitle's room, so Import stays on the first line */
 .app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg3); color: var(--text2); font-size: 13px; }
 .app.phone .content { padding: 14px; }
-.app.phone .todo { pointer-events: none; }
+.test-badge { flex: none; cursor: default; font-family: inherit; border: 1px solid var(--warn); }
+button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.test-strip { display: none; }
+.app.phone .test-strip { display: flex; justify-content: center; border-radius: 0; border-bottom: 1px solid var(--warn); padding: 3px 14px; font-size: 12px; white-space: normal; }
 
 /* v9.9 – QA batch (#138–#152) */
 .banner.bad { background: var(--bad-bg); color: var(--bad); }
@@ -1003,6 +1017,8 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .imp-list li { overflow-wrap: anywhere; }
 .imp-list.plain { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--s-1); }
 .imp-go { gap: var(--s-3); font-size: 13px; }
+.imp-missing { padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.seg-pick { display: inline-flex; gap: var(--s-1); flex-wrap: wrap; }
 .imp-counts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; }
 .imp-counts div { display: flex; flex-direction: column; }
 .imp-counts dt { font-size: 12px; color: var(--text2); }

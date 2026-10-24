@@ -1,4 +1,5 @@
 import type { BankTxn, Entity, PeriodMeta, Rule, SapItem, Store } from './types';
+import { nextYm } from './util';
 
 /**
  * Backups and data files must keep loading in every future version of the app.
@@ -67,6 +68,14 @@ function normalize(d: Json, version: number): Store {
   const sap = arr<Json>(d.sap).filter(s => s && typeof s.id === 'string').map(s => ({ ...s, text: str(s.text), header: str(s.header), assignment: str(s.assignment), gl: str(s.gl), ref: str(s.ref), user: str(s.user), doc: str(s.doc), cleared: !!s.cleared })) as unknown as SapItem[];
   const rules = arr<Json>(d.rules).filter(r => r && r.coding).map(r => ({ uses: 0, ...r, pattern: str(r.pattern) })) as unknown as Rule[];
   const meta = (d.meta && typeof d.meta === 'object' ? d.meta : {}) as Record<string, PeriodMeta>;
+  // closing day (#186): older data has none = the last day of the month. One that isn't a date from the 1st of its month to
+  // the 10th of the next is dropped (back to the last day), so a bad value can never make periods overlap.
+  for (const [k, m] of Object.entries(meta)) {
+    if (!m || typeof m !== 'object' || m.closingDay === undefined) continue;
+    const ym = k.split('|')[1] ?? '';
+    const ok = typeof m.closingDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.closingDay) && /^\d{4}-\d{2}$/.test(ym) && m.closingDay >= `${ym}-01` && m.closingDay <= `${nextYm(ym)}-10`;
+    if (!ok) meta[k] = { ...m, closingDay: undefined };
+  }
   return {
     ...d, ...{ version }, entities: ents, bank, sap, rules, meta,
     people: arr<string>(d.people).length ? arr<string>(d.people) : base.people,
