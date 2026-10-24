@@ -5,6 +5,7 @@ import { THEMES, openApp, importSample, someState, nav, dumpStyles } from './qa_
 //     of every element must match exactly, and the screenshots must match up to the GPU's anti-aliasing noise (1920x1080)
 //  2. contrast: every visible piece of text meets WCAG AA against what is actually painted behind it (light and dark, 1920x1080)
 //  3. overflow: no sideways page scroll, no container scrolling sideways, no text clipped without an ellipsis (1920x1080, 2560x1440, 1366x768, phone)
+//  4. no glass shine (#191): no visible element or ::before/::after has a white inset box-shadow, except key hints (kbd)
 // Env: SIZES, SCREENS (regex), VERBOSE=1
 import { chromium } from 'playwright-core';
 void APP_URL;
@@ -51,6 +52,20 @@ const overflow = p => p.evaluate(() => {
     if (own && el.scrollWidth > el.clientWidth + 1) out.push(`text clipped: "${el.textContent.trim().slice(0, 40)}" (${el.className || el.tagName})`);
   }
   return [...new Set(out)];
+});
+
+/** White inset box-shadows ("glass shine") on visible elements and their pseudo-elements; key hints (kbd) keep theirs on purpose. */
+const shine = p => p.evaluate(() => {
+  const out = new Set();
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('kbd, svg') || !el.getClientRects().length) continue;
+    for (const pseudo of [null, '::before', '::after']) {
+      const bs = getComputedStyle(el, pseudo).boxShadow; if (!bs || bs === 'none') continue;
+      for (const part of bs.split(/,(?![^(]*\))/)) if (/\binset\b/.test(part) && /rgba?\(\s*255,\s*255,\s*255\b/.test(part))
+        out.add(`${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${pseudo || ''}: ${part.trim()}`);
+    }
+  }
+  return [...out];
 });
 
 /** WCAG contrast of every visible text node against the pixels behind it (a second screenshot with all text made transparent). */
@@ -113,6 +128,7 @@ for (const [W, H] of SIZES) {
     const at = async name => {
       await settle(p);
       const o = await overflow(p); if (o.length) ok(false, `${W}x${H} ${th} ${name}: ${o.join(' | ')}`);
+      const sh = await shine(p); if (sh.length) ok(false, `${W}x${H} ${th} ${name}: white inset shadow (glass shine) – ${sh.join(' | ')}`);
       if (W === 1920) {
         (shots[name] ??= {})[th] = { png: await p.screenshot({ mask: [p.locator('[aria-label="Theme"]')] }), css: await p.evaluate(dumpStyles, null) }; // the Theme setting itself reads differently
         if (th.endsWith('-auto')) { const cr = await contrast(p); if (cr.length) ok(false, `contrast ${th} ${name}:\n      ` + cr.join('\n      ')); }

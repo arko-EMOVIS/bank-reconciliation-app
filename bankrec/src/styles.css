@@ -48,7 +48,7 @@
   /* text + lines (text3 is the faintest text that still meets WCAG AA on every surface) */
   --text: #24141c; --text2: #66535d; --text3: #6e5c66;
   --border: rgba(120,60,100,.13); --border2: rgba(120,60,100,.22);
-  --shadow: 0 8px 28px rgba(60,20,45,.09), 0 1px 2px rgba(60,20,45,.06), inset 0 1px 0 var(--stroke);
+  --shadow: 0 8px 28px rgba(60,20,45,.09), 0 1px 2px rgba(60,20,45,.06);
 
   /* emovis pink */
   --accent: #ce0057; --accent-fg: #ffffff; --accent-soft: #fde7f0;
@@ -104,7 +104,7 @@
 
   --text: #f2f2f2; --text2: #b9b9b9; --text3: #999999;
   --border: rgba(255,255,255,.10); --border2: rgba(255,255,255,.17);
-  --shadow: 0 12px 40px rgba(0,0,0,.35), inset 0 1px 0 var(--stroke);
+  --shadow: 0 12px 40px rgba(0,0,0,.35);
 
   --accent: #ff5c9d; --accent-fg: #141414; --accent-soft: rgba(255,92,157,.14);
   --btn-hover: #e30060;
@@ -429,7 +429,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .scrim:has(.block-modal) { z-index: 200; }
 .modal.wide { width: min(1000px, 100%); }
 .modal { display: flex; flex-direction: column; width: min(820px, 100%); min-width: 0; max-height: 92vh; overflow: clip;
-  background: var(--modal-bg); border: 1px solid var(--modal-line); border-radius: var(--r-xl); box-shadow: 0 24px 70px rgba(0,0,0,.35), inset 0 1px 0 var(--stroke); }
+  background: var(--modal-bg); border: 1px solid var(--modal-line); border-radius: var(--r-xl); box-shadow: 0 24px 70px rgba(0,0,0,.35); }
 .modal header { display: flex; align-items: center; gap: 10px; padding: var(--s-4) var(--s-5) 10px; } .modal header h2 { margin: 0; font-size: 18px; flex: 1; }
 .modal .body { display: flex; flex-direction: column; gap: 14px; padding: 6px var(--s-5) var(--s-4); overflow: auto; overflow-x: hidden; }
 .modal .body > * { min-width: 0; max-width: 100%; }

@@ -126,3 +126,7 @@ What changed in each version and why, with the files, functions and CSS classes 
   - **Restore safety** (#152): Restore Backup compares the backup's save time with the current data's last change and its changes not in any backup (red when the backup is older); "Download a Backup of My Current Data First", and with unsaved changes Replace stays disabled until that backup is saved or "I don't need my current data" is ticked.
   - Data shape: new optional fields only (`BankTxn.possibleDupOf`, `Store.removed`, `Prefs.accountNames`), so `DATA_VERSION` stays 1 and every existing backup loads unchanged.
   - Checks: `scripts/qa_batch_check.ts` (in `check:data`) and `scripts/qa_batch_ui.mjs` (in `check:ui`) reproduce each scenario. Existing browser checks click Done on the import summary; `pay_e2e` reads the posted-entry count from the summary.
+
+## Glass shine removed (#191)
+- `--shadow` (light and dark) and `.modal` no longer end with `inset 0 1px 0 var(--stroke)`: cards, sections, toasts and dialogs lose the 1px white line along their top edge; outer shadows are unchanged. Key hints (`.kbd`, `--key-shadow`) keep their keycap shine.
+- `scripts/visual_check.mjs` guard: no visible element or `::before`/`::after` may have a white inset box-shadow (except inside `kbd`).
