@@ -172,3 +172,12 @@ What changed in each version and why, with the files, functions and CSS classes 
 ## Glass shine removed (#191)
 - `--shadow` (light and dark) and `.modal` no longer end with `inset 0 1px 0 var(--stroke)`: cards, sections, toasts and dialogs lose the 1px white line along their top edge; outer shadows are unchanged. Key hints (`.kbd`, `--key-shadow`) keep their keycap shine.
 - `scripts/visual_check.mjs` guard: no visible element or `::before`/`::after` may have a white inset box-shadow (except inside `kbd`).
+
+## v9.13 (2026-10-24) – S4 Glass 2.0
+- **Tokens from the accent trio**: the token section of `styles.css` is now the S4 Glass 2.0 framework blocks with the Emovis trio (#ce0057 / #8a0069 / #ff5c9d). The ~30 hard-coded pink values (`#ce0057`, `rgba(206,0,87,…)`, `#a8004a`, `rgba(40,10,30,…)`) are derived tokens; app token names are aliases (`--btn-bg`, `--nav-active`, `--sc-*`, `--key-*`…). Greys, borders and the dark page bloom follow the trio (the second dark bloom is now the second Emovis colour instead of a separate purple).
+- **One status system**: the #110 chip tokens point at the S4 status roles (warn / solid accent / ok / bad / accent / mute). "Balances Tie · Work Open" (`.b-pur`, Dashboard top edge) uses the accent role instead of an off-system purple. In dark mode, Journal Entry / Payment chips have white text on the pink chip (no pink text on dark, per the house rule); Suggested is the same solid pink as the primary button in both themes.
+- **Type scale**: every `font-size` is a named token (130 literals → 0); 13.5px lists (Month End, key/value) are 13px; weight 650 → 700 (rendered the same).
+- **Filled, not outlined**: an open drop-down shows the focused-field look instead of a pink border; Dashboard to-do chips hover with a fill; the drop zone, carried section and suggestion box use a fill + inset bar instead of a pink outline.
+- **No uppercase labels** except the nav groups: Dashboard "Sep 2026 Month End", panel headings, menu section headings, the undo history "Now" marker and the Rules "Then Fill In the Journal Entry With" heading read as written (Title Case).
+- **Phone and touch**: 40px targets on touch screens; on a phone, dialogs open as bottom sheets with full-width buttons, bars and toasts respect the iPhone safe areas (`viewport-fit=cover`), and fields are 16px so iOS doesn't zoom.
+- Rule check: `tools/check_css.py` from the s4-glass repo reports 0 problems on `src/styles.css`.

@@ -44,7 +44,12 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Export asks first when Month End doesn't tie; the workbook shows the status.
 - An SAP import flags open lines that dropped out of SAP's open items (inside the export's dates): Keep as Is / Reversed in SAP / Cleared in SAP.
 
-## Styling rules (v9.5, #122)
+## Styling rules (v9.5, #122; S4 Glass 2.0 since v9.13)
+- **S4 Glass 2.0** (repo `4RK0S4H4/s4-glass`, `toolkit/s4.css`): the token section of `src/styles.css` is the framework's light block, `:root[data-theme="dark"]` block, OKLCH `@supports` and no-blur fallback, with the Emovis trio `--accent #ce0057 / --accent-2 #8a0069 / --accent-light #ff5c9d`. Every other colour is derived from those three. The app's own token names (`--btn-bg`, `--nav-active`, `--sc-*`…) are aliases in one block underneath; change the look by changing framework tokens, not the aliases.
+- Status chips (#110 option D) are the S4 status roles: To Sort → warn, Suggested → solid accent (#189), Matched / Nets to $0 → ok, Difference → bad, Journal Entry / Payment / Balances Tie · Work Open → accent, Carried / Ignored → mute. No other status colours.
+- Font sizes use the named scale (`--fs-cap` 11 … `--fs-hero` 30, see the token block); weights 400/500/600/700 only. `--acc` is the accent as a line colour (the light tint in dark); `--accent` is the trio value.
+- `python3 <s4-glass>/tools/check_css.py src/styles.css` must report 0 problems (dark-only component rules, colour or font-size literals, stray `!important`).
+- No uppercase labels except the side-nav groups (RECONCILE, SETUP).
 - Wording (#131): labels are Title Case – field labels, card/section/panel/dialog headings, table column headers, buttons, stat-card labels, tabs, menu items and badges. Capitalise major words; a, an, the, and, or, to, of, in, on, for, as, by stay lowercase unless first (a particle that ends the label or belongs to the verb is capitalised: "To Fill In", "Full Statement In"). Acronyms stay (SAP, GL, JE). Sentence case stays for empty-state headings that read as sentences, question-style dialog titles ("Delete all data?"), tooltips, hints/helper text, explanatory paragraphs, toasts and Excel status descriptions.
 - **Any change to app labels or wording must be made in the Excel export too** (`src/exporters.ts`: Month End sheet, column headers, sheet names) and in the checks in `scripts/` that find elements or export cells by that text.
 - Dark mode lives in one place: the `:root[data-theme="dark"]` token block in `src/styles.css`. `data-theme` is always "light" or "dark" (App.tsx `useTheme` + the inline script in `index.html`). Never add `prefers-color-scheme` rules or `[data-theme="dark"] .x` overrides – add a token to both blocks.
