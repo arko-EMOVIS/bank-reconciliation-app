@@ -100,9 +100,17 @@ st.meta[k] = { beginCents: 40344313, bankEndCents: 13754787, bankEndDate: '2026-
 let t = tieOut(st, '1279', '2026-09', sep.rows);
 ok(t.bankCheck === 0, `bank: 403,443.13 + activity ${t.activity / 100} = 137,547.87 (check ${t.bankCheck})`);
 ok(t.carriedOutCents === 1344776, `to be recorded in Oct = ${t.carriedOutCents / 100} (workbook 13,447.76)`);
-ok(t.diffCleared !== 0 && t.pendingClearCents !== 0, `before clearing is entered: difference ${t.diffCleared! / 100} = clearing not entered ${-t.pendingClearCents / 100}`);
+ok(t.expectedCleared === t.bankEnd! - t.carriedOutCents - t.unrecordedCents - t.diffCents, 'Clearing is a separate log: Month End ignores whether clearing was entered');
 const allIds = days.flatMap(d => d.lines.map(l => l.id));
 st.sap = st.sap.map(x => (allIds.includes(x.id) ? { ...x, clearedInApp: { at: new Date().toISOString() } } : x));
+// #195 – a date entered earlier and given another line later lists two entries; the entered one stays entered
+{
+  const multi = days.find(d => d.lines.length > 1)!;
+  const late = multi.lines[0].id;
+  const s2: typeof st = { ...st, sap: st.sap.map(x => (multi.lines.some(l => l.id === x.id) ? { ...x, clearedInApp: x.id === late ? undefined : { at: '2026-11-02T10:18:00.000Z', doc: '1500000001' } } : x)) };
+  const again = clearingDays(s2, '1279', '2026-09', computeEntity(s2, '1279', '2026-09').rows).filter(d => d.date === multi.date);
+  ok(again.length === 2 && again[0].entered?.doc === '1500000001' && !again[1].entered && again[1].pending.length === 1 && again[1].nth === 2 && again[1].of === 2, '#195: an entered date plus a new line = two entries (entered first, new one pending)');
+}
 sep = computeEntity(st, '1279', '2026-09');
 t = tieOut(st, '1279', '2026-09', sep.rows);
 ok(t.expectedCleared === 12410011 && t.diffCleared === 0 && t.state === 'na' && !t.complete, `after clearing: expected cleared ${t.expectedCleared! / 100} = SAP cleared 124,100.11, statement not confirmed → ${t.label}`);

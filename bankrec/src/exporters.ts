@@ -160,7 +160,6 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     { key: 'unrec', title: 'Bank Transactions Not in SAP Yet', items: t.unrecorded },
     { key: 'diff', title: 'Amount Differences (bank minus matched SAP Documents)', items: t.diffs },
     { key: 'ign', title: 'Ignored / Nets to $0 (not in SAP – part of a difference unless the Nets to $0 rows add up to 0.00)', items: t.ignoredNz },
-    ...(e.clears ? [{ key: 'pend', title: 'Matched SAP Documents – Clearing Not Entered Yet', items: t.pendingClear }] : []),
     { key: 'open', title: `SAP Documents Not Matched Yet (posted on or before ${fmtDate(t.close)})`, items: t.sapOpen },
     ...(t.sapAfter.length ? [{ key: 'sapafter', title: `SAP Documents Posted After Closing Day (after ${fmtDate(t.close)} – not counted)`, items: t.sapAfter }] : []),
     ...(t.carriedIn.length ? [{ key: 'in', title: `Carried In from ${monthLabel(monthOf(t.carriedIn[0].date))} (worked on this rec, already in the beginning balance)`, items: t.carriedIn }] : []),
@@ -208,7 +207,6 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     S(row++, `Less: To Be Recorded in ${monthLabel(t.carriedOutTo)}`, F(subtotal.out, t.carriedOutCents));
     S(row++, 'Less: Bank Transactions Not in SAP Yet', F(subtotal.unrec, t.unrecordedCents));
     S(row++, 'Less: Amount Differences', F(subtotal.diff, t.diffCents));
-    S(row++, 'Less: Matched, Clearing Not Entered Yet', F(subtotal.pend, t.pendingClearCents));
     S(row, 'Expected SAP Cleared Balance', F(`IF(C8="","",C${row - 5}-C${row - 4}-C${row - 3}-C${row - 2}-C${row - 1})`, t.expectedCleared), { bold: true }); const exp = row++;
     S(row, 'SAP Cleared Bank Balance', v(t.sapCleared), { input: true }); const act = row++;
     S(row++, 'Difference (should be 0)', F(`IF(C${act}="","",C${act}-C${exp})`, t.diffCleared), { check: true });

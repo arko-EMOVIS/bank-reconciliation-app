@@ -977,6 +977,7 @@ table.rules-t td { overflow-wrap: break-word; }
 .minh-0 { min-height: 0; }
 .minw-0 { min-width: 0; }
 .minw-200 { min-width: 200px; }
+.minw-80 { min-width: 80px; }
 .o-60 { opacity: 0.6; }
 .of-auto { overflow: auto; }
 .of-clip { overflow: clip; }

@@ -143,7 +143,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
               <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
               <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
               {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
-              <Line k="Matched, Clearing Not Entered Yet" n={t.pendingClear.length} v={t.pendingClearCents} sign="−" onClick={() => toggle('pend')} />
               <Line k="Expected SAP Cleared Balance" v={t.expectedCleared} sum />
               <Line k="SAP Cleared Bank Balance" v={t.sapCleared} />
               <Line k="Difference" v={t.diffCleared} strong />
@@ -175,7 +174,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
           note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
-        {t.clears && <ItemsCard id="pend" open={open} toggle={toggle} title="Matched, Clearing Not Entered Yet" sub="Enter these on the Clearing tab." items={t.pendingClear} />}
         <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.`} items={t.sapOpen} />
         {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
         {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}

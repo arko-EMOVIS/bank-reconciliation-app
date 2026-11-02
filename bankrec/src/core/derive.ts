@@ -24,6 +24,9 @@ export const ATTENTION: Status[] = ['unsorted', 'diff', 'suggested', 'near', 'pa
 export const ENTRY_STATUSES: Status[] = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'pay_suggested', 'pay_ready'];
 /** Who is using the app: prefs.me, else the first person in the list. */
 export const meOf = (s: Store) => s.prefs.me || s.people[0] || '';
+/** People offered as owner for a company (#194): everyone not limited to other companies, plus `keep` (an owner already on the row). */
+export const ownersFor = (s: Store, entity: string, keep?: string) =>
+  s.people.filter(p => p === keep || !s.prefs.ownerCompanies?.[p] || s.prefs.ownerCompanies[p].includes(entity));
 /** Assigned to someone else – theirs to enter; I only match it once their entry shows up in SAP. */
 export const isTheirs = (t: BankTxn, me: string) => !!t.responsible && !!me && t.responsible !== me;
 export const PAY_STATUSES: Status[] = ['pay_suggested', 'pay_ready', 'pay_posted'];
