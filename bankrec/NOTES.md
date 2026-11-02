@@ -39,7 +39,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Rows dated after the closing day belong to next month's rec. They stay listed in their calendar month with the badge "After Closing Day – In Oct 2026" and are not in this month's balances (owner-approved 2026-10-24). A manual Carry To still overrides.
 - Month End measures the bank balance as of the closing day: when the ending balance is for a later date it uses the bank file's daily balance (RBC/Santander running balance, BAI closing ledger), else ending balance less the later rows, and says so. SAP Documents posted after the closing day are listed separately and not counted. JE/payment copy dates are the closing day when the bank date is later. Warnings: "Closing Day Sep 30 – in 3 Days" from 5 days before, red "Closing Day Passed – Month End Not Tied" after it. Excel: "Period Ending …" + status.
 - **Continuity**: last month's ending balance (as of its closing day) is shown next to the Beginning Balance (green / red "Doesn't Match Last Month by X") and used when the Beginning Balance is blank ("From Sep 2026"). No Beginning Balance = never "✓ Ties Out".
-- Clearing companies tie on the cleared balance; the SAP Bank Balance (book) is the outstanding GL plus the cleared GL ("Use as SAP Bank Balance" adds them).
+- Clearing companies tie on the cleared balance (the Clearing tab does not change it – #195; it is a log of what was entered in SAP, one entry per posting date and entry time, so a later transaction on an entered date is a second entry); the SAP Bank Balance (book) is the outstanding GL plus the cleared GL ("Use as SAP Bank Balance" adds them).
 - Bank rows matched together (split / lump) have one difference per group.
 - Export asks first when Month End doesn't tie; the workbook shows the status.
 - An SAP import flags open lines that dropped out of SAP's open items (inside the export's dates): Keep as Is / Reversed in SAP / Cleared in SAP.
@@ -67,7 +67,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Every table sorts by clicking a header (asc → desc → default), except the Clearing preview (mirrors the SAP paste block) and the 2-line JE preview.
 - Top bar: Backup menu (Save a Backup / Restore from a Backup… / changes since the last backup, grouped – v9.4; a clearing counts as one change – v9.6), Export rec, Import. The backup actions have these two names on every screen, and backup times one format ("Oct 23, 2026, 6:10 PM") – v9.11.
 - Export file names use spaces: `09 2026 Emovis Tech US - Bank Reconciliation.xlsx`, `09 2026 Emovis Tech US Unmatched - Steve.xlsx` (v9.11).
-- Settings → People: × removes a person (not the one using this copy); if they own rows it asks first and their rows become unassigned. Undoable (v9.11).
+- Settings → People: per-person company chips limit who is offered as owner for each company (#194; default all). × removes a person (not the one using this copy); if they own rows it asks first and their rows become unassigned. Undoable (v9.11).
 - Rules: one fixed column grid shared by all company cards (v9.11).
 - Phone: Dashboard overview only; one-row top bar; the welcome screen offers only Restore from a Backup… (v9.11).
 - Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).

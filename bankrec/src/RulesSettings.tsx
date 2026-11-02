@@ -162,6 +162,22 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
         <label className="f maxw-320">This Copy of the App Is Used By
           <Select value={meOf(s)} onChange={e => store.setPrefs({ me: e.target.value })} aria-label="Who uses this copy">{s.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
         <div className="faint fs-12_5">Transactions assigned to someone else are theirs to enter (like Steve's payroll and insurance). They drop off your “To Sort” list – you only match them once their entry shows up in SAP. The Open Items export can list one person's items to send them. Keys 1–{Math.min(9, s.people.length)} on Transactions assign people in the order shown above.</div>
+        {s.entities.length > 1 && s.people.length > 0 && (
+          <div className="col gap-2" role="group" aria-label="Companies per person">
+            <div className="muted fs-13">Companies Each Person Works On – Transactions only offer the people who work on that company.</div>
+            {s.people.map(p => {
+              const all = s.entities.map(e => e.code), cur = s.prefs.ownerCompanies?.[p] ?? all;
+              const toggle = (code: string) => {
+                const next = cur.includes(code) ? cur.filter(c => c !== code) : all.filter(c => c === code || cur.includes(c));
+                if (!next.length) { toast(`${p} needs at least one company`); return; }
+                const rest = { ...s.prefs.ownerCompanies }; if (next.length === all.length) delete rest[p]; else rest[p] = next;
+                store.setPrefs({ ownerCompanies: Object.keys(rest).length ? rest : undefined });
+              };
+              return (<div key={p} className="row wrap gap-2"><b className="fs-13 minw-80">{p}</b>
+                {s.entities.map(e => <button key={e.code} type="button" className={`fchip ${cur.includes(e.code) ? 'on' : ''}`} aria-pressed={cur.includes(e.code)} onClick={() => toggle(e.code)}>{e.code}</button>)}
+                {!s.prefs.ownerCompanies?.[p] && <span className="faint fs-12_5">All Companies</span>}</div>);
+            })}
+          </div>)}
         {sapUsers(s).length > 0 && (() => {
           const owners = sapUserOwners(s); const set = s.prefs.sapUserOwner ?? {};
           return (<>

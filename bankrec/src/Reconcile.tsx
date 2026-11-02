@@ -1,6 +1,6 @@
 import { nav } from './history';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTENTION, STATUS_LABEL, isTheirs, meOf, type Row } from './core/derive';
+import { ATTENTION, STATUS_LABEL, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
 import { Badge, Icon, Modal, Money, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
@@ -62,7 +62,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const { rows, summary } = data;
   const me = meOf(s);
   /** owner remembered from last time for the same description – shown as a suggestion until confirmed */
-  const sugOwner = (r: Row) => (r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible);
+  const sugOwner = (r: Row) => { const o = r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible; return o && ownersFor(s, r.txn.entity).includes(o) ? o : undefined; };   // #194: only people who work on that company
   const ownerSugs = rows.filter(r => r.carried !== 'out' && sugOwner(r) && s.people.includes(sugOwner(r)!));
   const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
   const assign = (r: Row, p: string) => store.setResponsible(r.txn.id, r.txn.responsible === p ? '' : p);
@@ -144,7 +144,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (key === 'n') { e.preventDefault(); nextAttention(); }
-      else if (/^[1-9]$/.test(e.key) && sel && s.people[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = s.people[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
+      else if (/^[1-9]$/.test(e.key) && sel && ownersFor(s, sel.txn.entity, sel.txn.responsible)[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = ownersFor(s, sel.txn.entity, sel.txn.responsible)[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
       else if (key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'je', { next: true })) return; store.markForJe([sel.txn.id]); toast('Flagged for Journal Entries'); setTimeout(nextAttention, 0); }
       else if (key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'pay', { next: true })) return; const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
       else if (e.key === 'Enter' && sel?.sug && sel.sug.kind !== 'near' && !sel.txn.sapIds.length && !sel.txn.netZero) { e.preventDefault(); const pair = sel.sug.kind === 'net-zero' && sel.sug.pairId ? data.sugg.get(sel.sug.pairId) : undefined; store.acceptSuggestions(pair ? [sel.sug, pair] : [sel.sug]); toast('Match accepted'); setTimeout(nextAttention, 0); }
@@ -179,14 +179,14 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
             {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} After {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
-            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{s.people.slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
+            <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{(sel ? ownersFor(s, sel.txn.entity, sel.txn.responsible) : s.people).slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
           </div>
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef}>
           <table className="t rec-tbl">
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
-              {shown.map(r => <TxnRow key={r.txn.id} r={r} me={me} people={s.people} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
+              {shown.map(r => <TxnRow key={r.txn.id} r={r} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={7}><div className="empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
             </tbody>
           </table>
@@ -364,7 +364,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         {subType(t) && <div className="faint fs-12">{subType(t)}</div>}
         <div className="grid ph-meta">
           <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis" /></label>
-          <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{st.people.map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
+          <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{ownersFor(st, t.entity, t.responsible).map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
         </div>
       </div>
 

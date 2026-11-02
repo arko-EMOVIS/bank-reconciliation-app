@@ -127,6 +127,8 @@ export interface Prefs {
   backupRequired?: number;   // after this many changes the app stops until you save a backup (a forced checkpoint)
   clearingText?: string;     // text on clearing lines
   sapUserOwner?: Record<string, string>;   // SAP user name -> person (overrides what's learned from past matches)
+  /** person -> company codes they work on (#194); a person who isn't listed works on every company */
+  ownerCompanies?: Record<string, string[]>;
   me?: string;               // which person in the people list is using this copy of the app (default: the first one)
   /** company name printed in bank exports (normalised, see accountNameKey) -> company code, learned on import */
   accountNames?: Record<string, string>;

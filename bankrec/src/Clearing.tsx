@@ -45,7 +45,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
       <div className="card pad row wrap gap-4">
         <div className="col gap-2px">
           <b className="fs-15">{monthLabel(ym)} Clearing · {ent.name}</b>
-          <span className="muted fs-12_5">Matched SAP Documents come out of <span className="mono">{ent.outstandingGL}</span> and each day's total goes to <span className="mono">{clearedGL(ent)}</span> – one JE per posting date.</span>
+          <span className="muted fs-12_5">A log for entering clearing in SAP – it doesn't change Month End. Matched SAP Documents come out of <span className="mono">{ent.outstandingGL}</span> and each day's total goes to <span className="mono">{clearedGL(ent)}</span> – one JE per posting date.</span>
         </div>
         <div className="grow" />
         <div className="col gap-1 minw-200">
@@ -58,10 +58,10 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
       <div className="clr-grid">
         <div className="card clr-days" role="list" aria-label="Clearing days">
           {days.map((d, k) => (
-            <div key={d.date} role="listitem" className={`clr-day ${k === i ? 'on' : ''} ${d.pending.length ? '' : 'done'}`}>
+            <div key={d.key} role="listitem" className={`clr-day ${k === i ? 'on' : ''} ${d.pending.length ? '' : 'done'}`}>
               <button type="button" className="clr-pick" aria-current={k === i ? 'true' : undefined} onClick={() => setI(k)}>
                 <span className="st">{d.pending.length ? <span className={`dot ${d.done.length ? 'dot-part' : ''}`} /> : <Icon name="check" size={14} />}</span>
-                <span className="d">{fmtDate(d.date)}<small>{d.lines.length} line{d.lines.length === 1 ? '' : 's'}{d.rolledIn.length ? ' · incl. earlier' : ''}</small></span>
+                <span className="d">{fmtDate(d.date)}<small>{d.lines.length} line{d.lines.length === 1 ? '' : 's'}{d.of > 1 ? ` · entry ${d.nth} of ${d.of}` : ''}{d.rolledIn.length ? ' · incl. earlier' : ''}</small></span>
               </button>
               {/* same lines as "Copy for SAP" inside the day; copying never marks the day as entered */}
               <CopyCell value={clearingTsv(clearingLines(d.pending.length ? d.pending : d.lines, ent, text))} label={`the clearing entry for ${fmtDate(d.date)}`} className="cc-btn" title={`Copy the ${fmtDate(d.date)} clearing entry for SAP`}><span className="v">Copy JE</span></CopyCell>
@@ -69,11 +69,11 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
         </div>
 
         <div className="card pad col clr-step">
-          {allDone && <div className="badge b-ok as-start p-6px-3"><Icon name="check" size={13} /> All {days.length} clearing entries for {monthLabel(ym)} are entered. <button className="btn sm ml-2" onClick={() => go('tieout')}>Go to Tie-Out</button></div>}
+          {allDone && <div className="badge b-ok as-start p-6px-3"><Icon name="check" size={13} /> All {days.length} clearing entries for {monthLabel(ym)} are entered. </div>}
           <div className="row wrap jc-between">
             <div>
               <div className="muted fs-12_5">Step {i + 1} of {days.length}</div>
-              <h2 className="m-2px-0-0 fs-20">Posting Date {fmtDate(day.date)}</h2>
+              <h2 className="m-2px-0-0 fs-20">Posting Date {fmtDate(day.date)}{day.of > 1 ? ` · Entry ${day.nth}` : ''}</h2>
             </div>
             <div className="row">
               <button className="btn sm" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button>
@@ -81,7 +81,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
             </div>
           </div>
           {day.rolledIn.length > 0 && <div className="badge b-info ws-normal p-6px-3 as-start">Includes {day.rolledIn.length} line{day.rolledIn.length === 1 ? '' : 's'} posted {[...new Set(day.rolledIn.map(l => fmtDate(l.date)))].join(', ')} that never cleared – rolled into the first clearing entry of {monthLabel(ym)}.</div>}
-          {day.pending.length > 0 && day.done.length > 0 && <div className="badge b-warn ws-normal p-6px-3 as-start">{day.done.length} line{day.done.length === 1 ? ' was' : 's were'} already entered for this date – this copies only the {day.pending.length} new one{day.pending.length === 1 ? '' : 's'}.</div>}
+          {day.of > 1 && <div className="badge b-info ws-normal p-6px-3 as-start">Entry {day.nth} of {day.of} for {fmtDate(day.date)} – {day.entered ? 'already entered; later transactions for this date are listed as their own entry.' : 'new lines matched after the earlier entry was made.'}</div>}
 
           <div className="tbl-wrap clr-sheet">
             <table className="t sheet">
@@ -121,7 +121,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
               </div>
             ) : (
               <div className="clr-enter">
-                <ClearedDoc key={day.date + (day.done[0].clearedInApp?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
+                <ClearedDoc key={day.key + (day.entered?.doc ?? '')} ids={day.done.map(l => l.id)} doc={day.done[0].clearedInApp?.doc} toast={toast} />
                 <span className="badge b-ok clr-entered"><Icon name="check" size={13} /> Entered {new Date(day.done[0].clearedInApp!.at).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                 <div className="grow" />
                 <button className="btn" onClick={() => { store.unmarkCleared(day.done.map(l => l.id)); toast('Marked as not entered'); }}>Undo “Entered”</button>

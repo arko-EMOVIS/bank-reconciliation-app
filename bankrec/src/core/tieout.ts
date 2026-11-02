@@ -1,6 +1,5 @@
 import type { Entity, Store } from './types';
 import { periodKey, type MatchGroup, type Row } from './derive';
-import { clearingDays } from './clearing';
 import { addDays, closingDayOf, daysBetween, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, nextYm, periodStart, prevYm, recMonth } from './util';
 
 export interface TieItem { id: string; date: string; desc: string; cents: number; note?: string; doc?: string; extra?: string }
@@ -33,7 +32,6 @@ export interface TieOut {
   sapOpen: TieItem[]; sapOpenCents: number;
   /** open SAP Documents posted after the closing day (through month end): listed, not counted (#186) */
   sapAfter: TieItem[]; sapAfterCents: number;
-  pendingClear: TieItem[]; pendingClearCents: number;
   sapBank?: number; sapCleared?: number;
   expectedBook?: number; expectedCleared?: number;
   diffBook?: number; diffCleared?: number;
@@ -45,7 +43,7 @@ const sum = (xs: { cents: number }[]) => xs.reduce((a, x) => a + x.cents, 0);
 /**
  * Month-end tie-out.
  *   Bank:    beginning + this month's bank activity = ending balance           (is the export complete?)
- *   Cleared: ending − next-month items − Bank Transactions not in SAP − differences − matched lines not cleared yet = SAP cleared balance (5129…)
+ *   Cleared: ending − next-month items − Bank Transactions not in SAP − differences = SAP cleared balance (5129…)
  *   Book:    ending − next-month items − Bank Transactions not in SAP − differences + SAP Documents not matched yet = SAP bank balance
  * Companies that don't clear (1280) only have the book tie, against the current SAP balance.
  */
@@ -107,9 +105,6 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     .map(s => ({ id: s.id, date: s.date, desc: s.text || s.header, cents: s.cents, doc: s.doc }));
   const sapOpen = openSap.filter(s => s.date <= close);
   const sapAfter = openSap.filter(s => s.date > close && s.date <= monthEnd(ym));
-  const pendingClear = ent.clears
-    ? clearingDays(store, entity, ym, rows).flatMap(d => d.pending.map(s => ({ id: s.id, date: d.date, desc: s.text || s.header, cents: s.cents, doc: s.doc })))
-    : [];
 
   const t: TieOut = {
     ym, ent, clears: ent.clears, close, start, closeIsMonthEnd: close === monthEnd(ym),
@@ -121,14 +116,14 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     carriedOut, carriedOutCents: sum(carriedOut), carriedOutTo: rows.find(r => r.carried === 'out' && !r.after)?.txn.carryTo ?? nextYm(ym),
     carriedIn, carriedInCents: sum(carriedIn),
     unrecorded, unrecordedCents: sum(unrecorded), ignoredNz, ignoredNzCents: sum(ignoredNz), netZeroCents, diffs, diffCents: sum(diffs),
-    sapOpen, sapOpenCents: sum(sapOpen), sapAfter, sapAfterCents: sum(sapAfter), pendingClear, pendingClearCents: sum(pendingClear),
+    sapOpen, sapOpenCents: sum(sapOpen), sapAfter, sapAfterCents: sum(sapAfter),
     sapBank: m.sapBankCents, sapCleared: ent.clears ? m.sapClearedCents : undefined,
     state: 'na', label: 'Enter Month-End Balances',
   };
   if (t.bankEnd !== undefined) {
     const adj = t.bankEnd - t.carriedOutCents - t.unrecordedCents - t.diffCents;
     t.expectedBook = adj + t.sapOpenCents;
-    if (ent.clears) t.expectedCleared = adj - t.pendingClearCents;
+    if (ent.clears) t.expectedCleared = adj;   // #195: the Clearing tab is a separate log and doesn't change this
     if (t.sapBank !== undefined) t.diffBook = t.sapBank - t.expectedBook;
     if (t.sapCleared !== undefined && t.expectedCleared !== undefined) t.diffCleared = t.sapCleared - t.expectedCleared;
   }
