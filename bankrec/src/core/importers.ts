@@ -203,7 +203,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
 /* SAP GL export                                                */
 /* ------------------------------------------------------------------ */
 
-export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; sapBookEndCents?: number; skipped: string[]; }
+export interface SapParse { sap: RawSap[]; openingCents?: number; closingCents?: number; openingDate?: string; closingDate?: string; sapBookEndCents?: number; skipped: string[]; }
 
 export function parseSapGrid(grid: Grid, hi: number): SapParse {
   const h = grid[hi];
@@ -217,8 +217,10 @@ export function parseSapGrid(grid: Grid, hi: number): SapParse {
     const docRaw = r[iDoc];
     const docS = str(docRaw);
     // summary block that lives under the table in the user's rec workbook
-    if (/bank beginning balance/i.test(docS)) { out.openingCents = parseMoney(r[iAmt]) ?? undefined; continue; }
-    if (/bank ending balance/i.test(docS)) { out.closingCents = parseMoney(r[iAmt]) ?? undefined; continue; }
+    // the label sits in the Document Number column, the date next to it (before for the beginning, after the amount for the ending balance)
+    const near = (k: number) => toIsoDate(r[k]) ?? undefined;
+    if (/bank beginning balance/i.test(docS)) { out.openingCents = parseMoney(r[iAmt]) ?? undefined; out.openingDate = near(iDoc - 1); continue; }
+    if (/bank ending balance/i.test(docS)) { out.closingCents = parseMoney(r[iAmt]) ?? undefined; out.closingDate = near(iAmt + 1); continue; }
     if (/sap book ending balance/i.test(docS)) { out.sapBookEndCents = parseMoney(r[iAmt]) ?? undefined; continue; }
     if (!/^\d{6,}$/.test(docS)) continue;
     const date = toIsoDate(r[iDate]);
@@ -262,7 +264,10 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
   const wb = XLSX.read(data, { type: 'array', cellDates: false });
   // a finished rec workbook (Bank + SAP + JE Tool, or this app's Month End export) is taught, not imported as a GL export
   const sn = wb.SheetNames.map(n => n.trim().toLowerCase());
-  if (sn.includes('bank') && sn.includes('sap') && (sn.includes('je tool') || sn.includes('month end'))) return [{ kind: 'unknown', txns: [], sap: [], warnings: ['This is a finished rec workbook – use “Teach It from Past Months” below to learn from it.'] }];
+  if (sn.includes('bank') && sn.includes('sap') && (sn.includes('je tool') || sn.includes('month end'))) {
+    const rec = parseRecWorkbook(data);
+    return [{ kind: 'recbook', txns: [], sap: [], warnings: [], rec, entityHint: rec.company || undefined, closingCents: rec.closingCents, closingDate: rec.closingDate }];
+  }
   const grids = workbookGrids(wb);
   const results: ImportResult[] = [];
   for (const [sheet, g] of Object.entries(grids)) {
@@ -348,14 +353,20 @@ export interface RecWorkbook {
   sap: RawSap[];
   je: RecJeLine[];
   openingCents?: number; closingCents?: number; sapBookEndCents?: number;
+  /** dates printed next to the beginning / ending bank balance at the bottom of the SAP tab */
+  openingDate?: string; closingDate?: string;
+  /** the Clearing sheet's JE lines (posting date, amount) – what was entered in SAP */
+  clearing: { date: string; cents: number }[];
 }
 
 export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
   const wb = XLSX.read(buf, { type: 'array', cellDates: false });
   const g = workbookGrids(wb);
-  const out: RecWorkbook = { bank: [], sap: [], je: [] };
+  const out: RecWorkbook = { bank: [], sap: [], je: [], clearing: [] };
   const clr = g['Clearing'];
   if (clr && clr[0]) out.company = str(clr[0][2]);
+  // JE lines have a real date in column A; the per-day "10/30/2026 Total" lines are text and are skipped
+  for (const r of clr ?? []) { const d = toIsoDate(r[0]), c = typeof r[1] === 'number' ? toCents(r[1]) : NaN; if (typeof r[0] !== 'string' && d && Number.isFinite(c) && c) out.clearing.push({ date: d, cents: c }); }
   const bankG = g['Bank'];
   if (bankG) {
     const hi = findHeader(bankG, ['date', 'amount', 'sap documents']);
@@ -379,7 +390,7 @@ export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
     const hi = findHeader(sapG, ['document number', 'amount in local currency']);
     if (hi >= 0) {
       const p = parseSapGrid(sapG, hi);
-      out.sap = p.sap; out.openingCents = p.openingCents; out.closingCents = p.closingCents; out.sapBookEndCents = p.sapBookEndCents;
+      out.sap = p.sap; out.openingCents = p.openingCents; out.closingCents = p.closingCents; out.sapBookEndCents = p.sapBookEndCents; out.openingDate = p.openingDate; out.closingDate = p.closingDate;
     }
   }
   const je = g['JE Tool'];

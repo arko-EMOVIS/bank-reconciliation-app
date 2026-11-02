@@ -122,7 +122,7 @@ const fmt = (t: { desc: string; type: string }) => t.desc || t.type;
 export function applyImport(store: Store, r: ImportResult, fileName: string, entityChoice?: string): ImportReport {
   const rep = emptyReport(fileName, r.kind, r.warnings);
   rep.skipped = [...(r.skipped ?? [])];
-  if (r.kind === 'unknown') return rep;
+  if (r.kind === 'unknown' || r.kind === 'recbook') return rep;
 
   if (r.txns.length) {
     rep.rows = r.txns.length + (r.skipped?.length ?? 0); // rows in the file = read + skipped
