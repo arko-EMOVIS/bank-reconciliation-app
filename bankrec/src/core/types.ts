@@ -1,3 +1,4 @@
+import type { RecWorkbook } from './importers';
 export type BankKind = 'santander' | 'rbc' | 'bai';
 
 export interface Entity {
@@ -163,13 +164,15 @@ export interface RawSap {
   gl: string; ref: string; user: string; cleared: boolean;
 }
 export interface ImportResult {
-  kind: 'santander' | 'rbc' | 'bai' | 'table' | 'sap' | 'unknown';
+  kind: 'santander' | 'rbc' | 'bai' | 'table' | 'sap' | 'recbook' | 'unknown';
   account?: string;
   /** the company name the bank prints on every row (Santander AccountNickname, RBC Company Name, BAI Account Name) – a name, never an account number */
   accountName?: string;
   /** non-blank rows that look like transactions but whose date or amount couldn't be read (the row's text) */
   skipped?: string[];
   entityHint?: string;
+  /** a finished rec workbook (kind 'recbook') – loaded as history and used to complete Month End (#197) */
+  rec?: RecWorkbook;
   txns: RawTxn[];
   sap: RawSap[];
   openingCents?: number;

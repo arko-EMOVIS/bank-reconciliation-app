@@ -5,6 +5,9 @@ import { applyImport, findSapLines, newSapId, type ImportReport } from './core/a
 import { saveFile, saveFileChecked } from './saveFile';
 import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
+import { clearingDays } from './core/clearing';
+import { tieOut } from './core/tieout';
+import { computeEntity } from './compute';
 import { subsetSums, type Suggestion } from './core/match';
 import { fmtDate, hash, monthEnd, monthLabel, monthOf, periodOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
@@ -534,11 +537,11 @@ class AppStore {
   }
 
   /** Learn from (and load) a completed rec workbook from a previous month. */
-  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string): { entity?: string; txns: number; sap: number; vendorNotes: number; rules: number; matched: number; kept: number } {
+  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string, entityCode?: string): { entity?: string; ym?: string; txns: number; sap: number; vendorNotes: number; rules: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string } {
     const rw = parseRecWorkbook(buf);
     const w = cloneStore(this.state);
-    const ent = w.entities.find(e => e.code === rw.company) ?? w.entities.find(e => fileName.includes(e.code));
-    if (!ent) return { txns: 0, sap: 0, vendorNotes: 0, rules: 0, matched: 0, kept: 0 };
+    const ent = w.entities.find(e => e.code === entityCode) ?? w.entities.find(e => e.code === rw.company) ?? w.entities.find(e => fileName.includes(e.code));
+    if (!ent) return { txns: 0, sap: 0, vendorNotes: 0, rules: 0, matched: 0, kept: 0, entered: 0 };
     const sum = learnFromRecWorkbook(w, rw, ent);
     // history: add bank + SAP with the matches the accountant made. SAP lines already in the app (from a GL export) are
     // the same lines – found by company, document, date, amount and GL (#147), never added twice.
@@ -557,7 +560,8 @@ class AppStore {
     const linesByDoc = new Map<string, SapItem[]>();
     for (const s of lines) (linesByDoc.get(s.doc) ?? linesByDoc.set(s.doc, []).get(s.doc)!).push(s);
     const usedLine = new Set<string>();
-    let txns = 0, matched = 0, kept = 0;
+    let txns = 0, matched = 0, kept = 0, entered = 0;
+    let tied: boolean | undefined, label: string | undefined;
     const occ = new Map<string, number>();
     // #145 – a Bank Transaction already in the app (imported from the bank export) with the same date and amount is the
     // same transaction: never added again; its note / owner / match are learned only where it has none.
@@ -616,11 +620,30 @@ class AppStore {
       const m: PeriodMeta = w.meta[k] ?? {};
       if (rw.openingCents !== undefined) m.beginCents = rw.openingCents;
       if (rw.closingCents !== undefined) m.bankEndCents = rw.closingCents;
-      if (rw.sapBookEndCents !== undefined) m.sapClearedCents = rw.sapBookEndCents;
+      // #197 – the figures at the bottom of the SAP tab complete Month End: the SAP balance is the cleared GL for a clearing
+      // company and the current SAP balance for the others, and the statement counts as complete when its activity adds up
+      if (rw.sapBookEndCents !== undefined) { if (ent.clears) m.sapClearedCents = rw.sapBookEndCents; else m.sapBankCents = rw.sapBookEndCents; }
+      if (rw.closingDate && rw.closingCents !== undefined) m.bankEndDate = rw.closingDate;
       w.meta[k] = m;
+      // the Clearing sheet is what was entered in SAP: those matched lines show as entered on the Clearing tab
+      if (ent.clears && rw.clearing.length) {
+        const left = new Map<number, number>();
+        for (const c of rw.clearing) left.set(c.cents, (left.get(c.cents) ?? 0) + 1);
+        const at = new Date().toISOString();
+        for (const d of clearingDays(w, ent.code, ym, computeEntity(w, ent.code, ym).rows)) for (const l of d.pending) {
+          const n = left.get(l.cents) ?? 0; if (!n) continue;
+          left.set(l.cents, n - 1); const i = w.sap.findIndex(x => x.id === l.id); w.sap[i] = { ...w.sap[i], clearedInApp: { at } }; entered++;
+        }
+      }
+      if (rw.closingCents !== undefined) {
+        const t0 = tieOut(w, ent.code, ym, computeEntity(w, ent.code, ym).rows);
+        if (t0.bankCheck === 0 && t0.lastTxnDate) w.meta[k] = { ...w.meta[k], stmtComplete: { through: t0.lastTxnDate, count: t0.txnCount, at: new Date().toISOString() } };
+      }
+      const t1 = tieOut(w, ent.code, ym, computeEntity(w, ent.code, ym).rows);
+      tied = t1.state === 'ok'; label = t1.label;
     }
     this.set(w);
-    return { entity: ent.code, txns, sap: added.length, vendorNotes: sum.vendorNotes, rules: sum.rules, matched, kept };
+    return { entity: ent.code, ym, txns, sap: added.length, vendorNotes: sum.vendorNotes, rules: sum.rules, matched, kept, entered, tied, label };
   }
 
   /* ---- transaction edits ---- */
