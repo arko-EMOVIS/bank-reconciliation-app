@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
 import { periodKey, periods } from './core/derive';
-import { fmtMoney, monthLabel, monthName, monthOf, recMonth } from './core/util';
+import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
 import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText } from './ui';
@@ -97,8 +97,9 @@ export default function App() {
   useEffect(() => { void store.init().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // defaults once data is present
-  const ents = useMemo(() => s.entities.filter(e => s.bank.some(b => b.entity === e.code)), [s.entities, s.bank]);
-  useEffect(() => { if (!entity || !s.entities.some(e => e.code === entity)) setEntity(ents[0]?.code ?? s.entities[0]?.code ?? ''); }, [ents, entity, s.entities]);
+  const ordered = useMemo(() => orderedEntities(s.entities, s.prefs.companyOrder), [s.entities, s.prefs.companyOrder]);
+  const ents = useMemo(() => ordered.filter(e => s.bank.some(b => b.entity === e.code)), [ordered, s.bank]);
+  useEffect(() => { if (!entity || !s.entities.some(e => e.code === entity)) setEntity(ents[0]?.code ?? ordered[0]?.code ?? ''); }, [ents, entity, s.entities]);
   // after a restore / import, don't leave a company with no data selected
   useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
   const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b, s.meta)]))].sort().reverse(), [s.bank, s.meta]);
@@ -244,10 +245,10 @@ export default function App() {
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
           <div className="ttl"><h1>{TITLES[view]}</h1>{PER_ENTITY.includes(view) && !phone
-            ? <span className="sub co-sub"><MorphName name={s.entities.find(e => e.code === entity)?.name ?? ''} /></span>
+            ? <span className="sub co-sub"><MorphName name={s.entities.find(e => e.code === entity)?.name ?? ''} idx={ordered.findIndex(e => e.code === entity)} /></span>
             : <span className="sub hide-sm">{SUB[view]}</span>}</div>
           {PER_ENTITY.includes(view) && (
-            <SegFilter value={entity} onChange={setEntity} label="Company" options={s.entities.map(e => ({ id: e.code, label: e.code, tip: e.name }))} />
+            <SegFilter value={entity} onChange={setEntity} label="Company" options={ordered.map(e => ({ id: e.code, label: e.code, tip: e.name }))} />
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (

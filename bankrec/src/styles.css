@@ -360,8 +360,10 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mainseg > .seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
 .morph { white-space: nowrap; }
 .sub.co-sub { font-weight: 600; color: var(--text2); }
-.morph-in { display: inline-block; animation: morph-in .38s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes morph-in { from { opacity: 0; transform: translateY(45%); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.morph-in { display: inline-block; animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); animation-fill-mode: both; }
+@keyframes morph-r { from { opacity: 0; transform: translateX(16px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes morph-l { from { opacity: 0; transform: translateX(-16px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.morph-r { animation-name: morph-r; } .morph-l { animation-name: morph-l; }
 .monthpick { display: inline-flex; position: relative; } /* hover + wheel steps the month */
 .month-hint { position: absolute; z-index: 60; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -4px); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 132px; padding: 8px 14px 6px;
   border-radius: var(--r); background: var(--pop-bg); border: 1px solid var(--border2); box-shadow: var(--shadow-1); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; white-space: nowrap; }
@@ -1116,3 +1118,12 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
   .toast { bottom: calc(22px + env(safe-area-inset-bottom)); }
   input[type=text], input[type=search], input[type=number], select, textarea { font-size: 16px; }
 }
+
+/* Settings: company order (#209) */
+.co-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.co-order li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border2); border-radius: var(--r-md); background: var(--glass2); }
+.co-order li.dragging { opacity: .45; }
+.co-order li.over { box-shadow: 0 -2px 0 0 var(--btn); }
+.co-order .grip { cursor: grab; color: var(--text3); display: inline-flex; }
+.co-order .flip { transform: rotate(180deg); }
+.co-order .grow { flex: 1; }

@@ -300,15 +300,16 @@ export function SegFilter<T extends string>({ value, onChange, options, label = 
 }
 
 /** A company name that changes in place: the leading words it shares with the previous name stay still, only the rest animates in
- *  ("Emovis" stays, "US" → "Tech US"). */
-export function MorphName({ name }: { name: string }) {
-  const [st, setSt] = useState({ name, keep: name, rest: '', k: 0 });
+ *  ("Emovis" stays, "US" → "Tech US"). The new part comes in from the side the switcher's pill is moving from: `idx` is the company's
+ *  position in the switcher (a later one slides in from the right, an earlier one from the left). */
+export function MorphName({ name, idx = 0 }: { name: string; idx?: number }) {
+  const [st, setSt] = useState({ name, idx, keep: name, rest: '', k: 0, dir: 1 });
   if (st.name !== name) {
     const a = st.name.split(' '), b = name.split(' ');
     let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
-    setSt({ name, keep: b.slice(0, i).join(' '), rest: b.slice(i).join(' '), k: st.k + 1 });
-  }
-  return <span className="morph" aria-live="polite" data-testid="company-name">{st.keep}{st.keep && st.rest ? ' ' : ''}<span key={st.k} className={st.k ? 'morph-in' : undefined}>{st.rest}</span></span>;
+    setSt({ name, idx, keep: b.slice(0, i).join(' '), rest: b.slice(i).join(' '), k: st.k + 1, dir: idx < st.idx ? -1 : 1 });
+  } else if (st.idx !== idx) setSt({ ...st, idx });
+  return <span className="morph" aria-live="polite" data-testid="company-name">{st.keep}{st.keep && st.rest ? ' ' : ''}<span key={st.k} className={st.k ? (st.dir < 0 ? 'morph-in morph-l' : 'morph-in morph-r') : undefined}>{st.rest}</span></span>;
 }
 
 /** A card whose header folds it open and closed (Payments sections). */

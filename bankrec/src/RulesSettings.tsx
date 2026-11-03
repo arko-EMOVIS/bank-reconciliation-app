@@ -4,7 +4,7 @@ import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { fmtStamp } from './core/util';
+import { fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Icon, Modal, Select, Money, useSort } from './ui';
 import { setTestMode, useTestMode } from './testMode';
@@ -108,6 +108,37 @@ function glOk(ev: React.FocusEvent<HTMLInputElement>, saved: string | undefined)
   return p ? null : v;
 }
 
+/** Order of the company buttons in the top bar (#209): drag a row by its handle, or use the arrows. Saved with the data, no company is special. */
+function CompanyOrder({ s }: { s: Store }) {
+  const list = orderedEntities(s.entities, s.prefs.companyOrder);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const move = (code: string, to: number) => {
+    const codes = list.map(e => e.code), from = codes.indexOf(code);
+    if (from < 0 || to < 0 || to >= codes.length || from === to) return;
+    codes.splice(to, 0, codes.splice(from, 1)[0]);
+    store.setPrefs({ companyOrder: codes });
+  };
+  return (
+    <div className="card pad col" data-testid="company-order">
+      <div className="row card-h"><h3>Company Order</h3>
+        {s.prefs.companyOrder && <button className="btn sm" onClick={() => store.setPrefs({ companyOrder: undefined })}>Reset to Default</button>}</div>
+      <div className="muted fs-13">The order of the company buttons at the top of the screen. Drag a company by its handle, or use the arrows.</div>
+      <ul className="co-order">{list.map((e, i) => (
+        <li key={e.code} draggable className={`${drag === e.code ? 'dragging' : ''} ${over === e.code && drag && drag !== e.code ? 'over' : ''}`}
+          onDragStart={ev => { setDrag(e.code); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', e.code); }}
+          onDragOver={ev => { if (drag) { ev.preventDefault(); setOver(e.code); } }}
+          onDrop={ev => { ev.preventDefault(); if (drag) move(drag, i); setDrag(null); setOver(null); }}
+          onDragEnd={() => { setDrag(null); setOver(null); }}>
+          <span className="grip" aria-hidden="true" title="Drag to change the order"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3" /><circle cx="10.5" cy="3.5" r="1.3" /><circle cx="5.5" cy="8" r="1.3" /><circle cx="10.5" cy="8" r="1.3" /><circle cx="5.5" cy="12.5" r="1.3" /><circle cx="10.5" cy="12.5" r="1.3" /></svg></span>
+          <b>{e.code}</b><span>{e.name}</span><span className="grow" />
+          <button className="btn sm subtle" aria-label={`Move ${e.code} Up`} title="Move up" disabled={i === 0} onClick={() => move(e.code, i - 1)}><span className="flip"><Icon name="chev" size={14} /></span></button>
+          <button className="btn sm subtle" aria-label={`Move ${e.code} Down`} title="Move down" disabled={i === list.length - 1} onClick={() => move(e.code, i + 1)}><Icon name="chev" size={14} /></button>
+        </li>))}</ul>
+    </div>
+  );
+}
+
 export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: (m: string) => void; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
   const sv = useSaveState();
   const bk = useBackupState();
@@ -152,6 +183,8 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
         {locked ? <div className="f locked-f">Text on Clearing Lines<span>{s.prefs.clearingText || DEFAULT_CLEARING_TEXT}</span></div> : <label className="f maxw-420">Text on Clearing Lines
           <input type="text" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onKeyDown={ev => { if (ev.key === 'Enter') ev.currentTarget.blur(); }} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></label>}
       </div>
+
+      <CompanyOrder s={s} />
 
       <div className="card pad col">
         <h3>People</h3>

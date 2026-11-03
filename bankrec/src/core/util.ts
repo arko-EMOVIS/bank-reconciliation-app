@@ -205,3 +205,11 @@ export function postingDate(t: { date: string; entity: string; carryTo?: string 
   const close = closingDayOf(meta, t.entity, recMonth(t, meta));
   return t.date > close ? close : t.date;
 }
+
+/** The order the company buttons are shown in (#209): the saved order, else 1279, 1391, 1320, 1280; companies not in it follow in their usual order. */
+export const DEFAULT_COMPANY_ORDER = ['1279', '1391', '1320', '1280'];
+export function orderedEntities<T extends { code: string }>(ents: T[], order?: string[]): T[] {
+  const o = order?.length ? order : DEFAULT_COMPANY_ORDER;
+  const rank = (c: string) => { const i = o.indexOf(c); return i < 0 ? o.length : i; };
+  return ents.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e.code) - rank(b.e.code) || a.i - b.i).map(x => x.e);
+}

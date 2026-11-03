@@ -199,3 +199,7 @@ What changed in each version and why, with the files, functions and CSS classes 
 - Top bar: company drop-down → `SegFilter` button group (`n` count now optional); Month keeps its drop-down inside `.monthpick`, whose `onWheel` (App.tsx) steps through `monthOpts` (220 ms lock so a trackpad flick moves one month; ignored while the open list scrolls). Checks `closing_ui`, `qa_batch_ui`, `e2e2` pick the company from the group.
 - #205 / #206 (same PR): `MorphName` (ui.tsx) under the page title (`.co-sub`), `SegFilter` option `tip` → CSS `data-tip` tooltip, `.month-hint` popover on `.monthpick` (hidden while the drop-down is open; neither shown on a phone).
 - #207: month lists oldest first (`monthOpts` sorted ascending in App.tsx); wheel down = newer, up = older.
+
+## 2026-11-03 – #208, #209
+- #208 `MorphName` takes the company's position in the switcher (`idx`) and slides the new part in from the right (`morph-r`) or left (`morph-l`).
+- #209 `Prefs.companyOrder`, `orderedEntities` / `DEFAULT_COMPANY_ORDER` (core/util.ts), `CompanyOrder` card in Settings (HTML drag and drop + arrows), top bar and first-opened company follow it; `companyOrder` is in `VIEW_PREFS`. Checks: `closing_check.ts` (#209), `company_order_ui.mjs` (in `check:ui`).
