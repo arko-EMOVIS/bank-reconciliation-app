@@ -32,6 +32,13 @@ jobs:
       - run: npm ci
       - name: Build (typecheck + bundle)
         run: npm run build
+      # The built app, to download from the run's page (Actions → the run → Artifacts) and open in a desktop browser.
+      - name: Upload the built app
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankRec-${{ github.sha }}
+          path: bankrec/dist/index.html
+          retention-days: 14
       - name: Data checks
         run: npm run check:data
       # The runner image ships Google Chrome; scripts/paths.mjs falls back to it.
