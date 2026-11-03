@@ -118,6 +118,10 @@ export interface PeriodMeta {
   closingDay?: string;
   /** end-of-day balances from bank files (RBC / Santander running balances, BAI closing ledger), by date – used for the closing-day balance */
   dayEnd?: Record<string, number>;
+  /** Known variances (e.g. "Unreported Details"): standing differences between SAP and the bank-based expectation that are understood
+   *  and accepted. `cents` = how far SAP is above (+) or below (−) what the rec expects – the same number as "Off by". They count in the
+   *  tie-out, so the month ties, and they're listed on Month End and in the Excel export. Not tied to any company. */
+  knownItems?: { id: string; label: string; cents: number; note?: string }[];
   /** first transaction date of the bank file the beginning balance came from (#167): a file starting later doesn't overwrite it */
   beginFrom?: string;
 }

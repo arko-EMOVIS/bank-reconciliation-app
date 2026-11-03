@@ -143,6 +143,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
               <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
               <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
               {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
+              {t.known.length > 0 && <Line k="Known Variances" n={t.known.length} v={t.knownCents} sign="+" onClick={() => toggle('known')} />}
               <Line k="Expected SAP Cleared Balance" v={t.expectedCleared} sum />
               <Line k="SAP Cleared Bank Balance" v={t.sapCleared} />
               <Line k="Difference" v={t.diffCleared} strong />
@@ -159,6 +160,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
             {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
             <Line k="SAP Documents Not Matched Yet" n={t.sapOpen.length} v={t.sapOpenCents} sign="+" onClick={() => toggle('open')} />
+            {t.known.length > 0 && <Line k="Known Variances" n={t.known.length} v={t.knownCents} sign="+" onClick={() => toggle('known')} />}
             <Line k={`Expected ${t.clears ? 'SAP Bank Balance' : 'SAP Balance'}`} v={t.expectedBook} sum />
             <Line k={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} v={t.sapBank} />
             <Line k="Difference" v={t.diffBook} strong />
@@ -174,6 +176,8 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
           note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
+        <KnownCard key={key} items={s.meta[key]?.knownItems ?? []} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')}
+          set={items => set({ knownItems: items.length ? items : undefined })} />
         <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.`} items={t.sapOpen} />
         {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
         {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}
@@ -214,6 +218,42 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
             <div className="faint fs-13">Nothing is unmatched. You can change it back, or undo.</div>
           </div>
         </Modal>
+      )}
+    </div>
+  );
+}
+
+/** Known variances: standing differences that are understood and accepted (e.g. "Unreported Details"). They count in the tie-out so the month
+ *  ties, and are listed on Month End and in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance. */
+function KnownCard({ items, cents, off, open, toggle, set }: { items: NonNullable<PeriodMeta['knownItems']>; cents: number; off?: number; open: boolean; toggle: () => void; set: (items: NonNullable<PeriodMeta['knownItems']>) => void }) {
+  const [label, setLabel] = useState(''), [amt, setAmt] = useState(''), [bad, setBad] = useState(false);
+  const add = (c: number | null) => {
+    if (c === null || c === 0 || !label.trim()) { setBad(true); return; }
+    set([...items, { id: `k${Date.now().toString(36)}${items.length}`, label: label.trim(), cents: c }]); setLabel(''); setAmt(''); setBad(false);
+  };
+  return (
+    <div className="card" id="tie-known">
+      <button className="tie-head" onClick={toggle} aria-expanded={open}>
+        <span className="row tie-head-row"><b>Known Variances</b><span className="faint">{items.length}</span><span className="grow" /><Money c={cents} /><span className={`tie-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
+        {open && <span className="faint tie-sub">Standing differences you know about and accept (for example Unreported Details). They count toward the tie-out and show in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance – the same number as "Off by".</span>}
+      </button>
+      {open && (
+        <div className="col gap-2 pad">
+          {items.length ? (
+            <div className="tbl-wrap"><table className="t"><thead><tr><th>Description</th><th className="r">Amount</th><th /></tr></thead>
+              <tbody>{items.map(k => (
+                <tr key={k.id}><td className="dcol"><div className="desc">{k.label}</div></td><td className="r"><Money c={k.cents} /></td>
+                  <td className="r"><button className="btn sm" aria-label={`Remove ${k.label}`} onClick={() => set(items.filter(x => x.id !== k.id))}>Remove</button></td></tr>))}</tbody></table></div>
+          ) : <div className="muted">None.</div>}
+          <div className="row wrap gap-2">
+            <input type="text" aria-label="Known Variance Description" placeholder="Description (e.g. Unreported Details)" value={label} onChange={e => setLabel(e.target.value)} />
+            <input type="text" inputMode="decimal" aria-label="Known Variance Amount" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') add(parseMoney(amt)); }} />
+            <button className="btn sm primary" onClick={() => add(parseMoney(amt))}>Add Known Variance</button>
+            {off !== undefined && off !== 0 && <button className="btn sm" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
+          </div>
+          {bad && <div className="warn-t fs-13">Enter a description and a non-zero amount.</div>}
+        </div>
       )}
     </div>
   );
