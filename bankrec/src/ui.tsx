@@ -287,10 +287,28 @@ export function useSlider(ref: RefObject<HTMLElement | null>, activeSel: string,
 }
 
 /** The segmented filter used across the app (Reconcile, General Ledger, Journal Entries, Payments): one sliding pill, a count per option. */
-export function SegFilter<T extends string>({ value, onChange, options, label = 'Show' }: { value: T; onChange: (v: T) => void; options: { id: T; label: string; n: number; hint?: string }[]; label?: string }) {
+export function SegFilter<T extends string>({ value, onChange, options, label = 'Show' }: { value: T; onChange: (v: T) => void; options: { id: T; label: string; n?: number; hint?: string; tip?: string }[]; label?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useSlider(ref, '.fchip.on', value);
-  return <span ref={ref} className="mainseg slider" role="group" aria-label={label}>{options.map(o => <button key={o.id} type="button" title={o.hint} className={`fchip mainf ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}>{o.label}<span className="n">{o.n}</span></button>)}</span>;
+  // an option's `tip` shows at once under its button (the browser's own tooltip waits); a sibling element, so the button's box stays its own
+  const [tip, setTip] = useState<{ text: string; x: number; on: boolean }>({ text: '', x: 0, on: false });
+  const show = (el: HTMLElement, text?: string) => { if (text) setTip({ text, x: el.offsetLeft + el.offsetWidth / 2, on: true }); };
+  return <span ref={ref} className="mainseg slider" role="group" aria-label={label}>{options.map(o => <button key={o.id} type="button" title={o.hint}
+    className={`fchip mainf ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}
+    onMouseEnter={e => show(e.currentTarget, o.tip)} onFocus={e => show(e.currentTarget, o.tip)} onMouseLeave={() => setTip(t => ({ ...t, on: false }))} onBlur={() => setTip(t => ({ ...t, on: false }))}>{o.label}{o.n !== undefined && <span className="n">{o.n}</span>}</button>)}
+    <span className={`seg-tip ${tip.on ? 'on' : ''}`} style={{ left: tip.x }} aria-hidden="true">{tip.text}</span></span>;
+}
+
+/** A company name that changes in place: the leading words it shares with the previous name stay still, only the rest animates in
+ *  ("Emovis" stays, "US" → "Tech US"). */
+export function MorphName({ name }: { name: string }) {
+  const [st, setSt] = useState({ name, keep: name, rest: '', k: 0 });
+  if (st.name !== name) {
+    const a = st.name.split(' '), b = name.split(' ');
+    let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    setSt({ name, keep: b.slice(0, i).join(' '), rest: b.slice(i).join(' '), k: st.k + 1 });
+  }
+  return <span className="morph" aria-live="polite" data-testid="company-name">{st.keep}{st.keep && st.rest ? ' ' : ''}<span key={st.k} className={st.k ? 'morph-in' : undefined}>{st.rest}</span></span>;
 }
 
 /** A card whose header folds it open and closed (Payments sections). */

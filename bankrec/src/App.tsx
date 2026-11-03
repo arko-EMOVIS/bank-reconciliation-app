@@ -5,7 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, Modal, useToast, Select, useSlider, bracketText } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
@@ -72,6 +72,7 @@ export default function App() {
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const view: View = phone ? 'dashboard' : viewRaw;
   const [entity, setEntity] = useState<string>('');
+  const wheelLock = useRef(false);
   const [ym, setYm] = useState<string>('');
   const [importOpen, setImportOpen] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
@@ -179,7 +180,8 @@ export default function App() {
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
-  const monthOpts = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
+  const monthOptsRaw = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
+  const monthOpts = [...monthOptsRaw].sort(); // oldest first, newest at the bottom (#207)
   const pushBack = () => setBack(b => [...b.slice(-9), { view, entity, ym, scroll: contentRef.current?.scrollTop ?? 0, txnId: nav.get().txnId }]);
   function goBack() {
     const b = back[back.length - 1]; if (!b) return;
@@ -241,13 +243,28 @@ export default function App() {
         {sv.backupFailed && <div className="banner bad" role="alert"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</div>}
         <div className="topbar">
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
-          <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
+          <div className="ttl"><h1>{TITLES[view]}</h1>{PER_ENTITY.includes(view) && !phone
+            ? <span className="sub co-sub"><MorphName name={s.entities.find(e => e.code === entity)?.name ?? ''} /></span>
+            : <span className="sub hide-sm">{SUB[view]}</span>}</div>
           {PER_ENTITY.includes(view) && (
-            <Select value={entity} onChange={e => setEntity(e.target.value)} aria-label="Company">{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select>
+            <SegFilter value={entity} onChange={setEntity} label="Company" options={s.entities.map(e => ({ id: e.code, label: e.code, tip: e.name }))} />
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
-            <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+            <span className="monthpick" onWheel={e => {
+              // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
+              if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY || wheelLock.current) return;
+              const i = monthOpts.indexOf(ym), n = i + (e.deltaY > 0 ? 1 : -1);
+              if (i < 0 || n < 0 || n >= monthOpts.length) return;
+              wheelLock.current = true; setTimeout(() => { wheelLock.current = false; }, 220); setYm(monthOpts[n]);
+            }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+              {monthOpts.length > 1 && !phone && (
+                <span className="month-hint" aria-hidden="true">
+                  {[-2, -1, 0, 1, 2].filter(d => monthOpts[monthOpts.indexOf(ym) + d]).map(d => <span key={d} className={`mh d${Math.abs(d)}`}>{d === -1 ? '▴ ' : ''}{monthLabel(monthOpts[monthOpts.indexOf(ym) + d])}{d === 1 ? ' ▾' : ''}</span>)}
+                  <span className="mh-cap">Scroll to change month</span>
+                </span>
+              )}
+            </span>
           )}
           <span className="grow" />
           {!phone && <UndoBar toast={toast.show} />}

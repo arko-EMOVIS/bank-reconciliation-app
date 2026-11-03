@@ -16,7 +16,7 @@ const newCtx = async vp => { const c = await b.newContext({ viewport: vp.viewpor
 const newPage = async c => { const p = await c.newPage(); autoFlagAnyway(p); p.on('pageerror', e => errs.push(e.message)); return p; };
 const nav = (p, name) => p.locator('.nav button.item', { hasText: name }).click();
 const shot = async (p, name) => { await p.locator('.toast').first().waitFor({ state: 'detached', timeout: 9000 }).catch(() => {}); await p.screenshot({ path: SHOTS + name + '.png' }); };
-const pick = async (p, label, text) => { await p.locator(`[role=combobox][aria-label="${label}"]`).click(); await p.locator('[role=option]', { hasText: text }).first().click(); await p.waitForTimeout(250); };
+const pick = async (p, label, text) => { if (label === 'Company') { await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: text }).click(); await p.waitForTimeout(250); return; } await p.locator(`[role=combobox][aria-label="${label}"]`).click(); await p.locator('[role=option]', { hasText: text }).first().click(); await p.waitForTimeout(250); };
 const BANK = P_SAMPLE + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', SAP = P_SAMPLE + '1279_SAP_GL_Line_Items_Sep_2026.xlsx';
 async function importFiles(p, files, { done = true } = {}) {
   await p.getByRole('button', { name: /^Import( Files)?$/ }).first().click();

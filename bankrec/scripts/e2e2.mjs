@@ -8,6 +8,7 @@ import ExcelJS from 'exceljs';
 const MAP = v => /^\d{4}-\d\d$/.test(v) ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+v.slice(5) - 1] + ' ' + v.slice(0, 4) : v;
 async function pick(page, sel, value) {
   const lbl = sel.match(/aria-label=(\w+)/)?.[1];
+  if (lbl === 'Company' && !(await page.locator('.modal').count())) { await page.getByRole('group', { name: 'Company' }).getByRole('button', { name: new RegExp('^' + value) }).click(); return; } // the company switcher is a button group
   const box = lbl ? page.locator(`[role=combobox][aria-label=${lbl}]`).last() : page.locator('.panel [role=combobox]').last();
   await box.click();
   const opts = page.locator('[role=listbox] [role=option]');

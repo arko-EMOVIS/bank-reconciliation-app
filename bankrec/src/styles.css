@@ -353,6 +353,26 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mainseg .fchip.on { background: var(--btn); }
 .mainseg.has-slide .fchip.on { background: transparent; }
 .mainseg:not(.slide-ready) .fchip { transition: none; }
+/* company switcher: instant name tooltip, name label that morphs, month hover hint (#203 follow-ups) */
+.mainseg { position: relative; }
+.mainseg > .seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, -3px); padding: 4px 10px; border-radius: var(--r-sm); white-space: nowrap;
+  background: var(--pop-bg); color: var(--text); border: 1px solid var(--border2); box-shadow: var(--shadow-1); font-size: var(--fs-sm); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; }
+.mainseg > .seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
+.morph { white-space: nowrap; }
+.sub.co-sub { font-weight: 600; color: var(--text2); }
+.morph-in { display: inline-block; animation: morph-in .38s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes morph-in { from { opacity: 0; transform: translateY(45%); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.monthpick { display: inline-flex; position: relative; } /* hover + wheel steps the month */
+.month-hint { position: absolute; z-index: 60; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -4px); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 132px; padding: 8px 14px 6px;
+  border-radius: var(--r); background: var(--pop-bg); border: 1px solid var(--border2); box-shadow: var(--shadow-1); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; white-space: nowrap; }
+.monthpick:hover .month-hint { opacity: 1; transform: translate(-50%, 0); transition-delay: .2s; }
+.monthpick:has([aria-expanded="true"]) .month-hint { display: none; }
+.mh { font-size: var(--fs-sm); line-height: 1.6; color: var(--text); }
+.mh.d0 { font-weight: 700; padding: 0 10px; border-radius: var(--r-xl); background: var(--btn); color: var(--btn-fg); }
+.mh.d1 { opacity: .5; } .mh.d2 { opacity: .22; }
+.mh-cap { margin-top: 4px; font-size: var(--fs-xs); color: var(--text3); }
+@media (prefers-reduced-motion: reduce) { .morph-in { animation: none; } .month-hint, .seg-tip { transition: none; } }
+.topbar .mainseg { flex: 0 0 auto; }
 .mainseg.has-slide::before { border-radius: var(--r-xl); background: var(--btn); box-shadow: var(--seg-pill-shadow); }
 
 /* owner pills + Match / JE / Pay quick buttons on each row */
@@ -1057,7 +1077,8 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .topbar .ttl { min-width: 0; flex: 1 1 auto; margin-right: 0; } /* the title takes the free space (no .grow spacer and its gap) */
 .app.phone .topbar .ttl h1 { font-size: var(--fs-h2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app.phone .topbar .ttl .sub { display: none; }
-.topbar:has(.back-btn) .ttl .sub { display: none; } /* the Back button takes the subtitle's room, so Import stays on the first line */
+.topbar:has(.back-btn) .ttl .sub { display: none; }
+.ttl .sub.co-sub, .topbar:has(.back-btn) .ttl .sub.co-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* the company name is short: always shown under the title */ /* the Back button takes the subtitle's room, so Import stays on the first line */
 .app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg3); color: var(--text2); font-size: var(--fs-ui); }
 .app.phone .content { padding: 14px; }
 .test-badge { flex: none; cursor: default; font-family: inherit; border: 1px solid var(--warn); }

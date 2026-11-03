@@ -133,12 +133,12 @@ console.log('#149 month box after switching company');
   ok(/1391/.test(f), 'Emovis US. Inc. file without the code in its name went to 1391 (#143)');
   // 1279 has Sep and Oct (the re-dated test rows), 1391 only Oct: on 1279 Sep, switch to 1391
   await nav(p, 'Transactions'); await p.waitForTimeout(300);
-  await p.locator('.topbar [role=combobox][aria-label=Company]').click(); await p.locator('[role=option]', { hasText: /^1279/ }).click(); await p.waitForTimeout(300);
+  await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: /^1279/ }).click(); await p.waitForTimeout(300);
   await p.locator('.topbar [role=combobox][aria-label=Month]').click(); await p.locator('[role=option]', { hasText: 'Sep 2026' }).click(); await p.waitForTimeout(300);
-  await p.locator('.topbar [role=combobox][aria-label=Company]').click(); await p.locator('[role=option]', { hasText: /^1391/ }).click(); await p.waitForTimeout(400);
+  await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: /^1391/ }).click(); await p.waitForTimeout(400);
   const box = await p.locator('.topbar [role=combobox][aria-label=Month]').innerText();
   ok(/Oct 2026/.test(box) && await p.getByText('No transactions for this month').count() === 0, `1279 on Sep → 1391 (Oct only): Month box ${box.trim()}, its transactions shown`);
-  await p.locator('.topbar [role=combobox][aria-label=Company]').click(); await p.locator('[role=option]', { hasText: /^1279/ }).click(); await p.waitForTimeout(400);
+  await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: /^1279/ }).click(); await p.waitForTimeout(400);
   ok(/Oct 2026/.test(await p.locator('.topbar [role=combobox][aria-label=Month]').innerText()), 'back to 1279 keeps Oct (it has Oct)');
   await p.locator('.topbar [role=combobox][aria-label=Month]').click(); await p.locator('[role=option]', { hasText: 'Sep 2026' }).click(); await p.waitForTimeout(300);
 }
