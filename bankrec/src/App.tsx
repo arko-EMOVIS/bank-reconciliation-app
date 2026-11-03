@@ -180,7 +180,8 @@ export default function App() {
   const ent = s.entities.find(e => e.code === entity);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
-  const monthOpts = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
+  const monthOptsRaw = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
+  const monthOpts = [...monthOptsRaw].sort(); // oldest first, newest at the bottom (#207)
   const pushBack = () => setBack(b => [...b.slice(-9), { view, entity, ym, scroll: contentRef.current?.scrollTop ?? 0, txnId: nav.get().txnId }]);
   function goBack() {
     const b = back[back.length - 1]; if (!b) return;
@@ -253,7 +254,7 @@ export default function App() {
             <span className="monthpick" onWheel={e => {
               // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
               if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY || wheelLock.current) return;
-              const i = monthOpts.indexOf(ym), n = i + (e.deltaY < 0 ? -1 : 1);
+              const i = monthOpts.indexOf(ym), n = i + (e.deltaY > 0 ? 1 : -1);
               if (i < 0 || n < 0 || n >= monthOpts.length) return;
               wheelLock.current = true; setTimeout(() => { wheelLock.current = false; }, 220); setYm(monthOpts[n]);
             }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
