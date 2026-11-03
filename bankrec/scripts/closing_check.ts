@@ -7,7 +7,7 @@ import { applyImport } from '../src/core/apply';
 import { emptyStore, loadAny } from '../src/core/migrate';
 import { closingAlert, tieOut } from '../src/core/tieout';
 import { closingMoves } from '../src/core/derive';
-import { closingDayOf, closingRange, periodOf, postingDate, recMonth } from '../src/core/util';
+import { orderedEntities, closingDayOf, closingRange, periodOf, postingDate, recMonth } from '../src/core/util';
 import { diffSince } from '../src/core/changes';
 import { computeEntity } from '../src/compute';
 import { buildRecWorkbook } from '../src/exporters';
@@ -239,6 +239,16 @@ console.log('#201 known variances keep the month green (not tied to a company)')
   ok(cells.some(x => /Schedule \d – Known Variances/.test(x)) && cells.some(x => /Adjusted Bank Balance/.test(x)) && cells.some(x => /Adjusted Book Balance/.test(x)) && cells.some(x => /Prepared by/.test(x)), 'workbook has the standard bank-to-book layout, known-variance schedule and sign-off');
   let diffRow = -1; ws.eachRow((r, n) => { if (/^Difference – Adjusted Book/.test(String(r.getCell(2).value))) diffRow = n; });
   ok(diffRow > 0 && /Ties Out/.test(String(ws.getCell('A3').value)), 'reconciliation difference row is there and the Month End sheet says it ties: ' + String(ws.getCell('A3').value).slice(0, 40));
+}
+
+console.log('#209 company order');
+{
+  const ents = ['1391', '1279', '1320', '1280', '9999'].map(code => ({ code }));
+  ok(orderedEntities(ents).map(e => e.code).join() === '1279,1391,1320,1280,9999', 'default order 1279, 1391, 1320, 1280 (an unlisted company follows)');
+  ok(orderedEntities(ents, ['1280', '1320']).map(e => e.code).join() === '1280,1320,1391,1279,9999', 'a saved order wins; companies it does not list keep their usual order after it');
+  const st = emptyStore(); st.prefs.companyOrder = ['1280', '1279'];
+  const back = loadAny(JSON.parse(JSON.stringify(st))).store;
+  ok(back.prefs.companyOrder?.join() === '1280,1279', 'the saved order survives a backup round trip');
 }
 
 console.log(fails ? `\n${fails} closing check(s) FAILED` : '\nall closing checks passed');
