@@ -355,9 +355,9 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mainseg:not(.slide-ready) .fchip { transition: none; }
 /* company switcher: instant name tooltip, name label that morphs, month hover hint (#203 follow-ups) */
 .mainseg { position: relative; }
-.seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, -3px); padding: 4px 10px; border-radius: var(--r-sm); white-space: nowrap;
+.mainseg > .seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, -3px); padding: 4px 10px; border-radius: var(--r-sm); white-space: nowrap;
   background: var(--pop-bg); color: var(--text); border: 1px solid var(--border2); box-shadow: var(--shadow-1); font-size: var(--fs-sm); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; }
-.seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
+.mainseg > .seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
 .morph { white-space: nowrap; }
 .sub.co-sub { font-weight: 600; color: var(--text2); }
 .morph-in { display: inline-block; animation: morph-in .38s cubic-bezier(.2, .8, .2, 1) both; }
