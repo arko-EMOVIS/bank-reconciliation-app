@@ -37,7 +37,8 @@ await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(40
 
 console.log('#180 Transactions at 1280');
 await nav('Transactions'); await p.waitForTimeout(400);
-ok(!(await p.locator('.ttl .sub').isVisible()), 'page subtitle hidden at 1280');
+ok(!(await p.locator('.ttl .sub:not(.co-sub)').isVisible()), 'page subtitle hidden at 1280');
+ok(await p.locator('.ttl .co-sub').isVisible() && (await p.locator('.ttl .co-sub').innerText()).length > 0, 'the company name stays under the title at 1280 (#205)');
 const dh = await p.evaluate(() => { const d = document.querySelector('.rec-tbl .desc'); return d ? d.getBoundingClientRect().width : 0; });
 ok(dh > 150, `description column is wider than 150px (${Math.round(dh)}px)`);
 
