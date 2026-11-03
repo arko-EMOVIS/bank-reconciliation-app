@@ -20,7 +20,7 @@ await p.locator('.nav button.item', { hasText: 'Month End' }).click(); await p.w
 const after = await box('nav.nav');
 ok(before && after && before.y !== after.y && after.h && /px$/.test(after.y), `nav pill moved (${before?.y} → ${after?.y})`);
 await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(400);
-const seg0 = await box('.mainseg'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg');
+const seg0 = await box('.mainseg[aria-label=Show]'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg[aria-label=Show]');
 ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);
 
 // icon button hover has a visible fill
