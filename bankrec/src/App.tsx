@@ -5,7 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, Modal, useToast, Select, useSlider, bracketText } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, SegFilter, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
@@ -72,6 +72,7 @@ export default function App() {
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const view: View = phone ? 'dashboard' : viewRaw;
   const [entity, setEntity] = useState<string>('');
+  const wheelLock = useRef(false);
   const [ym, setYm] = useState<string>('');
   const [importOpen, setImportOpen] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
@@ -243,11 +244,17 @@ export default function App() {
           {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
           <div className="ttl"><h1>{TITLES[view]}</h1><span className="sub hide-sm">{SUB[view]}</span></div>
           {PER_ENTITY.includes(view) && (
-            <Select value={entity} onChange={e => setEntity(e.target.value)} aria-label="Company">{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select>
+            <SegFilter value={entity} onChange={setEntity} label="Company" options={s.entities.map(e => ({ id: e.code, label: e.code, hint: `${e.code} · ${e.name}` }))} />
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
-            <Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+            <span className="monthpick" title="Scroll up for the next month, down for the previous one" onWheel={e => {
+              // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
+              if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY || wheelLock.current) return;
+              const i = monthOpts.indexOf(ym), n = i + (e.deltaY < 0 ? -1 : 1);
+              if (i < 0 || n < 0 || n >= monthOpts.length) return;
+              wheelLock.current = true; setTimeout(() => { wheelLock.current = false; }, 220); setYm(monthOpts[n]);
+            }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select></span>
           )}
           <span className="grow" />
           {!phone && <UndoBar toast={toast.show} />}

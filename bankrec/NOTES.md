@@ -72,6 +72,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - Settings → People: per-person company chips limit who is offered as owner for each company (#194; default all). × removes a person (not the one using this copy); if they own rows it asks first and their rows become unassigned. Undoable (v9.11).
 - Rules: one fixed column grid shared by all company cards (v9.11).
 - Phone: Dashboard overview only; one-row top bar; the welcome screen offers only Restore from a Backup… (v9.11).
+- Top bar (#203): the company is a segmented button group (company codes, name on hover; the app's sliding-pill `SegFilter`); the Month stays a drop-down, and hovering it and scrolling the mouse wheel steps to the next (wheel up) or previous (wheel down) month.
 - Nav: Dashboard · Reconcile (Transactions, General Ledger, Journal Entries, Payments, Clearing, Month End) · Setup (Rules, Settings).
 - Coding Rules: grouped by company; keyword rules (any/all), direction, amount, coding.
 

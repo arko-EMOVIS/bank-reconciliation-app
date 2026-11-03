@@ -194,3 +194,6 @@ What changed in each version and why, with the files, functions and CSS classes 
 ## 2026-11-03 – #200, #201
 - #200 Excel export: Month End sheet rebuilt in the standard bank-rec layout (`buildRecWorkbook` in `src/exporters.ts`): Bank Statement Proof, Bank → Adjusted Bank Balance (deposits in transit / outstanding payments from the unmatched SAP Documents split by sign), SAP balance → Adjusted Book Balance, difference with green/red formatting, cleared-balance tie-out, numbered Schedules with "Sch. n" references, sign-off block. A1–A3 header unchanged.
 - #201 Known Variances: `PeriodMeta.knownItems`, `TieOut.known/knownCents` (core/tieout.ts), `KnownCard` on Month End, lines on both tie-out cards, schedule in the export. Check: `scripts/closing_check.ts` (#201).
+
+## 2026-11-03 – #203
+- Top bar: company drop-down → `SegFilter` button group (`n` count now optional); Month keeps its drop-down inside `.monthpick`, whose `onWheel` (App.tsx) steps through `monthOpts` (220 ms lock so a trackpad flick moves one month; ignored while the open list scrolls). Checks `closing_ui`, `qa_batch_ui`, `e2e2` pick the company from the group.

@@ -353,6 +353,8 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mainseg .fchip.on { background: var(--btn); }
 .mainseg.has-slide .fchip.on { background: transparent; }
 .mainseg:not(.slide-ready) .fchip { transition: none; }
+.monthpick { display: inline-flex; } /* hover + wheel steps the month */
+.topbar .mainseg { flex: 0 0 auto; }
 .mainseg.has-slide::before { border-radius: var(--r-xl); background: var(--btn); box-shadow: var(--seg-pill-shadow); }
 
 /* owner pills + Match / JE / Pay quick buttons on each row */
