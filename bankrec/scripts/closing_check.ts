@@ -224,5 +224,22 @@ console.log('#182 the workbook says whether it tied');
   ok(/^Period Ending Sep 28, 2026 · Off by/.test(a3) && /as of /.test(a3), `Month End sheet: "${a3}"`);
 }
 
+console.log('#201 known variances keep the month green (not tied to a company)');
+{
+  const st = emptyStore();
+  applyImport(st, bankFile([['2026-09-10', 'A', -100]]), 'x.xlsx', '1280');
+  st.meta['1280|2026-09'] = { beginCents: 100, bankEndCents: 0, bankEndDate: '2026-09-30', sapBankCents: 150, stmtComplete: { through: '2026-09-10', count: 1, at: '' } };
+  let t = tie(st, '1280', '2026-09');
+  ok(t.diffBook === 50 && t.state === 'bad', `SAP 0.50 above expectation → ${t.label}`);
+  st.meta['1280|2026-09'] = { ...st.meta['1280|2026-09'], knownItems: [{ id: 'k1', label: 'Unreported Details', cents: 50 }] };
+  t = tie(st, '1280', '2026-09');
+  ok(t.diffBook === 0 && t.state === 'ok' && t.knownCents === 50 && /Known Variance/.test(t.label), `with the known variance recorded → ${t.label}`);
+  const ws = buildRecWorkbook(st, '1280', '2026-09', computeEntity(st, '1280', '2026-09').rows).getWorksheet('Month End')!;
+  const cells: string[] = []; ws.eachRow(r => r.eachCell(c => cells.push(typeof c.value === 'object' && c.value && 'formula' in c.value ? `=${(c.value as { result?: unknown }).result}` : String(c.value))));
+  ok(cells.some(x => /Schedule \d – Known Variances/.test(x)) && cells.some(x => /Adjusted Bank Balance/.test(x)) && cells.some(x => /Adjusted Book Balance/.test(x)) && cells.some(x => /Prepared by/.test(x)), 'workbook has the standard bank-to-book layout, known-variance schedule and sign-off');
+  let diffRow = -1; ws.eachRow((r, n) => { if (/^Difference – Adjusted Book/.test(String(r.getCell(2).value))) diffRow = n; });
+  ok(diffRow > 0 && /Ties Out/.test(String(ws.getCell('A3').value)), 'reconciliation difference row is there and the Month End sheet says it ties: ' + String(ws.getCell('A3').value).slice(0, 40));
+}
+
 console.log(fails ? `\n${fails} closing check(s) FAILED` : '\nall closing checks passed');
 process.exit(fails ? 1 : 0);

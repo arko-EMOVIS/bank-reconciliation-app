@@ -32,6 +32,8 @@ export interface TieOut {
   sapOpen: TieItem[]; sapOpenCents: number;
   /** open SAP Documents posted after the closing day (through month end): listed, not counted (#186) */
   sapAfter: TieItem[]; sapAfterCents: number;
+  /** known variances recorded on Month End (SAP above (+) / below (−) the expectation); they raise the expected SAP balances */
+  known: TieItem[]; knownCents: number;
   sapBank?: number; sapCleared?: number;
   expectedBook?: number; expectedCleared?: number;
   diffBook?: number; diffCleared?: number;
@@ -106,6 +108,8 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const sapOpen = openSap.filter(s => s.date <= close);
   const sapAfter = openSap.filter(s => s.date > close && s.date <= monthEnd(ym));
 
+  const known: TieItem[] = (m.knownItems ?? []).map(k => ({ id: k.id, date: close, desc: k.label, cents: k.cents, note: k.note }));
+
   const t: TieOut = {
     ym, ent, clears: ent.clears, close, start, closeIsMonthEnd: close === monthEnd(ym),
     begin, beginEntered: m.beginCents, beginFromPrev: m.beginCents === undefined && prevEnd !== undefined,
@@ -117,13 +121,14 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     carriedIn, carriedInCents: sum(carriedIn),
     unrecorded, unrecordedCents: sum(unrecorded), ignoredNz, ignoredNzCents: sum(ignoredNz), netZeroCents, diffs, diffCents: sum(diffs),
     sapOpen, sapOpenCents: sum(sapOpen), sapAfter, sapAfterCents: sum(sapAfter),
+    known, knownCents: sum(known),
     sapBank: m.sapBankCents, sapCleared: ent.clears ? m.sapClearedCents : undefined,
     state: 'na', label: 'Enter Month-End Balances',
   };
   if (t.bankEnd !== undefined) {
     const adj = t.bankEnd - t.carriedOutCents - t.unrecordedCents - t.diffCents;
-    t.expectedBook = adj + t.sapOpenCents;
-    if (ent.clears) t.expectedCleared = adj;   // #195: the Clearing tab is a separate log and doesn't change this
+    t.expectedBook = adj + t.sapOpenCents + t.knownCents;
+    if (ent.clears) t.expectedCleared = adj + t.knownCents;   // #195: the Clearing tab is a separate log and doesn't change this
     if (t.sapBank !== undefined) t.diffBook = t.sapBank - t.expectedBook;
     if (t.sapCleared !== undefined && t.expectedCleared !== undefined) t.diffCleared = t.sapCleared - t.expectedCleared;
   }
@@ -131,7 +136,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const primary = ent.clears ? t.diffCleared : t.diffBook;
   if (primary !== undefined) {
     t.state = primary === 0 && (t.bankCheck ?? 0) === 0 ? 'ok' : 'bad';
-    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · Bank Off ${fmtMoney(t.bankCheck)}` : t.begin === undefined ? 'Ties to SAP · Enter the Beginning Balance' : complete ? '✓ Ties Out' : 'Ties · Statement Not Confirmed Complete') : `Off by ${fmtMoney(primary)}`;
+    t.label = primary === 0 ? (t.bankCheck ? `Ties to SAP · Bank Off ${fmtMoney(t.bankCheck)}` : t.begin === undefined ? 'Ties to SAP · Enter the Beginning Balance' : complete ? (t.knownCents ? '✓ Ties Out · With Known Variance' : '✓ Ties Out') : 'Ties · Statement Not Confirmed Complete') : `Off by ${fmtMoney(primary)}`;
     // without a beginning balance the bank activity isn't checked, so it can't tie out (#170)
     if (t.state === 'ok' && (!complete || t.begin === undefined)) t.state = 'na';
   } else if (bankCheck !== undefined) {
