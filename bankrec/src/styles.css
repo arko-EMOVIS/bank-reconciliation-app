@@ -354,10 +354,10 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mainseg.has-slide .fchip.on { background: transparent; }
 .mainseg:not(.slide-ready) .fchip { transition: none; }
 /* company switcher: instant name tooltip, name label that morphs, month hover hint (#203 follow-ups) */
-.mainseg .fchip[data-tip] { position: relative; }
-.mainseg .fchip[data-tip]::after { content: attr(data-tip); position: absolute; z-index: 80; top: calc(100% + 12px); left: 50%; transform: translate(-50%, -3px); padding: 4px 10px; border-radius: var(--r-sm); white-space: nowrap;
+.mainseg { position: relative; }
+.seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, -3px); padding: 4px 10px; border-radius: var(--r-sm); white-space: nowrap;
   background: var(--pop-bg); color: var(--text); border: 1px solid var(--border2); box-shadow: var(--shadow-1); font-size: var(--fs-sm); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; }
-.mainseg .fchip[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+.seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
 .morph { white-space: nowrap; }
 .sub.co-sub { font-weight: 600; color: var(--text2); }
 .morph-in { display: inline-block; animation: morph-in .38s cubic-bezier(.2, .8, .2, 1) both; }
@@ -371,7 +371,7 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .mh.d0 { font-weight: 700; padding: 0 10px; border-radius: var(--r-xl); background: var(--btn); color: var(--btn-fg); }
 .mh.d1 { opacity: .5; } .mh.d2 { opacity: .22; }
 .mh-cap { margin-top: 4px; font-size: var(--fs-xs); color: var(--text3); }
-@media (prefers-reduced-motion: reduce) { .morph-in { animation: none; } .month-hint, .mainseg .fchip[data-tip]::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .morph-in { animation: none; } .month-hint, .seg-tip { transition: none; } }
 .topbar .mainseg { flex: 0 0 auto; }
 .mainseg.has-slide::before { border-radius: var(--r-xl); background: var(--btn); box-shadow: var(--seg-pill-shadow); }
 
