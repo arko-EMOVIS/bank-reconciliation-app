@@ -109,7 +109,7 @@ export default function App() {
   // after a restore / import, don't leave a company with no data selected
   useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
   const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b, s.meta)]))].sort().reverse(), [s.bank, s.meta]);
-  useEffect(() => { if (allMonths.length && !ym) setYm(allMonths[0]); }, [allMonths, ym]); // only the first time: never moves a month the user chose (#214)
+  useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]); // a month no company has data in any more (restore, delete) falls back; a company without data in a month the others have keeps it (#214)
 
   // #214 – switching company keeps the selected month; a company with nothing in it shows an empty state instead of jumping to another month
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
