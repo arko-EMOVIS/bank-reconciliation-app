@@ -5,6 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
+import { desktop } from './desktop';
 import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
@@ -63,17 +64,21 @@ function ExcelLogo() {
   </svg>;
 }
 
+const LAST_KEY = 'br-last';
+function desktopLast(): { view?: string; entity?: string; ym?: string } { if (!desktop) return {}; try { return JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); } catch { return {}; } }
+
 export default function App() {
   const s = useStore();
   const sv = useSaveState();
-  const [viewRaw, setView] = useState<View>('dashboard');
+  const last = useRef(desktopLast()).current; // Windows app: reopen on the screen / company / month that was open
+  const [viewRaw, setView] = useState<View>((last.view as View) in TITLES ? (last.view as View) : 'dashboard');
   // #55 – phones get a read-only Dashboard overview; everything else needs a computer
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const view: View = phone ? 'dashboard' : viewRaw;
-  const [entity, setEntity] = useState<string>('');
+  const [entity, setEntity] = useState<string>(last.entity ?? '');
   const wheelLock = useRef(false);
-  const [ym, setYm] = useState<string>('');
+  const [ym, setYm] = useState<string>(last.ym ?? '');
   const [importOpen, setImportOpen] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
   const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
@@ -82,6 +87,7 @@ export default function App() {
   const [focusTick, setFocusTick] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
+  useEffect(() => { if (desktop && ready) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ view: viewRaw, entity, ym })); } catch { /* storage unavailable */ } } }, [viewRaw, entity, ym, ready]);
   const [busy, setBusy] = useState(false);
   const [exportAsk, setExportAsk] = useState<string[] | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -103,16 +109,9 @@ export default function App() {
   // after a restore / import, don't leave a company with no data selected
   useEffect(() => { if (ents.length && !ents.some(e => e.code === entity)) setEntity(ents[0].code); }, [ents]); // eslint-disable-line react-hooks/exhaustive-deps
   const allMonths = useMemo(() => [...new Set(s.bank.flatMap(b => [monthOf(b.date), recMonth(b, s.meta)]))].sort().reverse(), [s.bank, s.meta]);
-  useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]);
+  useEffect(() => { if (allMonths.length && !allMonths.includes(ym)) setYm(allMonths[0]); }, [allMonths, ym]); // a month no company has data in any more (restore, delete) falls back; a company without data in a month the others have keeps it (#214)
 
-  // #149 – switching company goes to a month that company has: the same month if it has it, otherwise its latest
-  const prevEntity = useRef(entity);
-  useEffect(() => {
-    if (prevEntity.current === entity) return;
-    prevEntity.current = entity;
-    const ps = periods(s, entity);
-    if (ps.length && !ps.includes(ym)) setYm(ps[0]);
-  }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
+  // #214 – switching company keeps the selected month; a company with nothing in it shows an empty state instead of jumping to another month
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
   const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b, s.meta) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
   const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
@@ -179,9 +178,12 @@ export default function App() {
   if (!ready) return <div className="empty">Loading…</div>;
   if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
+  // #214 – this company has nothing in the selected month: say so (the month stays selected)
+  const noMonthData = !!data && data.rows.length === 0 && ['reconcile', 'payments', 'jes', 'clearing', 'tieout'].includes(view);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
-  const monthOptsRaw = view === 'dashboard' ? allMonths : entPeriods.length ? (entPeriods.includes(ym) || !ym ? entPeriods : [...entPeriods, ym].sort().reverse()) : allMonths;
+  const withYm = (l: string[]) => (!ym || l.includes(ym) ? l : [...l, ym].sort().reverse());
+  const monthOptsRaw = withYm(view === 'dashboard' ? allMonths : entPeriods.length ? entPeriods : allMonths);
   const monthOpts = [...monthOptsRaw].sort(); // oldest first, newest at the bottom (#207)
   const pushBack = () => setBack(b => [...b.slice(-9), { view, entity, ym, scroll: contentRef.current?.scrollTop ?? 0, txnId: nav.get().txnId }]);
   function goBack() {
@@ -233,7 +235,7 @@ export default function App() {
         <NavItem v="rules" icon="rules" />
         <NavItem v="settings" icon="gear" />
         <div className="sp" />
-        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
+        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : desktop ? 'Saved automatically' : 'Saved in this browser'}<br />Everything stays on this computer.</div>
       </nav>
       <main className="main">
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
@@ -279,21 +281,22 @@ export default function App() {
         {phone && <div className="phone-note">Overview only on a phone. Open this on a computer to reconcile.</div>}
         <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`}>
           {view === 'dashboard' && <Dashboard phone={phone} s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
-          {view === 'reconcile' && data && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
+          {noMonthData && <div className="empty" data-testid="no-month-data"><h2>No Data for {monthLabel(ym)} in {entity}</h2><p>{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
+          {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
-          {view === 'payments' && data && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
-          {view === 'jes' && data && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
-          {view === 'clearing' && data && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
-          {view === 'tieout' && data && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
+          {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
+          {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
+          {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
+          {view === 'tieout' && data && !noMonthData && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
           {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty">Import a bank export first.</div>}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
           {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
         </div>
       </main>
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
-        onDone={(e, month) => { setImportOpen(false); if (e) { prevEntity.current = e; setEntity(e); } if (month) setYm(month); setView('reconcile'); }}
-        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { prevEntity.current = e; setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
+        onDone={(e, month) => { setImportOpen(false); if (e) setEntity(e); if (month) setYm(month); setView('reconcile'); }}
+        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
       <UnmatchConfirm toast={toast.show} />
       {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
         <header><h2 id="stop-t">Opened in Another Tab</h2></header>

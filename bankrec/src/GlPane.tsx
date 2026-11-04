@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Row } from './core/derive';
+import { matchGroups, type Row } from './core/derive';
 import { store, useStore } from './store';
 import { Badge, Icon, Money } from './ui';
 import type { SapItem } from './core/types';
@@ -16,14 +16,15 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
   const [q, setQ] = useState('');
   const [showUsed, setShowUsed] = useState(false);
   const [pick, setPick] = useState<string[]>([]);
+  const [shareAsk, setShareAsk] = useState(false); // #213 – confirm before joining a match that already has other Bank Transactions
   const [limit, setLimit] = useState(150);
   const sug = row.sug && row.sug.kind !== 'net-zero' ? row.sug : undefined;
   const sugIds = useMemo(() => new Set(!t.sapIds.length && sug ? sug.sapIds : []), [sug, t.sapIds]);
 
   const byId = useMemo(() => new Map(st.sap.map(x => [x.id, x])), [st.sap]);
   const usedBy = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const b of st.bank) if (b.id !== t.id) for (const id of b.sapIds) m.set(id, b.desc || b.type);
+    const m = new Map<string, string[]>();
+    for (const b of st.bank) if (b.id !== t.id) for (const id of b.sapIds) (m.get(id) ?? m.set(id, []).get(id)!).push(`${fmtDate(b.date)} ${b.desc || b.type}`);
     return m;
   }, [st.bank, t.id]);
 
@@ -44,6 +45,15 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
   const attachedSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
   const free = all.filter(x => !usedBy.has(x.id) && !t.sapIds.includes(x.id)).length;
   const carriedOut = row.carried === 'out';
+  // #213 – one SAP Document can cover several Bank Transactions: ticking one that is on another transaction joins that transaction's match group
+  const sharedPicks = pick.filter(id => usedBy.has(id));
+  const sim = useMemo(() => {
+    if (!sharedPicks.length) return undefined;
+    const sapIds = [...t.sapIds, ...pick];
+    const g = matchGroups({ ...st, bank: st.bank.map(b => (b.id === t.id ? { ...b, sapIds } : b)) }, [{ ...t, sapIds }]).get(t.id);
+    return g && g.txnIds.length > 1 ? g : undefined;
+  }, [st, t, pick, sharedPicks.length]);
+  const doAttach = () => { store.setMatch(t.id, [...t.sapIds, ...pick]); setPick([]); setShareAsk(false); toast(sharedPicks.length ? 'Added to the Shared Match' : 'SAP Documents attached'); };
 
   return (
     <div className="gl-pane">
@@ -88,13 +98,13 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
         </div>
         <div className="gl-list" role="group" aria-label="SAP Documents">
           {list.slice(0, limit).map(x => {
-            const mine = t.sapIds.includes(x.id); const isSug = sugIds.has(x.id); const other = usedBy.get(x.id);
+            const mine = t.sapIds.includes(x.id); const isSug = sugIds.has(x.id); const other = usedBy.get(x.id)?.join(' · ');
             const same = Math.abs(x.cents) === Math.abs(t.cents);
             const hdr = x.header && x.text && !x.text.startsWith(x.header) ? x.header : ''; // header text only when it says something new
             return (
               <label key={x.id} className={`gl-row ${mine ? 'mine' : ''} ${isSug ? 'sugg' : ''} ${other ? 'other' : ''}`}>
                 {mine ? <span className="gl-ck" title="Matched to this transaction"><Icon name="check" size={14} /></span>
-                  : <input type="checkbox" disabled={!!other || carriedOut} checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
+                  : <input type="checkbox" disabled={carriedOut} checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
                 {/* #81 – line 1: text + amount; line 2: SAP Document · date · user, then badges */}
                 <span className="gl-main">
                   <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
@@ -103,7 +113,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                     {mine && <span className="badge b-ok">Matched Here</span>}
                     {isSug && <span className="badge sug-fill"><Icon name="spark" size={12} duo />Suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
-                    {other && <span className="badge b-mute" title={other}>On Another Transaction</span>}
+                    {other && <span className="badge b-mute" title={`Already matched to: ${other}. Tick it to add this transaction to that match.`}>On Another Transaction</span>}
                     {x.clearedInApp && <span className="badge b-warn" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''}`}>Clearing Entered</span>}
                   </span>
                 </span>
@@ -115,10 +125,16 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
         </div>
         <div className="row wrap jc-between">
           <span className="muted fs-13">
-            {pick.length ? <>Selected <Money c={pickSum + (t.sapIds.length ? attachedSum : 0)} /> · bank <Money c={t.cents} /> <b className={pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? 'c-ok' : 'c-warn'}>{pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? '✓ ties' : <>off by <Money c={t.cents - pickSum - (t.sapIds.length ? attachedSum : 0)} /></>}</b></> : 'Tick one or more SAP Documents to attach them.'}
+            {sim ? <>Together {sim.txnIds.length} Bank Transactions <Money c={sim.bankCents} /> · {sim.sapIds.length} SAP Document{sim.sapIds.length === 1 ? '' : 's'} <Money c={sim.sapCents} /> <b className={sim.diff === 0 ? 'c-ok' : 'c-warn'} data-testid="share-sum">{sim.diff === 0 ? '✓ ties' : <>off by <Money c={sim.diff} /></>}</b></>
+              : pick.length ? <>Selected <Money c={pickSum + (t.sapIds.length ? attachedSum : 0)} /> · bank <Money c={t.cents} /> <b className={pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? 'c-ok' : 'c-warn'}>{pickSum + (t.sapIds.length ? attachedSum : 0) === t.cents ? '✓ ties' : <>off by <Money c={t.cents - pickSum - (t.sapIds.length ? attachedSum : 0)} /></>}</b></> : 'Tick one or more SAP Documents to attach them.'}
           </span>
-          <button className="btn primary sm" disabled={!pick.length || carriedOut} onClick={() => { store.setMatch(t.id, [...t.sapIds, ...pick]); setPick([]); toast('SAP Documents attached'); }}>Attach {pick.length || ''}</button>
+          <button className="btn primary sm" disabled={!pick.length || carriedOut} onClick={() => (sharedPicks.length ? setShareAsk(true) : doAttach())}>Attach {pick.length || ''}</button>
         </div>
+        {shareAsk && <div className="sug" role="alertdialog" aria-label="Add to the Shared Match" data-testid="share-ask">
+          <div className="fs-13"><b>{sharedPicks.length === 1 ? 'This SAP Document is' : `${sharedPicks.length} of these SAP Documents are`} already matched to:</b> {[...new Set(sharedPicks.flatMap(id => usedBy.get(id) ?? []))].join(' · ')}.</div>
+          <div className="fs-13">Add this transaction to that match? The document is then counted once for all of them.</div>
+          <div className="row"><button className="btn primary sm" autoFocus onClick={doAttach}>Add to That Match</button><button className="btn sm" onClick={() => setShareAsk(false)}>Cancel</button></div>
+        </div>}
       </div>
     </div>
   );
