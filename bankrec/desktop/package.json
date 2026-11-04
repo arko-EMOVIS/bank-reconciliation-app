@@ -1,0 +1,61 @@
+{
+  "name": "bankrec-desktop",
+  "productName": "BankRec",
+  "description": "Bank Reconciliation \u2013 Windows desktop app (Electron wrapper around the single-file build)",
+  "private": true,
+  "version": "9.14.0",
+  "main": "main.cjs",
+  "author": "Emovis",
+  "scripts": {
+    "check": "node check_desktop.cjs",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "tech.emovis.bankrec",
+    "productName": "BankRec",
+    "copyright": "Emovis",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "backups.cjs",
+      "app/index.html",
+      "package.json"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "forceCodeSigning": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BankRec",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false,
+      "artifactName": "BankRec-Setup-${version}.exe"
+    }
+  }
+}

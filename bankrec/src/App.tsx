@@ -5,6 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
+import { desktop } from './desktop';
 import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
@@ -63,17 +64,21 @@ function ExcelLogo() {
   </svg>;
 }
 
+const LAST_KEY = 'br-last';
+function desktopLast(): { view?: string; entity?: string; ym?: string } { if (!desktop) return {}; try { return JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); } catch { return {}; } }
+
 export default function App() {
   const s = useStore();
   const sv = useSaveState();
-  const [viewRaw, setView] = useState<View>('dashboard');
+  const last = useRef(desktopLast()).current; // Windows app: reopen on the screen / company / month that was open
+  const [viewRaw, setView] = useState<View>((last.view as View) in TITLES ? (last.view as View) : 'dashboard');
   // #55 – phones get a read-only Dashboard overview; everything else needs a computer
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const view: View = phone ? 'dashboard' : viewRaw;
-  const [entity, setEntity] = useState<string>('');
+  const [entity, setEntity] = useState<string>(last.entity ?? '');
   const wheelLock = useRef(false);
-  const [ym, setYm] = useState<string>('');
+  const [ym, setYm] = useState<string>(last.ym ?? '');
   const [importOpen, setImportOpen] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
   const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
@@ -82,6 +87,7 @@ export default function App() {
   const [focusTick, setFocusTick] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
+  useEffect(() => { if (desktop && ready) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ view: viewRaw, entity, ym })); } catch { /* storage unavailable */ } } }, [viewRaw, entity, ym, ready]);
   const [busy, setBusy] = useState(false);
   const [exportAsk, setExportAsk] = useState<string[] | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -233,7 +239,7 @@ export default function App() {
         <NavItem v="rules" icon="rules" />
         <NavItem v="settings" icon="gear" />
         <div className="sp" />
-        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
+        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : desktop ? 'Saved automatically' : 'Saved in this browser'}<br />Everything stays on this computer.</div>
       </nav>
       <main className="main">
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />

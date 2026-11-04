@@ -235,7 +235,8 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .nav .sp { flex: 1; }
 .nav .foot { font-size: var(--fs-xs); color: var(--text2); padding: 8px 10px; border-top: 1px solid var(--border); margin-top: 8px; }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
-.topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--border); background: var(--bar-bg); overflow-x: clip; }
+.topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--border); background: var(--bar-bg); overflow-x: clip;
+  position: relative; z-index: 20; } /* #212 – its own stacking context (backdrop-filter) must sit above the page below, so the Month list and name tooltips opening downward aren't drawn under the cards */
 .topbar .grow { display: none; }
 .ttl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 180px; margin-right: 8px; } /* the title shrinks (its subtitle wraps) before the top-bar buttons drop to a second line */
 .ttl h1 { margin: 0; font-size: var(--fs-h1); font-weight: 600; letter-spacing: -.2px; }

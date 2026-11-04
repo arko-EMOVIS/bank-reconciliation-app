@@ -52,3 +52,61 @@ jobs:
           path: bankrec/out/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The Windows app: Electron around the same single-file build. Own jobs, so the checks above stay as they are.
+  desktop-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            bankrec/package-lock.json
+            bankrec/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: node desktop/prepare.cjs
+      - run: npm ci --prefix desktop
+      - name: Wrapper checks (main process, close-time save, backups, installer config)
+        run: xvfb-run -a npm run desktop:check
+
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            bankrec/package-lock.json
+            bankrec/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci --prefix desktop
+      - name: Build the installer
+        run: npm run desktop:build
+      - name: Installer file
+        id: exe
+        run: |
+          ls -l desktop/release
+          echo "name=$(cd desktop/release && ls BankRec-Setup-*.exe)" >> "$GITHUB_OUTPUT"
+      # Unsigned: Windows SmartScreen shows "Windows protected your PC" the first time (More info, Run anyway).
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankRec-Setup-${{ github.sha }}
+          path: bankrec/desktop/release/BankRec-Setup-*.exe
+          retention-days: 14
+          if-no-files-found: error
