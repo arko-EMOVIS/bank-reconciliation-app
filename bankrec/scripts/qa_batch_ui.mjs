@@ -2,7 +2,7 @@ import { APP_URL, P_OUT, P_SAMPLE, P_UPLOADS, ensure, launchOpts } from './paths
 import { autoFlagAnyway } from './flag_anyway.mjs';
 // QA batch 2026-10-16 in the browser: two tabs (#138), saving on close / failed saves (#139), pasted identical and
 // unreadable rows (#141), possible duplicate + remove (#140/#144), re-dated row (#144), missing company and a backup
-// dropped with exports (#142), clearing + unmatch (#146), month box after switching company (#149), import summary (#151),
+// dropped with exports (#142), clearing + unmatch (#146), month box after switching company (#149, now #214), import summary (#151),
 // restore safety (#152), teach after import (#145).
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -137,9 +137,10 @@ console.log('#149 month box after switching company');
   await p.locator('.topbar [role=combobox][aria-label=Month]').click(); await p.locator('[role=option]', { hasText: 'Sep 2026' }).click(); await p.waitForTimeout(300);
   await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: /^1391/ }).click(); await p.waitForTimeout(400);
   const box = await p.locator('.topbar [role=combobox][aria-label=Month]').innerText();
-  ok(/Oct 2026/.test(box) && await p.getByText('No transactions for this month').count() === 0, `1279 on Sep → 1391 (Oct only): Month box ${box.trim()}, its transactions shown`);
+  // #214 (replaces #149): the month stays; a company with nothing in it shows an empty state
+  ok(/Sep 2026/.test(box) && await p.getByTestId('no-month-data').count() === 1, `1279 on Sep → 1391 (Oct only): Month box stays ${box.trim()}, empty state shown`);
   await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: /^1279/ }).click(); await p.waitForTimeout(400);
-  ok(/Oct 2026/.test(await p.locator('.topbar [role=combobox][aria-label=Month]').innerText()), 'back to 1279 keeps Oct (it has Oct)');
+  ok(/Sep 2026/.test(await p.locator('.topbar [role=combobox][aria-label=Month]').innerText()) && await p.getByTestId('no-month-data').count() === 0, 'back to 1279 still on Sep, its transactions shown');
   await p.locator('.topbar [role=combobox][aria-label=Month]').click(); await p.locator('[role=option]', { hasText: 'Sep 2026' }).click(); await p.waitForTimeout(300);
 }
 
