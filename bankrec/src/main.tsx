@@ -3,11 +3,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { store } from './store';
 import { askHandOver, onHandOverRequest, takeLock } from './single';
-import { startDesktop } from './desktop';
 import './styles.css';
 
 const root = createRoot(document.getElementById('root')!);
-const start = () => { startDesktop(); onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
+const start = () => { onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
 
 /** Shown instead of the app when another tab already has it open (#138). */
 function OtherTab() {
