@@ -472,7 +472,7 @@ tr.st-needs_coding, tr.st-coding_suggested, tr.st-je_ready, tr.st-je_exported, t
 tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .bar { height: 8px; border-radius: 6px; background: var(--mute-bg); overflow: hidden; display: flex; }
 .bar > i { display: block; height: 100%; }
-.seg-ok { background: var(--sc-ok-b); } .seg-pur { background: var(--sc-je-b); } .seg-bad { background: var(--sc-bad-b); } .seg-mute { background: var(--mute-bg); }
+.seg-ok { background: var(--sc-ok-b); } .seg-pur { background: var(--sc-je-b); } .seg-bad { background: var(--sc-bad-b); } .seg-warn { background: var(--warn-bar); } .seg-mute { background: var(--mute-bg); }
 .drcr { display: inline-block; min-width: 46px; text-align: center; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-badge); font-weight: 600; }
 .drcr.dr { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--accent-ink); }
 .drcr.cr { background: color-mix(in srgb, var(--text3) 20%, transparent); color: var(--text2); }
@@ -798,7 +798,7 @@ label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gr
 .dash-head .bar { flex: 1; min-width: 200px; height: 10px; }
 .dash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
 .co-card { display: flex; flex-direction: column; gap: var(--s-3); padding: 18px; border-top: 3px solid var(--border2); }
-.co-card.st-closed { border-top-color: var(--ok-bar); } .co-card.st-off { border-top-color: var(--bad-bar); } .co-card.st-tied { border-top-color: var(--accent-bar); } .co-card.st-open { border-top-color: var(--warn-bar); }
+.co-card.st-closed { border-top-color: var(--ok-bar); } .co-card.st-off { border-top-color: var(--bad-bar); } .co-card.st-tied { border-top-color: var(--accent-bar); } .co-card.st-open, .co-card.st-unflagged { border-top-color: var(--warn-bar); }
 .co-card.st-none { opacity: .7; }
 .co-card h3 { font-size: var(--fs-h2); }
 .co-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -808,7 +808,8 @@ label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gr
 .co-hero .k, .co-figs .k { font-size: var(--fs-sm); color: var(--text2); font-weight: 600; }
 .co-hero .sub { font-size: var(--fs-xs); color: var(--text3); }
 .co-diff { font-size: var(--fs-hero); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.co-diff.ok-t { color: var(--ok); } .co-diff.bad-t { color: var(--bad); }
+.co-diff.ok-t { color: var(--ok); } .co-diff.bad-t { color: var(--bad); } .co-diff.warn-t { color: var(--warn); } .co-diff.mute-t { color: var(--text2); }
+.co-hero .sub.ok-t { color: var(--ok); }
 .co-diff .amt { font-size: var(--fs-big); font-weight: 700; padding: 3px 10px; }
 .co-diff.faint { font-size: var(--fs-big); color: var(--text3); font-weight: 500; }
 /* label left / value right, so the vital numbers fit at a glance */

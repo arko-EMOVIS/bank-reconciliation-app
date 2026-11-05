@@ -12,10 +12,10 @@ export const DATA_VERSION = 1;
 
 /** Tax jurisdiction defaults (only used on JE lines whose GL is 60000000–69999999). Editable per company in Settings. */
 export const DEFAULT_ENTITIES: Entity[] = [
-  { code: '1391', name: 'Emovis US', currency: 'USD', clears: true, outstandingGL: '51194400', bankGL: '51294400', taxJurisdiction: '010000000' },
-  { code: '1279', name: 'Emovis Tech US', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301', taxJurisdiction: '010000000' },
-  { code: '1320', name: 'Emovis Quebec', currency: 'CAD', clears: true, outstandingGL: '51198400', bankGL: '51298400', taxJurisdiction: 'CA00' },
-  { code: '1280', name: 'Emovis Operations NA', currency: 'USD', clears: false, outstandingGL: '', bankGL: '51193303', taxJurisdiction: '00660000000' },
+  { code: '1391', name: 'Emovis US', currency: 'USD', clears: true, outstandingGL: '51194400', bankGL: '51294400', taxJurisdiction: '010000000', knownVariances: false },
+  { code: '1279', name: 'Emovis Tech US', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301', taxJurisdiction: '010000000', knownVariances: false },
+  { code: '1320', name: 'Emovis Quebec', currency: 'CAD', clears: true, outstandingGL: '51198400', bankGL: '51298400', taxJurisdiction: 'CA00', knownVariances: false },
+  { code: '1280', name: 'Emovis Operations NA', currency: 'USD', clears: false, outstandingGL: '', bankGL: '51193303', taxJurisdiction: '00660000000', knownVariances: true },
 ];
 
 export const emptyStore = (): Store => ({
@@ -59,6 +59,7 @@ function normalize(d: Json, version: number): Store {
   const ents = arr<Json>(d.entities).map(e => ({
     ...e, code: str(e.code), name: str(e.name), currency: (e.currency === 'CAD' ? 'CAD' : 'USD') as Entity['currency'],
     clears: typeof e.clears === 'boolean' ? e.clears : true, outstandingGL: str(e.outstandingGL), bankGL: str(e.bankGL), taxJurisdiction: str(e.taxJurisdiction),
+    knownVariances: typeof e.knownVariances === 'boolean' ? e.knownVariances : str(e.code) === '1280',
   })) as Entity[];
   for (const def of DEFAULT_ENTITIES) if (!ents.some(e => e.code === def.code)) ents.push({ ...def });
   const bank = arr<Json>(d.bank).filter(b => b && typeof b.id === 'string').map(b => ({
