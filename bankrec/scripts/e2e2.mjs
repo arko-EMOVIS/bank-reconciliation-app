@@ -93,10 +93,19 @@ for (let i = 0; i < 150; i++) {
   if (!(await page.locator('.panel .sug button.primary').count()) || /Attach Anyway/.test(ptxt)) continue;
   await page.keyboard.press('Enter'); await page.waitForTimeout(120);
 }
-const carryBtn = page.locator('button', { hasText: /Move \d+ After 9\/28\/2026 to Oct 2026/ });
-ok(await carryBtn.count() === 1, 'quick action offers to record the post-close lines in October: ' + (await carryBtn.innerText().catch(() => '—')));
+// no bulk "Move N After …" (removed 2026-11-05): each post-close line is moved on its own (Other → Record It in Oct 2026)
+ok(!(await page.locator('button', { hasText: /^Move \d+ After/ }).count()), 'no bulk Move-to-next-month button');
 await shot('02-reconcile-carry-offer');
-await carryBtn.click(); await page.waitForTimeout(300);
+for (let i = 0; i < 20; i++) {
+  const all = page.locator('table.t tbody tr.r'); const texts = await all.allInnerTexts();
+  const k = texts.findIndex(x => /^\s*9\/(29|30)\s/.test(x) && !/→ Oct 2026|Matched/.test(x));
+  if (k < 0) break;
+  await all.nth(k).locator('.desc').click(); await page.waitForTimeout(120);
+  await page.locator('.ptabs .ptab', { hasText: /^Other/ }).click(); await page.waitForTimeout(80);
+  const item = page.locator('[role=menuitem]', { hasText: 'Record It in Oct 2026' });
+  if (!(await item.count())) { console.log('  no Record It in Oct for:', texts[k].replace(/\s+/g, ' ').slice(0, 70)); await page.keyboard.press('Escape'); break; }
+  await item.click(); await page.waitForTimeout(150);
+}
 console.log('  toast:', await toast());
 await page.click('button.mainf:has-text("All")'); await page.click('button.fchip:has-text("Next Month")'); await page.waitForTimeout(200);
 const carriedRows = await page.locator('table.t tbody tr.r').count();
