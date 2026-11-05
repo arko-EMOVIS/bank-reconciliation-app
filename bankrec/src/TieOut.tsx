@@ -176,8 +176,8 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
           note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
-        <KnownCard key={key} items={s.meta[key]?.knownItems ?? []} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')}
-          set={items => set({ knownItems: items.length ? items : undefined })} />
+        {(t.ent.knownVariances || !!s.meta[key]?.knownItems?.length) && <KnownCard key={key} optionOff={!t.ent.knownVariances} items={s.meta[key]?.knownItems ?? []} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')}
+          set={items => set({ knownItems: items.length ? items : undefined })} />}
         <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.`} items={t.sapOpen} />
         {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
         {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}
@@ -225,7 +225,7 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
 
 /** Known variances: standing differences that are understood and accepted (e.g. "Unreported Details"). They count in the tie-out so the month
  *  ties, and are listed on Month End and in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance. */
-function KnownCard({ items, cents, off, open, toggle, set }: { items: NonNullable<PeriodMeta['knownItems']>; cents: number; off?: number; open: boolean; toggle: () => void; set: (items: NonNullable<PeriodMeta['knownItems']>) => void }) {
+function KnownCard({ items, cents, off, open, toggle, set, optionOff }: { optionOff?: boolean; items: NonNullable<PeriodMeta['knownItems']>; cents: number; off?: number; open: boolean; toggle: () => void; set: (items: NonNullable<PeriodMeta['knownItems']>) => void }) {
   const [label, setLabel] = useState(''), [amt, setAmt] = useState(''), [bad, setBad] = useState(false);
   const add = (c: number | null) => {
     if (c === null || c === 0 || !label.trim()) { setBad(true); return; }
@@ -239,6 +239,7 @@ function KnownCard({ items, cents, off, open, toggle, set }: { items: NonNullabl
       </button>
       {open && (
         <div className="col gap-2 pad">
+          {optionOff && <div className="badge b-warn ws-normal">Known Variances is turned off for this company in Settings. What is entered here still counts.</div>}
           {items.length ? (
             <div className="tbl-wrap"><table className="t"><thead><tr><th>Description</th><th className="r">Amount</th><th /></tr></thead>
               <tbody>{items.map(k => (
