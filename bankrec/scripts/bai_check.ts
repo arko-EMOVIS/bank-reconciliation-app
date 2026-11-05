@@ -30,9 +30,9 @@ ok(r.warnings.some(w => /intraday/.test(w)), 'intraday transaction flagged');
 // RBC export that prints the balance once per day (end of day) and leaves it blank on the day's other rows
 const rbcH = ['Posted Date', 'Account Number', 'Description 1', 'Description 2', 'Withdrawals', 'Deposits', 'Balance'];
 const g = [rbcH,
-  [46290, '1255116', 'Funds transfer credit', 'TT', null, 1139517.89, 2242616.73], [46290, '1255116', 'Misc Payment', 'PEOPLE', 38188.26, null, null], [46290, '1255116', 'Funds transfer fee', 'TT', 17, null, null],
-  [46287, '1255116', 'Telephone Bill Pmt', 'ROGERS', 274.1, null, 1141304.1], [46266, '1255116', 'Insurance', 'VICTOR', 3756.12, null, 1141578.2],
-  [null, '1255116', 'Opening balance as of Sep 01, 2026', null, null, null, 1145334.32]];
+  [46290, '9991320', 'Funds transfer credit', 'TT', null, 1139517.89, 2242616.73], [46290, '9991320', 'Misc Payment', 'PEOPLE', 38188.26, null, null], [46290, '9991320', 'Funds transfer fee', 'TT', 17, null, null],
+  [46287, '9991320', 'Telephone Bill Pmt', 'ROGERS', 274.1, null, 1141304.1], [46266, '9991320', 'Insurance', 'VICTOR', 3756.12, null, 1141578.2],
+  [null, '9991320', 'Opening balance as of Sep 01, 2026', null, null, null, 1145334.32]];
 const rb = detectAndParse(g as any);
 ok(rb.kind === 'rbc' && rb.txns.length === 5, 'RBC (end-of-day balance) recognised');
 ok(rb.warnings.length === 0, `no "does not tie" warning when only the last row of a day carries the balance (${rb.warnings.join('; ') || 'none'})`);

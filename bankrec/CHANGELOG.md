@@ -224,3 +224,7 @@ What changed in each version and why, with the files, functions and CSS classes 
 - **#219** Transactions panel, Payment tab: Vendor / Customer Name and the Vendor / Customer ID (digits, max 6) are typed there (`PayQuick`).
 - **#218** Payment rules (`Store.payRules`, `PayRule`; no DATA_VERSION change – absent = none): "Remember This" on the Payment tab saves one (description text, company, amount, payee, ID); they are listed, editable and deletable on Rules → Payment Rules. A line that fits shows "Payment?" (Add N to the List accepts them – nothing is flagged without a click). Payees typed on a payment are no longer remembered silently; payees remembered earlier (`vendor[…].payment`) still work (`payeeFor`).
 - Check: `scripts/rules_v915_check.ts` (in `check:data`); `pay_e2e.mjs` updated.
+
+## Test data anonymized (2026-11-05)
+- `testdata/` bank and SAP exports (and the answer key and seeded store built from them) now belong to a made-up company, **Corvan**: company name, customers, landlords, locations, parent group and distinctive vendors replaced by same-length made-up names; remaining real last-4 / account numbers replaced; SharePoint and add-in metadata stripped from the workbooks. File names renamed (hash prefixes kept). Every data check gives the same results as before. Details in `testdata/README.md`.
+- App unchanged except `DEFAULT_ACCOUNT_NAMES` (`core/apply.ts`), which also recognises the test company's names so test files still route to their companies. Check scripts updated where they name test files or real account numbers.

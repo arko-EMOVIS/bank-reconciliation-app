@@ -75,7 +75,7 @@ console.log('#143 company from the account name');
   const st = emptyStore();
   for (const x of read(file(P_UPLOADS, /1279_Bank_Transactions_09\.01\.26_-09\.28/))) applyImport(st, x, '1279.xlsx', '1279');
   const us = read(file(P_UPLOADS, /1391_Bank_Transactions_09\.01\.26_-09\.28/))[0];
-  ok(us.accountName === 'Emovis US. Inc.', `the importer keeps the AccountNickname ("${us.accountName}")`);
+  ok(us.accountName === 'Corvan US. Inc.', `the importer keeps the AccountNickname ("${us.accountName}")`);
   ok(resolveEntity(st, us, 'Bank_Transactions.xlsx') === '1391', '1391 export renamed without the code → 1391 (was 1279: "only company that used Santander")');
   const unknown = { ...us, accountName: 'Some New Company LLC' };
   ok(resolveEntity(st, unknown, 'Bank_Transactions.xlsx') === undefined, 'an unknown name is not guessed from the bank format – the user picks');
@@ -112,7 +112,7 @@ console.log('#145 teach after importing the month');
   store.importResults(read(file(P_UPLOADS, /1279_Bank_Transactions_09\.01\.26_-09\.28/)).map(result => ({ result, fileName: '1279.xlsx', entity: '1279' })));
   const sep = () => store.state.bank.filter(b => b.entity === '1279' && b.date.startsWith('2026-09'));
   const n0 = sep().length, c0 = sep().reduce((a, b) => a + b.cents, 0);
-  const r = store.learnWorkbook(new Uint8Array(fs.readFileSync(file(P_UPLOADS, /^41609cb7/))), '09_2026_Emovis_Tech._US_-_Bank_Reconciliation_Santander_Bank_Account.xlsx');
+  const r = store.learnWorkbook(new Uint8Array(fs.readFileSync(file(P_UPLOADS, /^41609cb7/))), '09_2026_Corvan_Tech._US_-_Bank_Reconciliation_Santander_Bank_Account.xlsx');
   const n1 = sep().length, c1 = sep().reduce((a, b) => a + b.cents, 0);
   // the rec workbook runs to 9/30, the export to 9/28: only its 9/29–9/30 rows are new
   const late = sep().filter(b => b.date > '2026-09-28');

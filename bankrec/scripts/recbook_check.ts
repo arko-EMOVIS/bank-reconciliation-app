@@ -11,7 +11,7 @@ import { clearingDays } from '../src/core/clearing';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
 const { store } = await import('../src/store');
 
-const f = P_UPLOADS + fs.readdirSync(P_UPLOADS).find(x => /^d2d129a0/.test(x))!;   // 07 2026 Emovis Tech US (1279) – a month that ties out
+const f = P_UPLOADS + fs.readdirSync(P_UPLOADS).find(x => /^d2d129a0/.test(x))!;   // 07 2026 Corvan Tech US (1279) – a month that ties out
 const name = f.split('/').pop()!;
 const buf = new Uint8Array(fs.readFileSync(f));
 

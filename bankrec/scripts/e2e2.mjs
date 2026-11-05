@@ -1,6 +1,6 @@
 import { P_SCRATCH, P_DELIVER, APP_URL, P_OUT, P_UPLOADS, ensure, launchOpts, plainDownloads } from './paths.mjs';
 import { autoFlagAnyway } from './flag_anyway.mjs';
-// Browser test of the v2 features on the real Sep 2026 Emovis Tech data.
+// Browser test of the v2 features on the real Sep 2026 Corvan Tech data.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import ExcelJS from 'exceljs';

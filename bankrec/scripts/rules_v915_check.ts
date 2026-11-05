@@ -13,12 +13,12 @@ console.log('#223 cost center / WBS keep letters');
 ok(costObj('e279050004') === 'E279050004' && costObj('E279-05 0004!') === 'E279-050004' && costObj('1391-182472-992') === '1391-182472-992', 'letters upper-cased, digits and dashes kept, spaces and symbols dropped');
 
 console.log('#221 rule text with account numbers');
-const from = rule({ pattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981' });
-const in1279 = ['250000', '100000', '400000'].map((a, i) => tx('c' + i, '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981 - BUSINESS BANKING BALANCE /CHEC', Number(a) * 100));
+const from = rule({ pattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002' });
+const in1279 = ['250000', '100000', '400000'].map((a, i) => tx('c' + i, '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002 - BUSINESS BANKING BALANCE /CHEC', Number(a) * 100));
 const out1391 = tx('d1', '1391', 'TREAS.LINK TRANSFER TO ACCT 231372691 8942775454 - BUSINESS BANKING BALANCE /CHEC', -500000, { type: 'Miscellaneous Debit' });
-ok(in1279.every(t => ruleFor(t, [from]) === from), 'the rule matches the three 1279 "FROM ACCT … 8945814981" credits');
+ok(in1279.every(t => ruleFor(t, [from]) === from), 'the rule matches the three 1279 "FROM ACCT … 9990000002" credits');
 ok(!ruleFor(out1391, [from]), 'it does not match the 1391 "TO ACCT … 8942775454" line');
-ok(!!ruleFor(tx('e', '1279', 'TREAS.LINK  TRANSFER from acct 231372691   8945814981', 100), [from]), 'case and extra spaces are ignored');
+ok(!!ruleFor(tx('e', '1279', 'TREAS.LINK  TRANSFER from acct 231372691   9990000002', 100), [from]), 'case and extra spaces are ignored');
 ok(!!ruleFor(tx('f', '1279', 'FPL DIRECT DEBIT ELEC PYMT 09/26 *************DA', -100), [rule({ pattern: 'FPL DIRECT DEBIT ELEC PYMT' })]), 'a learned (number-free) pattern still matches through the key');
 const blank = tx('g', '1391', '', -12345, { type: 'Pre-authorized ACH Debit' });
 ok(!!ruleFor(blank, [rule({ pattern: '', amountCents: 12345 })]) && !ruleFor(tx('g2', '1391', '', -999), [rule({ pattern: '', amountCents: 12345 })]), 'blank description: the rule matches only that exact amount');
@@ -47,14 +47,14 @@ ok(!ruleHit(tx('h5', '1279', '', -65000), [rule({ pattern: '', amountCents: 6321
 console.log('#221 a new rule is applied to unsorted lines');
 {
   const st = emptyStore();
-  st.bank.push(tx('a', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981 X', 10000));
-  for (const [i, d] of ['2026-10-07', '2026-11-02'].entries()) st.bank.push(tx('o' + i, '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981 X', 20000 + i, { date: d }));
-  st.bank.push(tx('coded', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981 X', 30000, { coding: { gl: '1', text: 'x' } }));
-  st.bank.push(tx('theirs', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981 X', 40000, { responsible: 'Steve' }));
+  st.bank.push(tx('a', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002 X', 10000));
+  for (const [i, d] of ['2026-10-07', '2026-11-02'].entries()) st.bank.push(tx('o' + i, '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002 X', 20000 + i, { date: d }));
+  st.bank.push(tx('coded', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002 X', 30000, { coding: { gl: '1', text: 'x' } }));
+  st.bank.push(tx('theirs', '1279', 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002 X', 40000, { responsible: 'Steve' }));
   st.bank.push(tx('to', '1391', 'TREAS.LINK TRANSFER TO ACCT 231372691 8942775454 X', -50000));
   st.people = ['Arko', 'Steve']; st.prefs.me = 'Arko';
   const s = store; s.state = st; const p0 = (s as any).past.length;
-  const n = s.setCoding('a', { gl: '51193301', text: 'Transfer' }, { scopeEntity: false, usePattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 8945814981' });
+  const n = s.setCoding('a', { gl: '51193301', text: 'Transfer' }, { scopeEntity: false, usePattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002' });
   const by = (id: string) => s.state.bank.find(b => b.id === id)!;
   ok(n === 2 && !!by('o0').coding && !!by('o1').coding && by('o0').coding!.text === 'Transfer', 'saved on one line, filled in on the 2 other unsorted lines (even in another month)');
   ok(!by('theirs').coding && by('coded').coding!.gl === '1' && !by('to').coding, 'not on a line that is someone else\'s, already coded, or another route');
