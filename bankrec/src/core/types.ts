@@ -103,6 +103,23 @@ export interface Rule {
   source?: 'seed' | 'user';
 }
 
+/** #218 – a visible, editable rule for payments: a bank line that matches fills in the payee, the SAP text and the vendor / customer ID. */
+export interface PayRule {
+  id: string;
+  /** bank description text the line must contain (upper-case, numbers count – #221) */
+  pattern: string;
+  keywords?: string[];
+  match?: 'any' | 'all';
+  name?: string;
+  entity?: string;
+  sign?: 'debit' | 'credit';
+  amountCents?: number;
+  payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' };
+  uses: number;
+  lastUsed?: string;
+  source?: 'user';
+}
+
 export interface PeriodMeta {
   beginCents?: number;       // bank beginning balance
   bankEndCents?: number;     // bank ending balance
@@ -147,6 +164,8 @@ export interface Store {
   bank: BankTxn[];
   sap: SapItem[];
   rules: Rule[];
+  /** payment rules (#218); absent in older data = none */
+  payRules?: PayRule[];
   meta: Record<string, PeriodMeta>;     // key: `${entity}|${yyyy-mm}`
   people: string[];
   vendor: Record<string, { note?: string; responsible?: string; payment?: Payment }>;   // normalized desc (or AMT:entity:cents) -> remembered note / owner

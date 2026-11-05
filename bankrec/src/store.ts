@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
-import type { BankTxn, Coding, Entity, ImportResult, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
+import type { BankTxn, Coding, Entity, ImportResult, PayRule, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
-import { codingFromRule, learnFromRecWorkbook, newRuleFromCoding, noteKey, respKey, ruleFor } from './core/rules';
+import { codingFromRule, learnFromRecWorkbook, newPayRule, newRuleFromCoding, noteKey, payeeFor, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
 import { tieOut } from './core/tieout';
@@ -14,7 +14,7 @@ import { emptyStore, loadAny } from './core/migrate';
 import { diffSince, VIEW_PREFS, type ChangeSummary, type Imported } from './core/changes';
 import { holdsLock } from './single';
 import { sameData } from './core/compare';
-import { meOf } from './core/derive';
+import { isTheirs, meOf } from './core/derive';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
 
@@ -22,7 +22,7 @@ function cloneStore(s: Store): Store {
   return {
     ...s,
     entities: s.entities.map(e => ({ ...e })),
-    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
+    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
     meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
     vendor: Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, { ...v }])),
   };
@@ -707,24 +707,77 @@ class AppStore {
   }
   /** Not a duplicate after all: keep both rows. */
   keepBoth(id: string) { this.patchTxn(id, { possibleDupOf: undefined }); }
-  setCoding(id: string, coding: Coding | undefined, remember?: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }) {
-    const t = this.state.bank.find(b => b.id === id); if (!t) return;
+  /** Existing Bank Transactions a new rule should fill in (#221): not sorted yet – no match, coding, payment or SAP suggestion – and not someone else's. */
+  private ruleTargets(st: Store, rule: Rule | PayRule, skipId: string): string[] {
+    const me = meOf(st);
+    const cand = st.bank.filter(b => b.id !== skipId && !b.coding && !b.payment && !b.sapIds.length && !b.netZero && !b.ignore && !isTheirs(b, me) && ruleFor(b, [rule]));
+    if (!cand.length) return [];
+    const sug = new Set<string>();
+    for (const k of new Set(cand.map(b => `${b.entity}|${recMonth(b, st.meta)}`))) {
+      const [e, ym] = k.split('|');
+      for (const id of computeEntity(st, e, ym).sugg.keys()) sug.add(id);
+    }
+    return cand.filter(b => !sug.has(b.id)).map(b => b.id);
+  }
+  /** Save a coding for a line. With `remember` the coding also becomes a rule, applied to the other unsorted lines it fits; returns how many. One undo step. */
+  setCoding(id: string, coding: Coding | undefined, remember?: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+    const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
     let rules = this.state.rules;
     let c = coding;
+    let made: Rule | undefined;
     if (coding && remember) {
       const existing = coding.ruleId ? rules.find(r => r.id === coding.ruleId) : undefined;
       const rule = newRuleFromCoding(t, coding, remember);
       if (existing && existing.pattern === rule.pattern && existing.entity === rule.entity) {
         rules = rules.map(r => (r.id === existing.id ? { ...rule, id: existing.id, uses: existing.uses + 1 } : r));
         c = { ...coding, ruleId: existing.id };
-      } else { rules = [...rules, rule]; c = { ...coding, ruleId: rule.id }; }
+        made = { ...rule, id: existing.id };
+      } else { rules = [...rules, rule]; c = { ...coding, ruleId: rule.id }; made = rule; }
     } else if (coding?.ruleId) {
       rules = rules.map(r => (r.id === coding.ruleId ? { ...r, uses: r.uses + 1, lastUsed: new Date().toISOString().slice(0, 10) } : r));
     }
-    this.set({ ...this.state, rules, bank: this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' : b.jeState ?? 'draft') : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc ? [] : b.sapIds, netZero: false } : b)) });
+    let bank = this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' as const : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' as const : b.jeState ?? 'draft' as const) : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc ? [] : b.sapIds, netZero: false } : b));
+    let n = 0;
+    if (made && c) {
+      const ids = new Set(this.ruleTargets({ ...this.state, rules }, made, id));
+      n = ids.size;
+      if (n) {
+        bank = bank.map(b => (ids.has(b.id) ? { ...b, coding: codingFromRule(made!), route: 'je' as const, jeState: 'draft' as const, note: b.note || made!.note || '', responsible: b.responsible || made!.responsible || '' } : b));
+        rules = rules.map(r => (r.id === made!.id ? { ...r, uses: r.uses + n } : r));
+      }
+    }
+    this.set({ ...this.state, rules, bank });
+    return n;
   }
-  /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Remembers the payee for this description. */
-  setPayment(id: string, payment: Payment | undefined, remember = true) {
+  /** Save a rule from the Rules screen. A new rule is also applied to the unsorted lines it fits (#221); returns how many. */
+  saveRule(r: Rule, isNew: boolean): number {
+    const has = this.state.rules.some(x => x.id === r.id);
+    const rules = has ? this.state.rules.map(x => (x.id === r.id ? r : x)) : [...this.state.rules, r];
+    const ids = isNew ? new Set(this.ruleTargets({ ...this.state, rules }, r, '')) : new Set<string>();
+    this.set({ ...this.state, rules: ids.size ? rules.map(x => (x.id === r.id ? { ...x, uses: x.uses + ids.size } : x)) : rules,
+      bank: ids.size ? this.state.bank.map(b => (ids.has(b.id) ? { ...b, coding: codingFromRule(r), route: 'je' as const, jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : b)) : this.state.bank });
+    return ids.size;
+  }
+  /** #222 – the amount on a rule changed (e.g. a payment went up): update the rule to the new amount. One undo step. */
+  updateRuleAmount(ruleId: string, cents: number): string {
+    const r = this.state.rules.find(x => x.id === ruleId); if (!r) return '';
+    const amt = (c?: number) => (Math.abs(c ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.set({ ...this.state, rules: this.state.rules.map(x => (x.id === ruleId ? { ...x, amountCents: Math.abs(cents) } : x)) });
+    return `Rule ${r.name || r.keywords?.join(' / ') || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
+  }
+  /** #218 – save a payment rule from a line. The other unsorted lines it fits show as "Payment?" (Add N to the List accepts them – a per-row decision, nothing is flagged here); returns how many. One undo step. */
+  addPayRule(id: string, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+    const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
+    const rule = newPayRule(t, payment, opts);
+    const payRules = [...(this.state.payRules ?? []), rule];
+    const n = this.ruleTargets({ ...this.state, payRules }, rule, id).filter(x => !this.state.bank.find(b => b.id === x)?.route).length;
+    this.set({ ...this.state, payRules });
+    return n;
+  }
+  upsertPayRule(r: PayRule) { const l = this.state.payRules ?? []; this.set({ ...this.state, payRules: l.some(x => x.id === r.id) ? l.map(x => (x.id === r.id ? r : x)) : [...l, r] }); }
+  deletePayRule(id: string) { this.set({ ...this.state, payRules: (this.state.payRules ?? []).filter(r => r.id !== id) }); }
+  /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Payees are no longer remembered silently (#218): save a payment rule instead. */
+  setPayment(id: string, payment: Payment | undefined, remember = false) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
     const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
@@ -737,7 +790,7 @@ class AppStore {
   }
   /** Fill remembered payees in for every "Payment?" line. */
   applyRememberedPayments(ids: string[]) {
-    this.set({ ...this.state, bank: this.state.bank.map(b => { if (!ids.includes(b.id) || b.payment || b.coding || b.sapIds.length) return b; const p = this.state.vendor[noteKey(b)]?.payment; return p ? { ...b, payment: { ...p, kind: b.cents < 0 ? 'out' as const : 'in' as const } } : b; }) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => { if (!ids.includes(b.id) || b.payment || b.coding || b.sapIds.length) return b; const p = payeeFor(this.state, b)?.payment; return p ? { ...b, payment: p } : b; }) });
   }
   applyRuleCodings(ids: string[]) {
     const S = new Set(ids); const used = new Map<string, number>();

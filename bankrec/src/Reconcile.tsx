@@ -10,7 +10,7 @@ import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
 import type { SapItem, Store } from './core/types';
-import { noteKey, respKey } from './core/rules';
+import { payeeFor, respKey } from './core/rules';
 import { subType } from './core/normalize';
 import { fmtDate, fmtMoney, monthLabel, monthOf, nextYm, periodOf } from './core/util';
 
@@ -256,7 +256,7 @@ function alreadyInSapText(r: Row, sapById: Map<string, SapItem>, kind: FlagAsk['
 
 function togglePayment(t: Row['txn'], s: Store, toast: (m: string) => void) {
   const on = !t.payment; flagPayment(t, s, on);
-  const rem = on ? s.vendor[noteKey(t)]?.payment : undefined;
+  const rem = on ? payeeFor(s, t)?.payment : undefined;
   toast(!on ? 'Not a payment' : rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment – add the name on the Payments tab');
 }
 
@@ -339,7 +339,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   const clickPay = () => {
     nav.patch({ mode: 'pay' });
     if (!payOn && askFlag(row, 'pay', { panel: true })) return;
-    if (!payOn) { flagPayment(t, st, true); const rem = st.vendor[noteKey(t)]?.payment; toast(rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment'); }
+    if (!payOn) { flagPayment(t, st, true); const rem = payeeFor(st, t)?.payment; toast(rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment'); }
     else if (mode === 'pay') { flagPayment(t, st, false); toast('Not a payment'); }
     setMode('pay');
   };

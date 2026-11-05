@@ -3,11 +3,11 @@ import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import type { Row } from './core/derive';
 import { store } from './store';
-import { CopyCell, FoldCard, Icon, Money, SegFilter, useSort, fmtSapDate } from './ui';
+import { CopyCell, FoldCard, Icon, Money, SegFilter, Select, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
-import { noteKey } from './core/rules';
+import { payeeFor, shownDesc } from './core/rules';
 import { monthLabel, postingDate } from './core/util';
-import { subType } from './core/normalize';
+import { descKey, subType } from './core/normalize';
 import { PostedDoc } from './JeSection';
 export { CopyCell } from './ui';
 
@@ -32,38 +32,82 @@ export function knownParties(s: Store): Map<string, Payment> {
 /** Flag (or unflag) a line as a payment, using the payee remembered for its description if there is one. */
 export function flagPayment(t: BankTxn, s: Store, on: boolean, name = '') {
   if (!on) { store.setPayment(t.id, undefined); return; }
-  const rem = s.vendor[noteKey(t)]?.payment;
+  const rem = payeeFor(s, t)?.payment;
   const base: Payment = rem ? { ...rem, text: undefined } : { kind: t.cents < 0 ? 'out' : 'in', party: t.cents < 0 ? 'vendor' : 'customer', name: '', partyId: '' };
   const nm = name.trim() || base.name;
   const known = nm && nm !== base.name ? knownParties(s).get(nm.toLowerCase()) : undefined;
-  store.setPayment(t.id, { ...base, name: nm, partyId: known?.partyId ?? (nm === base.name ? base.partyId : '') }, !!nm);
+  store.setPayment(t.id, { ...base, name: nm, partyId: known?.partyId ?? (nm === base.name ? base.partyId : '') });
 }
 
-/* ---------- Reconcile panel, Payment tab (the tab button itself is the flag); the name is optional ---------- */
+/* ---------- Reconcile panel, Payment tab (the tab button itself is the flag); name and ID are typed here like JE details (#219) and can be remembered as a rule (#218) ---------- */
 export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: string) => void }) {
   const t = row.txn;
   const on = !!t.payment;
-  const remembered = !on ? s.vendor[noteKey(t)]?.payment : undefined;
+  const found = !on ? payeeFor(s, t) : undefined;
+  const remembered = found?.payment;
   const [name, setName] = useState(t.payment?.name ?? '');
+  const [pid, setPid] = useState(t.payment?.partyId ?? '');
   const parties = useMemo(() => knownParties(s), [s]);
   const listId = 'payees-' + t.id;
-  const commitName = () => {
-    const nm = name.trim();
-    if (on && nm === (t.payment!.name ?? '')) return;
-    if (!on && !nm) return;
-    if (on) { const k = parties.get(nm.toLowerCase()); store.setPayment(t.id, { ...t.payment!, name: nm, partyId: k?.partyId ?? t.payment!.partyId, text: undefined }, !!nm); }
-    else { flagPayment(t, s, true, nm); toast('Flagged as a payment'); }
+  const party = t.payment ? partyOf(t.payment) : t.cents < 0 ? 'vendor' : 'customer';
+  const idLabel = party === 'vendor' ? 'Vendor ID' : 'Customer ID';
+  const commit = (nm = name.trim(), id = pid.trim()) => {
+    if (on) {
+      const p = t.payment!;
+      if (nm === p.name && id === p.partyId) return;
+      store.setPayment(t.id, { ...p, name: nm, partyId: id, text: nm !== p.name ? undefined : p.text });
+    } else {
+      if (!nm && !id) return;
+      const base: Payment = remembered ? { ...remembered, text: undefined } : { kind: t.cents < 0 ? 'out' : 'in', party, name: '', partyId: '' };
+      store.setPayment(t.id, { ...base, name: nm || base.name, partyId: id });
+      toast('Flagged as a payment');
+    }
   };
+  // a name used before brings its ID along when the ID is still empty
+  const commitName = () => { const nm = name.trim(); const k = nm ? parties.get(nm.toLowerCase()) : undefined; const id = pid.trim() || k?.partyId || ''; if (id !== pid) setPid(id); commit(nm, id); };
+  const [remember, setRemember] = useState(false);
+  const [scope, setScope] = useState<'all' | 'entity'>('all');
+  const [pattern, setPattern] = useState(t.desc ? descKey(t.desc, t.type) : '');
+  const [useAmt, setUseAmt] = useState(!t.desc);
+  const blankDesc = !pattern.trim();
+  const ent = s.entities.find(e => e.code === t.entity);
+  const saveRule = () => {
+    const p = t.payment; if (!p?.name.trim()) { toast('Type the payee name first'); return; }
+    const n = store.addPayRule(t.id, { name: p.name, text: p.text, partyId: p.partyId, party: partyOf(p) }, { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt || blankDesc });
+    setRemember(false);
+    toast(n ? `Payment rule saved – ${n} other transaction${n === 1 ? '' : 's'} now show${n === 1 ? 's' : ''} as Payment?` : 'Payment rule saved for next time');
+  };
+  const rule = on ? payeeFor(s, t)?.rule : undefined;
   return (
     <div className="col gap-10px">
       <div className="faint fs-12_5">{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'}</div>
-      {remembered && <div className="sug p-7px-10px fs-13"><span><Icon name="spark" size={13} duo /> Same description as a Payment {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b> before – click Payment to use that.</span></div>}
-      <div className={`je-opt ${name ? 'has' : ''}`}>
+      {remembered && <div className="sug p-7px-10px fs-13"><span><Icon name="spark" size={13} duo /> {found?.rule ? 'Your payment rule' : 'Same description as'} {found?.rule ? `“${found.rule.name || found.rule.pattern}” says` : 'a Payment'} {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b>{found?.rule ? '' : ' before'} – click Payment to use that.</span></div>}
+      <div className={`je-opt ${name || pid ? 'has' : ''}`}>
         <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
           <input type="text" list={listId} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" /></label>
         <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} />)}</datalist>
+        <label className="f"><span>{idLabel} <span className="faint">optional, digits only</span></span>
+          <input type="text" className="mono" inputMode="numeric" value={pid} aria-label={idLabel} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={() => commit()} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. 100234" /></label>
         {on && payText(t.payment!) && <span className="faint fs-12">SAP text: “{payText(t.payment!)}”</span>}
+        {rule && <span className="faint fs-12">From your payment rule “{rule.name || rule.pattern || 'amount only'}” – edit it under Rules.</span>}
       </div>
+      {on && !!t.payment!.name.trim() && (
+        <div className="col gap-2">
+          {remember && (
+            <div className="col gap-2">
+              <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(shownDesc(e.target.value))} className="mono" placeholder="(blank description – uses the amount)" /></label>
+              {blankDesc && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
+              <div className="row wrap">
+                <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {ent?.name ?? t.entity}</option></Select>
+                <label className="chk"><input type="checkbox" checked={useAmt || blankDesc} disabled={blankDesc} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {payAmount(t.cents)}</label>
+              </div>
+            </div>)}
+          <div className="row wrap">
+            <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember This</b> – fill in this payee automatically next time</span></label>
+            <span className="grow" />
+            {remember && <button className="btn primary sm" onClick={saveRule}>Save Payment Rule</button>}
+          </div>
+        </div>)}
     </div>
   );
 }
@@ -81,10 +125,10 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
     const typed = nameFrom(v), custom = !!p.name && (!/^\s*payment\s+(to|from)\b/i.test(v) || typed.toLowerCase().startsWith(p.name.toLowerCase() + ' '));
     const nm = custom ? p.name : typed; const k = nm ? parties.get(nm.toLowerCase()) : undefined;
     const derived = nm ? prefix(p) + nm : '';
-    store.setPayment(t.id, { ...p, name: nm || p.name, text: v === derived ? undefined : v, partyId: id.trim() || k?.partyId || p.partyId }, !!nm && !custom);
+    store.setPayment(t.id, { ...p, name: nm || p.name, text: v === derived ? undefined : v, partyId: id.trim() || k?.partyId || p.partyId });
     if (!id.trim() && k?.partyId) setId(k.partyId);
   };
-  const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }, !!p.name); };
+  const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }); };
   return (<>
     <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
@@ -110,7 +154,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
   const fold = (k: string) => setFolded(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); mem.folded = n; return n; });
   const live = data.rows.filter(r => r.carried !== 'out');
   const suggested = live.filter(r => r.status === 'pay_suggested');
-  const all = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'matched'));
+  const all = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'matched' || r.status === 'suggested'));
   const pays = all.filter(r => f === 'all' || (f === 'open') !== isEntered(r));
   const parties = useMemo(() => knownParties(s), [s]);
   const nOpen = all.filter(r => !isEntered(r)).length;

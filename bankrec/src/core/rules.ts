@@ -1,17 +1,28 @@
-import type { BankTxn, Coding, Entity, Rule, Store } from './types';
+import type { BankTxn, Coding, Entity, PayRule, Payment, Rule, Store } from './types';
 import { descKey, isGenericKey } from './normalize';
 import type { RecWorkbook } from './importers';
 import { hash } from './util';
 
-export function ruleFor(t: BankTxn, rules: Rule[]): Rule | undefined {
+/** Upper-case, whitespace collapsed – the description as the bank shows it (numbers included). */
+export const shownDesc = (s: string | undefined) => (s ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+/** What a rule needs in order to match a Bank Transaction (JE rules and payment rules share it). */
+export type Matcher = Pick<Rule, 'id' | 'pattern' | 'keywords' | 'match' | 'entity' | 'sign' | 'amountCents'>;
+export interface RuleHit<R> { rule: R; /** the description matches but the rule's amount doesn't (#222) */ amountDiffers: boolean }
+
+/** Best rule for a line. An exact match (description, and amount when the rule has one) always beats a rule whose amount differs;
+ *  the amount-differs one is returned only when nothing else matches, flagged `amountDiffers`, and only for rules that have wording
+ *  (an amount-only rule for a blank description stays exact). */
+export function ruleHit<R extends Matcher>(t: BankTxn, rules: R[]): RuleHit<R> | undefined {
   const key = descKey(t.desc, t.type);
-  let best: { r: Rule; score: number } | undefined;
+  const shown = shownDesc(t.desc);
+  let exact: { r: R; score: number } | undefined, loose: { r: R; score: number } | undefined;
   for (const r of rules) {
     if (r.entity && r.entity !== t.entity) continue;
     if (r.sign === 'debit' && t.cents >= 0) continue;
     if (r.sign === 'credit' && t.cents <= 0) continue;
-    if (r.amountCents !== undefined && Math.abs(r.amountCents) !== Math.abs(t.cents)) continue;
-    let score = 0;
+    const amtDiffers = r.amountCents !== undefined && Math.abs(r.amountCents) !== Math.abs(t.cents);
+    let score = 0, worded = true;
     if (r.keywords && r.keywords.length) {
       const hay = `${t.desc} ${t.type}`.toUpperCase();
       const kws = r.keywords.map(k => k.trim().toUpperCase()).filter(Boolean);
@@ -19,16 +30,37 @@ export function ruleFor(t: BankTxn, rules: Rule[]): Rule | undefined {
       if (!kws.length || ((r.match ?? 'any') === 'all' ? hits.length !== kws.length : !hits.length)) continue;
       score += Math.max(...hits.map(k => k.length)) + (r.match === 'all' ? 10 * hits.length : 0);
     } else if (r.pattern) {
-      if (!key.includes(r.pattern.toUpperCase())) continue;
-      score += r.pattern.length;
+      // the key drops numbers (learned rules); the description as shown keeps them (a rule typed with account numbers, #221)
+      const p = shownDesc(r.pattern);
+      if (!key.includes(p) && !shown.includes(p)) continue;
+      score += p.length;
     } else if (r.amountCents === undefined) continue;
     else if (key) continue;               // amount-only rules are for blank descriptions
+    else worded = false;
+    if (amtDiffers && !worded) continue;
     if (r.entity) score += 50;
-    if (r.amountCents !== undefined) score += 100;
+    if (r.amountCents !== undefined && !amtDiffers) score += 100;
     if (r.sign) score += 5;
-    if (!best || score > best.score) best = { r, score };
+    const slot = amtDiffers ? loose : exact;
+    if (!slot || score > slot.score) { if (amtDiffers) loose = { r, score }; else exact = { r, score }; }
   }
-  return best?.r;
+  if (exact) return { rule: exact.r, amountDiffers: false };
+  if (loose) return { rule: loose.r, amountDiffers: true };
+  return undefined;
+}
+
+/** The rule that fits this line exactly (never an amount-differs one – those are only suggested). */
+export function ruleFor<R extends Matcher>(t: BankTxn, rules: R[]): R | undefined {
+  const h = ruleHit(t, rules);
+  return h && !h.amountDiffers ? h.rule : undefined;
+}
+
+/** Payee remembered for a line: a payment rule if one fits, else the payee remembered silently before payment rules existed. */
+export function payeeFor(s: Pick<Store, 'payRules' | 'vendor'>, t: BankTxn): { payment: Payment; rule?: PayRule } | undefined {
+  const r = ruleFor(t, s.payRules ?? []);
+  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text }, rule: r };
+  const p = s.vendor[noteKey(t)]?.payment;
+  return p ? { payment: { ...p, kind: t.cents < 0 ? 'out' : 'in' } } : undefined;
 }
 
 /** What to call a rule in lists: its name, else its keywords, else the learned description pattern. */
@@ -39,9 +71,19 @@ export function codingFromRule(r: Rule): Coding {
   return { ...c, assignment: c.assignment || undefined, ruleId: r.id };
 }
 
+export function newPayRule(t: BankTxn, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
+  const pattern = shownDesc(opts.usePattern !== undefined ? opts.usePattern : t.desc ? descKey(t.desc, t.type) : '');
+  return {
+    id: 'p_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),
+    pattern, entity: opts.scopeEntity ? t.entity : undefined, sign: t.cents < 0 ? 'debit' : 'credit',
+    amountCents: opts.useAmount || !pattern ? Math.abs(t.cents) : undefined,
+    payment, uses: 1, lastUsed: new Date().toISOString().slice(0, 10), source: 'user',
+  };
+}
+
 export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): Rule {
   const key = descKey(t.desc, t.type);
-  const pattern = opts.usePattern !== undefined ? opts.usePattern.toUpperCase() : key;
+  const pattern = opts.usePattern !== undefined ? shownDesc(opts.usePattern) : key;
   return {
     id: 'r_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),
     pattern,

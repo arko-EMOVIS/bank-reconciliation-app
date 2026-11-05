@@ -15,6 +15,11 @@ await p.locator('.ptabs .ptab', { hasText: /Payment/ }).click(); await p.waitFor
 await p.waitForTimeout(150); // clicking the Payment tab flags it
 ok(await p.locator('.ptabs .ptab[aria-pressed=true]', { hasText: 'Payment' }).count() === 1, 'clicking the Payment button flags it (no separate checkbox)');
 await p.getByLabel(/Vendor \/ Customer Name/).fill('FedEx'); await p.getByLabel(/Vendor \/ Customer Name/).press('Enter'); await p.waitForTimeout(300);
+// #219: the ID is typed in the panel too; #218: nothing is remembered until "Remember This" saves a payment rule
+await p.getByLabel('Vendor ID', { exact: true }).fill('V10-0245x'); await p.getByLabel('Vendor ID', { exact: true }).press('Enter'); await p.waitForTimeout(200);
+ok(await p.getByLabel('Vendor ID', { exact: true }).inputValue() === '100245', 'panel: Vendor ID box keeps digits only');
+ok(await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).locator('.badge', { hasText: 'Payment?' }).count() === 0, 'a typed payee is not remembered silently');
+await p.getByLabel(/Remember This/).check(); await p.getByRole('button', { name: 'Save Payment Rule' }).click(); await p.waitForTimeout(300);
 await p.locator('tr.r', { hasText: '793.44' }).locator('.desc').click(); await p.waitForTimeout(200);
 ok(await p.locator('.panel', { hasText: 'Payment to FedEx' }).count() === 1, 'Reconcile just sorts it: “Payment to FedEx”, no ID asked');
 ok(await p.locator('tr.r', { hasText: 'FEDERAL EXPRESS' }).nth(1).locator('.badge', { hasText: 'Payment?' }).count() === 1, 'the other FedEx line is flagged "Payment?" from the remembered payee');
