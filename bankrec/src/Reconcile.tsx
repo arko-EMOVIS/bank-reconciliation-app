@@ -12,7 +12,7 @@ import { unmatch } from './Unmatch';
 import type { SapItem, Store } from './core/types';
 import { noteKey, respKey } from './core/rules';
 import { subType } from './core/normalize';
-import { fmtDate, fmtMoney, monthEnd, monthLabel, monthOf, nextYm, periodOf } from './core/util';
+import { fmtDate, fmtMoney, monthLabel, monthOf, nextYm, periodOf } from './core/util';
 
 function useWide(): boolean {
   const q = '(min-width: 981px)';
@@ -112,10 +112,6 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
     const first = visible.map((r, i) => [r, i] as const).sort((a, b) => confRank(a[0]) - confRank(b[0]) || a[1] - b[1])[0]?.[0];
     if (first) { setSelId(first.txn.id); setTimeout(() => document.getElementById('row-' + first.txn.id)?.scrollIntoView({ block: 'nearest' }), 0); }
   };
-  // closed early: unmatched activity after the last SAP posting of the month probably belongs to next month's books
-  const lastSap = useMemo(() => s.sap.filter(x => x.entity === entity && x.date <= monthEnd(ym) && monthOf(x.date) === ym).reduce((a, x) => (x.date > a ? x.date : a), ''), [s.sap, entity, ym]);
-  const lateRows = lastSap ? rows.filter(r => !r.carried && monthOf(r.txn.date) === ym && r.txn.date > lastSap && !r.sapLines.length && !r.txn.netZero && !r.txn.ignore && r.status !== 'je_posted') : [];
-  const nextM = nextYm(ym);
 
   /** accept the suggested SAP match for a row – what Enter does, and what the Match button on the row does (#181) */
   const canAccept = (r: Row) => !!r.sug && r.sug.kind !== 'near' && !r.txn.sapIds.length && !r.txn.netZero && r.carried !== 'out';
@@ -178,7 +174,6 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
             {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
-            {lateRows.length > 0 && <button className="btn sm" title={`Unmatched bank activity after ${fmtDate(lastSap)}, the last SAP posting this month`} onClick={() => { store.carry(lateRows.map(r => r.txn.id), nextM); toast(`${lateRows.length} transaction${lateRows.length === 1 ? '' : 's'} after ${fmtDate(lastSap)} moved to ${monthLabel(nextM)}`); }}>Move {lateRows.length} After {fmtDate(lastSap)} to {monthLabel(nextM)}</button>}
             <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{(sel ? ownersFor(s, sel.txn.entity, sel.txn.responsible) : s.people).slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
           </div>
         )}
