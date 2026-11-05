@@ -45,12 +45,13 @@ await p.screenshot({ path: O + `n-reconcile-sorting-${sc}.png` });
 // 2 match (after the GL export comes in)
 await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']); await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 
-const sugRow = p.locator('tr.r.st-suggested').first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];
+// (a line flagged JE / Payment whose posting just arrived is suggested too – #220 – so take a plain one)
+const sugRow = p.locator('tr.r.st-suggested').filter({ hasNot: p.locator('.qb.on') }).first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];
 const matched0 = await p.locator('tr.r.st-matched').count();
 await sugRow.locator('.qb', { hasText: 'Match' }).click(); await p.waitForTimeout(200);
 ok(await p.locator('tr.r.st-matched').count() === matched0 + 1, `row Match button accepts the suggestion like Enter (${sugText.slice(0, 30)})`);
 const matched1 = await p.locator('tr.r.st-matched').count();
-await p.locator('tr.r.st-suggested .desc').first().click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+await p.locator('tr.r.st-suggested').filter({ hasNot: p.locator('.qb.on') }).first().locator('.desc').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(150);
 ok(await p.locator('tr.r.st-matched').count() > matched1, 'Enter accepts the suggestion');
 // #70 – "Review N suggestions" sorts surest first and selects the first row; clicking again goes back

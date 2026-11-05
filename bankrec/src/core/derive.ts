@@ -103,7 +103,7 @@ export function matchGroups(store: Store, txns: BankTxn[]): Map<string, MatchGro
 /** Typed doc # that is a slip of a few digits away from the imported one (same length, at most 2 digits differ). */
 export const docClose = (a: string, b: string) => { const x = a.trim(), y = b.trim(); if (x.length < 6 || x.length !== y.length) return false; let d = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i] && ++d > 2) return false; return d > 0; };
 
-/** #220 – a line flagged as a Payment / JE can still be matched when its SAP posting arrives: without a typed doc # any plain match is offered
+/** #220 – a line flagged as a Payment, or a JE with complete details (one still being filled in is left alone), can still be matched when its SAP posting arrives: without a typed doc # any plain match is offered
  *  (never a "near" or net-zero one); with a typed doc # only a posting whose document number is a typo away – never just a same-amount line. */
 function flaggedSuggestion(t: BankTxn, s: Suggestion | undefined, sapById: Map<string, SapItem>): boolean {
   if (!s || !['one-to-one', 'batch', 'split'].includes(s.kind)) return false;
@@ -135,7 +135,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       else if (group && group.txnIds.length > 1 && group.diff === 0) { status = 'matched'; groupTie = true; }
       else if (codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       else status = 'diff';
-    } else if ((t.payment || t.route === 'je' || t.coding) && flaggedSuggestion(t, sugg.get(t.id), sapById)) {
+    } else if ((t.payment || codingComplete(t.coding, t.cents)) && flaggedSuggestion(t, sugg.get(t.id), sapById)) {
       // #220 – flagged as a Payment / JE (doc # typed or not, typo or not) but the SAP posting is now imported: suggest it like any other line
       sug = sugg.get(t.id); status = 'suggested';
     } else if (t.payment) {

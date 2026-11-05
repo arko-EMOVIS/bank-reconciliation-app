@@ -142,7 +142,7 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
 type PayF = 'all' | 'open' | 'done';
 /** filter and folded sections, kept while you jump to Reconcile and come back */
 const mem: { f: PayF; folded: Set<string> } = { f: 'all', folded: new Set() };
-const isEntered = (r: Row) => r.status !== 'pay_ready';
+const isEntered = (r: Row) => r.status !== 'pay_ready' && r.status !== 'suggested'; // a payment with a suggested SAP match still needs a click (#220)
 /** entered payments (SAP Document typed, or already matched) sink to the bottom instead of leaving the list */
 const enteredLast = (rows: Row[]) => [...rows.filter(r => !isEntered(r)), ...rows.filter(isEntered)];
 
