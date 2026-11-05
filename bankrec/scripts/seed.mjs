@@ -9,7 +9,7 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 await page.goto(APP_URL);
 await page.click('text=Import Files');
-const hist = ['07_2026_Emovis_Tech._US', '07_2026_Emovis_US_Inc', '07_2026_Emovis_Quebec', '08_2026_Emovis_Tech._US', '08_2026_Emovis_US_Inc', '08_2026_Emovis_Quebec']
+const hist = ['07_2026_Corvan_Tech._US', '07_2026_Corvan_US_Inc', '07_2026_Corvan_Quebec', '08_2026_Corvan_Tech._US', '08_2026_Corvan_US_Inc', '08_2026_Corvan_Quebec']
   .map(p => fs.readdirSync(U).find(f => f.slice(9).startsWith(p))).map(f => U + f);
 await page.setInputFiles('[data-testid=teach-input]', hist);
 await page.waitForSelector('text=matches learned');

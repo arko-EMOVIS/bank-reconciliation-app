@@ -21,7 +21,7 @@ await co('1391').click(); await p.waitForTimeout(900);
 ok(await p.locator('.co-sub .morph-r').count() === 1, 'moving right (1279 → 1391): the new part of the name comes in from the right');
 await co('1279').click(); await p.waitForTimeout(900);
 ok(await p.locator('.co-sub .morph-l').count() === 1, 'moving left (1391 → 1279): it comes in from the left');
-ok(await p.locator('.co-sub .morph').innerText().then(t => t.startsWith('Emovis')), 'the shared "Emovis" stays');
+ok(await p.locator('.co-sub .morph').innerText().then(t => t.startsWith('Corvan')), 'the shared "Corvan" stays');
 await nav('Settings'); await p.waitForTimeout(300);
 ok(await rows() === '1279,1391,1320,1280', 'Settings lists the same order');
 ok(await p.getByRole('button', { name: 'Reset to Default' }).count() === 0, 'no Reset button while the order is the default');

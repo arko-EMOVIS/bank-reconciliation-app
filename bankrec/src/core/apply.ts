@@ -46,6 +46,11 @@ export const DEFAULT_ACCOUNT_NAMES: Record<string, string> = {
   'EMOVIS TECHNOLOGIES US INC': '1279',
   'EMOVIS OPERATIONS PUERTO RICO INC': '1280',
   '9320-9351 QUEBEC INC': '1320',
+  // the made-up company in testdata/ (anonymized copies of the real exports)
+  'CORVAN US INC': '1391',
+  'CORVAN TECHNOLOGIES US INC': '1279',
+  'CORVAN OPERATIONS PUERTO RICO INC': '1280',
+  '9100-1320 QUEBEC INC': '1320',
 };
 export const accountNameKey = (n: string) => n.toUpperCase().replace(/[^A-Z0-9-]+/g, ' ').trim();
 /** The company a bank export's account name belongs to (undefined: name unknown or not in the file). */

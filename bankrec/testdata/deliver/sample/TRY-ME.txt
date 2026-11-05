@@ -1,4 +1,4 @@
-Sample: Emovis Tech US (1279), September 2026
+Sample: Corvan Tech US (1279), September 2026
 1. Open BankRec.html
 2. Import > choose the two files in this folder (bank export + SAP GL line items). Company: 1279.
 3. Reconcile: matches appear; click any line to see the SAP lines, add a note/owner.

@@ -119,7 +119,7 @@ await pick(p, 'Month', /Sep 2026/);
 
 console.log('Dashboard');
 await nav(p, 'Dashboard'); await p.waitForTimeout(500);
-const card = p.locator('.co-card', { hasText: 'Emovis Tech' }).first();
+const card = p.locator('.co-card', { hasText: 'Corvan Tech' }).first();
 const cardTxt = await card.innerText();
 ok(/Closing Day/.test(cardTxt), 'the 1279 card shows the closing day (' + (cardTxt.match(/Closing Day[^\n]*/)?.[0] ?? '') + ')');
 console.log('    card: ' + cardTxt.replace(/\n+/g, ' | ').slice(0, 260));
@@ -140,7 +140,7 @@ console.log('Phone');
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
 await p.reload(); await p.waitForTimeout(900);
 await pick(p, 'Month', /Sep 2026/);
-const phoneCard = p.locator('.co-card', { hasText: 'Emovis Tech' }).first();
+const phoneCard = p.locator('.co-card', { hasText: 'Corvan Tech' }).first();
 ok(await phoneCard.count() === 1 && /Closing Day/.test(await phoneCard.innerText()), 'phone Dashboard: the company card shows the closing day');
 await phoneCard.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
 await shot(p, 'month-end-closing-390');

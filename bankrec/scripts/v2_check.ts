@@ -1,5 +1,5 @@
 import { P_DELIVER, P_OUT, P_UPLOADS } from './paths.mjs';
-/* End-to-end check of the v2 features on the real Sep 2026 Emovis Tech rec workbook (no browser). */
+/* End-to-end check of the v2 features on the real Sep 2026 Corvan Tech rec workbook (no browser). */
 import fs from 'node:fs';
 import * as XLSX from 'xlsx';
 import { parseRecWorkbook } from '../src/core/importers';
@@ -36,7 +36,7 @@ let threw = false; try { loadAny('{"hello":1}'); } catch { threw = true; }
 ok(threw, 'non-backup JSON is rejected');
 
 /* 2. Sep Tech rec from the user's latest workbook */
-console.log('2. Sep 2026 Emovis Tech – carry-over, clearing, tie-out');
+console.log('2. Sep 2026 Corvan Tech – carry-over, clearing, tie-out');
 const wbFile = fs.readdirSync(U).find(f => f.startsWith('41609cb7'))!;
 const rw = parseRecWorkbook(new Uint8Array(fs.readFileSync(U + wbFile)));
 const st: Store = emptyStore();
@@ -125,10 +125,10 @@ ok(!t2.complete && t2.completeLost && t2.state !== 'ok', `a transaction imported
 /* 3. Excel export */
 console.log('3. rec workbook export');
 const xw = buildRecWorkbook(st, '1279', '2026-09', sep.rows);
-fs.writeFileSync(`${OUT}/09 2026 Emovis Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(xw));
+fs.writeFileSync(`${OUT}/09 2026 Corvan Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(xw));
 const octWb = buildRecWorkbook(st, '1279', '2026-10', oct.rows);
-fs.writeFileSync(`${OUT}/10 2026 Emovis Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(octWb));
-ok(fs.statSync(`${OUT}/09 2026 Emovis Tech US - Bank Reconciliation.xlsx`).size > 5000, 'Sep workbook written');
+fs.writeFileSync(`${OUT}/10 2026 Corvan Tech US - Bank Reconciliation.xlsx`, await xlsxBuffer(octWb));
+ok(fs.statSync(`${OUT}/09 2026 Corvan Tech US - Bank Reconciliation.xlsx`).size > 5000, 'Sep workbook written');
 fs.writeFileSync(`${OUT}/store.json`, JSON.stringify(st));
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
