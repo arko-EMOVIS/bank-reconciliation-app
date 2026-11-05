@@ -12,6 +12,8 @@ export interface Entity {
   bankGL: string;          // 5129xxxx – cleared bank account (or the only bank GL when clears = false)
   /** tax jurisdiction code pasted on JE lines whose GL is 60000000–69999999; blank = none (the JE screen warns) */
   taxJurisdiction: string;
+  /** #225 – show the Known Variances row on Month End for this company (default on for 1280 only) */
+  knownVariances?: boolean;
 }
 // Bank account numbers are deliberately NOT stored anywhere in the app's data.
 
