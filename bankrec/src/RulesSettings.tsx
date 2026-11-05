@@ -10,7 +10,6 @@ import { Icon, Modal, Select, Money, useSort } from './ui';
 import { setTestMode, useTestMode } from './testMode';
 import { ruleFor, ruleLabel } from './core/rules';
 import { doUndo, type ToastFn } from './UndoBar';
-import { desktop } from './desktop';
 
 export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const [edit, setEdit] = useState<Rule | null>(null);
@@ -227,7 +226,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
 
       <div className="card pad col bk-card">
         <h3>Backups & Your Data</h3>
-        <div className="muted fs-13">Nothing leaves this computer – the app makes no network connections. Data is saved automatically {desktop ? 'in the app\'s data folder' : 'in this browser'}{sv.mode === 'file' ? ' and to your data file' : ''}. A backup file holds everything (Bank Transactions, SAP Documents, matches, notes, Journal Entries, clearing, coding rules and settings) and opens in this and every future version of the app.</div>
+        <div className="muted fs-13">Nothing leaves this computer – the app makes no network connections. Data is saved automatically in this browser{sv.mode === 'file' ? ' and to your data file' : ''}. A backup file holds everything (Bank Transactions, SAP Documents, matches, notes, Journal Entries, clearing, coding rules and settings) and opens in this and every future version of the app.</div>
         <div className="bk-grid">
           <section className="bk-sec">
             <h4>Backup</h4>
@@ -235,18 +234,13 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
               <dt>Last Backup</dt><dd>{bk.lastAt ? fmtStamp(bk.lastAt) : 'never'}{bk.changes ? <span className="faint"> · {bk.changes} change{bk.changes === 1 ? '' : 's'} since</span> : ''}</dd>
               <dt>Saving To</dt><dd>{sv.mode === 'file' ? `File: ${sv.fileName}${sv.needsPermission ? ' (needs reconnecting)' : ''}` : 'This browser'}</dd>
               <dt>Contents</dt><dd>{s.bank.length} Bank Transactions · {s.sap.length} SAP Documents · {s.rules.length} rules</dd>
-              <dt>Where It Lives</dt><dd>{desktop ? <span data-testid="data-folder">{desktop.dataDir}</span> : <>In this browser on this computer{sv.mode === 'file' ? ', and in the data file' : ''}</>}{sv.failed ? <b className="c-bad"> · the last save failed</b> : ''}</dd>
-              {desktop ? <>
-                <dt>Automatic Backups</dt><dd data-testid="auto-backups">{desktop.backupDir} · one copy a day, the last 30 kept</dd>
-              </> : <>
-                <dt>Protected by the Browser</dt><dd data-testid="storage-protected">{sv.persisted === undefined ? 'Unknown in this browser' : sv.persisted ? 'Yes – the browser won\'t clear it to free up space' : <span className="c-warn">No – the browser may clear it if the computer runs low on space. Keep backups, or save to a data file.</span>}</dd>
-              </>}
+              <dt>Where It Lives</dt><dd>In this browser on this computer{sv.mode === 'file' ? ', and in the data file' : ''}{sv.failed ? <b className="c-bad"> · the last save failed</b> : ''}</dd>
+              <dt>Protected by the Browser</dt><dd data-testid="storage-protected">{sv.persisted === undefined ? 'Unknown in this browser' : sv.persisted ? 'Yes – the browser won\'t clear it to free up space' : <span className="c-warn">No – the browser may clear it if the computer runs low on space. Keep backups, or save to a data file.</span>}</dd>
             </dl>
             <div className="faint fs-12_5">Someone filling in for you needs the latest backup file (or the data file) to pick up where you left off.</div>
             <div className="row wrap">
               <button className="btn primary" onClick={async () => { const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n}` : 'Backup not saved'); }}><Icon name="down" /> Save a Backup</button>
               <button className="btn" onClick={() => restoreRef.current?.click()}>Restore from a Backup…</button>
-              {desktop && <button className="btn" data-testid="open-data-folder" onClick={() => void desktop?.openDataFolder()}>Open Data Folder</button>}
               <input ref={restoreRef} type="file" accept=".json,application/json" hidden data-testid="settings-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
             </div>
           </section>
