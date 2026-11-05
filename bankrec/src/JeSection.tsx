@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { BankTxn, Coding, Entity, Store } from './core/types';
+import type { BankTxn, Coding, Entity, Rule, Store } from './core/types';
 import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
@@ -100,17 +100,30 @@ function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide
   );
 }
 
+const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
+/** The "a rule fits this line" note. When only the wording fits (#222) it shows both amounts and offers Update Rule to the new amount. */
+function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: (m: string) => void }) {
+  if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
+  const amt = Math.abs(t.cents);
+  return (
+    <div className="sug p-7px-10px" data-testid="rule-differs">
+      <span className="fs-13"><Icon name="spark" size={13} duo /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
+      <div className="row wrap"><button className="btn sm" onClick={() => toast(store.updateRuleAmount(rule.id, amt))}>Update Rule to {fmtMoney(amt)}</button></div>
+    </div>
+  );
+}
+
 /** Journal Entries panel: fill in → copy into SAP → SAP Document, one step open at a time so the whole flow fits a 1080p screen.
  *  Saving opens step 2, copying the SAP entry opens step 3, saving the SAP Document closes the flow with a "next" prompt. */
 export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: Row; store: Store; ent: Entity; diff?: number; toast: (m: string) => void; onNext: () => void }) {
   const t = row.txn;
-  const rule = row.ruleId ? st.rules.find(r => r.id === row.ruleId) : ruleFor(t, st.rules);
+  const rule = row.ruleId ? st.rules.find(r => r.id === row.ruleId) : ruleFor(t, st.rules);  // row.ruleDiffers: only the wording fits (#222)
   const initial: Coding = t.coding ?? (rule ? codingFromRule(rule) : blankCoding(t));
   const [c, setC] = useState<Coding>({ ...blankCoding(t), ...initial, diffCents: diff ?? t.coding?.diffCents });
   const [tried, setTried] = useState(false);
   const [remember, setRemember] = useState(false);
   const [scope, setScope] = useState<'all' | 'entity'>('all');
-  const [pattern, setPattern] = useState(descKey(t.desc, t.type));
+  const [pattern, setPattern] = useState(t.desc ? descKey(t.desc, t.type) : '');
   const [useAmt, setUseAmt] = useState(!t.desc);
   const set = (k: keyof Coding, v: string) => setC(x => ({ ...x, [k]: v }));
   const missingGL = !postingGL(ent);
@@ -128,10 +141,10 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
     const pr = codingProblems({ ...c, diffCents: diff ?? c.diffCents }, t.cents);
     if (glProblem(c.gl) || !c.text.trim() || pr.assignment || pr.costObject) { toast(glProblem(c.gl) ? `Offset GL: ${glProblem(c.gl)}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
     const coding: Coding = { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents };
-    store.setCoding(t.id, coding, remember ? { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt } : undefined);
+    const n = store.setCoding(t.id, coding, remember ? { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt || !pattern.trim() } : undefined);
     setRemember(false);
     if (codingComplete(coding, t.cents)) setStep(2);
-    toast(remember ? 'Ready to copy – saved as a rule for next month' : 'Ready to copy');
+    toast(remember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
   }
   const copyEntry = async () => {
     if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
@@ -150,14 +163,15 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
       </div>}
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
-        {rule && !t.coding && <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” (used {rule.uses}×) – check it, then save.</span></div>}
+        {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
         <JeFields c={c} set={set} t={t} showErrors={tried} onEnter={save} />
         {remember && (
           <div className="col gap-2 pl-26px">
             <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
+            {!pattern.trim() && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
             <div className="row wrap">
               <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {ent.name}</option></Select>
-              <label className="chk"><input type="checkbox" checked={useAmt} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
+              <label className="chk"><input type="checkbox" checked={useAmt || !pattern.trim()} disabled={!pattern.trim()} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
             </div>
           </div>
         )}
@@ -215,7 +229,7 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
   return (
     <div className="col je-quick gap-10px">
       <div className={`je-opt ${any ? 'has' : ''}`}>
-        {rule && !touched ? <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{rule.name || (rule.keywords?.join(', ') || rule.pattern || 'amount ' + fmtMoney(rule.amountCents))}” – change anything you like.</span></div>
+        {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}

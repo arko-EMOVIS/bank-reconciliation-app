@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Rule, Store } from './core/types';
+import type { PayRule, Rule, Store } from './core/types';
 import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
@@ -8,7 +8,7 @@ import { fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Icon, Modal, Select, Money, useSort } from './ui';
 import { setTestMode, useTestMode } from './testMode';
-import { ruleFor, ruleLabel } from './core/rules';
+import { ruleFor, ruleLabel, shownDesc } from './core/rules';
 import { doUndo, type ToastFn } from './UndoBar';
 
 export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
@@ -37,9 +37,73 @@ export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
             : <div className="muted pad sec-empty">No rules yet.</div>}
         </div>
       ))}
+      <PayRulesCard s={s} needle={needle} toast={toast} />
       {!rules.length && needle && <div className="empty p-30px">No rules match.</div>}
       {edit && <RuleEditor rule={edit} s={s} onClose={() => setEdit(null)} toast={toast} />}
     </div>
+  );
+}
+
+const blankPayRule = (entity?: string): PayRule => ({ id: 'p_' + Math.random().toString(36).slice(2), pattern: '', entity, payment: { name: '', partyId: '' }, uses: 0, source: 'user' });
+const payAmt = (c?: number) => (Math.abs(c ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** #218 – payment rules: a bank line that matches fills in the payee, the SAP text and the vendor / customer ID. */
+function PayRulesCard({ s, needle, toast }: { s: Store; needle: string; toast: ToastFn }) {
+  const [edit, setEdit] = useState<PayRule | null>(null);
+  const all = s.payRules ?? [];
+  const list = all.filter(r => !needle || `${r.pattern} ${r.name ?? ''} ${r.payment.name} ${r.payment.text ?? ''} ${r.payment.partyId} ${r.entity ?? ''}`.toLowerCase().includes(needle));
+  if (needle && !list.length) return null;
+  return (
+    <div className="card" data-testid="pay-rules">
+      <div className="row pad sec-head jc-between">
+        <div><h3>Payment Rules</h3><div className="sec-sub">{all.length ? `${all.length} rule${all.length === 1 ? '' : 's'} – ` : ''}a bank line that matches is flagged as a payment with this payee and ID</div></div>
+        <button className="btn sm" onClick={() => setEdit(blankPayRule())}>Add Payment Rule</button>
+      </div>
+      {list.length ? (
+        <div className="tbl-wrap"><table className="t rules-t">
+          <thead><tr><th>When the Description Contains</th><th>Direction</th><th>Company</th><th>Payee</th><th>SAP Text</th><th>Vendor / Customer ID</th><th className="r">Used</th><th /></tr></thead>
+          <tbody>{list.map(r => (
+            <tr key={r.id} className="r" tabIndex={0} aria-label={`Edit payment rule ${r.payment.name}`} onClick={() => setEdit(r)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); setEdit(r); } }}>
+              <td><span className="mono">{r.pattern || '(blank description)'}</span>{r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}</td>
+              <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
+              <td className="muted">{r.entity ?? 'All'}</td>
+              <td>{r.payment.name}</td><td>{r.payment.text}</td><td className="mono">{r.payment.partyId}</td>
+              <td className="r num">{r.uses}</td>
+              <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label="Delete payment rule" onClick={() => { store.deletePayRule(r.id); toast('Payment rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
+            </tr>))}</tbody></table></div>
+      ) : <div className="muted pad sec-empty">No payment rules yet. Flag a transaction as a Payment, type the payee and tick “Remember This”.</div>}
+      {edit && <PayRuleEditor rule={edit} s={s} onClose={() => setEdit(null)} toast={toast} />}
+    </div>
+  );
+}
+
+function PayRuleEditor({ rule, s, onClose, toast }: { rule: PayRule; s: Store; onClose: () => void; toast: (m: string) => void }) {
+  const [r, setR] = useState<PayRule>(rule);
+  const isNew = !rule.payment.name && !rule.pattern;
+  const p = (k: keyof PayRule['payment'], v: string) => setR(x => ({ ...x, payment: { ...x.payment, [k]: v } }));
+  const draft: PayRule = { ...r, pattern: shownDesc(r.pattern) };
+  const hasMatcher = !!draft.pattern || r.amountCents !== undefined;
+  const ok = hasMatcher && !!r.payment.name.trim();
+  const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).length : 0;
+  return (
+    <Modal title={isNew ? 'New Payment Rule' : 'Edit Payment Rule'} onClose={onClose} dirty={JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertPayRule({ ...draft, payment: { ...r.payment, name: r.payment.name.trim(), text: r.payment.text?.trim() || undefined, partyId: r.payment.partyId.trim() } }); toast('Payment rule saved'); onClose(); }}>Save Rule</button></>}>
+      <div className="grid g2">
+        <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
+        <label className="f">Direction<Select value={r.sign ?? ''} onChange={e => setR({ ...r, sign: (e.target.value || undefined) as PayRule['sign'] })}><option value="">Any</option><option value="debit">Withdrawal</option><option value="credit">Deposit</option></Select></label>
+      </div>
+      <label className="f"><span>When the Bank Description Contains <span className="faint">one phrase; numbers count</span></span>
+        <input type="text" className="mono" value={r.pattern} onChange={e => setR({ ...r, pattern: e.target.value.toUpperCase() })} placeholder="e.g. FEDEX" /></label>
+      <label className="f"><span>Only When the Amount Is Exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? payAmt(r.amountCents) : ''} placeholder="(any amount)"
+        onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>
+      <h4 className="m-1-0-0 fs-12 c-text2">Then Flag It as a Payment With</h4>
+      <div className="grid g2">
+        <label className="f">Vendor / Customer Name *<input type="text" value={r.payment.name} onChange={e => p('name', e.target.value)} placeholder="e.g. FedEx" /></label>
+        <label className="f"><span>Vendor / Customer ID <span className="faint">digits, max 6</span></span><input type="text" className="mono" inputMode="numeric" value={r.payment.partyId} onChange={e => p('partyId', e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
+      </div>
+      <label className="f"><span>SAP Text <span className="faint">optional – blank = “Payment to NAME”</span></span><input type="text" value={r.payment.text ?? ''} onChange={e => p('text', e.target.value)} /></label>
+      <div className="sug p-2-3 fs-13" aria-live="polite">{!hasMatcher ? 'Add the description text or an amount to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported.</> : "No imported transaction matches yet – that's fine for next month."}</div>
+    </Modal>
   );
 }
 
@@ -47,24 +111,26 @@ const splitKw = (v: string) => [...new Set(v.split(/[,\n]/).map(x => x.trim().to
 
 function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose: () => void; toast: (m: string) => void }) {
   const [r, setR] = useState<Rule>(rule);
-  const kw0 = (rule.keywords ?? []).join(', ');
+  // a rule made from a transaction keeps its text in `pattern`; the box shows it (#221) and a text without commas stays one phrase
+  const patternBased = !rule.keywords?.length && !!rule.pattern;
+  const kw0 = patternBased ? rule.pattern : (rule.keywords ?? []).join(', ');
   const [kw, setKw] = useState(kw0);
   const isNew = !rule.coding.gl && !rule.keywords?.length && !rule.pattern;
   const c = (k: keyof Rule['coding'], v: string) => setR(x => ({ ...x, coding: { ...x.coding, [k]: v } }));
-  const keywords = splitKw(kw);
-  const draft: Rule = { ...r, keywords, pattern: keywords.length ? '' : r.pattern };
-  const hasMatcher = keywords.length > 0 || !!r.pattern.trim() || r.amountCents !== undefined;
+  const keywords = patternBased && !kw.includes(',') ? [] : splitKw(kw);
+  const draft: Rule = { ...r, keywords, pattern: keywords.length ? '' : patternBased ? shownDesc(kw) : r.pattern };
+  const hasMatcher = keywords.length > 0 || !!draft.pattern.trim() || r.amountCents !== undefined;
   const ok = !glProblem(r.coding.gl) && r.coding.text.trim() && hasMatcher;
   const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [{ ...draft, pattern: draft.pattern }]) ).length : 0;
   const sample = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).slice(0, 3) : [];
   return (
     <Modal title={isNew ? 'New Rule' : 'Edit Rule'} onClose={onClose} dirty={kw !== kw0 || JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }); toast('Rule saved'); onClose(); }}>Save Rule</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { const n = store.saveRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }, isNew); toast(n ? `Rule saved – filled in ${n} transaction${n === 1 ? '' : 's'}` : 'Rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
         <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
         <label className="f"><span>Name <span className="faint">optional</span></span><input type="text" value={r.name ?? ''} onChange={e => setR({ ...r, name: e.target.value })} placeholder="e.g. Monthly internet" /></label>
       </div>
-      <label className="f"><span>When the Bank Description Contains <span className="faint">words separated by commas, any capitalisation</span></span>
+      <label className="f"><span>When the Bank Description Contains <span className="faint">words separated by commas, or one phrase; numbers count</span></span>
         <input type="text" className="mono" value={kw} onChange={e => setKw(e.target.value)} placeholder="e.g. SPECTRUM, CHARTER" /></label>
       {keywords.length > 1 && (
         <div className="row wrap" role="radiogroup" aria-label="How the words combine">
@@ -72,8 +138,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
           <label className="chk"><input type="radio" name="kwmatch" checked={r.match === 'all'} onChange={() => setR({ ...r, match: 'all' })} /> All of These Words</label>
         </div>
       )}
-      {!keywords.length && r.pattern && <div className="faint fs-12_5">Learned from past recs: <span className="mono">{r.pattern}</span>. Add keywords above to replace it.</div>}
-      <div className="grid g2">
+            <div className="grid g2">
         <label className="f">Direction<Select value={r.sign ?? ''} onChange={e => setR({ ...r, sign: (e.target.value || undefined) as Rule['sign'] })}><option value="">Any</option><option value="debit">Withdrawal</option><option value="credit">Deposit</option></Select></label>
         <label className="f"><span>Only When the Amount Is Exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? (Math.abs(r.amountCents) / 100).toFixed(2) : ''} placeholder="(any amount)"
           onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>

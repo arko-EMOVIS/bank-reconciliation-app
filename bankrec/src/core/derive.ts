@@ -1,6 +1,6 @@
 import type { BankTxn, Entity, SapItem, Store } from './types';
 import type { Suggestion } from './match';
-import { noteKey, ruleFor } from './rules';
+import { payeeFor, ruleHit } from './rules';
 import { codingComplete } from './je';
 import { closingDayOf, monthLabel, monthOf, periodOf, recMonth } from './util';
 
@@ -36,6 +36,8 @@ export interface Row {
   status: Status;
   sug?: Suggestion;
   ruleId?: string;
+  /** the suggested rule fits the wording but not its amount (#222) – never filled in automatically */
+  ruleDiffers?: boolean;
   sapLines: SapItem[];
   groupTie: boolean;
   /** 'out': on this month's statement but recorded in a later month (carried over, or after the closing day – see `after`).
@@ -98,6 +100,16 @@ export function matchGroups(store: Store, txns: BankTxn[]): Map<string, MatchGro
   return out;
 }
 
+/** Typed doc # that is a slip of a few digits away from the imported one (same length, at most 2 digits differ). */
+export const docClose = (a: string, b: string) => { const x = a.trim(), y = b.trim(); if (x.length < 6 || x.length !== y.length) return false; let d = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i] && ++d > 2) return false; return d > 0; };
+
+/** #220 – a line flagged as a Payment, or a JE with complete details (one still being filled in is left alone), can still be matched when its SAP posting arrives: without a typed doc # any plain match is offered
+ *  (never a "near" or net-zero one); with a typed doc # only a posting whose document number is a typo away – never just a same-amount line. */
+function flaggedSuggestion(t: BankTxn, s: Suggestion | undefined, sapById: Map<string, SapItem>): boolean {
+  if (!s || !['one-to-one', 'batch', 'split'].includes(s.kind)) return false;
+  return !t.jeDoc || s.sapIds.some(id => docClose(sapById.get(id)?.doc ?? '', t.jeDoc!));
+}
+
 export function buildRows(store: Store, entity: string, ym: string, sugg: Map<string, Suggestion>): Row[] {
   const me = meOf(store);
   const sapById = new Map(store.sap.map(s => [s.id, s]));
@@ -109,6 +121,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
     let groupTie = false;
     let sug: Suggestion | undefined;
     let ruleId: string | undefined;
+    let ruleDiffers: boolean | undefined;
     const recYm = recMonth(t, store.meta), nat = periodOf(store.meta, entity, t.date);
     const after = recYm !== ym && nat !== ym;
     const carried: Row['carried'] = recYm !== ym ? 'out' : t.carryTo === ym && nat !== ym ? 'in' : undefined;
@@ -122,6 +135,9 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       else if (group && group.txnIds.length > 1 && group.diff === 0) { status = 'matched'; groupTie = true; }
       else if (codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
       else status = 'diff';
+    } else if ((t.payment || codingComplete(t.coding, t.cents)) && flaggedSuggestion(t, sugg.get(t.id), sapById)) {
+      // #220 – flagged as a Payment / JE (doc # typed or not, typo or not) but the SAP posting is now imported: suggest it like any other line
+      sug = sugg.get(t.id); status = 'suggested';
     } else if (t.payment) {
       status = t.jeState === 'posted' ? 'pay_posted' : 'pay_ready';
     } else if (t.coding && (codingComplete(t.coding, t.cents) || t.jeState === 'posted')) {
@@ -129,8 +145,8 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       // a posted JE matches only by its own SAP Document (linkJeDocs) – never by amount
     } else if (t.route === 'je') {
       // sorted as "needs a JE" on Reconcile – the details are filled in on the Journal Entries tab
-      const r = ruleFor(t, store.rules);
-      if (r) { status = 'coding_suggested'; ruleId = r.id; } else status = 'needs_coding';
+      const h = ruleHit(t, store.rules);
+      if (h) { status = 'coding_suggested'; ruleId = h.rule.id; ruleDiffers = h.amountDiffers || undefined; } else status = 'needs_coding';
     } else {
       const s = sugg.get(t.id);
       if (s) {
@@ -139,11 +155,11 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       } else if (isTheirs(t, me)) {
         status = 'theirs'; // their entry isn't in SAP yet – nothing for me to sort
       } else {
-        const r = ruleFor(t, store.rules);
-        if (r) { status = 'coding_suggested'; ruleId = r.id; } else if (store.vendor[noteKey(t)]?.payment) status = 'pay_suggested'; else status = 'unsorted';
+        const h = ruleHit(t, store.rules);
+        if (h) { status = 'coding_suggested'; ruleId = h.rule.id; ruleDiffers = h.amountDiffers || undefined; } else if (payeeFor(store, t)) status = 'pay_suggested'; else status = 'unsorted';
       }
     }
-    return { txn: t, status, sug, ruleId, sapLines, groupTie, carried, after: after || undefined, recYm, group };
+    return { txn: t, status, sug, ruleId, ruleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;

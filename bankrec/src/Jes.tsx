@@ -21,7 +21,7 @@ const stageOf = (r: Row): Exclude<JeF, 'all'> => (r.status === 'je_posted' || (r
 export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?: string; s: Store; entity: string; ym: string; data: EntityData; openTxn: (id: string) => void; toast: (m: string) => void }) {
   const ent = s.entities.find(e => e.code === entity)!;
   // posted Journal Entries stay listed (at the bottom) even once SAP has the document and the row is matched or has a suggested match
-  const rows = data.rows.filter(r => r.carried !== 'out' && (JE_ST.includes(r.status) || (!!r.txn.coding && !!r.txn.jeDoc && r.txn.jeState === 'posted'))).sort((a, b) => (a.txn.date < b.txn.date ? -1 : 1));
+  const rows = data.rows.filter(r => r.carried !== 'out' && (JE_ST.includes(r.status) || (r.status === 'suggested' && (r.txn.route === 'je' || !!r.txn.coding)) || (!!r.txn.coding && !!r.txn.jeDoc && r.txn.jeState === 'posted'))).sort((a, b) => (a.txn.date < b.txn.date ? -1 : 1));
   const [selId, setSelId] = useState<string | undefined>(focusId);
   const [f, setFRaw] = useState<JeF>(memF.f);
   const setF = (v: JeF) => { memF.f = v; setFRaw(v); };
@@ -32,7 +32,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
   const hiddenSel = !!sel && !list.includes(sel); // opened on an entry the chosen view hides: keep the view, say so
   useEffect(() => { nav.patch({ txnId: selId }); }, [selId]);
   useEffect(() => { if (!sel && list.length) setSelId((list.find(r => r.status === 'needs_coding' || r.status === 'coding_suggested') ?? list[0]).txn.id); }, [sel, list]);
-  const codable = rows.filter(r => r.status === 'coding_suggested');
+  const codable = rows.filter(r => r.status === 'coding_suggested' && !r.ruleDiffers);
   const ready = rows.filter(r => codingComplete(r.txn.coding, r.txn.cents) && r.txn.jeState !== 'posted');
   const next = () => {
     const i = list.findIndex(r => r.txn.id === selId);

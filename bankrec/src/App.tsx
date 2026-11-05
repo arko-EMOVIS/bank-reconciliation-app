@@ -108,7 +108,7 @@ export default function App() {
   // #214 – switching company keeps the selected month; a company with nothing in it shows an empty state instead of jumping to another month
   const data = useMemo(() => (entity && ym ? computeEntity(s, entity, ym) : null), [s, entity, ym]);
   const attention = useMemo(() => s.entities.reduce((a, e) => a + (ym && s.bank.some(b => b.entity === e.code && recMonth(b, s.meta) === ym) ? computeEntity(s, e.code, ym).summary.attention : 0), 0), [s, ym]);
-  const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status)).length ?? 0;
+  const jeCount = data?.rows.filter(r => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(r.status) || (r.status === 'suggested' && (r.txn.route === 'je' || !!r.txn.coding))).length ?? 0;
   const payCount = data?.rows.filter(r => r.carried !== 'out' && ['pay_suggested', 'pay_ready'].includes(r.status)).length ?? 0;
 
   // keep the undo history told where the user is (in render, so it is set before child effects add the selected row)
