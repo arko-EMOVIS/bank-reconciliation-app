@@ -12,9 +12,7 @@
     "check:ui": "node scripts/undo_check.mjs && node scripts/delete_check.mjs && node scripts/e2e2.mjs && node scripts/v6_check.mjs && node scripts/ux_check.mjs && node scripts/flow_check.mjs && node scripts/pay_e2e.mjs && node scripts/font_check.mjs && node scripts/chip_check.mjs && node scripts/sweep.mjs && node scripts/seg_trail_check.mjs && node scripts/visual_check.mjs && node scripts/qa_batch_ui.mjs && node scripts/safety_ui.mjs && node scripts/polish_ui.mjs && node scripts/testmode_ui.mjs && node scripts/jp_warn_ui.mjs && node scripts/closing_ui.mjs && node scripts/recbook_ui.mjs && node scripts/company_order_ui.mjs && node scripts/month_dd_ui.mjs && node scripts/share_ui.mjs",
     "qa:grid": "node scripts/qa_grid.mjs",
     "qa:diff": "node scripts/qa_diff.mjs",
-    "icons": "node scripts/mkicons.cjs",
-    "desktop:check": "npm --prefix desktop run check",
-    "desktop:build": "node desktop/prepare.cjs && npm --prefix desktop run dist"
+    "icons": "node scripts/mkicons.cjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
