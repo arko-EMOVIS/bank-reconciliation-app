@@ -599,6 +599,11 @@ td.row-acts { text-align: right; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--border); color: var(--accent-text); }
 .rec-tbl td, .rec-tbl th .th-sort, .rec-tbl th:not(.sortable) { padding-left: 8px; padding-right: 8px; }
 .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 12px; }
+.rec-tbl td.tick-col, .rec-tbl th.tick-col { width: 1%; padding: 0 0 0 10px; } .rec-tbl .tick-col input { margin: 0; vertical-align: middle; }
+.rec-tbl .tick-col + td, .rec-tbl th.tick-col + th .th-sort { padding-left: 4px; }
+.gm-rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-ui); }
+.gm-rows li { display: flex; align-items: center; gap: var(--s-2); min-width: 0; } .gm-rows .gm-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-var { white-space: nowrap; } @media (max-width: 1700px) { .rec-tbl .pm-var { display: none; } }
 .rec-tbl .desc { max-width: 260px; }
 .rec-tbl .badge { padding: 1px 7px; }
 .panel { display: flex; flex-direction: column; gap: 14px; padding: var(--s-4); overflow: auto; overflow-x: hidden; background: var(--panel-bg); }
@@ -763,20 +768,24 @@ label.f.clr-doc { width: 200px; flex: none; }
 .co-close { margin-top: calc(-1 * var(--s-1)); }
 .tie-date { width: auto; padding: var(--s-1) var(--s-2); font-variant-numeric: tabular-nums; }
 .tie-cont { gap: var(--s-2); align-items: center; }
-/* #104 – the four balances run across the card; label, hint and input each on their own row, so every input lines up */
-/* #124 – the four balances in one row: title with its subtext stacked to the left of a compact box (owner's sketch); two per row when narrow */
-.tie-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: center; }
-label.f.tie-in { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; grid-template-areas: "l box" "h box"; column-gap: var(--s-3); row-gap: 2px; align-items: center; }
-.tie-in .tie-l { grid-area: l; align-self: end; font-weight: 500; }
-.tie-in .tie-h { grid-area: h; align-self: start; font-size: var(--fs-xs); min-width: 0; }
-.tie-in input { grid-area: box; width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
+/* #230 – the balances sit in two groups (from the bank statement, from SAP); each label is directly above its own box and the hint under it, so a box can't be read as belonging to the next label */
+.tie-bal, .tie-items { max-width: 64rem; }
+.tie-inputs { display: grid; grid-template-columns: repeat(2, max-content); gap: var(--s-4) var(--s-8); align-items: start; }
+.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); }
+.tie-grp > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
+.tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); }
+label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 14rem; }
+.tie-in .tie-l { font-weight: 500; color: var(--text); font-size: var(--fs-ui); }
+.tie-in .tie-h { font-size: var(--fs-xs); min-width: 0; }
+.tie-in .tie-feeds { font-size: var(--fs-xs); color: var(--text3); }
+.tie-in input { width: 100%; font-variant-numeric: tabular-nums; text-align: right; }
 .tie .kv .sgn { flex: none; display: inline-block; width: 14px; color: var(--text3); }
 .tie .kv > .k { display: flex; align-items: baseline; } /* the − / + stays beside a label that wraps */
 .tie table.t td.nw { white-space: nowrap; }
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 .tie-complete .chk { align-items: flex-start; } .tie-complete .chk input { margin-top: 1px; }
 .tie-complete-sub { font-size: var(--fs-sm); padding-left: 26px; }
-.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s-4); align-items: start; }
+.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 30rem)); justify-content: start; gap: var(--s-4); align-items: start; } /* #230 – cards stop growing, so a label and its amount stay close */
 .tie-note { font-size: var(--fs-xs); }
 .tie-items { gap: 10px; }
 .tie-items-h { margin: 4px 0 0; font-size: var(--fs-title); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
@@ -1035,7 +1044,9 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: var(--fs-xs); } /* the bank description moves under the date */
   .pay-text input { width: 100px; } .paytbl td.row-acts .btn.sm { padding: 0 5px; } .paytbl .doc-in input { width: 100px; } /* room for "Payment to NAME" and the SAP Document placeholder */
   .paytbl td.row-acts .btn.sm { padding: 0 8px; }
-  .tie-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* #124 – two balances per row */
+  .tie-inputs { grid-template-columns: minmax(0, 1fr); } /* #230 – the two groups stack */
+  .rec-tbl .desc { max-width: 232px; } .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
+  .paytbl td.row-acts { white-space: normal; } /* #232 – Remember This wraps under To JE / Show Row instead of widening the table */
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
@@ -1067,7 +1078,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .modal .body table.t th:not(.sortable), .modal .body table.t td { padding: 6px 8px; } .modal .body table.t td:first-child { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   label.f.clr-doc { width: 100%; } .clr-enter > .grow { display: none; }
-  .tie-inputs { grid-template-columns: minmax(0, 1fr); }
+  .tie-inputs { grid-template-columns: minmax(0, 1fr); } label.f.tie-in { width: 100%; }
 }
 /* #55 – phone: read-only Dashboard overview */
 .phone-note { display: none; }
@@ -1129,3 +1140,5 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
 .co-order .grip { cursor: grab; color: var(--text3); display: inline-flex; }
 .co-order .flip { transform: rotate(180deg); }
 .co-order .grow { flex: 1; }
+
+.paytbl tr.pay-rem td { padding: var(--s-3) var(--s-4); background: var(--hov-neutral); }

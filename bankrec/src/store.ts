@@ -684,6 +684,12 @@ class AppStore {
     });
   }
   setMatch(id: string, sapIds: string[]) { this.patchTxn(id, { sapIds, matchedBy: sapIds.length ? 'user' : undefined, netZero: false, coding: undefined, jeState: undefined }); }
+  /** #231 – attach the same SAP Documents to several Bank Transactions at once (they become one match group; it is Matched only when the group ties). One undo step. */
+  setMatchGroup(ids: string[], sapIds: string[]) {
+    const S = new Set(ids);
+    this.set({ ...this.state, bank: this.state.bank.map(b => (S.has(b.id) ? { ...b, sapIds: [...new Set([...b.sapIds, ...sapIds])], matchedBy: 'user' as const, netZero: false, coding: undefined, jeState: undefined } : b)) },
+      { label: `Match ${ids.length} Bank Transactions together` });
+  }
   /** Unmatch. `undoClearing`: the clearing entered from the app for its SAP Documents is undone in the same step (#146). */
   clearMatch(id: string, undoClearing = false) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;

@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import type { Row } from './core/derive';
 import { store } from './store';
 import { CopyCell, FoldCard, Icon, Money, SegFilter, Select, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
-import { payeeFor, shownDesc } from './core/rules';
+import { payeeFor } from './core/rules';
 import { monthLabel, postingDate } from './core/util';
-import { descKey, subType } from './core/normalize';
+import { subType } from './core/normalize';
 import { PostedDoc } from './JeSection';
+import { useRemember } from './Remember';
 export { CopyCell } from './ui';
 
 /* ---------- what goes into SAP ---------- */
@@ -39,6 +40,14 @@ export function flagPayment(t: BankTxn, s: Store, on: boolean, name = '') {
   store.setPayment(t.id, { ...base, name: nm, partyId: known?.partyId ?? (nm === base.name ? base.partyId : '') });
 }
 
+/** Save a Payment Rule from a payment line (Transactions panel and Payments screen alike, #232). */
+function savePayRule(t: BankTxn, rem: ReturnType<typeof useRemember>, toast: (m: string) => void) {
+  const p = t.payment; if (!p?.name.trim()) { toast('Type the payee name first'); return; }
+  const n = store.addPayRule(t.id, { name: p.name, text: p.text, partyId: p.partyId, party: partyOf(p) }, rem.opts);
+  rem.setOn(false);
+  toast(n ? `Payment rule saved – ${n} other transaction${n === 1 ? '' : 's'} now show${n === 1 ? 's' : ''} as Payment?` : 'Payment rule saved for next time');
+}
+
 /* ---------- Reconcile panel, Payment tab (the tab button itself is the flag); name and ID are typed here like JE details (#219) and can be remembered as a rule (#218) ---------- */
 export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: string) => void }) {
   const t = row.txn;
@@ -65,18 +74,11 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
   };
   // a name used before brings its ID along when the ID is still empty
   const commitName = () => { const nm = name.trim(); const k = nm ? parties.get(nm.toLowerCase()) : undefined; const id = pid.trim() || k?.partyId || ''; if (id !== pid) setPid(id); commit(nm, id); };
-  const [remember, setRemember] = useState(false);
-  const [scope, setScope] = useState<'all' | 'entity'>('all');
-  const [pattern, setPattern] = useState(t.desc ? descKey(t.desc, t.type) : '');
-  const [useAmt, setUseAmt] = useState(!t.desc);
-  const blankDesc = !pattern.trim();
+  // #234 – name and ID are the transaction's one payee: when they change on the Payments screen the boxes here show the new values
+  useEffect(() => { setName(t.payment?.name ?? ''); setPid(t.payment?.partyId ?? ''); }, [t.payment?.name, t.payment?.partyId]);
   const ent = s.entities.find(e => e.code === t.entity);
-  const saveRule = () => {
-    const p = t.payment; if (!p?.name.trim()) { toast('Type the payee name first'); return; }
-    const n = store.addPayRule(t.id, { name: p.name, text: p.text, partyId: p.partyId, party: partyOf(p) }, { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt || blankDesc });
-    setRemember(false);
-    toast(n ? `Payment rule saved – ${n} other transaction${n === 1 ? '' : 's'} now show${n === 1 ? 's' : ''} as Payment?` : 'Payment rule saved for next time');
-  };
+  const rem = useRemember(t, ent?.name ?? t.entity, 'pay');
+  const saveRule = () => savePayRule(t, rem, toast);
   const rule = on ? payeeFor(s, t)?.rule : undefined;
   return (
     <div className="col gap-10px">
@@ -93,19 +95,11 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
       </div>
       {on && !!t.payment!.name.trim() && (
         <div className="col gap-2">
-          {remember && (
-            <div className="col gap-2">
-              <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(shownDesc(e.target.value))} className="mono" placeholder="(blank description – uses the amount)" /></label>
-              {blankDesc && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
-              <div className="row wrap">
-                <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {ent?.name ?? t.entity}</option></Select>
-                <label className="chk"><input type="checkbox" checked={useAmt || blankDesc} disabled={blankDesc} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {payAmount(t.cents)}</label>
-              </div>
-            </div>)}
+          {rem.fields}
           <div className="row wrap">
-            <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember This</b> – fill in this payee automatically next time</span></label>
+            {rem.check('fill in this payee automatically next time')}
             <span className="grow" />
-            {remember && <button className="btn primary sm" onClick={saveRule}>Save Payment Rule</button>}
+            {rem.on && <button className="btn primary sm" onClick={saveRule}>Save Payment Rule</button>}
           </div>
         </div>)}
     </div>
@@ -222,16 +216,23 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
 function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity; mark: () => void; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void }) {
   const t = r.txn;
   const done = isEntered(r);
-  return (
+  const rem = useRemember(t, ent.name, 'pay');
+  return (<>
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
       <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
       <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
       <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · Matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
       <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
+        <button className="btn subtle sm" title="Save a Payment Rule from this line – fill in this payee automatically next time" aria-pressed={rem.on} onClick={() => rem.setOn(!rem.on)}>Remember This</button>
         <button className="btn subtle sm" title={`Show this row on the Transactions tab – ${t.desc || t.type}`} onClick={() => openTxn(t.id)}>Show Row</button></td>
     </tr>
-  );
+    {rem.on && <tr className="pay-rem" data-testid="pay-remember"><td colSpan={8}><div className="col gap-2">
+      <b className="fs-13">Remember This – fill in this payee automatically next time</b>
+      {rem.fields}
+      <div className="row wrap"><button className="btn primary sm" onClick={() => savePayRule(t, rem, toast)}>Save Payment Rule</button><button className="btn sm" onClick={() => rem.setOn(false)}>Cancel</button></div>
+    </div></td></tr>}
+  </>);
 }
 /** Text · Bank GL · Amount · ID, in that order (the text and ID can be typed into). */
 function PayeeCellsWrap({ t, ent, mark, parties }: { t: BankTxn; ent: Entity; mark: () => void; parties: Map<string, Payment> }) {

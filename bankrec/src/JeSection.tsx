@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, Entity, Rule, Store } from './core/types';
 import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
-import { descKey } from './core/normalize';
+import { useRemember } from './Remember';
 import { fmtDate, fmtMoney, postingDate } from './core/util';
 
 /** Tab-separated JE lines, ready to paste into SAP FB50: 29 columns, no header, no date (see `jeCopyRows`). */
@@ -35,6 +35,19 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
       <span className="faint fs-12">{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>
     </div>
   );
+}
+
+/** the five fields as one comparable string (blanks and trailing spaces don't count) */
+const normCoding = (x?: Coding) => JSON.stringify([x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()));
+/** #234 – the Journal Entry details are the transaction's one set of details: when they change somewhere else (the Transactions panel or the Journal Entries screen) the boxes here show the new values. */
+function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?: () => void) {
+  const last = useRef(normCoding(t.coding));
+  useEffect(() => {
+    const n = normCoding(t.coding);
+    if (n === last.current) return;
+    last.current = n;
+    if (n !== normCoding(c)) { setC({ ...blankCoding(t), ...t.coding, ...(c.diffCents !== undefined ? { diffCents: c.diffCents } : {}) }); after?.(); }
+  }, [t.coding]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
@@ -121,30 +134,39 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const initial: Coding = t.coding ?? (rule ? codingFromRule(rule) : blankCoding(t));
   const [c, setC] = useState<Coding>({ ...blankCoding(t), ...initial, diffCents: diff ?? t.coding?.diffCents });
   const [tried, setTried] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const [scope, setScope] = useState<'all' | 'entity'>('all');
-  const [pattern, setPattern] = useState(t.desc ? descKey(t.desc, t.type) : '');
-  const [useAmt, setUseAmt] = useState(!t.desc);
-  const set = (k: keyof Coding, v: string) => setC(x => ({ ...x, [k]: v }));
+  const rem = useRemember(t, ent.name, 'je');
+  const [touched, setTouched] = useState(false);
+  const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => ({ ...x, [k]: v })); };
   const missingGL = !postingGL(ent);
   const ready = codingComplete(t.coding, t.cents);
-  const norm = (x?: Coding) => JSON.stringify({ gl: x?.gl ?? '', text: x?.text ?? '', costCenter: x?.costCenter ?? '', wbs: x?.wbs ?? '', assignment: x?.assignment ?? '' });
-  const dirty = norm(t.coding) !== norm(c);
+  const dirty = normCoding(t.coding) !== normCoding(c);
+  useSyncCoding(t, c, setC, () => setTouched(false));
+  const wasReady = useRef(ready);  // "Update Entry" once the entry was saved when the panel opened or by pressing Save Entry; until then autosaved details still show "Save Entry"
+  /** #234 – what is typed is kept as the details of the transaction when you leave a box (not only on Save Entry), so the Transactions panel shows the same. Values filled in from a rule are not saved until changed. */
+  const persist = () => {
+    if (!touched || !dirty) return;
+    const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment);
+    if (!any) { if (t.coding) store.setCoding(t.id, undefined); return; }
+    store.setCoding(t.id, { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents });
+  };
   const posted = t.jeState === 'posted';
   const copied = t.jeState === 'exported' || posted;
   // which step is open: the first one not done yet; 0 = all done (posted)
   const [step, setStep] = useState<StepN | 0>(!ready ? 1 : !copied ? 2 : !t.jeDoc ? 3 : 0);
   const open = (n: StepN) => setStep(o => (o === n ? 0 : n));
+  useEffect(() => { if (!ready && step !== 1) setStep(1); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps  // details cleared or undone elsewhere: back to step 1 (the panel isn't remounted on a status change any more – it would lose what you are typing)
 
   function save() {
     setTried(true);
+    if (!dirty && ready && !rem.on) { wasReady.current = true; setStep(2); toast('Ready to copy'); return; }  // the details were already kept as you typed
     const pr = codingProblems({ ...c, diffCents: diff ?? c.diffCents }, t.cents);
     if (glProblem(c.gl) || !c.text.trim() || pr.assignment || pr.costObject) { toast(glProblem(c.gl) ? `Offset GL: ${glProblem(c.gl)}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
     const coding: Coding = { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents };
-    const n = store.setCoding(t.id, coding, remember ? { scopeEntity: scope === 'entity', usePattern: pattern, useAmount: useAmt || !pattern.trim() } : undefined);
-    setRemember(false);
+    const n = store.setCoding(t.id, coding, rem.on ? rem.opts : undefined);
+    const wasRemember = rem.on;
+    rem.setOn(false); setTouched(false); wasReady.current = true;
     if (codingComplete(coding, t.cents)) setStep(2);
-    toast(remember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
+    toast(wasRemember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
   }
   const copyEntry = async () => {
     if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
@@ -164,22 +186,13 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
-        <JeFields c={c} set={set} t={t} showErrors={tried} onEnter={save} />
-        {remember && (
-          <div className="col gap-2 pl-26px">
-            <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
-            {!pattern.trim() && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
-            <div className="row wrap">
-              <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {ent.name}</option></Select>
-              <label className="chk"><input type="checkbox" checked={useAmt || !pattern.trim()} disabled={!pattern.trim()} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
-            </div>
-          </div>
-        )}
+        <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
+        {rem.fields}
         <div className="acc-foot">
-          <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span><b>Remember This</b> – use it automatically next time</span></label>
+          {rem.check('use it automatically next time')}
           <span className="grow" />
           {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear Details</button>}
-          <button className="btn primary" onClick={save} disabled={ready && !dirty && !remember}>{ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
+          <button className="btn primary" onClick={save} disabled={wasReady.current && ready && !dirty && !rem.on}>{wasReady.current && ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
         </div>
       </AccStep>
 
@@ -208,7 +221,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 }
 
 /** Reconcile panel, Journal Entry tab: the tab button itself flags the transaction; the details are optional (dim until you click into them) and save as you go. */
-export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }) {
+export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) => void; entName: string }) {
   const t = row.txn;
   const on = t.route === 'je' || !!t.coding;
   const { rules } = useStore();
@@ -217,6 +230,8 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
   const [c, setC] = useState<Coding>(() => ({ ...blankCoding(t), ...(t.coding ?? (rule ? codingFromRule(rule) : {})), text: t.coding?.text ?? (rule ? codingFromRule(rule).text : '') }));
   const [touched, setTouched] = useState(false);
   const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => ({ ...x, [k]: v })); };
+  useSyncCoding(t, c, setC, () => setTouched(true));  // #234 – details typed on the Journal Entries screen show here at once
+  const rem = useRemember(t, entName, 'je');
   const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment);
   const persist = () => {
     const same = JSON.stringify([c.gl, c.text, c.costCenter, c.wbs, c.assignment].map(x => (x ?? '').trim())) === JSON.stringify([t.coding?.gl, t.coding?.text, t.coding?.costCenter, t.coding?.wbs, t.coding?.assignment].map(x => (x ?? '').trim()));
@@ -226,6 +241,14 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
     store.setCoding(t.id, { gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined });
     if (!on) toast('Flagged for Journal Entries');
   };
+  /** #232 – the same rule as Remember This on the Journal Entries screen: saves the details and the rule in one step */
+  const saveRule = () => {
+    const gp = glProblem(c.gl), pr = codingProblems(c, t.cents);
+    if (gp || !c.text.trim() || pr.assignment || pr.costObject) { toast(gp ? `Offset GL: ${gp}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
+    const n = store.setCoding(t.id, { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined }, rem.opts);
+    rem.setOn(false);
+    toast(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
+  };
   return (
     <div className="col je-quick gap-10px">
       <div className={`je-opt ${any ? 'has' : ''}`}>
@@ -234,6 +257,15 @@ export function JeQuick({ row, toast }: { row: Row; toast: (m: string) => void }
         <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
       </div>
+      {any && (
+        <div className="col gap-2">
+          {rem.fields}
+          <div className="row wrap">
+            {rem.check('use it automatically next time')}
+            <span className="grow" />
+            {rem.on && <button className="btn primary sm" onMouseDown={e => e.preventDefault() /* the box you leave saves the details and may shift the layout – keep the click on this button */} onClick={saveRule}>Save Journal Entry Rule</button>}
+          </div>
+        </div>)}
     </div>
   );
 }

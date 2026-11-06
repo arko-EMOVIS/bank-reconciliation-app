@@ -28,11 +28,11 @@ export function sapUserOwners(store: Store): Record<string, string> {
 export const sapUsers = (store: Store) => [...new Set(store.sap.map(s => s.user).filter(Boolean))].sort();
 
 export interface UnmatchedBank { entity: string; date: string; type: string; desc: string; cents: number; status: string; note: string; responsible: string; suggestion: string; carried: string }
-export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number }
+export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number; /** #233 "Partial Match · variance" when attached to a Bank Transaction that doesn't tie */ partial?: string }
 
 const STATUS: Record<string, string> = {
   needs_coding: 'Needs a JE', coding_suggested: 'Needs a JE (remembered coding available)', je_ready: 'JE drafted', je_exported: 'JE exported', je_posted: 'JE posted – not in SAP export yet', pay_suggested: 'Payment (remembered payee)', unsorted: 'Not sorted yet (match, JE or payment?)', pay_ready: 'Payment not entered yet', pay_posted: 'Payment posted – not in SAP export yet',
-  theirs: 'Waiting on their entry', suggested: 'Suggested match – not confirmed', near: 'Possible match – not confirmed', diff: 'Matched, amount differs',
+  theirs: 'Waiting on their entry', suggested: 'Suggested match – not confirmed', near: 'Possible match – not confirmed', diff: 'Partial Match – attached but doesn\'t tie',
 };
 
 /** Everything not matched yet for one month, optionally only one person's items. */
@@ -59,6 +59,13 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
       const owner = owners[item.user] ?? UNASSIGNED;
       if (person && owner !== person) continue;
       sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))) });
+    }
+    // #233 – attached to a Bank Transaction that doesn't tie = not matched yet
+    for (const x of t.sapPartial) {
+      const item = sapById.get(x.id)!;
+      const owner = owners[item.user] ?? UNASSIGNED;
+      if (person && owner !== person) continue;
+      sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))), partial: x.extra });
     }
   }
   bank.sort((a, b) => a.entity.localeCompare(b.entity) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

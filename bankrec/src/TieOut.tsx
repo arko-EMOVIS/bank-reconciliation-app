@@ -9,7 +9,7 @@ import { Icon, Modal, Money, useSort, DateCopy, bracketText } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
-function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean }) {
+function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean; feeds?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const last = useRef({ value, onCommit }); last.current = { value, onCommit };
   /** Save what is typed (unreadable text puts the saved balance back). Also runs before every save, so a reload or closing the tab keeps it. */
@@ -26,6 +26,7 @@ function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number
         onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>
+      {feeds && <span className="tie-feeds">Used in: {feeds}</span>}
     </label>
   );
 }
@@ -87,11 +88,15 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       <div className="card pad col tie-bal">
         <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 p-1-3 badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
-          <MoneyInput id="tie-begin" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
-          <MoneyInput id="tie-end" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
+          <div className="tie-grp" role="group" aria-label="From the Bank Statement"><h4>From the Bank Statement</h4><div className="tie-grp-in">
+          <MoneyInput id="tie-begin" feeds="Bank Statement" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
+           <MoneyInput id="tie-end" feeds="Bank Statement and both SAP checks" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
             onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })} />
-          <MoneyInput id="tie-sapbank" label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
-          {t.clears && <MoneyInput id="tie-sapclr" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
+          </div></div>
+          <div className="tie-grp" role="group" aria-label="From SAP"><h4>From SAP</h4><div className="tie-grp-in">
+          <MoneyInput id="tie-sapbank" feeds={t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'} label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
+          {t.clears && <MoneyInput id="tie-sapclr" feeds="SAP Cleared Balance (the main check)" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
+          </div></div>
         </div>
         {t.prevEnd !== undefined && (
           <div className="row wrap fs-13 tie-cont" data-testid="continuity">
@@ -178,7 +183,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
         {(t.ent.knownVariances || !!s.meta[key]?.knownItems?.length) && <KnownCard key={key} optionOff={!t.ent.knownVariances} items={s.meta[key]?.knownItems ?? []} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')}
           set={items => set({ knownItems: items.length ? items : undefined })} />}
-        <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.`} items={t.sapOpen} />
+        <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.${t.sapPartial.length ? ' Partial Match documents are attached to a Bank Transaction that doesn\'t tie yet; their difference is already in Amount Differences, so they are listed here but not added again.' : ''}`} items={t.sapOpen} extra={t.sapPartial} />
         {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
         {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}
         {t.carriedIn.length > 0 && <ItemsCard id="in" open={open} toggle={toggle} title="Carried In from Last Month" sub="On last month's statement, worked on this month's rec (already in the beginning balance)." items={t.carriedIn} openTxn={openTxn} />}
@@ -260,19 +265,19 @@ function KnownCard({ items, cents, off, open, toggle, set, optionOff }: { option
   );
 }
 
-function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note }: { id: string; open: string | null; toggle: (k: string) => void; title: string; sub: string; items: TieItem[]; openTxn?: (id: string) => void; note?: string }) {
+function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note, extra = [] }: { id: string; open: string | null; toggle: (k: string) => void; title: string; sub: string; items: TieItem[]; openTxn?: (id: string) => void; note?: string; extra?: TieItem[] }) {
   const isOpen = open === id;
-  const total = items.reduce((a, x) => a + x.cents, 0);
-  const { sorted, th } = useSort(items, { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
+  const total = items.reduce((a, x) => a + x.cents, 0);   // `extra` rows are listed, never added (already counted elsewhere)
+  const { sorted, th } = useSort([...items, ...extra], { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
   return (
     <div className="card" id={`tie-${id}`}>
       <button className="tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
-        <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
+        <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}{extra.length ? ` + ${extra.length} Partial Match` : ''}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
         {isOpen && <span className="faint tie-sub">{sub}</span>}
         {note && <span className="c-bad tie-sub fs-13" data-testid="netzero-note">{bracketText(note)}</span>}
       </button>
       {isOpen && (<>
-        {items.length ? (
+        {items.length || extra.length ? (
           <div className="tbl-wrap"><table className="t"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
             <tbody>{sorted.map(x => (
               <tr key={x.id + x.date} className={openTxn ? 'r' : ''} onClick={openTxn ? () => openTxn(x.id) : undefined}>

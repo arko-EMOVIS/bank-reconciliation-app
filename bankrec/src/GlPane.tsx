@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { matchGroups, type Row } from './core/derive';
 import { store, useStore } from './store';
-import { Badge, Icon, Money } from './ui';
+import { Badge, Icon, Money, PartialBadge } from './ui';
 import type { SapItem } from './core/types';
 import { closingDayOf, daysBetween, fmtDate, monthLabel, parseMoney } from './core/util';
 import { unmatch } from './Unmatch';
@@ -28,6 +28,12 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
     return m;
   }, [st.bank, t.id]);
 
+  // #233 – SAP Documents on a match that doesn't tie are not matched yet: they are listed by default (not hidden behind "Matched Elsewhere") so they can be pulled into a group that ties
+  const partial = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const g of matchGroups(st, st.bank.filter(b => b.entity === entity)).values()) if (g.diff) for (const id of g.sapIds) m.set(id, g.diff);
+    return m;
+  }, [st, entity]);
   // a clearing entered from the app normally takes a line off the list – unless nothing is matched to it any more (#146):
   // then it's offered again, marked "Clearing Entered", so it can be matched (or its clearing undone on the General Ledger)
   const matchedAnywhere = useMemo(() => new Set(st.bank.flatMap(b => b.sapIds)), [st.bank]);
@@ -36,10 +42,10 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
     const needle = q.trim().toLowerCase(); const cents = parseMoney(q);
     const hit = (x: SapItem) => !needle || (cents !== null && Math.abs(x.cents) === Math.abs(cents)) || `${x.doc} ${x.text} ${x.header} ${x.assignment} ${x.user}`.toLowerCase().includes(needle);
     const dist = (x: SapItem) => Math.abs(Math.abs(x.cents) - Math.abs(t.cents)) * 1000 + Math.min(999, Math.abs(daysBetween(t.date, x.date)));
-    const rank = (x: SapItem) => (t.sapIds.includes(x.id) ? 0 : sugIds.has(x.id) ? 1 : usedBy.has(x.id) ? 3 : 2);
-    return all.filter(x => hit(x) && (showUsed || !usedBy.has(x.id) || t.sapIds.includes(x.id)))
+    const rank = (x: SapItem) => (t.sapIds.includes(x.id) ? 0 : sugIds.has(x.id) ? 1 : partial.has(x.id) ? 1.5 : usedBy.has(x.id) ? 3 : 2);
+    return all.filter(x => hit(x) && (showUsed || !usedBy.has(x.id) || t.sapIds.includes(x.id) || partial.has(x.id)))
       .sort((a, b) => rank(a) - rank(b) || dist(a) - dist(b));
-  }, [all, q, showUsed, usedBy, t, sugIds]);
+  }, [all, q, showUsed, usedBy, t, sugIds, partial]);
 
   const pickSum = pick.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0);
   const attachedSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
@@ -82,7 +88,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
           <div className="row wrap jc-between">
             {row.group && row.group.txnIds.length > 1
               // matched together with other Bank Transactions (#166): one difference for the whole group
-              ? <span className="fs-13">Matched with {row.group.txnIds.length - 1} other Bank Transaction{row.group.txnIds.length === 2 ? '' : 's'} to {row.group.sapIds.length} SAP Document{row.group.sapIds.length === 1 ? '' : 's'} totalling <b><Money c={row.group.sapCents} /></b> {row.group.diff === 0 ? <span className="badge b-ok">Group Ties</span> : <span className="badge b-bad">Group Off by <Money c={row.group.diff} /></span>}</span>
+              ? <span className="fs-13">Matched with {row.group.txnIds.length - 1} other Bank Transaction{row.group.txnIds.length === 2 ? '' : 's'} to {row.group.sapIds.length} SAP Document{row.group.sapIds.length === 1 ? '' : 's'} totalling <b><Money c={row.group.sapCents} /></b> {row.group.diff === 0 ? <span className="badge b-ok">Group Ties</span> : <><PartialBadge variance={row.group.diff} group /> <span className="badge b-bad">Group Off by <Money c={row.group.diff} /></span></>}</span>
               : <span className="fs-13">Matched to {row.sapLines.length} SAP Document{row.sapLines.length === 1 ? '' : 's'} totalling <b><Money c={attachedSum} /></b> {attachedSum === t.cents ? <span className="badge b-ok">Ties</span> : <span className="badge b-bad">Off by <Money c={t.cents - attachedSum} /></span>}</span>}
             <button className="btn sm" onClick={() => unmatch(t, toast)}>Unmatch</button>
           </div>
@@ -111,9 +117,10 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                   <span className="gl-l2">
                     <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
                     {mine && <span className="badge b-ok">Matched Here</span>}
+                    {partial.has(x.id) && <PartialBadge variance={partial.get(x.id)} group />}
                     {isSug && <span className="badge sug-fill"><Icon name="spark" size={12} duo />Suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
-                    {other && <span className="badge b-mute" title={`Already matched to: ${other}. Tick it to add this transaction to that match.`}>On Another Transaction</span>}
+                    {other && !partial.has(x.id) && <span className="badge b-mute" title={`Already matched to: ${other}. Tick it to add this transaction to that match.`}>On Another Transaction</span>}
                     {x.clearedInApp && <span className="badge b-warn" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''}`}>Clearing Entered</span>}
                   </span>
                 </span>

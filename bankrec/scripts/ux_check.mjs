@@ -46,7 +46,7 @@ await p.locator('.ptabs .ptab', { hasText: /^Match/ }).click(); await p.waitForT
 await p.locator('.panel label:has(input[type=checkbox])').nth(1).locator('input[type=checkbox]').check();
 await p.getByRole('button', { name: /^Attach/ }).click(); await p.waitForTimeout(250);
 const panel = p.locator('.panel');
-ok(await panel.getByText(/Matched, but the amount is off by/).count() === 1, 'variance shows on Reconcile');
+ok(await panel.getByText(/Partial Match – the amount is off by/).count() === 1, 'variance shows on Reconcile');
 ok(await panel.getByLabel(/Offset GL Account/).count() === 0 && await panel.locator('input[type=text]').filter({ hasNot: p.locator('[placeholder*=ADT]') }).count() <= 1, 'no JE fields to type in on Reconcile');
 await p.screenshot({ path: O + `m-variance-${sc}.png` });
 await panel.getByRole('button', { name: /Book It on Journal Entries/ }).click(); await p.waitForTimeout(300);

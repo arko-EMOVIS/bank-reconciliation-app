@@ -1,5 +1,5 @@
 import type { Entity, Store } from './types';
-import { periodKey, type MatchGroup, type Row } from './derive';
+import { partialSap, periodKey, type MatchGroup, type Row } from './derive';
 import { addDays, closingDayOf, daysBetween, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, nextYm, periodStart, prevYm, recMonth } from './util';
 
 export interface TieItem { id: string; date: string; desc: string; cents: number; note?: string; doc?: string; extra?: string }
@@ -30,6 +30,8 @@ export interface TieOut {
   ignoredNz: TieItem[]; ignoredNzCents: number; netZeroCents: number;
   diffs: TieItem[]; diffCents: number;
   sapOpen: TieItem[]; sapOpenCents: number;
+  /** #233 – SAP Documents attached to a Bank Transaction (or group) that doesn't tie: not matched yet, listed with "Partial Match" but not added to `sapOpenCents` – their difference is in `diffs` */
+  sapPartial: TieItem[];
   /** open SAP Documents posted after the closing day (through month end): listed, not counted (#186) */
   sapAfter: TieItem[]; sapAfterCents: number;
   /** known variances recorded on Month End (SAP above (+) / below (−) the expectation); they raise the expected SAP balances */
@@ -108,6 +110,10 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const sapOpen = openSap.filter(s => s.date <= close);
   const sapAfter = openSap.filter(s => s.date > close && s.date <= monthEnd(ym));
 
+  const pv = partialSap(rows);
+  const sapPartial: TieItem[] = store.sap.filter(s => pv.has(s.id) && s.date <= close).sort((a, b) => (a.date < b.date ? -1 : 1))
+    .map(s => ({ id: s.id, date: s.date, desc: s.text || s.header, cents: s.cents, doc: s.doc, extra: `Partial Match · ${fmtMoney(pv.get(s.id)!)}` }));
+
   const known: TieItem[] = (m.knownItems ?? []).map(k => ({ id: k.id, date: close, desc: k.label, cents: k.cents, note: k.note }));
 
   const t: TieOut = {
@@ -120,7 +126,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
     carriedOut, carriedOutCents: sum(carriedOut), carriedOutTo: rows.find(r => r.carried === 'out' && !r.after)?.txn.carryTo ?? nextYm(ym),
     carriedIn, carriedInCents: sum(carriedIn),
     unrecorded, unrecordedCents: sum(unrecorded), ignoredNz, ignoredNzCents: sum(ignoredNz), netZeroCents, diffs, diffCents: sum(diffs),
-    sapOpen, sapOpenCents: sum(sapOpen), sapAfter, sapAfterCents: sum(sapAfter),
+    sapOpen, sapOpenCents: sum(sapOpen), sapPartial, sapAfter, sapAfterCents: sum(sapAfter),
     known, knownCents: sum(known),
     sapBank: m.sapBankCents, sapCleared: ent.clears ? m.sapClearedCents : undefined,
     state: 'na', label: 'Enter Month-End Balances',

@@ -13,8 +13,16 @@ export const Icon = ({ name, size = 18, duo }: { name: string; size?: number; du
 
 /** statuses shown as a suggestion (#189): solid pink with the stars icon */
 const SUG_STATUS: string[] = ['suggested', 'near', 'pay_suggested'];
-export const Badge = ({ status, label }: { status: Status | string; label?: string }) => (
-  <span className={`badge b-${status}`}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} duo />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
+export const Badge = ({ status, label, title }: { status: Status | string; label?: string; title?: string }) => (
+  <span className={`badge b-${status}`} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} duo />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
+);
+
+/** #233 – matched but not tying: "Partial Match", with the variance (bank − SAP, the group's total for a group) inline where there is room
+ *  (`.pm-var` is hidden on narrow screens) and always in the tooltip. */
+export const PartialBadge = ({ variance, group }: { variance?: number; group?: boolean }) => (
+  <span className="badge b-diff" data-testid="partial-badge" title={variance === undefined ? 'Matched, but the amounts do not tie' : `Partial Match – ${group ? "the group's " : ''}bank minus SAP is ${bracketText(fmtMoney(variance))}`}>
+    Partial Match{variance !== undefined && <span className="pm-var"> · {bracketText(fmtMoney(variance))}</span>}
+  </span>
 );
 
 /** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,
