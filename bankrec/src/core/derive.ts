@@ -8,7 +8,7 @@ export type Status =
   | 'matched' | 'diff' | 'suggested' | 'near' | 'needs_coding' | 'coding_suggested' | 'je_ready' | 'je_exported' | 'je_posted' | 'pay_suggested' | 'pay_ready' | 'pay_posted' | 'unsorted' | 'netzero' | 'ignored' | 'carried' | 'theirs';
 
 export const STATUS_LABEL: Record<Status, string> = {
-  matched: 'Matched', diff: 'Differs', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE Rule Found',
+  matched: 'Matched', diff: 'Partial Match', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE Rule Found',
   je_ready: 'JE to Copy', je_exported: 'JE Copied', je_posted: 'JE Posted', pay_suggested: 'Payment?', unsorted: 'To Sort', pay_ready: 'Payment to Enter', pay_posted: 'Payment Posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next Month', theirs: 'Someone Else\'s',
 };
 /** What a status chip shows: one chip per track (Journal Entry, Payment). The finer stage lives in STATUS_LABEL (Status sort, Excel export) and the JE/Payments filters. */
@@ -49,6 +49,19 @@ export interface Row {
   recYm: string;
   /** Bank Transactions and SAP Documents matched together (a split, a lump or both): the difference is counted once per group (#166) */
   group?: MatchGroup;
+  /** #233 – matched to SAP Documents but not tying: bank minus SAP (the group's total difference for a group). Such a row and its SAP Documents are "Partial Match", not matched yet. */
+  variance?: number;
+}
+
+/** #233 – SAP Documents attached to Bank Transactions that don't tie (yet): SAP id → the variance (bank − SAP, the whole group's for a group).
+ *  They count as not matched yet on the SAP side too; their difference is already in the tie-out's Amount Differences, so they are listed, not added again. */
+export function partialSap(rows: Row[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    if (r.carried === 'out' || r.variance === undefined || r.variance === 0) continue;
+    for (const l of r.sapLines) if (!out.has(l.id)) out.set(l.id, r.variance);
+  }
+  return out;
 }
 
 /** One match group: bank rows that share SAP Documents, with the SAP Documents they share. `lead` carries the group's difference. */
@@ -159,7 +172,9 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
         if (h) { status = 'coding_suggested'; ruleId = h.rule.id; ruleDiffers = h.amountDiffers || undefined; } else if (payeeFor(store, t)) status = 'pay_suggested'; else status = 'unsorted';
       }
     }
-    return { txn: t, status, sug, ruleId, ruleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group };
+    const sapSum = sapLines.reduce((a, l) => a + l.cents, 0);
+    const variance = sapLines.length && status !== 'matched' && carried !== 'out' && !t.ignore && !t.netZero ? (group && group.txnIds.length > 1 ? group.diff : t.cents - sapSum) : undefined;
+    return { txn: t, status, sug, ruleId, ruleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group, variance };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;

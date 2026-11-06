@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Store } from './core/types';
-import { Icon, Money, useSort, DateCopy, useSlider } from './ui';
+import { Icon, Money, PartialBadge, useSort, DateCopy, useSlider } from './ui';
+import { matchGroups } from './core/derive';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
 import { sameText } from './core/normalize';
 import { store } from './store';
@@ -20,11 +21,14 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
   const lines = useMemo(() => {
     const bankBy = new Map<string, { id: string; date: string; desc: string }>();
     for (const b of s.bank) if (b.entity === entity) for (const id of b.sapIds) if (!bankBy.has(id)) bankBy.set(id, { id: b.id, date: b.date, desc: b.desc || b.type });
+    // #233 – attached to a match that doesn't tie = not matched yet ("Partial Match")
+    const partial = new Map<string, number>();
+    for (const g of matchGroups(s, s.bank.filter(b => b.entity === entity)).values()) if (g.diff) for (const id of g.sapIds) partial.set(id, g.diff);
     return s.sap.filter(x => x.entity === entity && x.date <= end).map(x => {
       const bank = bankBy.get(x.id);
       // a clearing entered from the app for a line that is no longer matched to anything is still Unmatched (#146)
-      const kind: Kind = x.reversed ? 'reversed' : x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank ? 'matched' : 'open';
-      return { x, bank, kind, age: Math.max(0, daysBetween(x.date, end)) };
+      const kind: Kind = x.reversed ? 'reversed' : x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank && !partial.has(x.id) ? 'matched' : 'open';
+      return { x, bank, kind, partial: partial.get(x.id), age: Math.max(0, daysBetween(x.date, end)) };
     });
   }, [s.sap, s.bank, entity, end]);
 
@@ -65,7 +69,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
           <table className="t">
             <thead><tr>{th('date', 'Posting Date')}{th('doc', 'SAP Document')}{th('text', 'Text')}{th('user', 'User', 'hide-sm')}{th('cents', 'Amount', 'r')}{th('age', 'Age', 'r hide-sm')}{th('bank', 'Matched?')}</tr></thead>
             <tbody>
-              {sorted.map(({ x, bank, kind, age }) => (
+              {sorted.map(({ x, bank, kind, age, partial }) => (
                 <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}
                   tabIndex={bank ? 0 : undefined} title={bank ? 'Open the matched Bank Transaction' : undefined} onKeyDown={bank ? e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTxn(bank.id); } } : undefined}>
                   <td><DateCopy iso={x.date} /></td>
@@ -76,6 +80,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; en
                   <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' || kind === 'reversed' ? '' : `${age}d`}</td>
                   <td>{kind === 'open' && x.clearedInApp ? <span className="row nw gap-1"><span className="badge b-warn">Unmatched</span><span className="badge b-bad" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it`}>Clearing Entered</span>
                     <button className="btn sm" onClick={e => { e.stopPropagation(); store.unmarkCleared([x.id]); }}>Undo Entered</button></span>
+                    : kind === 'open' && partial !== undefined ? <span className="row nw gap-1"><span className="badge b-warn">Unmatched</span><PartialBadge variance={partial} group /></span>
                     : kind === 'open' ? <span className="badge b-warn">Unmatched</span>
                     : kind === 'matched' ? <span className="badge b-ok" title={bank?.desc}>Matched {fmtDate(bank!.date)}</span>
                       : kind === 'reversed' ? <span className="badge b-mute" title={`Marked reversed in SAP ${fmtDate(x.reversed!.at.slice(0, 10))} – out of matching and balances (Undo History can undo it)`}>Reversed</span>

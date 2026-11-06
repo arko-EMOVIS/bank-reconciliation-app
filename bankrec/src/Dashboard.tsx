@@ -128,7 +128,7 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
             <div className="co-row"><span>Full Statement In</span><span className={t.complete ? 'ok-t' : 'faint'}>{t.complete ? 'confirmed ✓' : 'not confirmed yet'}</span></div>
             <div className="co-row"><span>To Be Recorded in {monthLabel(t.carriedOutTo)} ({t.carriedOut.length})</span><Money c={t.carriedOutCents} /></div>
             <div className="co-row"><span>Bank Transactions Not in SAP Yet ({t.unrecorded.length})</span><Money c={t.unrecordedCents} /></div>
-            <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length})</span><Money c={t.sapOpenCents} /></div>
+            <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length}){t.sapPartial.length > 0 && <span className="faint"> + {t.sapPartial.length} Partial Match</span>}</span><Money c={t.sapOpenCents} /></div>
           </>}
           <div className="co-row"><span>Rec Exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
           <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>

@@ -86,7 +86,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Transactions</button>
                   {sel.status !== 'diff' && <button className="lnk" onClick={() => { store.markForJe([sel.txn.id], false); toast('Moved back to Transactions to sort'); }}>Not a JE</button>}</div>
               </div>
-              <JeSection key={sel.txn.id + sel.status} row={sel} store={s} ent={ent} diff={sel.status === 'diff' ? sel.txn.cents - sel.sapLines.reduce((a, l) => a + l.cents, 0) : sel.txn.coding?.diffCents} toast={toast} onNext={next} />
+              <JeSection key={sel.txn.id} row={sel} store={s} ent={ent} diff={sel.status === 'diff' ? sel.txn.cents - sel.sapLines.reduce((a, l) => a + l.cents, 0) : sel.txn.coding?.diffCents} toast={toast} onNext={next} />
             </div>
           ) : <div />}
         </div>

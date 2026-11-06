@@ -160,6 +160,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     { key: 'unrec', title: 'Bank Transactions Not in SAP Yet', items: t.unrecorded, show: true },
     { key: 'out', title: `To Be Recorded in ${monthLabel(t.carriedOutTo)} (on this statement, books already closed)`, items: t.carriedOut, show: true },
     { key: 'diff', title: 'Amount Differences (bank minus matched SAP Documents)', items: t.diffs, show: true },
+    { key: 'partial', title: 'SAP Documents Partial Match (attached to a Bank Transaction that does not tie – not matched yet; their difference is in Amount Differences, so they are not added again)', items: t.sapPartial, show: t.sapPartial.length > 0 },
     { key: 'known', title: 'Known Variances (understood and accepted)', items: t.known, show: t.known.length > 0 },
     { key: 'ign', title: 'Ignored / Nets to $0 (not in SAP – part of a difference unless the Nets to $0 rows add up to 0.00)', items: t.ignoredNz, show: true },
     { key: 'sapafter', title: `SAP Documents Posted After Closing Day (after ${fmtDate(t.close)} – not counted)`, items: t.sapAfter, show: t.sapAfter.length > 0 },
@@ -313,16 +314,16 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
 
   const wsS = wb.addWorksheet('Unmatched SAP', { views: [{ state: 'frozen', ySplit: 4 }] });
   title(wsS, 'SAP Documents Not Matched Yet', u.sap.length);
-  header(wsS, 4, ['Company', 'G/L Account', 'Document Number', 'Posting Date', 'Amount in Local Currency', 'Text', 'Reference', 'Document Header Text', 'Assignment', 'User Name', 'Handled By', 'Days Open at Month End', 'Done? / Comment'],
-    [18, 12, 15, 12, 16, 36, 16, 28, 20, 11, 12, 12, 24]);
+  header(wsS, 4, ['Company', 'G/L Account', 'Document Number', 'Posting Date', 'Amount in Local Currency', 'Text', 'Reference', 'Document Header Text', 'Assignment', 'User Name', 'Handled By', 'Days Open at Month End', 'Done? / Comment', 'Match Status'],
+    [18, 12, 15, 12, 16, 36, 16, 28, 20, 11, 12, 12, 24, 30]);
   u.sap.forEach((x, i) => {
     const s = x.item;
-    wsS.getRow(i + 5).values = [`${x.entity} ${name(x.entity)}`, num(s.gl), num(s.doc), utc(s.date), s.cents / 100, s.text, s.ref, s.header, s.assignment, s.user, x.owner, x.daysOpen, ''];
+    wsS.getRow(i + 5).values = [`${x.entity} ${name(x.entity)}`, num(s.gl), num(s.doc), utc(s.date), s.cents / 100, s.text, s.ref, s.header, s.assignment, s.user, x.owner, x.daysOpen, '', x.partial ?? ''];
   });
   const ls = u.sap.length + 4;
   if (u.sap.length) {
     const T = wsS.getRow(ls + 1); T.getCell(4).value = 'Total'; T.getCell(5).value = { formula: `SUBTOTAL(109,E5:E${ls})`, result: u.sap.reduce((a, x) => a + x.item.cents, 0) / 100 }; T.font = { bold: true };
-    wsS.autoFilter = { from: 'A4', to: `M${ls}` };
+    wsS.autoFilter = { from: 'A4', to: `N${ls}` };
   } else wsS.getCell('A5').value = 'Nothing unmatched.';
   wsS.getColumn(4).numFmt = DATE; wsS.getColumn(5).numFmt = MONEY;
   for (let r = 5; r <= ls; r++) wsS.getCell(`M${r}`).fill = fill('FFFFF2CC');
