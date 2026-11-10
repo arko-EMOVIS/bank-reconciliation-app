@@ -1167,9 +1167,10 @@ input.from-rule, .from-rule > input, .je-opt.from-rule input { background: var(-
    · text columns: the cell's copy box has padding + border that pushed its text in from the header – pull the box out by exactly that, so the text sits on the header's edge (the box still grows around it on hover);
    · number columns: the sort arrow sits to the LEFT of a right-aligned header, so the label ends where the numbers end;
    · the first column of a row with a status bar has the same extra left padding in the header. */
-table.t td .copycell:not(.block):not(.icon-only) { margin-left: -9px; }
-table.t td .date-cc, table.t td .date-cc:not(.block) { margin-left: -8px; }
-table.t td.r .copycell:not(.block):not(.icon-only) { flex-direction: row-reverse; margin-left: 0; margin-right: -9px; }
-table.t td.r .copycell.date-cc { margin-right: -8px; }
+/* shifted with `position: relative`, not a negative margin: a negative margin shrinks the column and the value gets cut off ("9…") */
+table.t td .copycell:not(.block):not(.icon-only) { position: relative; left: -9px; }
+table.t td .date-cc, table.t td .date-cc:not(.block) { left: -8px; }
+table.t td.r .copycell:not(.block):not(.icon-only) { flex-direction: row-reverse; left: 9px; }
+table.t td.r .copycell.date-cc { left: 8px; }
 th.r .th-sort .sort-ic { order: -1; }
 table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child:not(.sortable), table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child .th-sort { padding-left: 16px; }

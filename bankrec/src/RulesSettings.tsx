@@ -119,7 +119,7 @@ function PayRuleEditor({ rule, s, onClose, toast }: { rule: PayRule; s: Store; o
       {linked ? <div className="faint fs-12_5" data-testid="party-linked">Linked to Vendors & Customers – editing the entry there updates this rule.</div> : r.payment.name.trim() ? <div className="faint fs-12_5">Saving adds this name and ID to Vendors & Customers.</div> : null}
       </>}
       <label className="f"><span>SAP Text <span className="faint">optional – blank = “Payment to NAME”</span></span><input type="text" value={r.payment.text ?? ''} onChange={e => p('text', e.target.value)} /></label>
-      <div className="sug p-2-3 fs-13" aria-live="polite">{!hasMatcher ? 'Add the description text or an amount to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported.</> : "No imported transaction matches yet – that's fine for next month."}</div>
+      <div className="sug p-2-3 fs-13" aria-live="polite"><div>{!hasMatcher ? 'Add the description text or an amount to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported.</> : "No imported transaction matches yet – that's fine for next month."}</div></div>
     </Modal>
   );
 }
@@ -208,7 +208,7 @@ function FxSettings({ s, locked }: { s: Store; locked: boolean }) {
       <div className="tbl-wrap"><table className="t"><thead><tr><th>Code</th><th>FX Loss GL</th><th>FX Gain GL <span className="faint">blank = same</span></th><th>Assignment</th><th>Cost Center</th><th>WBS Element</th><th>Text</th></tr></thead>
         <tbody>{s.entities.map(e => (
           <tr key={e.code}><td><b>{e.code}</b></td><td>{gl(e, 'fxLossGL', 'FX Loss GL', '8 digits')}</td><td>{gl(e, 'fxGainGL', 'FX Gain GL', 'same as loss')}</td>
-            <td>{txt(e, 'fxAssignment', 'FX Assignment', 'required')}</td><td>{txt(e, 'fxCostCenter', 'FX Cost Center', 'none', costObj)}</td><td>{txt(e, 'fxWbs', 'FX WBS Element', 'none', costObj)}</td><td>{txt(e, 'fxText', 'FX Text', 'FX Loss / FX Gain')}</td></tr>))}</tbody></table></div>
+            <td>{txt(e, 'fxAssignment', 'FX Assignment', 'required')}</td><td>{txt(e, 'fxCostCenter', 'FX Cost Center', 'none', costObj)}</td><td>{txt(e, 'fxWbs', 'FX WBS Element', 'none', costObj)}</td><td>{txt(e, 'fxText', 'FX Text', 'FX Loss')}</td></tr>))}</tbody></table></div>
     </div>
   );
 }
