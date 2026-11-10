@@ -15,6 +15,7 @@ import { Payments } from './Payments';
 import { Clearing } from './Clearing';
 import { TieOutView } from './TieOut';
 import { Rules, Settings } from './RulesSettings';
+import { Vendors } from './Vendors';
 import { ImportDialog } from './ImportDialog';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
@@ -25,8 +26,8 @@ import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
-type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', settings: 'Settings' };
+type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Vendors & Customers', settings: 'Settings' };
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
   reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',
@@ -36,6 +37,7 @@ const SUB: Record<View, string> = {
   clearing: 'Month-end clearing entries, one posting date at a time.',
   tieout: 'Prove the bank and SAP agree at month end.',
   rules: 'Words in a bank description that fill in a Journal Entry automatically.',
+  vendors: 'The vendors and customers you pay – names and IDs fill in on payments and payment rules.',
   settings: 'Companies, GL accounts, people and backups.',
 };
 const PER_ENTITY: View[] = ['reconcile', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
@@ -169,6 +171,9 @@ export default function App() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // #247 – "Edit Rule" links elsewhere in the app ask for a screen by name (kept above the early returns: hook order)
+  const jumpRef = useRef<(v: View) => void>(() => {});
+  useEffect(() => { const h = (e: Event) => { const v = (e as CustomEvent<string>).detail as View; if (v in TITLES) jumpRef.current(v); }; window.addEventListener('br-view', h); return () => window.removeEventListener('br-view', h); }, []);
   if (!ready) return <div className="empty">Loading…</div>;
   if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
@@ -191,6 +196,7 @@ export default function App() {
   }
   /** a jump from one screen to another (not the left menu): remember where we were */
   const jump = (v: View) => { pushBack(); setView(v); };
+  jumpRef.current = jump;
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
@@ -227,6 +233,7 @@ export default function App() {
         <NavItem v="tieout" icon="scale" />
         <div className="nav-h">Setup</div>
         <NavItem v="rules" icon="rules" />
+        <NavItem v="vendors" icon="users" />
         <NavItem v="settings" icon="gear" />
         <div className="sp" />
         <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
@@ -247,7 +254,7 @@ export default function App() {
             <SegFilter value={entity} onChange={setEntity} label="Company" options={ordered.map(e => ({ id: e.code, label: e.code, tip: e.name }))} />
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
-          {allMonths.length > 0 && view !== 'rules' && view !== 'settings' && (
+          {allMonths.length > 0 && view !== 'rules' && view !== 'vendors' && view !== 'settings' && (
             <span className="monthpick" onWheel={e => {
               // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
               if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY || wheelLock.current) return;
@@ -285,6 +292,7 @@ export default function App() {
           {view === 'tieout' && data && !noMonthData && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
           {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty">Import a bank export first.</div>}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
+          {view === 'vendors' && <Vendors s={s} toast={toast.show} />}
           {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
         </div>
       </main>

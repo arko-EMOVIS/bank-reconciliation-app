@@ -10,6 +10,8 @@ import { Icon, Modal, Select, Money, useSort } from './ui';
 import { setTestMode, useTestMode } from './testMode';
 import { ruleFor, ruleLabel, shownDesc } from './core/rules';
 import { doUndo, type ToastFn } from './UndoBar';
+import { suggestParties } from './core/parties';
+import { DescWordPicker } from './WordChips';
 
 export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const [edit, setEdit] = useState<Rule | null>(null);
@@ -67,7 +69,7 @@ function PayRulesCard({ s, needle, toast }: { s: Store; needle: string; toast: T
               <td><span className="mono">{r.pattern || '(blank description)'}</span>{r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}</td>
               <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
               <td className="muted">{r.entity ?? 'All'}</td>
-              <td>{r.payment.name}</td><td>{r.payment.text}</td><td className="mono">{r.payment.partyId}</td>
+              <td>{r.payment.batch ? <span className="badge b-mute">Batch Payment</span> : r.payment.name}</td><td>{r.payment.text}</td><td className="mono">{r.payment.partyId}</td>
               <td className="r num">{r.uses}</td>
               <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label="Delete payment rule" onClick={() => { store.deletePayRule(r.id); toast('Payment rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
             </tr>))}</tbody></table></div>
@@ -83,24 +85,39 @@ function PayRuleEditor({ rule, s, onClose, toast }: { rule: PayRule; s: Store; o
   const p = (k: keyof PayRule['payment'], v: string) => setR(x => ({ ...x, payment: { ...x.payment, [k]: v } }));
   const draft: PayRule = { ...r, pattern: shownDesc(r.pattern) };
   const hasMatcher = !!draft.pattern || r.amountCents !== undefined;
-  const ok = hasMatcher && !!r.payment.name.trim();
+  const batch = !!r.payment.batch;
+  const ok = hasMatcher && (batch || !!r.payment.name.trim());
+  const dir = s.parties ?? [];
+  const linked = r.partyRef ? dir.find(x => x.id === r.partyRef) : undefined;
+  const picks = suggestParties(dir, r.payment.name, 6).filter(x => x.name.trim().toLowerCase() !== r.payment.name.trim().toLowerCase());
+  // #239 – picking a saved vendor / customer fills the name, ID and type, and links the rule to it; typing over the name unlinks it
+  const pick = (x: (typeof dir)[number]) => setR(v => ({ ...v, partyRef: x.id, payment: { ...v.payment, name: x.name, partyId: x.partyId, party: x.party ?? v.payment.party } }));
+  const typeName = (name: string) => setR(v => { const k = dir.find(x => x.name.trim().toLowerCase() === name.trim().toLowerCase()); return k ? { ...v, partyRef: k.id, payment: { ...v.payment, name, partyId: v.payment.partyId || k.partyId, party: k.party ?? v.payment.party } } : { ...v, partyRef: undefined, payment: { ...v.payment, name } }; });
   const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).length : 0;
+  void linked;
   return (
     <Modal title={isNew ? 'New Payment Rule' : 'Edit Payment Rule'} onClose={onClose} dirty={JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertPayRule({ ...draft, payment: { ...r.payment, name: r.payment.name.trim(), text: r.payment.text?.trim() || undefined, partyId: r.payment.partyId.trim() } }); toast('Payment rule saved'); onClose(); }}>Save Rule</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertPayRule({ ...draft, payment: { ...r.payment, name: batch ? '' : r.payment.name.trim(), text: r.payment.text?.trim() || undefined, partyId: batch ? '' : r.payment.partyId.trim() } }); toast('Payment rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
         <label className="f">Company<Select value={r.entity ?? ''} onChange={e => setR({ ...r, entity: e.target.value || undefined })}><option value="">All Companies</option>{s.entities.map(e => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</Select></label>
         <label className="f">Direction<Select value={r.sign ?? ''} onChange={e => setR({ ...r, sign: (e.target.value || undefined) as PayRule['sign'] })}><option value="">Any</option><option value="debit">Withdrawal</option><option value="credit">Deposit</option></Select></label>
       </div>
       <label className="f"><span>When the Bank Description Contains <span className="faint">one phrase; numbers count</span></span>
-        <input type="text" className="mono" value={r.pattern} onChange={e => setR({ ...r, pattern: e.target.value.toUpperCase() })} placeholder="e.g. FEDEX" /></label>
+        <input type="text" className="mono" value={r.pattern} onChange={e => setR({ ...r, pattern: e.target.value.toUpperCase(), keywords: undefined, match: undefined })} placeholder="e.g. FEDEX" /></label>
+      {r.keywords?.length ? <div className="faint fs-12_5">Words that must all be in the description: {r.keywords.join(', ')}. <button className="lnk" onClick={() => setR({ ...r, keywords: undefined, match: undefined })}>Clear</button></div> : null}
+      <DescWordPicker s={s} entity={r.entity} value={{ pattern: r.pattern, keywords: r.keywords }} onPick={m => setR(v => ({ ...v, pattern: m.pattern, keywords: m.keywords.length ? m.keywords : undefined, match: m.match }))} />
       <label className="f"><span>Only When the Amount Is Exactly <span className="faint">optional</span></span><input type="text" inputMode="decimal" defaultValue={r.amountCents !== undefined ? payAmt(r.amountCents) : ''} placeholder="(any amount)"
         onChange={e => { const n = parseFloat(e.target.value.replace(/[$,]/g, '')); setR(x => ({ ...x, amountCents: Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : undefined })); }} /></label>
       <h4 className="m-1-0-0 fs-12 c-text2">Then Flag It as a Payment With</h4>
+      <label className="chk" title="One bank transaction that pays several vendors – no vendor name or ID"><input type="checkbox" checked={batch} onChange={e => setR(v => ({ ...v, partyRef: undefined, payment: { ...v.payment, batch: e.target.checked || undefined, ...(e.target.checked ? { name: '', partyId: '' } : {}) } }))} /> <span><b>Batch Payment</b> – pays several vendors at once (no vendor name or ID)</span></label>
+      {!batch && <>
       <div className="grid g2">
-        <label className="f">Vendor / Customer Name *<input type="text" value={r.payment.name} onChange={e => p('name', e.target.value)} placeholder="e.g. FedEx" /></label>
-        <label className="f"><span>Vendor / Customer ID <span className="faint">digits, max 6</span></span><input type="text" className="mono" inputMode="numeric" value={r.payment.partyId} onChange={e => p('partyId', e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
+        <label className="f">Vendor / Customer Name *<input type="text" value={r.payment.name} onChange={e => typeName(e.target.value)} placeholder="e.g. FedEx" autoComplete="off" /></label>
+        <label className="f"><span>Vendor / Customer ID <span className="faint">digits, max 6</span></span><input type="text" className="mono" inputMode="numeric" value={r.payment.partyId} onChange={e => setR(v => ({ ...v, payment: { ...v.payment, partyId: e.target.value.replace(/\D/g, '').slice(0, 6) } }))} /></label>
       </div>
+      {picks.length > 0 && <div className="row wrap" data-testid="party-picks" role="group" aria-label="Saved vendors and customers"><span className="faint fs-12">From Vendors & Customers</span>{picks.map(x => <button key={x.id} type="button" className="word-chip" onClick={() => pick(x)} title={x.partyId ? `ID ${x.partyId}` : undefined}>{x.name}{x.partyId ? ` · ${x.partyId}` : ''}</button>)}</div>}
+      {linked ? <div className="faint fs-12_5" data-testid="party-linked">Linked to Vendors & Customers – editing the entry there updates this rule.</div> : r.payment.name.trim() ? <div className="faint fs-12_5">Saving adds this name and ID to Vendors & Customers.</div> : null}
+      </>}
       <label className="f"><span>SAP Text <span className="faint">optional – blank = “Payment to NAME”</span></span><input type="text" value={r.payment.text ?? ''} onChange={e => p('text', e.target.value)} /></label>
       <div className="sug p-2-3 fs-13" aria-live="polite">{!hasMatcher ? 'Add the description text or an amount to see which transactions it would catch.' : hits ? <>This rule would catch <b>{hits}</b> Bank Transaction{hits === 1 ? '' : 's'} you've imported.</> : "No imported transaction matches yet – that's fine for next month."}</div>
     </Modal>
@@ -132,6 +149,8 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
       </div>
       <label className="f"><span>When the Bank Description Contains <span className="faint">words separated by commas, or one phrase; numbers count</span></span>
         <input type="text" className="mono" value={kw} onChange={e => setKw(e.target.value)} placeholder="e.g. SPECTRUM, CHARTER" /></label>
+      <DescWordPicker s={s} entity={r.entity} value={{ pattern: kw.includes(',') ? '' : kw, keywords: kw.includes(',') ? splitKw(kw) : [] }}
+        onPick={m => { setKw(m.pattern || m.keywords.join(', ')); setR(v => ({ ...v, match: m.match ?? v.match })); }} />
       {keywords.length > 1 && (
         <div className="row wrap" role="radiogroup" aria-label="How the words combine">
           <label className="chk"><input type="radio" name="kwmatch" checked={(r.match ?? 'any') === 'any'} onChange={() => setR({ ...r, match: 'any' })} /> Any of These Words</label>
@@ -171,6 +190,27 @@ function glOk(ev: React.FocusEvent<HTMLInputElement>, saved: string | undefined)
   const el = ev.target, v = el.value.trim(), p = v ? glProblem(v) : '';
   el.classList.toggle('bad', !!p); el.title = p ? `GL ${p.toLowerCase()} – not saved` : '';
   return p ? null : v;
+}
+
+/** #252 – per company: where an FX Loss / Gain Journal Entry posts (the difference between a payment's bank amount and its SAP amount). No FX Loss GL = the entry isn't offered for that company. */
+function FxSettings({ s, locked }: { s: Store; locked: boolean }) {
+  const set = (code: string, patch: Partial<Store['entities'][number]>) => store.updateEntity(code, patch);
+  const txt = (e: Store['entities'][number], k: 'fxAssignment' | 'fxCostCenter' | 'fxWbs' | 'fxText', label: string, ph: string, norm = (v: string) => v.trim()) => (
+    <input type="text" key={e.code + k + (e[k] ?? '')} defaultValue={e[k] ?? ''} placeholder={ph} disabled={locked} className="w-130" aria-label={`${label} ${e.code}`}
+      onBlur={ev => { const v = norm(ev.target.value); if (v !== (e[k] ?? '')) set(e.code, { [k]: v || undefined }); }} />);
+  const gl = (e: Store['entities'][number], k: 'fxLossGL' | 'fxGainGL', label: string, ph: string) => (
+    <input type="text" inputMode="numeric" key={e.code + k + (e[k] ?? '')} defaultValue={e[k] ?? ''} placeholder={ph} disabled={locked} className="mono w-130" aria-label={`${label} ${e.code}`} onInput={glDigits}
+      onBlur={ev => { const v = glOk(ev, e[k]); if (v !== null && v !== (e[k] ?? '')) set(e.code, { [k]: v || undefined }); }} />);
+  return (
+    <div className="col gap-2" data-testid="fx-settings">
+      <h4 className="m-1-0-0 fs-13">FX Loss / Gain Journal Entry</h4>
+      <div className="muted fs-13">When a payment's bank amount differs from its SAP amount (a foreign-currency payment), the difference can be booked as an FX Loss or Gain. Set where it posts for each company; leave the FX Loss GL blank to switch it off. An FX entry has no tax jurisdiction, and a Cost Center or WBS Element is optional.</div>
+      <div className="tbl-wrap"><table className="t"><thead><tr><th>Code</th><th>FX Loss GL</th><th>FX Gain GL <span className="faint">blank = same</span></th><th>Assignment</th><th>Cost Center</th><th>WBS Element</th><th>Text</th></tr></thead>
+        <tbody>{s.entities.map(e => (
+          <tr key={e.code}><td><b>{e.code}</b></td><td>{gl(e, 'fxLossGL', 'FX Loss GL', '8 digits')}</td><td>{gl(e, 'fxGainGL', 'FX Gain GL', 'same as loss')}</td>
+            <td>{txt(e, 'fxAssignment', 'FX Assignment', 'required')}</td><td>{txt(e, 'fxCostCenter', 'FX Cost Center', 'none', costObj)}</td><td>{txt(e, 'fxWbs', 'FX WBS Element', 'none', costObj)}</td><td>{txt(e, 'fxText', 'FX Text', 'FX Loss / FX Gain')}</td></tr>))}</tbody></table></div>
+    </div>
+  );
 }
 
 /** Order of the company buttons in the top bar (#209): drag a row by its handle, or use the arrows. Saved with the data, no company is special. */
@@ -247,6 +287,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <span className="muted fs-13" title="Show the Known Variances card on Month End for these companies (a standing, understood difference such as Unreported Details)">Known Variances on Month End</span>
           {s.entities.map(e => <label key={e.code} className="chk"><input type="checkbox" checked={!!e.knownVariances} disabled={locked} onChange={ev => store.updateEntity(e.code, { knownVariances: ev.target.checked })} aria-label={`${e.code} known variances`} /> {e.code}</label>)}
         </div>
+        <FxSettings s={s} locked={locked} />
         {s.entities.some(e => (e.clears ? !e.outstandingGL : !e.bankGL)) && <div className="badge b-warn ws-normal p-2-3">Fill in the GL account for {s.entities.filter(e => (e.clears ? !e.outstandingGL : !e.bankGL)).map(e => e.code).join(', ')} so JEs can be built.</div>}
         <div className="faint fs-12_5">Bank account numbers are never saved. Imports are matched to a company by the company code in the file name (e.g. <span className="mono">1279_Bank_Transactions…</span>); otherwise you pick the company when importing.</div>
         {locked ? <div className="f locked-f">Text on Clearing Lines<span>{s.prefs.clearingText || DEFAULT_CLEARING_TEXT}</span></div> : <label className="f maxw-420">Text on Clearing Lines

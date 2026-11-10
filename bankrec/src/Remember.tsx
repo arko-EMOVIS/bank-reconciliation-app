@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { BankTxn } from './core/types';
 import { descKey } from './core/normalize';
 import { shownDesc } from './core/rules';
+import { WordChips } from './WordChips';
 import { fmtMoney } from './core/util';
 import { Select } from './ui';
 
@@ -33,6 +34,7 @@ export function RememberFields({ t, entName, kind, scope, setScope, pattern, set
   return (
     <div className="col gap-2 pl-26px" data-testid={`remember-${kind}`}>
       <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(kind === 'pay' ? shownDesc(e.target.value) : e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
+      {t.desc && <WordChips desc={t.desc} value={{ pattern }} onPick={m => setPattern(m.pattern)} contiguous />}
       {blank && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
       <div className="row wrap">
         <Select value={scope} onChange={e => setScope(e.target.value as 'all' | 'entity')} aria-label="Scope"><option value="all">Any Company</option><option value="entity">Only {entName}</option></Select>

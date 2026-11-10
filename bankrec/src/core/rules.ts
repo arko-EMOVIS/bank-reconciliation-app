@@ -58,7 +58,7 @@ export function ruleFor<R extends Matcher>(t: BankTxn, rules: R[]): R | undefine
 /** Payee remembered for a line: a payment rule if one fits, else the payee remembered silently before payment rules existed. */
 export function payeeFor(s: Pick<Store, 'payRules' | 'vendor'>, t: BankTxn): { payment: Payment; rule?: PayRule } | undefined {
   const r = ruleFor(t, s.payRules ?? []);
-  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id }, rule: r };
+  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id, batch: r.payment.batch || undefined }, rule: r };
   const p = s.vendor[noteKey(t)]?.payment;
   return p ? { payment: { ...p, kind: t.cents < 0 ? 'out' : 'in' } } : undefined;
 }
@@ -71,7 +71,7 @@ export function codingFromRule(r: Rule): Coding {
   return { ...c, assignment: c.assignment || undefined, ruleId: r.id };
 }
 
-export function newPayRule(t: BankTxn, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
+export function newPayRule(t: BankTxn, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
   const pattern = shownDesc(opts.usePattern !== undefined ? opts.usePattern : t.desc ? descKey(t.desc, t.type) : '');
   return {
     id: 'p_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),

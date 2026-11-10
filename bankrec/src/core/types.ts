@@ -127,7 +127,7 @@ export interface PayRule {
   entity?: string;
   sign?: 'debit' | 'credit';
   amountCents?: number;
-  payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' };
+  payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer'; /** #249 – the rule marks the line as a Batch Payment (no vendor) */ batch?: boolean };
   /** #239 – the Vendors & Customers entry this rule points to: editing that entry updates the name, ID and type here */
   partyRef?: string;
   uses: number;

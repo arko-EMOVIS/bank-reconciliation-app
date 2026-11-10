@@ -11,6 +11,15 @@ export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
   return <svg className="ic" width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
 };
 
+/** #247 – "From Rule": shown wherever a rule filled something in, with the rule's name and a link to edit it under Rules. */
+export const goView = (v: string) => window.dispatchEvent(new CustomEvent('br-view', { detail: v }));
+export const FromRule = ({ name, onEdit }: { name: string; onEdit?: () => void }) => (
+  <span className="from-rule-note" data-testid="from-rule">
+    <span className="badge b-info" title={`Filled in by your rule “${name}”`}><Icon name="rules" size={12} /> From Rule</span>
+    <span className="faint fs-12">“{name}”</span>{onEdit && <button type="button" className="lnk fs-12" onClick={onEdit}>Edit Rule</button>}
+  </span>
+);
+
 /** statuses shown as a suggestion (#189): solid pink with the stars icon */
 const SUG_STATUS: string[] = ['suggested', 'near', 'pay_suggested'];
 export const Badge = ({ status, label, title }: { status: Status | string; label?: string; title?: string }) => (

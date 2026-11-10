@@ -773,7 +773,7 @@ class AppStore {
     return `Rule ${r.name || r.keywords?.join(' / ') || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
   }
   /** #218 – save a payment rule from a line. The other unsorted lines it fits show as "Payment?" (Add N to the List accepts them – a per-row decision, nothing is flagged here); returns how many. One undo step. */
-  addPayRule(id: string, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+  addPayRule(id: string, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
     const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
     const { rule: linked, parties } = this.linkParty(newPayRule(t, payment, opts));
     const payRules = [...(this.state.payRules ?? []), linked];
@@ -829,8 +829,14 @@ class AppStore {
     this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
   }
   /** Sort a line as "needs a JE" (or undo that). */
-  markForJe(ids: string[], on = true) {
-    this.patchTxns(ids, b => (on ? { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined ? b.sapIds : [], netZero: false, ignore: false } : { route: undefined, coding: undefined, jeState: undefined }));
+  markForJe(ids: string[], on = true, useRule = false) {
+    // #248 – with `useRule` an exact JE rule fills the coding in at the same moment (one step, one undo); a rule whose amount differs is only ever suggested
+    this.patchTxns(ids, b => {
+      if (!on) return { route: undefined, coding: undefined, jeState: undefined };
+      const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined ? b.sapIds : [], netZero: false, ignore: false };
+      const r = useRule && !b.coding && !b.sapIds.length ? ruleFor(b, this.state.rules) : undefined;
+      return r ? { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : base;
+    });
   }
   /** Fill remembered payees in for every "Payment?" line. */
   applyRememberedPayments(ids: string[]) {
