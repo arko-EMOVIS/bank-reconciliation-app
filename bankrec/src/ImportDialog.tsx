@@ -91,7 +91,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     // bank and SAP files first, then the finished rec workbooks (they keep what is already in the app and complete Month End, #197)
     const books = list.filter(i => i.result.kind === 'recbook'), files = list.filter(i => i.result.kind !== 'recbook');
     const cutoffDay = validCutoff(cutoff) ? cutoff : undefined;
-    const cut = files.map(i => ({ ...i, ...applyCutoff(i.result, cutoffDay) }));
+    const cut = files.map(i => ({ ...i, ...applyCutoff(i.result, cutoffDay) })).filter(i => !(i.skipped && !i.result.txns.length && !i.result.sap.length)); // a file the cutoff leaves empty is not imported
     const cuts: Record<string, number> = {};
     for (const c of cut) if (c.skipped) cuts[c.name] = (cuts[c.name] ?? 0) + c.skipped;
     const reps = store.importResults(cut.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));

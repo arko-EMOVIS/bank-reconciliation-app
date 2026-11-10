@@ -31,7 +31,7 @@ export function Vendors({ s, toast }: { s: Store; toast: ToastFn }) {
       {unsaved.length > 0 && !needle && (
         <div className="sug fd-row fw-wrap ai-center jc-between" data-testid="vendors-unsaved">
           <span><Icon name="spark" size={14} /> {unsaved.length} payee{unsaved.length === 1 ? '' : 's'} with an ID used on payments {unsaved.length === 1 ? 'isn\'t' : 'aren\'t'} saved here yet.</span>
-          <button className="btn primary sm" onClick={() => { for (const p of unsaved) store.saveParty({ name: p.name, partyId: p.partyId, party: p.party }); toast(`Saved ${unsaved.length} to Vendors & Customers`, { label: 'Undo', run: () => doUndo(toast) }); }}>Save {unsaved.length}</button>
+          <button className="btn primary sm" onClick={() => { store.saveParties(unsaved.map(p => ({ name: p.name, partyId: p.partyId, party: p.party }))); toast(`Saved ${unsaved.length} to Vendors & Customers`, { label: 'Undo', run: () => doUndo(toast) }); }}>Save {unsaved.length}</button>
         </div>)}
       <div className="card" data-testid="vendors-card">
         {sorted.length ? (

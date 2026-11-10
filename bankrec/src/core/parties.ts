@@ -40,9 +40,11 @@ export function migrateParties(d: { payRules?: PayRule[]; parties?: Party[]; ven
   const rules = (d.payRules ?? []).map(r => ({ ...r }));
   for (const r of rules) {
     if (!r.payment?.name?.trim()) continue;
-    const u = upsertParty(list, { name: r.payment.name, partyId: r.payment.partyId ?? '', party: r.payment.party });
-    // a name with two different IDs stays one entry; the ID is kept on the rule's own copy
-    list = u.list; if (same(u.party, r.payment)) r.partyRef = u.party.id;
+    const cur = findParty(list, r.payment.name);
+    // a name with two different IDs stays one entry (the first); the other rule is not linked, so it keeps its own ID and is never rewritten
+    if (cur && cur.partyId && r.payment.partyId && cur.partyId !== r.payment.partyId) continue;
+    const u = upsertParty(list, { name: r.payment.name, partyId: r.payment.partyId || cur?.partyId || '', party: r.payment.party ?? cur?.party });
+    list = u.list; if (same(u.party, r.payment) || !r.payment.partyId) r.partyRef = u.party.id;
   }
   for (const pay of [...Object.values(d.vendor ?? {}).map(v => v.payment), ...(d.bank ?? []).map(b => b.payment)]) {
     if (!pay?.name?.trim() || !pay.partyId?.trim() || findParty(list, pay.name)) continue;

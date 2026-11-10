@@ -805,6 +805,12 @@ class AppStore {
     this.set({ ...this.state, parties: u.list, payRules: syncRules(this.state.payRules, u.party) });
     return u.party;
   }
+  /** Several entries at once (Vendors → "Save N"): one change, one undo. */
+  saveParties(list: { name: string; partyId: string; party?: 'vendor' | 'customer' }[]) {
+    let parties = this.state.parties ?? [];
+    for (const p of list) parties = upsertParty(parties, p).list;
+    this.set({ ...this.state, parties });
+  }
   /** Remove a saved vendor / customer. Rules that pointed to it keep their own copy of the name and ID. */
   deleteParty(id: string) {
     this.set({ ...this.state, parties: (this.state.parties ?? []).filter(p => p.id !== id), payRules: this.state.payRules?.map(r => (r.partyRef === id ? { ...r, partyRef: undefined } : r)) });
@@ -823,7 +829,7 @@ class AppStore {
     const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
     // #247 – the name and ID stay "from the rule" only while they are the rule's; #249 – a batch payment has no vendor
-    if (payment?.ruleId) { const r = this.state.payRules?.find(x => x.id === payment!.ruleId); if (!r || r.payment.name !== payment.name || r.payment.partyId !== payment.partyId || payment.batch) payment = { ...payment, ruleId: undefined }; }
+    if (payment?.ruleId) { const r = this.state.payRules?.find(x => x.id === payment!.ruleId); if (!r || r.payment.name !== payment.name || r.payment.partyId !== payment.partyId) payment = { ...payment, ruleId: undefined }; }
     if (payment?.batch) payment = { ...payment, name: '', partyId: '', text: payment.text?.trim() || undefined };
     if (payment && remember) { const k = noteKey(t); vendor[k] = { ...vendor[k], payment }; }
     this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });

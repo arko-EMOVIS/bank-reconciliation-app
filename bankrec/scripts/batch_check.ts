@@ -31,6 +31,9 @@ const again = JSON.stringify(d); migrateParties(d); ok(JSON.stringify(d) === aga
 const loaded = loadAny({ ...emptyStore(), version: 1, payRules: v1.payRules, vendor: v1.vendor, bank: [] });
 ok(loaded.from === 1 && loaded.store.version === 2 && (loaded.store.parties?.length ?? 0) === 3 && loaded.store.payRules!.every(r => r.partyRef), 'a version 1 backup loads, is upgraded, and keeps its rules');
 ok(loadAny({ ...emptyStore(), bank: [] }).store.parties?.length === 0, 'a store with no payment data gets an empty directory');
+const clash: Parameters<typeof migrateParties>[0] = { payRules: [rule('c1', 'A', 'FedEx', '111'), rule('c2', 'B', 'FedEx', '222')] };
+migrateParties(clash);
+ok(clash.parties!.length === 1 && clash.parties![0].partyId === '111' && !!clash.payRules![0].partyRef && !clash.payRules![1].partyRef && clash.payRules![1].payment.partyId === '222', 'a name with two IDs: the second rule is not linked and keeps its own ID (never rewritten)');
 const fx = findParty(d.parties, 'fedex')!;
 ok(!!fx && fx.partyId === '100234', 'lookup ignores case');
 const u = upsertParty(d.parties!, { id: fx.id, name: 'FedEx Corp', partyId: '100999', party: 'vendor' });

@@ -71,7 +71,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
   /** #245 – the owner filter lists only people who have lines in this company or are set up as its owners */
   const whoList = filterOwners(s, entity, rows);
-  useEffect(() => { if (who && who !== '-' && !whoList.includes(who)) setWho(''); }, [entity, whoList.join('|'), who]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (who && who !== '-' && !whoList.includes(who)) setWho(''); }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
   const assign = (r: Row, p: string) => store.setResponsible(r.txn.id, r.txn.responsible === p ? '' : p);
   const sapById = useMemo(() => new Map(s.sap.map(x => [x.id, x])), [s.sap]);
 
@@ -282,7 +282,7 @@ function togglePayment(t: Row['txn'], s: Store, toast: (m: string) => void) {
 
 /** #248 – flag as a Journal Entry; an exact rule fills the coding in at once (one click, one Undo). */
 function flagJe(t: Row['txn'], toast: Toast) {
-  const rule = !t.coding ? ruleFor(t, store.state.rules) : undefined;
+  const rule = !t.coding && !t.sapIds.length ? ruleFor(t, store.state.rules) : undefined;
   store.markForJe([t.id], true, true);
   toast(rule ? `Flagged for Journal Entries – filled in from your rule “${rule.name || rule.keywords?.join(' / ') || rule.pattern || 'amount only'}”` : 'Flagged for Journal Entries', rule ? { label: 'Undo', run: () => doUndo(toast) } : undefined);
 }

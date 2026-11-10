@@ -92,7 +92,7 @@ function PayRuleEditor({ rule, s, onClose, toast }: { rule: PayRule; s: Store; o
   const picks = suggestParties(dir, r.payment.name, 6).filter(x => x.name.trim().toLowerCase() !== r.payment.name.trim().toLowerCase());
   // #239 – picking a saved vendor / customer fills the name, ID and type, and links the rule to it; typing over the name unlinks it
   const pick = (x: (typeof dir)[number]) => setR(v => ({ ...v, partyRef: x.id, payment: { ...v.payment, name: x.name, partyId: x.partyId, party: x.party ?? v.payment.party } }));
-  const typeName = (name: string) => setR(v => { const k = dir.find(x => x.name.trim().toLowerCase() === name.trim().toLowerCase()); return k ? { ...v, partyRef: k.id, payment: { ...v.payment, name, partyId: v.payment.partyId || k.partyId, party: k.party ?? v.payment.party } } : { ...v, partyRef: undefined, payment: { ...v.payment, name } }; });
+  const typeName = (name: string) => setR(v => { const k = dir.find(x => x.name.trim().toLowerCase() === name.trim().toLowerCase()); return k ? { ...v, partyRef: k.id, payment: { ...v.payment, name, partyId: k.partyId || v.payment.partyId, party: k.party ?? v.payment.party } } : { ...v, partyRef: undefined, payment: { ...v.payment, name } }; });
   const hits = hasMatcher ? s.bank.filter(b => ruleFor(b, [draft])).length : 0;
   void linked;
   return (
