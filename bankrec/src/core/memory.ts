@@ -1,5 +1,5 @@
 /** #254 – version 2 → 3: no silent memory. Remembered notes and payees are deleted (each transaction keeps its own note and payment),
- *  remembered owners stay (they are only ever suggestions), and rules the app made on its own (`source: 'seed'`, the old "Learned"
+ *  remembered owners stay (they are only ever suggestions; one whose wording names nobody is now keyed with the amount, so it no longer matches anything and is listed in Settings to clear), and rules the app made on its own (`source: 'seed'`, the old "Learned"
  *  rules) are removed. Every rule the owner made stays; so do payment rules, payees and assignments. */
 type Json = Record<string, unknown>;
 export function dropSilentMemory(d: Json): void {

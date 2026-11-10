@@ -82,6 +82,18 @@ console.log('#258 Pending Match');
   ok(!rep.some(x => x.desc === 'VENDOR A') && /Partial Match/.test(rep.find(x => x.desc === 'FEE B')!.status), 'the unmatched export no longer lists the matched one; the differing one is a Partial Match');
 }
 
+console.log('review fixes');
+{
+  fresh(); store.setMatch('p2', ['s2', 's3']);
+  store.setCoding('p2', { gl: '62270000', text: 'x' });
+  ok(rowOf('p2').status === 'matched' && rowOf('p2').txn.sapIds.length === 2, 'typing JE details on an already matched row keeps its match');
+  const w = emptyStore();
+  w.bank.push({ ...base, id: 'k', date: '2026-09-10', desc: 'K', cents: -6000, coding: { gl: '62270000', text: 'Fee' }, jeState: 'posted', jeDoc: '1500000500' });
+  w.sap.push(sap('k1', '1500000500', -5000), sap('k2', '1500000777', -500)); w.bank[0].sapIds = ['k1', 'k2'];
+  const kr = buildRows(w, '1279', '2026-09', new Map()).find(r => r.txn.id === 'k')!;
+  ok(kr.status === 'diff' && !kr.pending, 'a posted JE whose own document came in with a different amount is a Partial Match, not pending');
+}
+
 console.log('#257 blank-payee matched payments are marked');
 {
   fresh(); store.setMatch('p3', ['s4']);

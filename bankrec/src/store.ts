@@ -743,7 +743,7 @@ class AppStore {
     } else if (coding?.ruleId) {
       rules = rules.map(r => (r.id === coding.ruleId ? { ...r, uses: r.uses + 1, lastUsed: new Date().toISOString().slice(0, 10) } : r));
     }
-    let bank = this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' as const : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' as const : b.jeState ?? 'draft' as const) : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc ? [] : b.sapIds, netZero: false } : b));
+    let bank = this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' as const : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' as const : b.jeState ?? 'draft' as const) : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc && !this.tied(b) ? [] : b.sapIds, netZero: false } : b));
     let n = 0;
     if (made && c) {
       const ids = new Set(this.ruleTargets({ ...this.state, rules }, made, id));

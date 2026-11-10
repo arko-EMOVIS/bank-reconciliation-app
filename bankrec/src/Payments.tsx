@@ -181,7 +181,7 @@ function PayeeCells({ t, mark, parties, gl, amt, sapText }: { t: BankTxn; mark: 
       {ruleOf && <div className="mt-1"><FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} onEdit={() => goView('rules')} /></div>}
       {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text */
         <div className="row gap-1 mt-1" data-testid="no-payee"><span className="badge b-warn" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
-          {nameFrom(sapText) && <button type="button" className="btn subtle sm" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText), text: undefined })}>Use “{nameFrom(sapText)}” from SAP</button>}</div>)}</td>
+          {nameFrom(sapText) && <button type="button" className="btn subtle sm" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText) })}>Use “{nameFrom(sapText)}” from SAP</button>}</div>)}</td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
     <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />

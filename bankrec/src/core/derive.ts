@@ -177,7 +177,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       const sapSum = sapLines.reduce((a, s) => a + s.cents, 0);
       if (sapSum === t.cents) { status = 'matched'; groupTie = true; }
       else if (group && group.txnIds.length > 1 && group.diff === 0) { status = 'matched'; groupTie = true; }
-      else if (t.coding?.diffCents !== undefined && codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';  // a JE that books the difference of a Partial Match
+      else if (codingComplete(t.coding, t.cents) && !(t.jeState === 'posted' && t.coding?.diffCents === undefined && !!t.jeDoc && sapLines.some(l => l.doc.trim() === t.jeDoc!.trim()))) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';  // a JE that books the difference of a Partial Match
       else status = 'diff';  // #258 – the document is in SAP but the amount differs: the usual Partial Match, never "Matched" and never still pending
     } else if ((t.payment || codingComplete(t.coding, t.cents)) && flaggedSuggestion(t, sugg.get(t.id), sapById)) {
       // #220 – flagged as a Payment / JE (doc # typed or not, typo or not) but the SAP posting is now imported: suggest it like any other line
@@ -205,9 +205,12 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
     }
     const sapSum = sapLines.reduce((a, l) => a + l.cents, 0);
     const variance = sapLines.length && status !== 'matched' && carried !== 'out' && !t.ignore && !t.netZero ? (group && group.txnIds.length > 1 ? group.diff : t.cents - sapSum) : undefined;
-    const rd = rowDocs({ sapLines, txn: t });
-    const pending = rd.typed && (status === 'je_posted' || status === 'pay_posted') && carried !== 'out' ? true : undefined;
-    return { txn: t, status, sug, ruleId, ruleDiffers, payRuleDiffers, sapLines, docs: rd.docs, pending, groupTie, carried, after: after || undefined, recYm, group, variance };
+    // #258 – a posted JE / payment is "Pending Match" until an SAP line carries its own document number; that number is shown next to any lines attached to a partial match
+    const rd = rowDocs({ sapLines, txn: t }), typedDoc = (t.jeDoc ?? '').trim();
+    const posted = (status === 'je_posted' || status === 'pay_posted') && carried !== 'out';
+    const pending = posted && !sapLines.some(l => l.doc.trim() === typedDoc) ? true : undefined;
+    const docs = pending && typedDoc && !rd.docs.includes(typedDoc) ? [...rd.docs, typedDoc] : rd.docs;
+    return { txn: t, status, sug, ruleId, ruleDiffers, payRuleDiffers, sapLines, docs, pending, groupTie, carried, after: after || undefined, recYm, group, variance };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;

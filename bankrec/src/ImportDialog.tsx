@@ -205,7 +205,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
         <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" /> {busy || 'Choose Past Rec Workbooks…'}</button>
           <input ref={teachRef} type="file" multiple accept=".xlsx" hidden data-testid="teach-input" onChange={e => { if (e.target.files) void teach(e.target.files); e.target.value = ''; }} /></div>
         {teachLog.map((l, i) => <div key={i} className="muted fs-12_5" data-testid="teach-log">✓ {l}</div>)}
-        {teachProposals.map(p => <RuleReview key={p.file} file={p.file} list={p.list} onDone={() => setTeachProposals(x => x.filter(y => y.file !== p.file))} />)}
+        {teachProposals.map(p => <RuleReview key={p.file} file={p.file} list={p.list} />)}
       </div>
     </Modal>
   );
@@ -366,11 +366,11 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
 }
 
 /** #254 – rules a finished rec workbook suggests. Every one is shown with a checkbox and nothing is created until the owner confirms; unticked ones are dropped. */
-function RuleReview({ file, list, onDone }: { file: string; list: RuleProposal[]; onDone?: () => void }) {
+function RuleReview({ file, list }: { file: string; list: RuleProposal[] }) {
   const [on, setOn] = useState<Set<string>>(new Set());
   const [made, setMade] = useState<number | null>(null);
   const toggle = (id: string) => setOn(x => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  if (made !== null) return <div className="muted fs-13" data-testid="rule-review-done">✓ {made} rule{made === 1 ? '' : 's'} created from {file}.</div>;
+  if (made !== null) return <div className="muted fs-13" data-testid="rule-review-done">{made ? `✓ ${made} rule${made === 1 ? '' : 's'} created from ${file}.` : `No rules created from ${file}.`}</div>;
   const ent = (code: string) => store.state.entities.find(e => e.code === code)?.name ?? code;
   return (
     <div className="card pad col gap-2" data-testid="rule-review">
@@ -384,8 +384,8 @@ function RuleReview({ file, list, onDone }: { file: string; list: RuleProposal[]
             <td>{ent(p.entity)}</td><td><span className="chip">{c.gl}</span></td><td>{c.assignment}</td><td>{c.text}</td><td className="mono">{c.costCenter || c.wbs}</td><td className="muted">{p.from}</td>
           </tr>); })}</tbody></table></div>
       <div className="row gap-2">
-        <button className="btn primary" disabled={!on.size} data-testid="rule-review-create" onClick={() => { setMade(store.addRules(list.filter(p => on.has(p.id)).map(p => p.rule))); onDone?.(); }}>Create {on.size || ''} Selected Rule{on.size === 1 ? '' : 's'}</button>
-        <button className="btn" data-testid="rule-review-discard" onClick={() => { setMade(0); onDone?.(); }}>Discard All</button>
+        <button className="btn primary" disabled={!on.size} data-testid="rule-review-create" onClick={() => { setMade(store.addRules(list.filter(p => on.has(p.id)).map(p => p.rule))); }}>Create {on.size || ''} Selected Rule{on.size === 1 ? '' : 's'}</button>
+        <button className="btn" data-testid="rule-review-discard" onClick={() => setMade(0)}>Discard All</button>
       </div>
     </div>
   );
