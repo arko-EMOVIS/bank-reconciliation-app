@@ -4,7 +4,7 @@ import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, Pe
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
-import { codingFromRule, learnOwnersFromRecWorkbook, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, respKey, ruleFor } from './core/rules';
+import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleFor } from './core/rules';
 import type { RuleProposal } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
@@ -26,7 +26,7 @@ function cloneStore(s: Store): Store {
     entities: s.entities.map(e => ({ ...e })),
     bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, parties: s.parties ? [...s.parties] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
     meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
-    vendor: Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, { ...v }])),
+    vendor: { ...s.vendor },
   };
 }
 
@@ -544,9 +544,8 @@ class AppStore {
     const w = cloneStore(this.state);
     const ent = w.entities.find(e => e.code === entityCode) ?? w.entities.find(e => e.code === rw.company) ?? w.entities.find(e => fileName.includes(e.code));
     if (!ent) return { txns: 0, sap: 0, proposals: [], matched: 0, kept: 0, entered: 0 };
-    // #254 – nothing is created from the workbook except Bank / SAP history: its rules are only proposed (the owner reviews them), and its owners feed the suggestions
+    // #254 – nothing is created from the workbook except Bank / SAP history: its rules are only proposed (the owner reviews them); its owners never feed the owner suggestions
     const proposals = proposeRulesFromRecWorkbook(w, rw, ent);
-    learnOwnersFromRecWorkbook(w, rw, ent);
     // history: add bank + SAP with the matches the accountant made. SAP lines already in the app (from a GL export) are
     // the same lines – found by company, document, date, amount and GL (#147), never added twice.
     const ids = new Set(w.sap.map(x => x.id));
@@ -662,16 +661,11 @@ class AppStore {
   }
   /** Assign several transactions at once ({ txnId: person }) – e.g. accepting every suggested owner. */
   assignOwners(who: Record<string, string>) {
-    const vendor = { ...this.state.vendor };
-    for (const b of this.state.bank) if (who[b.id]) { const k = respKey(b); vendor[k] = { ...vendor[k], responsible: who[b.id] }; }
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (who[b.id] !== undefined ? { ...b, responsible: who[b.id] } : b)) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => (who[b.id] !== undefined ? { ...b, responsible: who[b.id] } : b)) });
   }
   setResponsible(id: string, responsible: string) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
-    const vendor = { ...this.state.vendor };
-    const k = respKey(t);
-    if (responsible) vendor[k] = { ...vendor[k], responsible };
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, responsible } : b)) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => (b.id === id ? { ...b, responsible } : b)) });
   }
   acceptSuggestions(sugs: Suggestion[]) {
     const byId = new Map(sugs.map(s => [s.txnId, s]));
@@ -883,11 +877,6 @@ class AppStore {
     if (fresh.length) this.set({ ...this.state, rules: [...this.state.rules, ...fresh.map(r => ({ ...r, source: 'user' as const }))] }, { label: `Add ${fresh.length} Rule${fresh.length === 1 ? '' : 's'} From a Rec Workbook` });
     return fresh.length;
   }
-  /** #254 – forget remembered owner suggestions (all, or the given keys). */
-  forgetOwners(keys?: string[]) {
-    const vendor = keys ? Object.fromEntries(Object.entries(this.state.vendor).filter(([k]) => !keys.includes(k))) : {};
-    this.set({ ...this.state, vendor }, { label: 'Clear Remembered Owners' });
-  }
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
   /** Adds a person; false when the name is already there (any capitalisation). */
@@ -897,10 +886,9 @@ class AppStore {
   removePerson(name: string) {
     const s = this.state;
     if (!s.people.includes(name) || meOf(s) === name) return;
-    const vendor = Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, v.responsible === name ? { ...v, responsible: undefined } : v]));
     const sapUserOwner = s.prefs.sapUserOwner && Object.fromEntries(Object.entries(s.prefs.sapUserOwner).filter(([, p]) => p !== name));
     this.set({
-      ...s, people: s.people.filter(p => p !== name), vendor,
+      ...s, people: s.people.filter(p => p !== name),
       bank: s.bank.map(t => (t.responsible === name ? { ...t, responsible: '' } : t)),
       prefs: s.prefs.sapUserOwner ? { ...s.prefs, sapUserOwner } : s.prefs,
     }, { label: `Remove ${name} from People` });

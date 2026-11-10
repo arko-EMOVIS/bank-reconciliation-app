@@ -332,19 +332,6 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
                 {!set[u] && owners[u] && <span className="faint fs-11_5">learned</span>}</label>))}</div>
           </>);
         })()}
-        {(() => {
-          const mem = Object.entries(s.vendor).filter(([, v]) => v.responsible);
-          return (
-            <div className="col gap-2 mt-6px" data-testid="remembered-owners">
-              <div className="row wrap jc-between"><b className="fs-13">Remembered Owner Suggestions</b>
-                {mem.length > 0 && <button className="btn sm" onClick={() => { store.forgetOwners(); toast('Remembered owners cleared'); }}>Clear All</button>}</div>
-              <div className="faint fs-12_5">{mem.length ? `${mem.length} bank description${mem.length === 1 ? '' : 's'} remember who handled ${mem.length === 1 ? 'it' : 'them'} last time. This is the only thing the app remembers from past work: it is shown as a suggestion on Transactions and never filled in. Notes and payees are not remembered – use rules for those.` : 'Nothing remembered. Notes and payees are never remembered – use rules for those; an owner you assign is offered as a suggestion next time.'}</div>
-              {mem.length > 0 && <details><summary className="fs-13">Show the List</summary>
-                <div className="col gap-1 mt-6px">{mem.sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => (
-                  <div key={k} className="row gap-2"><span className="mono fs-12_5 ellipsis maxw-260" title={k}>{k.startsWith('AMT:') ? `Amount ${(Number(k.split(':')[2]) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} · ${k.split(':')[1]}` : k}</span><span className="muted fs-13">{v.responsible}</span>
-                    <button className="btn subtle sm" aria-label={`Forget ${k}`} onClick={() => store.forgetOwners([k])}><Icon name="x" size={12} /></button></div>))}</div></details>}
-            </div>);
-        })()}
       </div>
 
       <div className="card pad col bk-card">

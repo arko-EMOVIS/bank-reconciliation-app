@@ -11,7 +11,7 @@ import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
 import type { SapItem, Store } from './core/types';
-import { payeeFor, respKey, ruleFor } from './core/rules';
+import { ownerIndex, ownerKey, payeeFor, ruleFor } from './core/rules';
 import { subType } from './core/normalize';
 import { fmtDate, fmtMoney, monthLabel, monthOf, nextYm, periodOf } from './core/util';
 import { fxCoding, fxOffered, fxSetup } from './core/je';
@@ -66,7 +66,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const { rows, summary } = data;
   const me = meOf(s);
   /** owner suggested from past assignments (#254) – shown dashed until confirmed, never filled in */
-  const sugOwner = (r: Row) => { const o = r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible; return o && ownersFor(s, r.txn.entity).includes(o) ? o : undefined; };   // #194: only people who work on that company
+  const ownerIdx = useMemo(() => ownerIndex(s), [s.bank]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sugOwner = (r: Row) => { const o = r.txn.responsible ? undefined : ownerIdx.get(ownerKey(r.txn)); return o && ownersFor(s, r.txn.entity).includes(o) ? o : undefined; };   // #194: only people who work on that company
   const ownerSugs = rows.filter(r => r.carried !== 'out' && sugOwner(r) && s.people.includes(sugOwner(r)!));
   const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
   /** #245 – the owner filter lists only people who have lines in this company or are set up as its owners */

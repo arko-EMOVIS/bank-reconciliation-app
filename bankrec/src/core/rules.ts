@@ -1,5 +1,5 @@
 import type { BankTxn, Coding, Entity, PayRule, Payment, Rule, Store } from './types';
-import { descKey, isGenericKey } from './normalize';
+import { descKey } from './normalize';
 import type { RecWorkbook } from './importers';
 import { hash } from './util';
 
@@ -102,12 +102,23 @@ export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntit
 
 type VK = Pick<BankTxn, 'desc' | 'type' | 'entity' | 'cents'>;
 const amtKey = (t: VK) => `AMT:${t.entity}:${Math.abs(t.cents)}`;
-/** Words of a description key that say who it is (not "ACH", "PAY", "WIRE"…). */
-const nameWords = (k: string) => new Set(k.split(' ').filter(w => w && !isGenericKey(w))).size;
-/** #254 – the only thing still remembered from past work: who usually handles a description, offered as a suggestion (never filled in).
- *  Wording that does not name a counterparty (blank, "ACH PAY", just a company name like "EMOVIS ACH PAY", check / pre-authorized lines)
- *  is keyed by the amount as well, so a different vendor with the same wording doesn't suggest the wrong person. */
-export const respKey = (t: VK) => { const k = descKey(t.desc, t.type); return k && !/^(PRE-AUTHORIZED|CHECK PAID|MISC)/.test(k) && nameWords(k) >= 2 ? k : amtKey(t); };
+/** #254 – the only thing still "remembered" from past work is an owner *suggestion*, and it is not stored anywhere: it is worked out from the Bank Transactions
+ *  already in the app that have an owner, by their description only (numbers and codes dropped – never the amount). Transactions that came from a finished
+ *  rec workbook (history rows, `H|`) don't count. The most common owner wins; a tie goes to the most recent. Never filled in – only offered. */
+export const ownerKey = (t: Pick<BankTxn, 'desc' | 'type'>) => descKey(t.desc, t.type);
+export function ownerIndex(store: Pick<Store, 'bank'>): Map<string, string> {
+  const seen = new Map<string, Map<string, { n: number; last: string }>>();
+  for (const b of store.bank) {
+    if (!b.responsible || b.srcKey.startsWith('H|')) continue;
+    const k = ownerKey(b); if (!k) continue;
+    const m = seen.get(k) ?? seen.set(k, new Map()).get(k)!;
+    const x = m.get(b.responsible) ?? { n: 0, last: '' };
+    m.set(b.responsible, { n: x.n + 1, last: b.date > x.last ? b.date : x.last });
+  }
+  const out = new Map<string, string>();
+  for (const [k, m] of seen) out.set(k, [...m.entries()].sort((a, b) => b[1].n - a[1].n || (a[1].last < b[1].last ? 1 : a[1].last > b[1].last ? -1 : 0))[0][0]);
+  return out;
+}
 
 /** A rule a finished rec workbook suggests; nothing is created until the owner confirms it (#254). */
 export interface RuleProposal { id: string; entity: string; from: 'JE Tool' | 'Note'; bankDesc: string; rule: Rule }
@@ -149,17 +160,6 @@ export function proposeRulesFromRecWorkbook(store: Pick<Store, 'rules'>, rw: Rec
         uses: 0, source: 'user' } });
   }
   return out;
-}
-
-/** Owners named in a finished rec workbook feed the owner suggestions only (where there is none yet). Returns how many were added. */
-export function learnOwnersFromRecWorkbook(store: Pick<Store, 'vendor'>, rw: RecWorkbook, entity: Entity): number {
-  let n = 0;
-  for (const b of rw.bank) {
-    if (!b.responsible) continue;
-    const rk = respKey({ desc: b.desc, type: b.type, entity: entity.code, cents: b.cents });
-    if (!store.vendor[rk]?.responsible) { store.vendor[rk] = { ...store.vendor[rk], responsible: b.responsible }; n++; }
-  }
-  return n;
 }
 
 /* ---------- #240 click keywords from the bank description ---------- */

@@ -89,7 +89,7 @@ ok(cs[0].n === 'Everyone' && cs.slice(1).every((c, i, a) => c.k > 0 && (i === 0 
 await p.screenshot({ path: P_SCREENS + 'b3-unmatched.png' });
 await p.getByRole('button', { name: 'Cancel' }).click();
 await nav(p, 'Settings'); await p.waitForTimeout(300);
-ok(await p.getByTestId('remembered-owners').count() === 1, 'Settings → People lists the Remembered Owner Suggestions');
+ok(await p.getByTestId('remembered-owners').count() === 0, 'Settings has no hidden owner memory any more');
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));
 
 console.log('#254 rec workbook review');

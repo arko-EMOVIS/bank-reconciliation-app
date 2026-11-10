@@ -194,8 +194,8 @@ export interface Store {
   parties?: Party[];
   meta: Record<string, PeriodMeta>;     // key: `${entity}|${yyyy-mm}`
   people: string[];
-  /** #254 – the only memory left: who usually handles a description (or amount), offered as a suggestion. Notes and payees are no longer remembered. */
-  vendor: Record<string, { responsible?: string }>;   // `respKey()` -> person
+  /** Unused since v9.19 (#254): notes, payees and owners are no longer remembered here (always empty after the version 3 migration; kept so older backups still load). */
+  vendor: Record<string, unknown>;
   prefs: Prefs;
   /** Bank Transactions removed as duplicate imports */
   removed?: RemovedTxn[];
