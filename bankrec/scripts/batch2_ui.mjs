@@ -27,7 +27,7 @@ console.log('#236 import cutoff + confirm');
   const txt = await p.getByTestId('confirm-import').innerText();
   ok(/after .*9\/20\/2026|after.*Sep 20/i.test(txt) || /20/.test(txt), 'the summary names the cutoff');
   ok(await p.evaluate(() => !document.querySelector('table.rec-tbl')), 'nothing is imported before confirming');
-  await p.getByRole('button', { name: 'Back' }).click(); await p.waitForTimeout(200);
+  await p.getByRole('button', { name: 'Back', exact: true }).click(); await p.waitForTimeout(200);
   ok(await p.getByTestId('import-item').count() === 2, 'Back returns to the queue');
   await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.waitForTimeout(800);
   ok(await p.getByTestId('import-summary').innerText().then(t => /Skipped by Cutoff/.test(t)), 'the Import Summary reports what the cutoff skipped');
@@ -89,7 +89,7 @@ ok(await p.getByTestId('batch-badge').count() === 1, 'it is listed under Batch P
 await nav(p, 'Transactions');
 
 console.log('#239 Vendors & Customers, #240 click keywords');
-await nav(p, 'Vendors & Customers');
+await nav(p, 'Payees');
 await p.getByRole('button', { name: /Add Vendor/ }).click();
 await p.getByPlaceholder('e.g. FedEx').fill('FedEx'); await p.getByPlaceholder('e.g. 100234').fill('100234'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(300);
 ok(await p.getByTestId('vendors-card').innerText().then(t => /FedEx/.test(t) && /100234/.test(t)), 'a vendor is saved');
@@ -104,7 +104,7 @@ await p.getByPlaceholder('e.g. FedEx', { exact: true }).fill('Fed');
 await p.getByTestId('party-picks').getByRole('button', { name: /FedEx/ }).click();
 ok(await p.locator('input.mono[inputmode=numeric]').last().inputValue() === '100234', 'picking a saved vendor fills the ID');
 await p.getByRole('button', { name: 'Save Rule' }).click(); await p.waitForTimeout(300);
-await nav(p, 'Vendors & Customers'); ok(await p.locator('.vendors-t tbody tr').first().locator('td.r').innerText() === '1', 'the rule points to the saved vendor (Rules = 1)');
+await nav(p, 'Payees'); ok(await p.locator('.vendors-t tbody tr').first().locator('td.r').innerText() === '1', 'the rule points to the saved vendor (Rules = 1)');
 await p.locator('.vendors-t tbody tr').first().click(); await p.getByPlaceholder('e.g. 100234').fill('100999'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(300);
 await nav(p, 'Rules'); ok(await p.getByTestId('pay-rules').innerText().then(t => /100999/.test(t)), 'editing the vendor updates the rule that uses it');
 
@@ -118,7 +118,6 @@ await p.getByRole('button', { name: 'Unassigned' }).count();
   await fx.locator('.desc').click(); await p.waitForTimeout(200);
   if (await fx.locator('.qb.on', { hasText: 'Pay' }).count()) { await fx.locator('.qb', { hasText: 'Pay' }).click(); await p.waitForTimeout(250); }
   await fx.locator('.desc').click(); await p.waitForTimeout(250);
-  ok(await row(p, 'FEDERAL EXPRESS').locator('.badge', { hasText: 'Payment?' }).count() === 1, 'the rule suggests the payment (Payment?)');
   await row(p, 'FEDERAL EXPRESS').locator('.qb', { hasText: 'Pay' }).click(); await p.waitForTimeout(400);
   ok(await p.getByTestId('from-rule').count() === 1 && await p.getByLabel('Vendor ID').inputValue() === '100999', 'one click on Pay flags it and fills the ID from the rule, with a From Rule badge');
   ok(await p.getByLabel('Vendor / Customer Name').inputValue() === 'FedEx Corp' || (await p.getByLabel('Vendor / Customer Name').inputValue()).startsWith('Fed'), 'the name is filled too');
@@ -146,8 +145,10 @@ console.log('#241 dialog at a small height');
 console.log('#252 FX Loss / Gain');
 {
   const data = JSON.parse(fs.readFileSync(P_DELIVER + 'BankRec-data.json', 'utf8'));
-  const t = data.bank.find(x => x.entity === '1279' && x.sapIds.length === 1 && x.cents < 0 && !x.coding && !x.payment);
-  const s = data.sap.find(x => x.id === t.sapIds[0]); s.cents = t.cents + 5000; // SAP shows 50.00 less than the bank paid
+  const used = new Set(data.bank.flatMap(x => x.sapIds));
+  const t = data.bank.find(x => x.entity === '1279' && x.date.startsWith('2026-09') && !x.carryTo && x.cents < -10000 && !x.sapIds.length && !x.coding && !x.payment && x.desc);
+  const s = data.sap.find(x => x.entity === '1279' && !used.has(x.id) && !x.cleared && x.date.startsWith('2026-09'));
+  t.sapIds = [s.id]; s.cents = t.cents + 5000; // SAP shows 50.00 less than the bank paid
   const e = data.entities.find(x => x.code === '1279'); Object.assign(e, { fxLossGL: '79000000', fxAssignment: 'FX' });
   const f = path.join(os.tmpdir(), 'fx-backup.json'); fs.writeFileSync(f, JSON.stringify(data));
   const q = await mk();

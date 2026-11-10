@@ -27,7 +27,7 @@ import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
 type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Vendors & Customers', settings: 'Settings' };
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
   reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',

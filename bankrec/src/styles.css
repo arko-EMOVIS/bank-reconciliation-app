@@ -416,6 +416,7 @@ tr:hover .copycell:not(.cc-btn) > svg, tr:hover .amt .ci { opacity: .5; }
 .keep-copy .copycell:not(.cc-btn) { border-color: var(--border2); background: var(--well); }
 .keep-copy .copycell:not(.cc-btn) > svg, .keep-copy .amt .ci { opacity: .6; }
 .keep-copy .t .copycell:not(.cc-btn) { border-color: transparent; background: transparent; }
+tr .copycell:not(.cc-btn):hover > svg, tr .copycell:not(.cc-btn):focus-visible > svg, tr .amt:hover .ci, tr .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); } /* beats the fainter row-hover reveal above */
 @media (hover: none) { .copycell:not(.cc-btn) > svg, .amt .ci { opacity: .6; } }
 .copycell.done, .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
 .copycell.done > svg, .amt.done .ci { opacity: 1; color: var(--ok); }
