@@ -696,6 +696,15 @@ td.row-acts { text-align: right; }
 .acc-b .posted-doc .row { gap: 8px; }
 .je-done { display: flex; align-items: center; gap: 10px; margin: 2px 18px 16px; padding: 10px 14px; border-radius: var(--r-md); background: var(--ok-bg); color: var(--ok); font-size: var(--fs-ui); }
 .je-done .grow { flex: 1; }
+.je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); }
+.je-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.je-line-h .grow { flex: 1; }
+.je-amt { width: 130px; text-align: right; }
+.je-alloc { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-ui); }
+.je-alloc.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.je-alloc.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.je-doc { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.je-doc .posted-doc { max-width: 420px; }
 .je-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .je-grid .span2 { grid-column: 1 / -1; }
 .je-copy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }

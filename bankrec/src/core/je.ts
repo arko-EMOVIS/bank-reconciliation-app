@@ -1,4 +1,4 @@
-import type { BankTxn, Coding, Entity } from './types';
+import type { BankTxn, Coding, CodingLine, Entity } from './types';
 
 export interface JeLine {
   date?: string; gl: string; cents: number; side: 'Dr' | 'Cr'; assignment: string; text: string; company: string;
@@ -23,7 +23,7 @@ export const isTaxGL = (gl: string | undefined) => inRange(gl ?? '', TAX_GL);
 /** Tax jurisdiction for one JE line: only on tax GLs, from the company's setting (Settings → Companies & GL accounts). */
 export const taxJurisdictionFor = (e: Pick<Entity, 'taxJurisdiction'>, gl: string) => (isTaxGL(gl) ? (e.taxJurisdiction ?? '').trim() : '');
 
-type CodingLike = { gl?: string; text?: string; assignment?: string; costCenter?: string; wbs?: string; diffCents?: number; fx?: 'loss' | 'gain' };
+type CodingLike = { gl?: string; text?: string; assignment?: string; costCenter?: string; wbs?: string; diffCents?: number; fx?: 'loss' | 'gain'; lines?: CodingLine[] };
 /** What is missing on a JE coding. `bankCents` is the Bank Transaction's amount; a difference JE uses its own amount. */
 export function codingProblems(c: CodingLike | undefined, bankCents: number): { assignment?: string; costObject?: string } {
   if (!c) return {};
@@ -39,8 +39,51 @@ export function codingProblems(c: CodingLike | undefined, bankCents: number): { 
   else if (!cc && !wbs && needsCostObject(c.gl, c.diffCents ?? bankCents)) p.costObject = 'Enter a Cost Center or a WBS Element';
   return p;
 }
-/** A JE is ready to copy once it has a valid 8-digit GL, a text and what the GL range requires; anything less is just notes for later. */
-export const codingComplete = (c: CodingLike | undefined, bankCents: number) => !!c && GL_RE.test((c.gl ?? '').trim()) && !!(c.text ?? '').trim() && !Object.keys(codingProblems(c, bankCents)).length;
+/* ---------- #259 split JE: several offset lines, each with its own amount and coding ---------- */
+/** What the offset lines of a JE must add up to: the bank amount, or the difference for a difference JE. Always positive. */
+export const jeTotal = (c: Pick<Coding, 'diffCents'> | undefined, bankCents: number) => Math.abs(c?.diffCents ?? bankCents);
+export const isSplit = (c: Pick<Coding, 'lines'> | undefined) => (c?.lines?.length ?? 0) > 1;
+/** The offset lines of a coding – always at least one (a coding without `lines` is one line for the whole amount). */
+export function codingLines(c: Coding, bankCents: number): CodingLine[] {
+  if (isSplit(c)) return c.lines!;
+  return [{ gl: c.gl, text: c.text, assignment: c.assignment, costCenter: c.costCenter, wbs: c.wbs, cents: jeTotal(c, bankCents) }];
+}
+/** Put `lines` on a coding: one line goes back to the plain fields, two or more are kept in `lines` and line 1 is mirrored into the top-level fields. */
+export function withLines(c: Coding, lines: CodingLine[]): Coding {
+  const { lines: _drop, ...rest } = c; void _drop;
+  const f = lines[0] ?? { gl: '', text: '', cents: 0 };
+  const first = { gl: f.gl, text: f.text, assignment: f.assignment, costCenter: f.costCenter, wbs: f.wbs };
+  return lines.length > 1 ? { ...rest, ...first, lines } : { ...rest, ...first };
+}
+/** Amount still to allocate (positive = lines are short, negative = too much); 0 when it balances. */
+export const allocLeft = (c: Coding, bankCents: number) => (isSplit(c) ? jeTotal(c, bankCents) - c.lines!.reduce((a, l) => a + l.cents, 0) : 0);
+/** One line as a coding of its own, for the per-line checks (its amount decides whether a cost object is required). */
+const lineAsCoding = (l: CodingLine): Coding => ({ gl: l.gl, text: l.text, assignment: l.assignment, costCenter: l.costCenter, wbs: l.wbs, diffCents: l.cents });
+/** Per-line problems of a split JE (the same rules as a single line, applied to each line by itself). */
+export function lineProblems(c: Coding, bankCents: number): { gl?: string; text?: string; cents?: string; assignment?: string; costObject?: string }[] {
+  return codingLines(c, bankCents).map(l => {
+    const p = codingProblems(lineAsCoding(l), l.cents);
+    return { ...p, ...(glProblem(l.gl) ? { gl: glProblem(l.gl) } : {}), ...(!l.text.trim() ? { text: 'Required' } : {}), ...(isSplit(c) && !(l.cents > 0) ? { cents: 'Enter an amount' } : {}) };
+  });
+}
+/** The first thing wrong with a JE coding in words (empty = nothing), for toasts: details of a line, or the lines not adding up. */
+export function codingIssue(c: Coding, bankCents: number): string {
+  const split = isSplit(c);
+  const pr = lineProblems(c, bankCents);
+  for (let i = 0; i < pr.length; i++) {
+    const p = pr[i], at = split ? `Line ${i + 1}: ` : '';
+    const m = p.gl ? `Offset GL: ${p.gl}` : p.text ? 'Enter the text for the entry' : p.cents ? p.cents : p.assignment ? 'Enter an assignment (required for this GL)' : p.costObject;
+    if (m) return at + m;
+  }
+  const left = allocLeft(c, bankCents);
+  return left ? `The lines don't add up – ${(Math.abs(left) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${left > 0 ? 'left to allocate' : 'too much'}` : '';
+}
+/** A JE is ready to copy once every line has a valid 8-digit GL, a text and what the GL range requires, and (split) the lines add up to the amount; anything less is just notes for later. */
+export const codingComplete = (c: CodingLike | undefined, bankCents: number) => {
+  if (!c) return false;
+  if (isSplit(c as Coding)) return !(c as Coding).fx && !codingIssue(c as Coding, bankCents);
+  return GL_RE.test((c.gl ?? '').trim()) && !!(c.text ?? '').trim() && !Object.keys(codingProblems(c, bankCents)).length;
+};
 
 /** Two-line JE for a Bank Transaction that has no SAP entry. Withdrawal: Dr offset / Cr outstanding. Deposit: Dr outstanding / Cr offset. */
 /** The GL every bank JE posts against: the outstanding account (5119…) for clearing companies, the bank GL otherwise. */
@@ -53,15 +96,15 @@ export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
   const signed = c.diffCents ?? t.cents;
   const amt = Math.abs(signed);
   const text = c.text || '';
-  const asg = c.assignment || ''; // optional – left blank when not filled in
-  const base = { assignment: asg, text, company: e.code, txnId: t.id };
+  const base = { text, company: e.code, txnId: t.id };
   // an FX entry carries no tax jurisdiction on either line (#252)
   const tax = (gl: string) => (c.fx ? '' : taxJurisdictionFor(e, gl));
-  const offset = { ...base, gl: c.gl, cents: amt, costCenter: c.costCenter ?? '', wbs: c.wbs ?? '', taxJurisdiction: tax(c.gl) };
+  // #259 – one offset line per coding line (a plain coding is one line for the whole amount); the bank / outstanding line stays one line with the full amount
+  const offsets = codingLines(c, t.cents).map(l => ({ ...base, text: l.text || '', assignment: l.assignment || '', gl: l.gl, cents: l.cents, costCenter: l.costCenter ?? '', wbs: l.wbs ?? '', taxJurisdiction: tax(l.gl) })); // assignment is optional – left blank when not filled in
   const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: tax(bankSide) };
   return signed < 0
-    ? [{ ...offset, side: 'Dr', date: t.date }, { ...out, side: 'Cr' }]
-    : [{ ...out, side: 'Dr', date: t.date }, { ...offset, side: 'Cr' }];
+    ? [...offsets.map((o, i) => ({ ...o, side: 'Dr' as const, ...(i === 0 ? { date: t.date } : {}) })), { ...out, side: 'Cr' as const }]
+    : [{ ...out, side: 'Dr' as const, date: t.date }, ...offsets.map(o => ({ ...o, side: 'Cr' as const }))];
 }
 
 /** True when no credit line comes before a debit line – the order the owner picks Dr/Cr in SAP (the paste carries no Dr/Cr). */

@@ -79,10 +79,10 @@ function statusText(r: Row): string {
   const batch = !!r.txn.payment?.batch;   // a Batch Payment says so (#251)
   const base = r.status === 'matched' ? 'Matched' : r.status === 'netzero' ? 'Nets to $0 (no SAP entry)' : r.status === 'ignored' ? 'Ignored'
     : r.status === 'diff' ? 'Amount differs from SAP' : r.status === 'suggested' || r.status === 'near' ? 'Not in SAP – match not confirmed'
-      : r.status === 'unsorted' ? 'Not in SAP – not sorted yet' : r.status === 'pay_posted' ? (batch ? 'Batch Payment posted – not in SAP export yet' : 'Payment posted – not in SAP export yet')
+      : r.status === 'unsorted' ? 'Not in SAP – not sorted yet' : r.status === 'pay_posted' ? (batch ? 'Pending Match – Batch Payment posted, not in SAP export yet' : 'Pending Match – payment posted, not in SAP export yet')
         : r.status === 'pay_ready' ? (batch ? 'Batch Payment – enter the individual payments in SAP' : 'Not in SAP – payment to enter')
-          : r.status === 'pay_suggested' ? (batch ? 'Not in SAP – Batch Payment' : 'Not in SAP – payment (remembered payee)')
-            : r.status === 'je_posted' ? 'JE posted – not in SAP export yet' : r.status === 'je_exported' ? 'Not in SAP – JE exported' : r.status === 'je_ready' ? 'Not in SAP – JE drafted' : r.status === 'needs_coding' || r.status === 'coding_suggested' ? 'Not in SAP – JE needed' : STATUS_LABEL[r.status];
+          : r.status === 'pay_suggested' ? (batch ? 'Not in SAP – Batch Payment' : 'Not in SAP – payment (your rule)')
+            : r.status === 'je_posted' ? 'Pending Match – JE posted, not in SAP export yet' : r.status === 'je_exported' ? 'Not in SAP – JE exported' : r.status === 'je_ready' ? 'Not in SAP – JE drafted' : r.status === 'needs_coding' || r.status === 'coding_suggested' ? 'Not in SAP – JE needed' : STATUS_LABEL[r.status];
   return r.carried === 'in' ? `${base} · carried over from ${monthLabel(monthOf(r.txn.date))}` : base;
 }
 
@@ -147,7 +147,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   const bankFmt = { 1: DATE, 4: MONEY, 5: MONEY, 10: MONEY };
   ordered.forEach((r, i) => {
     const row = i + R0, x = r.txn;
-    const docs = [...new Set(r.sapLines.map(l => l.doc))];
+    const docs = r.docs;   // #257 – the same numbers every screen shows: the matched SAP lines', else the typed one
     // rows matched together share their SAP Documents (#166): each row's Match Total is its own amount, the first row's takes the
     // rest of the SAP total – so the column adds up to the SAP Documents once and the group's difference shows once
     const g = grouped(r);

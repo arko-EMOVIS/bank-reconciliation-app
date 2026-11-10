@@ -55,12 +55,10 @@ export function ruleFor<R extends Matcher>(t: BankTxn, rules: R[]): R | undefine
   return h && !h.amountDiffers ? h.rule : undefined;
 }
 
-/** Payee remembered for a line: a payment rule if one fits, else the payee remembered silently before payment rules existed. */
-export function payeeFor(s: Pick<Store, 'payRules' | 'vendor'>, t: BankTxn): { payment: Payment; rule?: PayRule } | undefined {
+/** Payee for a line: only a payment rule can say (#254 – no silent payee memory). */
+export function payeeFor(s: Pick<Store, 'payRules'>, t: BankTxn): { payment: Payment; rule: PayRule } | undefined {
   const r = ruleFor(t, s.payRules ?? []);
-  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id, batch: r.payment.batch || undefined }, rule: r };
-  const p = s.vendor[noteKey(t)]?.payment;
-  return p ? { payment: { ...p, kind: t.cents < 0 ? 'out' : 'in' } } : undefined;
+  return r ? { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id, batch: r.payment.batch || undefined }, rule: r } : undefined;
 }
 
 /** What to call a rule in lists: its name, else its keywords, else the learned description pattern. */
@@ -90,7 +88,7 @@ export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntit
     entity: opts.scopeEntity ? t.entity : undefined,
     sign: t.cents < 0 ? 'debit' : 'credit',
     amountCents: opts.useAmount || (!pattern) ? Math.abs(t.cents) : undefined,
-    coding: { ...coding, ruleId: undefined },
+    coding: { ...coding, ruleId: undefined, lines: undefined }, // #259 – a rule stays single-line
     responsible: t.responsible || undefined,
     uses: 1,
     lastUsed: new Date().toISOString().slice(0, 10),
@@ -99,48 +97,39 @@ export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntit
 }
 
 /* ------------------------------------------------------------------ */
-/* Learning from the user's completed rec workbooks                    */
+/* Owner suggestions + proposals from the owner's finished rec workbooks */
 /* ------------------------------------------------------------------ */
 
 type VK = Pick<BankTxn, 'desc' | 'type' | 'entity' | 'cents'>;
 const amtKey = (t: VK) => `AMT:${t.entity}:${Math.abs(t.cents)}`;
-/** who usually handles this description (same for every amount) */
-export const respKey = (t: VK) => { const k = descKey(t.desc, t.type); return k && !/^(PRE-AUTHORIZED|CHECK PAID|MISC)/.test(k) ? k : amtKey(t); };
-/** what we called it last time: by wording when the wording names a counterparty, otherwise by amount */
-export const noteKey = (t: VK) => { const k = descKey(t.desc, t.type); return k && !isGenericKey(k) ? k : amtKey(t); };
-export const vendorKey = respKey;
+/** Words of a description key that say who it is (not "ACH", "PAY", "WIRE"…). */
+const nameWords = (k: string) => new Set(k.split(' ').filter(w => w && !isGenericKey(w))).size;
+/** #254 – the only thing still remembered from past work: who usually handles a description, offered as a suggestion (never filled in).
+ *  Wording that does not name a counterparty (blank, "ACH PAY", just a company name like "EMOVIS ACH PAY", check / pre-authorized lines)
+ *  is keyed by the amount as well, so a different vendor with the same wording doesn't suggest the wrong person. */
+export const respKey = (t: VK) => { const k = descKey(t.desc, t.type); return k && !/^(PRE-AUTHORIZED|CHECK PAID|MISC)/.test(k) && nameWords(k) >= 2 ? k : amtKey(t); };
 
-export interface LearnSummary { vendorNotes: number; rules: number; }
+/** A rule a finished rec workbook suggests; nothing is created until the owner confirms it (#254). */
+export interface RuleProposal { id: string; entity: string; from: 'JE Tool' | 'Note'; bankDesc: string; rule: Rule }
 
 /**
- * Pull "what did the accountant do last time" out of a finished rec workbook:
- *  - Notes & Responsible per bank description  -> vendor memory
- *  - JE Tool lines linked to a bank row (same date & amount) -> coding rules
- *  - Notes that hold "GL, WBS" (e.g. 62270000, E279050004) -> coding rules
+ * What a finished rec workbook would add as coding rules – only a proposal, the store is not touched:
+ *  - JE Tool lines linked to a bank row (same date & amount)
+ *  - Notes that hold "GL, WBS" (e.g. 62270000, E279050004)
+ * Rules the app already has (same wording and GL) are left out. Created rules are ordinary owner rules (`source: 'user'`).
  */
-export function learnFromRecWorkbook(store: Store, rw: RecWorkbook, entity: Entity): LearnSummary {
-  let vendorNotes = 0, rules = 0;
+export function proposeRulesFromRecWorkbook(store: Pick<Store, 'rules'>, rw: RecWorkbook, entity: Entity): RuleProposal[] {
+  const out: RuleProposal[] = [];
   const outGL = entity.outstandingGL;
+  const have = (pattern: string, gl: string) => store.rules.some(r => r.pattern === pattern && r.coding.gl === gl) || out.some(p => p.rule.pattern === pattern && p.rule.coding.gl === gl);
   for (const b of rw.bank) {
-    const fake = { desc: b.desc, type: b.type, entity: entity.code, cents: b.cents };
-    const note = b.note && !/^\d{8}\b/.test(b.note) ? b.note : '';
-    if (note) {
-      const nk = noteKey(fake); const cur = store.vendor[nk] ?? {};
-      if (!cur.note) { store.vendor[nk] = { ...cur, note }; vendorNotes++; }
-    }
-    if (b.responsible) {
-      const rk = respKey(fake); const cur = store.vendor[rk] ?? {};
-      if (!cur.responsible) store.vendor[rk] = { ...cur, responsible: b.responsible };
-    }
     const m = b.note.match(/^(\d{8})\s*,\s*([A-Z]\d{6,}[\w-]*)/i);
-    if (m) {
-      const pattern = descKey(b.desc, b.type);
-      if (pattern && !store.rules.some(r => r.pattern === pattern && r.coding.gl === m[1])) {
-        store.rules.push({ id: 'r_' + hash(pattern + m[1]), pattern, entity: entity.code, sign: b.cents < 0 ? 'debit' : 'credit',
-          coding: { gl: m[1], wbs: m[2].toUpperCase(), text: pattern.split(' ').slice(0, 3).join(' ') }, uses: 0, source: 'seed' });
-        rules++;
-      }
-    }
+    if (!m) continue;
+    const pattern = descKey(b.desc, b.type);
+    if (!pattern || have(pattern, m[1])) continue;
+    out.push({ id: 'r_' + hash(pattern + m[1]), entity: entity.code, from: 'Note', bankDesc: b.desc || b.type,
+      rule: { id: 'r_' + hash(pattern + m[1]), pattern, entity: entity.code, sign: b.cents < 0 ? 'debit' : 'credit',
+        coding: { gl: m[1], wbs: m[2].toUpperCase(), text: pattern.split(' ').slice(0, 3).join(' ') }, uses: 0, source: 'user' } });
   }
   // JE Tool: pairs of lines (first carries the posting date)
   for (let i = 0; i < rw.je.length; i++) {
@@ -152,15 +141,25 @@ export function learnFromRecWorkbook(store: Store, rw: RecWorkbook, entity: Enti
     const bankRow = rw.bank.find(b => b.date === a.date! && Math.abs(Math.abs(b.cents) - Math.abs(a.cents)) < 1) ?? rw.bank.find(b => Math.abs(Math.abs(b.cents) - Math.abs(a.cents)) < 1);
     if (!bankRow) continue;
     const pattern = descKey(bankRow.desc, bankRow.type);
-    if (!pattern) continue;
-    const tpl = offset.text || a.text;
-    if (store.rules.some(r => r.pattern === pattern && r.coding.gl === offset.gl)) continue;
-    store.rules.push({ id: 'r_' + hash(pattern + offset.gl), pattern, sign: bankRow.cents < 0 ? 'debit' : 'credit',
-      coding: { gl: offset.gl, costCenter: offset.costCenter || undefined, wbs: offset.wbs || undefined, text: tpl, assignment: offset.assignment || undefined },
-      uses: 0, source: 'seed' });
-    rules++;
+    if (!pattern || have(pattern, offset.gl)) continue;
+    const id = 'r_' + hash(pattern + offset.gl);
+    out.push({ id, entity: entity.code, from: 'JE Tool', bankDesc: bankRow.desc || bankRow.type,
+      rule: { id, pattern, sign: bankRow.cents < 0 ? 'debit' : 'credit',
+        coding: { gl: offset.gl, costCenter: offset.costCenter || undefined, wbs: offset.wbs || undefined, text: offset.text || a.text, assignment: offset.assignment || undefined },
+        uses: 0, source: 'user' } });
   }
-  return { vendorNotes, rules };
+  return out;
+}
+
+/** Owners named in a finished rec workbook feed the owner suggestions only (where there is none yet). Returns how many were added. */
+export function learnOwnersFromRecWorkbook(store: Pick<Store, 'vendor'>, rw: RecWorkbook, entity: Entity): number {
+  let n = 0;
+  for (const b of rw.bank) {
+    if (!b.responsible) continue;
+    const rk = respKey({ desc: b.desc, type: b.type, entity: entity.code, cents: b.cents });
+    if (!store.vendor[rk]?.responsible) { store.vendor[rk] = { ...store.vendor[rk], responsible: b.responsible }; n++; }
+  }
+  return n;
 }
 
 /* ---------- #240 click keywords from the bank description ---------- */

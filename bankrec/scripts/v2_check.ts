@@ -18,10 +18,10 @@ fs.mkdirSync(OUT, { recursive: true });
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log(cond ? '  ✓' : '  ✗', msg); if (!cond) fails++; };
 
-/* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults (version 2 = Vendors & Customers, #239) */
+/* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults (version 2 = Vendors & Customers, #239; version 3 = no silent memory, #254) */
 console.log('1. data format (v1 baseline, v2 upgrade)');
 const base = emptyStore();
-ok(DATA_VERSION === 2 && base.version === 2, `DATA_VERSION ${DATA_VERSION}`);
+ok(DATA_VERSION === 3 && base.version === 3, `DATA_VERSION ${DATA_VERSION}`);
 ok(base.entities.find(e => e.code === '1320')!.taxJurisdiction === 'CA00' && base.entities.find(e => e.code === '1280')!.taxJurisdiction === '00660000000', 'default companies carry their Tax Jurisdiction');
 const round = loadAny(JSON.stringify({ ...base, version: 1, bank: [{ id: 'b1', entity: '1279', date: '2026-09-01', type: 'ACH', desc: 'X', cents: -100, srcKey: 'k', source: 's', sapIds: [], note: '', responsible: '' }] }));
 ok(round.from === 1 && !round.newer && round.store.bank.length === 1 && JSON.stringify(round.store.entities) === JSON.stringify(base.entities), 'a v1 backup loads unchanged');

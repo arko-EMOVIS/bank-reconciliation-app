@@ -215,7 +215,7 @@ const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.bann
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 await page.getByRole('button', { name: 'Yes, It Saved' }).click(); await page.waitForTimeout(200);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
-ok(bkJson.version === 2 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
+ok(bkJson.version === 3 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');
 ok(await page.locator('.banner.backup').count() === 0, 'reminder clears after backing up');
 const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.carryTo).length, cleared: bkJson.sap.filter(s => s.clearedInApp).length, meta: JSON.stringify(bkJson.meta) };
@@ -244,7 +244,7 @@ await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
 await page.waitForSelector('text=Replace My Current Data');
 const peek = await page.locator('.modal').innerText();
-ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'seeded (version 1) backup recognised and upgraded to the current format (v2)');
+ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'seeded (version 1) backup recognised and upgraded to the current format (v3)');
 await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
 ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');

@@ -4,7 +4,8 @@ import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, Pe
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
-import { codingFromRule, learnFromRecWorkbook, newPayRule, newRuleFromCoding, noteKey, payeeFor, respKey, ruleFor } from './core/rules';
+import { codingFromRule, learnOwnersFromRecWorkbook, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, respKey, ruleFor } from './core/rules';
+import type { RuleProposal } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
 import { tieOut } from './core/tieout';
@@ -538,12 +539,14 @@ class AppStore {
   }
 
   /** Learn from (and load) a completed rec workbook from a previous month. */
-  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string, entityCode?: string): { entity?: string; ym?: string; txns: number; sap: number; vendorNotes: number; rules: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string } {
+  learnWorkbook(buf: ArrayBuffer | Uint8Array, fileName: string, entityCode?: string): { entity?: string; ym?: string; txns: number; sap: number; proposals: RuleProposal[]; matched: number; kept: number; entered: number; tied?: boolean; label?: string } {
     const rw = parseRecWorkbook(buf);
     const w = cloneStore(this.state);
     const ent = w.entities.find(e => e.code === entityCode) ?? w.entities.find(e => e.code === rw.company) ?? w.entities.find(e => fileName.includes(e.code));
-    if (!ent) return { txns: 0, sap: 0, vendorNotes: 0, rules: 0, matched: 0, kept: 0, entered: 0 };
-    const sum = learnFromRecWorkbook(w, rw, ent);
+    if (!ent) return { txns: 0, sap: 0, proposals: [], matched: 0, kept: 0, entered: 0 };
+    // #254 – nothing is created from the workbook except Bank / SAP history: its rules are only proposed (the owner reviews them), and its owners feed the suggestions
+    const proposals = proposeRulesFromRecWorkbook(w, rw, ent);
+    learnOwnersFromRecWorkbook(w, rw, ent);
     // history: add bank + SAP with the matches the accountant made. SAP lines already in the app (from a GL export) are
     // the same lines – found by company, document, date, amount and GL (#147), never added twice.
     const ids = new Set(w.sap.map(x => x.id));
@@ -644,7 +647,7 @@ class AppStore {
       tied = t1.state === 'ok'; label = t1.label;
     }
     this.set(w);
-    return { entity: ent.code, ym, txns, sap: added.length, vendorNotes: sum.vendorNotes, rules: sum.rules, matched, kept, entered, tied, label };
+    return { entity: ent.code, ym, txns, sap: added.length, proposals, matched, kept, entered, tied, label };
   }
 
   /* ---- transaction edits ---- */
@@ -655,10 +658,7 @@ class AppStore {
   }
   setNote(id: string, note: string) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
-    const vendor = { ...this.state.vendor };
-    const k = noteKey(t);
-    if (note) vendor[k] = { ...vendor[k], note };
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, note } : b)) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => (b.id === id ? { ...b, note } : b)) }); // #254 – a note belongs to this transaction only
   }
   /** Assign several transactions at once ({ txnId: person }) – e.g. accepting every suggested owner. */
   assignOwners(who: Record<string, string>) {
@@ -823,23 +823,23 @@ class AppStore {
     return `Payment rule ${r.name || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
   }
   deletePayRule(id: string) { this.set({ ...this.state, payRules: (this.state.payRules ?? []).filter(r => r.id !== id) }); }
-  /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Payees are no longer remembered silently (#218): save a payment rule instead. */
-  setPayment(id: string, payment: Payment | undefined, remember = false) {
+  /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Payees are never remembered (#218, #254): save a payment rule instead. */
+  setPayment(id: string, payment: Payment | undefined) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
-    const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
     // #247 – the name and ID stay "from the rule" only while they are the rule's; #249 – a batch payment has no vendor
     if (payment?.ruleId) { const r = this.state.payRules?.find(x => x.id === payment!.ruleId); if (!r || r.payment.name !== payment.name || r.payment.partyId !== payment.partyId) payment = { ...payment, ruleId: undefined }; }
     if (payment?.batch) payment = { ...payment, name: '', partyId: '', text: payment.text?.trim() || undefined };
-    if (payment && remember) { const k = noteKey(t); vendor[k] = { ...vendor[k], payment }; }
-    this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment && !this.tied(b) ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
   }
+  /** #257 – a Bank Transaction whose matched SAP lines add up to its amount is Matched: flagging it as a Payment / JE afterwards keeps that match (and its document numbers). */
+  private tied(b: BankTxn): boolean { return b.sapIds.length > 0 && b.sapIds.reduce((a, id) => a + (this.state.sap.find(x => x.id === id)?.cents ?? 0), 0) === b.cents; }
   /** Sort a line as "needs a JE" (or undo that). */
   markForJe(ids: string[], on = true, useRule = false) {
     // #248 – with `useRule` an exact JE rule fills the coding in at the same moment (one step, one undo); a rule whose amount differs is only ever suggested
     this.patchTxns(ids, b => {
       if (!on) return { route: undefined, coding: undefined, jeState: undefined };
-      const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined ? b.sapIds : [], netZero: false, ignore: false };
+      const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined || this.tied(b) ? b.sapIds : [], netZero: false, ignore: false };
       const r = useRule && !b.coding && !b.sapIds.length ? ruleFor(b, this.state.rules) : undefined;
       return r ? { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : base;
     });
@@ -877,6 +877,17 @@ class AppStore {
 
   /* ---- rules / entities / meta ---- */
   upsertRule(r: Rule) { const has = this.state.rules.some(x => x.id === r.id); this.set({ ...this.state, rules: has ? this.state.rules.map(x => (x.id === r.id ? r : x)) : [...this.state.rules, r] }); }
+  /** #254 – create the rules the owner ticked in the rec workbook review (skips any the app already has). Returns how many were created. */
+  addRules(rules: Rule[]): number {
+    const fresh = rules.filter(r => !this.state.rules.some(x => x.id === r.id || (x.pattern === r.pattern && x.coding.gl === r.coding.gl && (x.entity ?? '') === (r.entity ?? ''))));
+    if (fresh.length) this.set({ ...this.state, rules: [...this.state.rules, ...fresh.map(r => ({ ...r, source: 'user' as const }))] }, { label: `Add ${fresh.length} Rule${fresh.length === 1 ? '' : 's'} From a Rec Workbook` });
+    return fresh.length;
+  }
+  /** #254 – forget remembered owner suggestions (all, or the given keys). */
+  forgetOwners(keys?: string[]) {
+    const vendor = keys ? Object.fromEntries(Object.entries(this.state.vendor).filter(([k]) => !keys.includes(k))) : {};
+    this.set({ ...this.state, vendor }, { label: 'Clear Remembered Owners' });
+  }
   deleteRule(id: string) { this.set({ ...this.state, rules: this.state.rules.filter(r => r.id !== id) }); }
   updateEntity(code: string, patch: Partial<Entity>) { this.set({ ...this.state, entities: this.state.entities.map(e => (e.code === code ? { ...e, ...patch } : e)) }); }
   /** Adds a person; false when the name is already there (any capitalisation). */

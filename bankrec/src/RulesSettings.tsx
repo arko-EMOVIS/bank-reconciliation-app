@@ -332,6 +332,19 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
                 {!set[u] && owners[u] && <span className="faint fs-11_5">learned</span>}</label>))}</div>
           </>);
         })()}
+        {(() => {
+          const mem = Object.entries(s.vendor).filter(([, v]) => v.responsible);
+          return (
+            <div className="col gap-2 mt-6px" data-testid="remembered-owners">
+              <div className="row wrap jc-between"><b className="fs-13">Remembered Owner Suggestions</b>
+                {mem.length > 0 && <button className="btn sm" onClick={() => { store.forgetOwners(); toast('Remembered owners cleared'); }}>Clear All</button>}</div>
+              <div className="faint fs-12_5">{mem.length ? `${mem.length} bank description${mem.length === 1 ? '' : 's'} remember who handled ${mem.length === 1 ? 'it' : 'them'} last time. This is the only thing the app remembers from past work: it is shown as a suggestion on Transactions and never filled in. Notes and payees are not remembered – use rules for those.` : 'Nothing remembered. Notes and payees are never remembered – use rules for those; an owner you assign is offered as a suggestion next time.'}</div>
+              {mem.length > 0 && <details><summary className="fs-13">Show the List</summary>
+                <div className="col gap-1 mt-6px">{mem.sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => (
+                  <div key={k} className="row gap-2"><span className="mono fs-12_5 ellipsis maxw-260" title={k}>{k.startsWith('AMT:') ? `Amount ${(Number(k.split(':')[2]) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} · ${k.split(':')[1]}` : k}</span><span className="muted fs-13">{v.responsible}</span>
+                    <button className="btn subtle sm" aria-label={`Forget ${k}`} onClick={() => store.forgetOwners([k])}><Icon name="x" size={12} /></button></div>))}</div></details>}
+            </div>);
+        })()}
       </div>
 
       <div className="card pad col bk-card">
@@ -416,7 +429,7 @@ function RuleTable({ list, onEdit, toast }: { list: Rule[]; onEdit: (r: Rule) =>
               <tr key={r.id} className="r" tabIndex={0} aria-label={`Edit rule ${ruleLabel(r)}`} onClick={() => onEdit(r)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); onEdit(r); } }}>
                 <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip">{k}</span>)}{r.keywords.length > 1 && <span className="faint fs-11_5">{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
                   {r.name && <div className="faint fs-12">{r.name}</div>}
-                  {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}{r.source === 'seed' && <span className="badge b-mute ml-6px">Learned</span>}</td>
+                  {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}</td>
                 <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
                 <td><span className="chip">{r.coding.gl}</span></td><td>{r.coding.assignment}</td><td>{r.coding.text}</td><td className="mono">{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td>
                 <td className="r num">{r.uses}</td>

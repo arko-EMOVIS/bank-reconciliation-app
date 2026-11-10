@@ -10,7 +10,7 @@ import { payeeFor, ruleHit } from './core/rules';
 import { fmtMoney } from './core/util';
 import { monthLabel, postingDate } from './core/util';
 import { subType } from './core/normalize';
-import { PostedDoc } from './JeSection';
+import { DocCell, PostedDoc } from './JeSection';
 import { useRemember } from './Remember';
 export { CopyCell } from './ui';
 
@@ -21,20 +21,19 @@ export const partyOf = (p: Payment): 'vendor' | 'customer' => p.party ?? (p.kind
 const prefix = (p: Payment) => `Payment ${p.kind === 'out' ? 'to' : 'from'} `;
 /** The text that goes into SAP: what you typed on the Payments tab, else "Payment to/from NAME". */
 export const payText = (p: Payment) => (p.text?.trim() ? p.text.trim() : p.batch ? 'Batch payment' : nameFrom(p.name) ? prefix(p) + nameFrom(p.name) : '');
-/** "Payment to FedEx" -> "FedEx" (so the payee and their ID are remembered for next time). A bare "Payment to" is no name at all. */
+/** "Payment to FedEx" -> "FedEx" (so the Payees list can find them). A bare "Payment to" is no name at all. */
 const nameFrom = (text: string) => text.replace(/^\s*payment\s+(to|from)(\s+|$)/i, '').trim();
 
-/** Every payee used so far: name -> payment (from remembered payees and recorded payments). */
+/** Every payee used so far: name -> payment (from recorded payments and the Payees list). */
 export function knownParties(s: Store): Map<string, Payment> {
   const m = new Map<string, Payment>();
-  for (const v of Object.values(s.vendor)) if (v.payment?.name) m.set(v.payment.name.trim().toLowerCase(), v.payment);
   for (const b of s.bank) if (b.payment?.name && !b.payment.batch) m.set(b.payment.name.trim().toLowerCase(), b.payment);
   // #239 – the saved Vendors & Customers directory is the source of truth: it wins over what was typed on past payments
   for (const p of s.parties ?? []) m.set(p.name.trim().toLowerCase(), { kind: 'out', party: p.party, name: p.name, partyId: p.partyId });
   return m;
 }
 
-/** Flag (or unflag) a line as a payment, using the payee remembered for its description if there is one. */
+/** Flag (or unflag) a line as a payment, using the payment rule that fits it, if there is one. */
 export function flagPayment(t: BankTxn, s: Store, on: boolean, name = '') {
   if (!on) { store.setPayment(t.id, undefined); return; }
   const rem = payeeFor(s, t)?.payment;
@@ -159,7 +158,7 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
 }
 
 /** Text and ID on the Payments tab: typed straight into the table, each with its own copy button. */
-function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => void; parties: Map<string, Payment>; gl: React.ReactNode; amt: React.ReactNode }) {
+function PayeeCells({ t, mark, parties, gl, amt, sapText }: { t: BankTxn; mark: () => void; parties: Map<string, Payment>; gl: React.ReactNode; amt: React.ReactNode; /** the text of the SAP line(s) this payment is matched to – set only for a matched row */ sapText?: string }) {
   const p = t.payment!;
   const ruleOf = p.ruleId ? store.state.payRules?.find(r => r.id === p.ruleId) : undefined; // #247
   const shown = payText(p) || prefix(p);
@@ -179,7 +178,10 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
   return (<>
     <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span>
-      {ruleOf && <div className="mt-1"><FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} onEdit={() => goView('rules')} /></div>}</td>
+      {ruleOf && <div className="mt-1"><FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} onEdit={() => goView('rules')} /></div>}
+      {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text */
+        <div className="row gap-1 mt-1" data-testid="no-payee"><span className="badge b-warn" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
+          {nameFrom(sapText) && <button type="button" className="btn subtle sm" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText), text: undefined })}>Use “{nameFrom(sapText)}” from SAP</button>}</div>)}</td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
     <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
@@ -202,7 +204,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
   const fold = (k: string) => setFolded(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); mem.folded = n; return n; });
   const live = data.rows.filter(r => r.carried !== 'out');
   const suggested = live.filter(r => r.status === 'pay_suggested');
-  const all = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'matched' || r.status === 'suggested'));
+  const all = live.filter(r => r.txn.payment && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'matched' || r.status === 'suggested' || r.status === 'diff'));  // #257 – a payment matched through Match (or with an amount that differs) stays on this tab
   const pays = all.filter(r => f === 'all' || (f === 'open') !== isEntered(r));
   const parties = useMemo(() => knownParties(s), [s]);
   const nOpen = all.filter(r => !isEntered(r)).length;
@@ -230,7 +232,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
 const SAY: Record<PayF, string> = { all: '', open: ' to enter', done: ' entered' };
 
 function PaySection({ kind, f, all, list, ent, ym, parties, toast, openTxn, open, onToggle }: { kind: 'out' | 'in'; f: PayF; all: Row[]; list: Row[]; ent: Entity; ym: string; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
-    const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), text: r => payText(r.txn.payment!).toLowerCase(), id: r => r.txn.payment!.partyId, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
+    const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), text: r => payText(r.txn.payment!).toLowerCase(), id: r => r.txn.payment!.partyId, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.docs[0] }, { k: 'date', dir: 1 });
     const toEnter = all.filter(r => !isEntered(r));
     return (
       <FoldCard open={open} onToggle={onToggle} title={kind === 'out' ? 'Outgoing Payments' : 'Incoming Payments'}
@@ -248,7 +250,7 @@ function PaySection({ kind, f, all, list, ent, ym, parties, toast, openTxn, open
 }
 
 function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row[]; ent: Entity; toast: (m: string) => void; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
-        const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
+        const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.docs[0] }, { k: 'date', dir: 1 });
         if (!list.length) return null;
         return (
           <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · one bank transaction that pays several vendors – the individual payments are entered in SAP outside the app</>}>
@@ -260,7 +262,7 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
                   <td className="muted dcol"><div className="desc"><span className="badge b-pay_ready" data-testid="batch-badge">Batch Payment</span> {t.desc || t.type}{t.payment?.note && <small>{t.payment.note}</small>}</div></td>
                   <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
                   <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
-                  <td>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
+                  <td><DocCell r={r} toast={toast} /></td>
                   <td className="row-acts"><button className="btn subtle sm" title="Show this row on the Transactions tab" onClick={() => openTxn(t.id)}>Show Row</button></td>
                 </tr>); })}</tbody></table></div>
           </FoldCard>
@@ -274,9 +276,9 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
   return (<>
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
       <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
-      <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} />
+      <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} sapText={r.sapLines.length ? r.sapLines.map(l => l.text).find(x => x?.trim()) ?? '' : undefined} />
       <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
-      <td>{r.status === 'matched' ? <span className="badge b-ok" title="Matched to this SAP Document">{t.jeDoc} · Matched</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>
+      <td><DocCell r={r} toast={toast} /></td>
       <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
         <button className="btn subtle sm" title="Save a Payment Rule from this line – fill in this payee automatically next time" aria-pressed={rem.on} onClick={() => rem.setOn(!rem.on)}>Remember This</button>
         <button className="btn subtle sm" title={`Show this row on the Transactions tab – ${t.desc || t.type}`} onClick={() => openTxn(t.id)}>Show Row</button></td>
@@ -289,6 +291,6 @@ function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity
   </>);
 }
 /** Text · Bank GL · Amount · ID, in that order (the text and ID can be typed into). */
-function PayeeCellsWrap({ t, ent, mark, parties }: { t: BankTxn; ent: Entity; mark: () => void; parties: Map<string, Payment> }) {
-  return <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} mark={mark} parties={parties} gl={<CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono />} amt={<CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} />} />;
+function PayeeCellsWrap({ t, ent, mark, parties, sapText }: { t: BankTxn; ent: Entity; mark: () => void; parties: Map<string, Payment>; sapText?: string }) {
+  return <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} mark={mark} sapText={sapText} parties={parties} gl={<CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono />} amt={<CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} />} />;
 }

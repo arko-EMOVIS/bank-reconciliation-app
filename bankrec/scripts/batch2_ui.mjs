@@ -51,7 +51,7 @@ await p.getByRole('button', { name: 'Status' }).first().click(); await p.waitFor
 const idx2 = (await p.locator('tbody tr.r').evaluateAll(rs => rs.map(r => (r.className.match(/st-(\w+)/) || [])[1]))).map(c => ORDER.indexOf(c));
 ok(idx2.every((v, i) => i === 0 || v <= idx2[i - 1]), 'descending reverses it');
 await p.getByRole('button', { name: 'Status' }).first().click(); await p.waitForTimeout(150);
-ok(await p.locator('th.act-col').innerText() === 'Flag As', 'the action column is "Flag As"');
+ok(await p.locator('th.act-col').innerText() === 'Action', 'the action column is "Action"');
 
 console.log('#238 copy controls hidden until hover');
 const chip = p.locator('tbody tr.r .amt').first();

@@ -15,7 +15,7 @@ s = edit(s, 'a', { note: 'x' }); s = edit(s, 'a', { note: 'xy' });
 ok(n(s) === 1, 'several edits to the same row → 1');
 s = edit(edit(s, 'a', { responsible: '' }), 'a', { note: '' });
 ok(n(s) === 0, 'set back to how it was → 0');
-s = { ...edit(base, 'a', { jeState: 'exported' }), meta: { '1279|2026-09': { exportedAt: '2026-10-01' } }, prefs: { theme: 'dark', backupEvery: 10 }, updated: 'now', vendor: { 'VENDOR A': { note: 'x' } } };
+s = { ...edit(base, 'a', { jeState: 'exported' }), meta: { '1279|2026-09': { exportedAt: '2026-10-01' } }, prefs: { theme: 'dark', backupEvery: 10 }, updated: 'now', vendor: { 'VENDOR A': { responsible: 'Steve' } } };
 ok(n(s) === 0, 'copied JE, export stamp, view prefs, timestamp and remembered details don\'t count');
 s = { ...base, rules: [{ id: 'r', pattern: 'X', coding: { gl: '1', text: '' }, uses: 1 }] };
 const s2 = { ...s, rules: [{ ...s.rules[0], uses: 5, lastUsed: '2026-10-01' }] };

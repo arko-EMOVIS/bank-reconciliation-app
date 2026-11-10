@@ -34,7 +34,7 @@ export const syncRules = (rules: PayRule[] | undefined, party: Party): PayRule[]
   rules?.map(r => (r.partyRef === party.id ? { ...r, payment: { ...r.payment, name: party.name, partyId: party.partyId, party: party.party ?? r.payment.party } } : r));
 
 /** Version 1 → 2: build the directory from the payment rules and the payees used so far, and point each rule at its entry. Nothing is removed. */
-export function migrateParties(d: { payRules?: PayRule[]; parties?: Party[]; vendor?: Store['vendor']; bank?: { payment?: Payment }[] }): void {
+export function migrateParties(d: { payRules?: PayRule[]; parties?: Party[]; vendor?: Record<string, { payment?: Payment }>; bank?: { payment?: Payment }[] }): void {
   if (Array.isArray(d.parties)) return;
   let list: Party[] = [];
   const rules = (d.payRules ?? []).map(r => ({ ...r }));

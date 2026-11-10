@@ -36,8 +36,14 @@ export interface Coding {
   ruleId?: string;         // rule this was suggested from
   /** #252 – FX Loss / Gain entry for the difference between a payment's bank amount and its SAP amount: no tax jurisdiction, cost object optional, Assignment required */
   fx?: 'loss' | 'gain';
+  /** #259 – a JE split over several offset lines (two or more), each with its own amount (positive cents) and coding. The top-level fields above always mirror
+   *  line 1. Absent = one line (every JE made before v9.19). The lines must add up to the JE amount (the bank amount, or the difference). */
+  lines?: CodingLine[];
   diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP Documents (signed like the bank amount)
 }
+
+/** One offset line of a split JE (#259). `cents` is positive – the side (debit / credit) follows the bank amount. */
+export interface CodingLine { gl: string; text: string; assignment?: string; costCenter?: string; wbs?: string; cents: number }
 
 export interface BankTxn {
   id: string;
@@ -113,7 +119,7 @@ export interface Rule {
   responsible?: string;
   uses: number;
   lastUsed?: string;
-  source?: 'seed' | 'user';
+  source?: 'user';
 }
 
 /** #218 – a visible, editable rule for payments: a bank line that matches fills in the payee, the SAP text and the vendor / customer ID. */
@@ -188,7 +194,8 @@ export interface Store {
   parties?: Party[];
   meta: Record<string, PeriodMeta>;     // key: `${entity}|${yyyy-mm}`
   people: string[];
-  vendor: Record<string, { note?: string; responsible?: string; payment?: Payment }>;   // normalized desc (or AMT:entity:cents) -> remembered note / owner
+  /** #254 – the only memory left: who usually handles a description (or amount), offered as a suggestion. Notes and payees are no longer remembered. */
+  vendor: Record<string, { responsible?: string }>;   // `respKey()` -> person
   prefs: Prefs;
   /** Bank Transactions removed as duplicate imports */
   removed?: RemovedTxn[];

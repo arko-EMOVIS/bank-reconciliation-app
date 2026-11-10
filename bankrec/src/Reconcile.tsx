@@ -1,6 +1,6 @@
 import { nav } from './history';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTENTION, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
+import { ATTENTION, PENDING_HINT, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
 import { Badge, Icon, Modal, Money, PartialBadge, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
@@ -65,7 +65,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const wide = useWide();
   const { rows, summary } = data;
   const me = meOf(s);
-  /** owner remembered from last time for the same description – shown as a suggestion until confirmed */
+  /** owner suggested from past assignments (#254) – shown dashed until confirmed, never filled in */
   const sugOwner = (r: Row) => { const o = r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible; return o && ownersFor(s, r.txn.entity).includes(o) ? o : undefined; };   // #194: only people who work on that company
   const ownerSugs = rows.filter(r => r.carried !== 'out' && sugOwner(r) && s.people.includes(sugOwner(r)!));
   const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
@@ -197,7 +197,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef}>
           <table className="t rec-tbl">
-            <thead><tr><th className="tick-col" aria-label="Select" />{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Flag As</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
+            <thead><tr><th className="tick-col" aria-label="Select" />{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Action</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} r={r} ticked={ticked.includes(r.txn.id)} onTick={(on, shift) => tick(r.txn.id, on, shift)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={8}><div className="empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
@@ -230,7 +230,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
 
 function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, assign, toast, ticked, onTick }: { ticked: boolean; onTick: (on: boolean, shift: boolean) => void; r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; accept?: () => void; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {
   const t = r.txn;
-  const docs = [...new Set(r.sapLines.map(l => l.doc))];
+  const docs = r.docs;   // #257 – one source for the SAP Document numbers (matched lines, else the typed number)
   const sugDocs = r.sug && !r.sapLines.length ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc ?? ''))] : [];
   const sug = sugDocs.length;
   const theirs = isTheirs(t, me);
@@ -251,7 +251,7 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
       <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} />}{r.carried === 'in' ? <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
         : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.payment?.batch && <span className="badge b-mute ml-6px" title="One bank transaction that pays several vendors">Batch</span>}{(t.coding?.ruleId || t.payment?.ruleId) && <span className="badge b-info ml-6px" title="Filled in by one of your rules">From Rule</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} accept={accept} /></td>
-      <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
+      <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1" title={r.pending ? PENDING_HINT : undefined}>{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
         {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip sug-fill" title="Suggested SAP Document"><Icon name="spark" size={12} />{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
     </tr>
@@ -408,7 +408,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
           <div className="sect done-box">
             <h4><Icon name="check" size={14} /> {row.status === 'matched' ? 'Matched' : row.status === 'netzero' ? 'Nets to $0 – No SAP Document Needed' : 'Ignored'}</h4>
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
-            {row.status === 'matched' && t.jeDoc && <div className="faint fs-12">Matched through the Journal Entry you posted (SAP Document {t.jeDoc}).</div>}
+            {row.status === 'matched' && t.jeDoc && <div className="faint fs-12">Matched through the {t.payment ? 'payment' : 'Journal Entry'} you posted (SAP Document {t.jeDoc}).</div>}
             <div><button className="btn sm" onClick={() => { if (row.status === 'matched') unmatch(t, toast); else { store.clearMatch(t.id); toast('Undone'); } }}>{row.status === 'matched' ? 'Unmatch' : 'Undo'}</button></div>
           </div>
         ) : row.status === 'diff' ? (<>

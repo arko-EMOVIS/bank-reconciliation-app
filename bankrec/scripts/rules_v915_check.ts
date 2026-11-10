@@ -2,7 +2,7 @@
 import { costObj } from '../src/core/je';
 import { payeeFor, ruleFor, ruleHit } from '../src/core/rules';
 import { buildRows, docClose } from '../src/core/derive';
-import { emptyStore } from '../src/core/migrate';
+import { emptyStore, loadAny } from '../src/core/migrate';
 import { store } from '../src/store';
 import type { BankTxn, PayRule, Rule } from '../src/core/types';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
@@ -70,8 +70,9 @@ console.log('#218 payment rules');
   ok(p?.payment.name === 'FedEx' && p.payment.partyId === '100245' && p.payment.kind === 'out' && p.rule === pr, 'a bank line that fits the rule gets the payee and ID');
   st.bank.push(t);
   ok(buildRows(st, '1279', '2026-11', new Map())[0].status === 'pay_suggested', 'and shows as Payment?');
-  const old = emptyStore(); old.vendor['FEDERAL EXPRESS'] = { payment: { kind: 'out', name: 'Old FedEx', partyId: '5' } };
-  ok(payeeFor(old, tx('y', '1279', 'FEDERAL EXPRESS 1', -1, { type: 'ACH' }))?.payment.name === 'Old FedEx', 'payees remembered before payment rules still work');
+  // #254 – payees remembered silently before payment rules are deleted on load; only a payment rule can name a payee
+  const old = loadAny({ ...emptyStore(), version: 2, vendor: { 'FEDERAL EXPRESS': { payment: { kind: 'out', name: 'Old FedEx', partyId: '5' } } } }).store;
+  ok(!payeeFor(old, tx('y', '1279', 'FEDERAL EXPRESS 1', -1, { type: 'ACH' })) && !Object.values(old.vendor as Record<string, object>).some(v => 'payment' in v), 'a payee remembered before payment rules is deleted, not used');
 }
 
 console.log('#220 flagged rows get a suggestion when the SAP posting arrives');

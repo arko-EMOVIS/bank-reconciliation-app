@@ -31,12 +31,12 @@ export interface UnmatchedBank { entity: string; date: string; type: string; des
 export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number; /** #233 "Partial Match · variance" when attached to a Bank Transaction that doesn't tie */ partial?: string }
 
 const STATUS: Record<string, string> = {
-  needs_coding: 'Needs a JE', coding_suggested: 'Needs a JE (remembered coding available)', je_ready: 'JE drafted', je_exported: 'JE exported', je_posted: 'JE posted – not in SAP export yet', pay_suggested: 'Payment (remembered payee)', unsorted: 'Not sorted yet (match, JE or payment?)', pay_ready: 'Payment not entered yet', pay_posted: 'Payment posted – not in SAP export yet',
+  needs_coding: 'Needs a JE', coding_suggested: 'Needs a JE (your rule fits)', je_ready: 'JE drafted', je_exported: 'JE exported', je_posted: 'Pending Match – JE posted, not in the SAP data yet', pay_suggested: 'Payment (your rule)', unsorted: 'Not sorted yet (match, JE or payment?)', pay_ready: 'Payment not entered yet', pay_posted: 'Pending Match – payment posted, not in the SAP data yet',
   theirs: 'Waiting on their entry', suggested: 'Suggested match – not confirmed', near: 'Possible match – not confirmed', diff: 'Partial Match – attached but doesn\'t tie',
 };
 
 /** A Payment that is a Batch Payment says so (#251). */
-const BATCH_STATUS: Record<string, string> = { pay_suggested: 'Batch Payment (remembered payee)', pay_ready: 'Batch Payment not entered yet', pay_posted: 'Batch Payment posted – not in SAP export yet' };
+const BATCH_STATUS: Record<string, string> = { pay_suggested: 'Batch Payment (your rule)', pay_ready: 'Batch Payment not entered yet', pay_posted: 'Pending Match – Batch Payment posted, not in the SAP data yet' };
 
 /** Everything not matched yet for one month, optionally only one person's items. */
 export function unmatchedFor(store: Store, ym: string, entities: string[], person?: string) {
@@ -83,4 +83,11 @@ export function unmatchedCounts(store: Store, ym: string, entities: string[]) {
   for (const b of all.bank) { const k = b.responsible || UNASSIGNED; (c[k] ??= { bank: 0, sap: 0 }).bank++; }
   for (const s of all.sap) { (c[s.owner] ??= { bank: 0, sap: 0 }).sap++; }
   return { total: { bank: all.bank.length, sap: all.sap.length }, byPerson: c };
+}
+
+/** #261 – the person cards of the Export Unmatched Items dialog: only people with something unmatched (bank plus SAP), most items first (ties by name, Unassigned last);
+ *  "Unassigned" counts as a person. "Everyone" is not in this list – the dialog always shows it first. */
+export function unmatchedPeople(byPerson: Record<string, { bank: number; sap: number }>): { name: string; bank: number; sap: number }[] {
+  return Object.entries(byPerson).map(([name, c]) => ({ name, bank: c.bank, sap: c.sap })).filter(p => p.bank + p.sap > 0)
+    .sort((a, b) => (b.bank + b.sap) - (a.bank + a.sap) || (a.name === UNASSIGNED ? 1 : b.name === UNASSIGNED ? -1 : a.name.localeCompare(b.name)));
 }
