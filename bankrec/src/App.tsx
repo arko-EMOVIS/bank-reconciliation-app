@@ -91,7 +91,10 @@ export default function App() {
   const [back, setBack] = useState<{ view: View; entity: string; ym: string; scroll: number; txnId?: string }[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<number | null>(null);
-  useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0'));
+  // #274 – collapsed left menu (icon rail): a view setting kept in this browser only (no backup-counter change)
+  const [navCollapsed, setNavCollapsedRaw] = useState(() => { try { return localStorage.getItem('br-nav-collapsed') === '1'; } catch { return false; } });
+  const toggleNav = () => setNavCollapsedRaw(v => { try { localStorage.setItem('br-nav-collapsed', v ? '0' : '1'); } catch { /* storage unavailable */ } return !v; });
+  useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0') + (navCollapsed ? 'c' : ''));
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
   const toast = useToast();
   const testMode = useTestMode();
@@ -215,14 +218,15 @@ export default function App() {
     finally { setBusy(false); }
   };
   const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
-    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
+    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined} data-tip={TITLES[v]} aria-label={navCollapsed ? `${TITLES[v]}${count ? ` (${count})` : ''}` : undefined}><Icon name={icon} /><span className="lbl">{TITLES[v]}</span>{count ? <span className="count">{count}</span> : null}</button>
   );
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
   return (
-    <div className={`app${phone ? ' phone' : ''}`}>
+    <div className={`app${phone ? ' phone' : navCollapsed ? ' collapsed' : ''}`}>
       <nav ref={navRef} className="nav slider" aria-label="Main">
-        <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
+        <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span>
+          <button type="button" className="nav-toggle" onClick={toggleNav} aria-expanded={!navCollapsed} aria-label={navCollapsed ? 'Expand Menu' : 'Collapse Menu'} title={navCollapsed ? 'Expand Menu' : 'Collapse Menu'}><Icon name="back" size={16} /></button></div>
         <NavItem v="dashboard" icon="dash" />
         <div className="nav-h">Reconcile</div>
         <NavItem v="reconcile" icon="list" count={attention || undefined} />

@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
-import type { Row } from './core/derive';
+import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store } from './store';
 import { doUndo } from './UndoBar';
 import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Select, useSort, fmtSapDate, goView } from './ui';
 import { postingGL } from './core/je';
 import { payeeFor, ruleHit } from './core/rules';
-import { fmtMoney } from './core/util';
-import { monthLabel, postingDate } from './core/util';
+import { fmtDate, fmtMoney, monthLabel, postingDate } from './core/util';
 import { subType } from './core/normalize';
-import { DocCell, PostedDoc } from './JeSection';
+import { DocCell } from './JeSection';
 import { useRemember } from './Remember';
 export { CopyCell } from './ui';
 
@@ -131,7 +130,7 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
           <span className="badge b-pay_ready as-start">Batch Payment</span>
           <label className="f"><span>Note <span className="faint">optional</span></span>
             <input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== (t.payment?.note ?? '')) store.setPayment(t.id, { ...t.payment!, note: note.trim() || undefined }); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. Weekly vendor run" /></label>
-          <span className="faint fs-12">No vendor name or ID. Enter the payments in SAP, then save the SAP Document that clears this transaction on the Payments tab (optional).</span>
+          <span className="faint fs-12">No vendor name or ID. Enter the payments in SAP, then match this transaction to their SAP Documents on Transactions – they are listed under Batch Payments on the Payments tab.</span>
         </div>
       ) : (
         <div className={`je-opt ${name || pid ? 'has' : ''}`}>
@@ -176,15 +175,15 @@ function PayeeCells({ t, mark, parties, gl, amt, sapText }: { t: BankTxn; mark: 
   };
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }); };
   return (<>
-    <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
+    <td className="pay-text pay-copy"><span className="in-copy"><span className="in-rule"><input type="text" className={ruleOf ? 'has-chip' : ''} value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
+      {ruleOf && <button type="button" className="rule-chip" data-testid="from-rule" title={`From your rule “${ruleOf.name || ruleOf.pattern || 'amount only'}” – click to open Rules`} aria-label={`From rule ${ruleOf.name || ruleOf.pattern || 'amount only'} – open Rules`} onClick={() => goView('rules')}><Icon name="spark" size={12} /></button>}</span>
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span>
-      {ruleOf && <div className="mt-1"><FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} onEdit={() => goView('rules')} /></div>}
-      {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text */
-        <div className="row gap-1 mt-1" data-testid="no-payee"><span className="badge b-warn" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
-          {nameFrom(sapText) && <button type="button" className="btn subtle sm" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText) })}>Use “{nameFrom(sapText)}” from SAP</button>}</div>)}</td>
-    <td>{gl}</td>
-    <td className="r">{amt}</td>
-    <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
+      {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text (inline, #271) */
+        <span className="row gap-1 no-wrap ml-6px" data-testid="no-payee"><span className="badge b-warn" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
+          {nameFrom(sapText) && <button type="button" className="btn subtle sm use-sap" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText) })}>Use “{nameFrom(sapText)}” from SAP</button>}</span>)}</td>
+    <td className="pay-copy">{gl}</td>
+    <td className="r pay-copy">{amt}</td>
+    <td className="pay-id pay-copy"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
       <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }
@@ -224,7 +223,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
         </div>
       )}
       {(['out', 'in'] as const).map(kind => <PaySection key={kind} kind={kind} f={f} all={all.filter(r => r.txn.payment!.kind === kind && !r.txn.payment!.batch)} list={pays.filter(r => r.txn.payment!.kind === kind && !r.txn.payment!.batch)} ent={ent} ym={ym} parties={parties} toast={toast} openTxn={openTxn} open={!folded.has(kind)} onToggle={() => fold(kind)} />)}
-      <BatchSection list={pays.filter(r => r.txn.payment!.batch)} ent={ent} toast={toast} openTxn={openTxn} open={!folded.has('batch')} onToggle={() => fold('batch')} />
+      <BatchSection list={pays.filter(r => r.txn.payment!.batch)} ent={ent} openTxn={openTxn} open={!folded.has('batch')} onToggle={() => fold('batch')} />
     </div>
   );
 }
@@ -249,44 +248,66 @@ function PaySection({ kind, f, all, list, ent, ym, parties, toast, openTxn, open
     );
 }
 
-function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row[]; ent: Entity; toast: (m: string) => void; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
-        const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.docs[0] }, { k: 'date', dir: 1 });
-        if (!list.length) return null;
-        return (
-          <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · one bank transaction that pays several vendors – the individual payments are entered in SAP outside the app</>}>
-            <div className="tbl-wrap"><table className="t paytbl">
-              <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
-              <tbody>{enteredLast(sorted).map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
-                <tr key={t.id} data-txn={t.id} className={isEntered(r) ? 'entered' : ''}>
-                  <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
-                  <td className="muted dcol"><div className="desc"><span className="badge b-pay_ready" data-testid="batch-badge">Batch Payment</span> {t.desc || t.type}{t.payment?.note && <small>{t.payment.note}</small>}</div></td>
-                  <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
-                  <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
-                  <td><DocCell r={r} toast={toast} /></td>
-                  <td className="row-acts"><button className="btn subtle sm" title="Show this row on the Transactions tab" onClick={() => openTxn(t.id)}>Show Row</button></td>
-                </tr>); })}</tbody></table></div>
-          </FoldCard>
-        );
+/** #271 – Batch Payments: nothing to type here. One bank transaction that pays several vendors; click a row to see the SAP Documents it is matched to (Match on Transactions). */
+function BatchSection({ list, ent, openTxn, open, onToggle }: { list: Row[]; ent: Entity; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
+  const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), st: r => r.sapLines.length }, { k: 'date', dir: 1 });
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (!list.length) return null;
+  return (
+    <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · one bank transaction that pays several vendors – the individual payments are entered in SAP outside the app</>}>
+      <div className="tbl-wrap"><table className="t paytbl batchtbl">
+        <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('st', 'Status')}<th /></tr></thead>
+        <tbody>{enteredLast(sorted).map(r => {
+          const t = r.txn, mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); };
+          const n = r.sapLines.length, isOpen = openId === t.id, tied = r.status === 'matched';
+          const toggle = () => setOpenId(isOpen ? null : t.id);
+          const total = r.sapLines.reduce((a, l) => a + l.cents, 0);
+          return (<Fragment key={t.id}>
+            <tr data-txn={t.id} className={`${isEntered(r) ? 'entered' : ''} batch-row ${isOpen ? 'open' : ''}`} onClick={toggle}>
+              <td className="pay-copy"><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
+              <td className="muted dcol"><span className="desc-1"><span className="badge b-pay_ready" data-testid="batch-badge">Batch Payment</span> {t.desc || t.type}</span></td>
+              <td className="pay-copy"><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
+              <td className="r pay-copy"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
+              <td>{n > 0
+                ? <span className={`badge ${tied ? 'b-ok' : 'b-diff'}`} data-testid="batch-status">{n} SAP Document{n === 1 ? '' : 's'} · {tied ? 'Matched' : 'Partial Match'}</span>
+                : r.pending ? <span className="badge b-mute" data-testid="pending-match" title={PENDING_HINT}>{PENDING_MATCH}</span> : <span className="badge b-mute" data-testid="batch-status">Not Matched Yet</span>}</td>
+              <td className="row-acts"><span className="icon-acts">
+                <button className="btn subtle icon" title={`Show Row – open it on the Transactions tab (${t.desc || t.type})`} aria-label="Show Row" onClick={e => { e.stopPropagation(); openTxn(t.id); }}><Icon name="next" size={16} /></button>
+                <button className="btn subtle icon" aria-expanded={isOpen} aria-label={isOpen ? 'Hide SAP Documents' : 'Show SAP Documents'} title={isOpen ? 'Hide SAP Documents' : 'Show SAP Documents'} onClick={e => { e.stopPropagation(); toggle(); }}><span className={`acc-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></button></span></td>
+            </tr>
+            {isOpen && <tr className="batch-detail" data-testid="batch-detail"><td colSpan={6}>
+              {n > 0 ? (
+                <table className="t batch-docs"><thead><tr><th>SAP Document</th><th>Vendor / Text</th><th>Posted</th><th className="r">Amount</th></tr></thead>
+                  <tbody>{r.sapLines.map(l => <tr key={l.id}><td className="mono">{l.doc}</td><td>{l.text || <span className="faint">—</span>}</td><td>{fmtDate(l.date)}</td><td className="r"><Money c={l.cents} /></td></tr>)}
+                    <tr className="tot"><td colSpan={3}><b>Total of {n} SAP Document{n === 1 ? '' : 's'}</b>{!tied && <span className="faint"> · bank {fmtMoney(t.cents)}</span>}</td><td className="r"><b><Money c={total} /></b></td></tr></tbody></table>
+              ) : <div className="faint pad-s">No SAP Documents are matched to this payment yet – match it on Transactions and they are listed here.</div>}
+              {(t.jeDoc || t.payment?.note) && <div className="faint fs-12_5 batch-extra">{t.jeDoc && <span>Typed SAP Document: <b className="mono">{t.jeDoc}</b>{r.pending ? ` · ${PENDING_MATCH}` : ''}</span>}{t.payment?.note && <span>Note: {t.payment.note}</span>}</div>}
+            </td></tr>}
+          </Fragment>); })}</tbody></table></div>
+    </FoldCard>
+  );
 }
 
 function PayRow({ r, ent, mark, parties, toast, openTxn }: { r: Row; ent: Entity; mark: () => void; parties: Map<string, Payment>; toast: (m: string) => void; openTxn: (id: string) => void }) {
   const t = r.txn;
   const done = isEntered(r);
   const rem = useRemember(t, ent.name, 'pay');
+  const desc = t.desc || t.type;
   return (<>
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
-      <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /><div className="desc muted pay-desc-n">{t.desc || t.type}</div></td>
+      <td className="pay-copy"><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
       <PayeeCellsWrap t={t} ent={ent} mark={mark} parties={parties} sapText={r.sapLines.length ? r.sapLines.map(l => l.text).find(x => x?.trim()) ?? '' : undefined} />
-      <td className="muted dcol"><div className="desc">{t.desc || t.type}{subType(t) && <small>{subType(t)}</small>}</div></td>
+      <td className="muted dcol"><span className="desc-1" title={subType(t) ? `${desc} – ${subType(t)}` : desc}>{desc}</span></td>
       <td><DocCell r={r} toast={toast} /></td>
-      <td className="row-acts">{!done && <button className="btn subtle sm" title="Not a payment – needs a Journal Entry instead" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={14} /> To JE</button>}
-        <button className="btn subtle sm" title="Save a Payment Rule from this line – fill in this payee automatically next time" aria-pressed={rem.on} onClick={() => rem.setOn(!rem.on)}>Remember This</button>
-        <button className="btn subtle sm" title={`Show this row on the Transactions tab – ${t.desc || t.type}`} onClick={() => openTxn(t.id)}>Show Row</button></td>
+      <td className="row-acts"><span className="icon-acts">
+        {!done && <button className="btn subtle icon" title="To JE – not a payment, it needs a Journal Entry instead" aria-label="To JE" onClick={() => { store.markForJe([t.id]); toast('Moved to Journal Entries'); }}><Icon name="je" size={16} /></button>}
+        <button className="btn subtle icon" title="Remember This – save a Payment Rule from this line" aria-label="Remember This" aria-pressed={rem.on} onClick={() => rem.setOn(!rem.on)}><Icon name="spark" size={16} /></button>
+        <button className="btn subtle icon" title={`Show Row – open it on the Transactions tab (${desc})`} aria-label="Show Row" onClick={() => openTxn(t.id)}><Icon name="next" size={16} /></button></span></td>
     </tr>
-    {rem.on && <tr className="pay-rem" data-testid="pay-remember"><td colSpan={8}><div className="col gap-2">
-      <b className="fs-13">Remember This – fill in this payee automatically next time</b>
-      {rem.fields}
-      <div className="row wrap"><button className="btn primary sm" onClick={() => savePayRule(t, rem, toast)}>Save Payment Rule</button><button className="btn sm" onClick={() => rem.setOn(false)}>Cancel</button></div>
+    {rem.on && <tr className="pay-rem" data-testid="pay-remember"><td colSpan={8}><div className="rem-card">
+      <div className="rem-head"><Icon name="spark" size={16} /><b>Remember This</b><span className="faint fs-12_5">fill in this payee automatically next time</span></div>
+      <div className="rem-body">{rem.fields}</div>
+      <div className="rem-foot"><button className="btn sm" onClick={() => rem.setOn(false)}>Cancel</button><button className="btn primary sm" onClick={() => savePayRule(t, rem, toast)}>Save Payment Rule</button></div>
     </div></td></tr>}
   </>);
 }

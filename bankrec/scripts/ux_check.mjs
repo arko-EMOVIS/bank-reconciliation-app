@@ -58,12 +58,12 @@ await p.getByLabel(/Remember This/).check(); await p.getByRole('button', { name:
 await p.screenshot({ path: O + `m-je-made-${sc}.png` });
 // batch work from the table: copy the JE, it stays pink, then type the doc # right in the row
 const jr = p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' });
-await jr.locator('.copycell', { hasText: 'Copy JE' }).click(); await p.waitForTimeout(150);
+await jr.locator('.copycell.cc-btn').click(); await p.waitForTimeout(150);
 const clipJe = await p.evaluate(() => navigator.clipboard.readText());
-ok(clipJe.split('\r\n').filter(Boolean).length === 2 && clipJe.includes('52270000') && clipJe.split('\r\n')[0].split('\t').length === 29, 'Copy JE in the table copies both JE lines');
-ok(await jr.locator('.copycell.done', { hasText: 'Copy JE' }).count() === 1, 'the Copy JE box flashes to confirm the copy');
+ok(clipJe.split('\r\n').filter(Boolean).length === 2 && clipJe.includes('52270000') && clipJe.split('\r\n')[0].split('\t').length === 29, 'The SAP copy button in the table copies both JE lines');
+ok(await jr.locator('.copycell.cc-btn.done').count() === 1, 'the SAP copy button flashes to confirm the copy');
 await p.waitForTimeout(1400);
-ok(await jr.locator('.copycell.done', { hasText: 'Copy JE' }).count() === 0, '…and goes back to normal (no lasting highlight)');
+ok(await jr.locator('.copycell.cc-btn.done').count() === 0, '…and goes back to normal (no lasting highlight)');
 await p.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await p.waitForTimeout(150);
 await p.locator('nav').getByRole('button', { name: /^Journal Entries/ }).click(); await p.waitForTimeout(200);
 ok(await p.locator('.je-tbl tbody tr', { hasText: 'Check Paid' }).locator('.copycell.done, .copycell.copied').count() === 0, 'no copy box stays highlighted after leaving the tab');

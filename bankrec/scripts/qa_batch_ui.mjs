@@ -75,7 +75,7 @@ console.log('#139 saving');
   let q = await newPage(c); await q.goto(APP_URL); await q.waitForTimeout(800);
   ok(!!(await stored(q)).bank.find(x => x.id === id)?.payment, 'Pay clicked, tab closed 100 ms later → kept');
   await nav(q, 'Transactions'); await q.locator('button.mainf', { hasText: /^All/ }).click();
-  await q.locator('tr.r').nth(4).click(); const id2 = (await q.locator('tr.r').nth(4).getAttribute('id')).slice(4);
+  await q.locator('tr.r').nth(4).locator('.desc').click(); const id2 = (await q.locator('tr.r').nth(4).getAttribute('id')).slice(4);
   await q.getByRole('textbox', { name: 'Note' }).fill('typed then closed'); await q.waitForTimeout(80); await q.close({ runBeforeUnload: true });
   q = await newPage(c); await q.goto(APP_URL); await q.waitForTimeout(800);
   ok((await stored(q)).bank.find(x => x.id === id2)?.note === 'typed then closed', 'a note typed and the tab closed right away → kept');
@@ -150,20 +150,20 @@ console.log('#146 clearing entered, then unmatched');
   // a row with a suggested SAP Document match (not a Nets to $0 suggestion)
   let id;
   for (const r of await p.locator('tr.r.st-suggested').all()) {
-    await r.click(); await p.waitForTimeout(150);
+    await r.locator('.desc').click(); await p.waitForTimeout(150);
     if (await p.getByRole('button', { name: /^Accept/ }).count()) { id = (await r.getAttribute('id')).slice(4); break; }
   }
   await p.getByRole('button', { name: /^Accept/ }).click(); await p.waitForTimeout(400);
   await nav(p, 'Clearing'); await p.waitForTimeout(400);
   await p.getByRole('button', { name: /Mark as Entered/ }).first().click(); await p.waitForTimeout(400);
   await nav(p, 'Transactions'); await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(300);
-  await p.locator(`#row-${id}`).click(); await p.getByRole('button', { name: 'Unmatch' }).click(); await p.waitForTimeout(300);
+  await p.locator(`#row-${id} .desc`).click(); await p.getByRole('button', { name: 'Unmatch' }).click(); await p.waitForTimeout(300);
   ok(await p.getByRole('dialog', { name: 'Undo the clearing as well?' }).count() === 1, 'Unmatch asks "Undo the clearing as well?"');
   await p.getByRole('button', { name: 'Unmatch Only' }).click(); await p.waitForTimeout(400);
   const st = await stored(p); const t = st.bank.find(x => x.id === id);
   const orphan = st.sap.find(x => x.clearedInApp && !st.bank.some(b => b.sapIds.includes(x.id)));
   ok(!t.sapIds.length && !!orphan, 'Unmatch Only: unmatched, the SAP Document keeps its clearing');
-  await p.locator(`#row-${id}`).click(); await p.waitForTimeout(300);
+  await p.locator(`#row-${id} .desc`).click(); await p.waitForTimeout(300);
   ok(await p.locator('.gl-row', { hasText: orphan.doc }).locator('.badge', { hasText: 'Clearing Entered' }).count() >= 1, 'the Match list offers it again, marked "Clearing Entered"');
   await nav(p, 'General Ledger'); await p.waitForTimeout(300);
   await p.locator('button.mainf', { hasText: /^Unmatched/ }).click(); await p.waitForTimeout(300);
@@ -176,7 +176,7 @@ console.log('#146 clearing entered, then unmatched');
 console.log('#150 ignored on Month End');
 {
   await nav(p, 'Transactions'); await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(300);
-  await p.locator('tr.r.st-unsorted, tr.r.st-suggested').first().click();
+  await p.locator('tr.r.st-unsorted, tr.r.st-suggested').first().locator('.desc').click();
   await p.locator('.ptab-other').click(); await p.getByRole('menuitem', { name: /^Ignore/ }).click(); await p.waitForTimeout(300);
   await p.locator('button.mainf', { hasText: /^Matched/ }).click(); await p.waitForTimeout(200);
   ok(await p.locator('tr.r.st-ignored').count() === 0, 'Ignored is not counted under "Matched"');

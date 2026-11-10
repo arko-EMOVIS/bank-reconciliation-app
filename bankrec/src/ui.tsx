@@ -140,7 +140,7 @@ export async function copyText(text: string): Promise<boolean> {
 /* ---------- copy boxes ----------
  * One look for every copyable value: in tables it reads as plain text and shows its box and copy icon on hover;
  * elsewhere (JE copy step, panels) the box is always shown. A copy flashes green briefly, then the box goes back to normal. */
-export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean }) {
+export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block, iconFirst }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean; iconFirst?: boolean }) {
   const [flash, tick, start] = useCopied();
   if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
@@ -150,7 +150,7 @@ export function CopyCell({ value, label, onCopied, mono, children, className = '
   return (
     <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      {iconOnly ? null : children ?? <span className="v">{value}</span>}<Icon name={tick ? 'check' : 'copy'} size={13} />
+      {iconFirst && <Icon name={tick ? 'check' : 'copy'} size={13} />}{iconOnly ? null : children ?? <span className="v">{value}</span>}{!iconFirst && <Icon name={tick ? 'check' : 'copy'} size={13} />}
     </span>
   );
 }
