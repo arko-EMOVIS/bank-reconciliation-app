@@ -21,7 +21,7 @@ const ok = (cond: boolean, msg: string) => { console.log(cond ? '  ✓' : '  ✗
 /* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults */
 console.log('1. data format (v1 baseline)');
 const base = emptyStore();
-ok(DATA_VERSION === 1 && base.version === 1, `DATA_VERSION ${DATA_VERSION}`);
+ok(DATA_VERSION === 2 && base.version === 2, `DATA_VERSION ${DATA_VERSION}`);
 ok(base.entities.find(e => e.code === '1320')!.taxJurisdiction === 'CA00' && base.entities.find(e => e.code === '1280')!.taxJurisdiction === '00660000000', 'default companies carry their Tax Jurisdiction');
 const round = loadAny(JSON.stringify({ ...base, bank: [{ id: 'b1', entity: '1279', date: '2026-09-01', type: 'ACH', desc: 'X', cents: -100, srcKey: 'k', source: 's', sapIds: [], note: '', responsible: '' }] }));
 ok(round.from === 1 && !round.newer && round.store.bank.length === 1 && JSON.stringify(round.store.entities) === JSON.stringify(base.entities), 'a v1 backup loads unchanged');

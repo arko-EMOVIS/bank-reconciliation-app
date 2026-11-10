@@ -51,7 +51,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           { id: 'fill', label: 'To Fill In', n: counts.fill, hint: 'GL, text or other details still missing' },
           { id: 'enter', label: 'To Enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
           { id: 'posted', label: 'Posted', n: counts.posted, hint: 'SAP Document typed – matches itself on the next GL import' }]} />
-        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from Coding Rules</button>}
+        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} /> Fill {codable.length} from Coding Rules</button>}
       </div>
       {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show All</button></div>}
       {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}

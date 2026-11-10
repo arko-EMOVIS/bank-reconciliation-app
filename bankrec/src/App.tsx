@@ -209,7 +209,7 @@ export default function App() {
     finally { setBusy(false); }
   };
   const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
-    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} duo /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
+    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined}><Icon name={icon} /> {TITLES[v]}{count ? <span className="count">{count}</span> : null}</button>
   );
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 

@@ -18,7 +18,7 @@ async function importFiles(p, files, { done = true } = {}) {
   await p.getByRole('button', { name: /^Import( Files)?$/ }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(files);
   await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click();
+  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
   await p.getByTestId('import-summary').waitFor();
   const text = await p.getByTestId('import-summary').innerText();
   if (done) { await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(400); }
@@ -100,7 +100,7 @@ console.log('#141 / #140 / #151 pasted rows, possible duplicate, summary');
   ok(/1 row couldn't be read/.test(await p.getByTestId('skipped-note').innerText()), 'the unreadable pasted row is listed before importing');
   ok(await p.getByRole('button', { name: 'Pick the Company for 1 File' }).count() === 1, 'no company yet: the button says "Pick the Company for 1 File" (#142)');
   await p.locator('.modal [role=combobox][aria-label=Company]').click(); await p.locator('[role=option]', { hasText: /^1279/ }).click();
-  await p.getByRole('button', { name: /^Import 1 File$/ }).click();
+  await p.getByRole('button', { name: /^Import 1 File$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
   const sum = await p.getByTestId('import-summary').innerText();
   ok(/New\s*3/.test(sum) && /Skipped\s*1/.test(sum) && /NOT A DATE/.test(sum), 'summary stays open: 3 new (both wire fees), 1 skipped with its text');
   ok(await p.getByTestId('possible-dup-list').count() === 1, 'the same-date-and-amount row is listed as a possible duplicate with "Go to"');
@@ -192,7 +192,7 @@ console.log('#142 missing company, backup dropped with exports');
   await p.locator('input[type=file][multiple]').first().setInputFiles([odd, SAP, json]); await p.waitForTimeout(700);
   ok(await p.getByTestId('backup-offer').count() === 1 && await p.getByTestId('import-item').count() === 2, 'a backup dropped with 2 exports: the exports stay listed, the restore is offered separately');
   ok(await p.getByRole('button', { name: 'Pick the Company for 1 File' }).isDisabled() && await p.getByRole('button', { name: 'Import the Other 1 Anyway' }).count() === 1, 'one file with no company: "Pick the Company for 1 File" / "Import the Other 1 Anyway"');
-  await p.getByRole('button', { name: 'Import the Other 1 Anyway' }).click();
+  await p.getByRole('button', { name: 'Import the Other 1 Anyway' }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
   ok(/Not imported – no company picked/.test(await p.getByTestId('import-summary').innerText()), 'the summary says which file was not imported');
   await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
 

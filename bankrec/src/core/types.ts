@@ -14,6 +14,15 @@ export interface Entity {
   taxJurisdiction: string;
   /** #225 – show the Known Variances row on Month End for this company (default on for 1280 only) */
   knownVariances?: boolean;
+  /** #252 – FX Loss / Gain Journal Entry defaults (Settings → Companies & GL Accounts). Blank GL = the FX Journal Entry isn't offered. */
+  fxLossGL?: string;
+  /** FX Gain GL when it differs from the loss account; blank = same account */
+  fxGainGL?: string;
+  fxAssignment?: string;
+  /** optional – an FX Journal Entry is valid without a Cost Center or WBS Element */
+  fxCostCenter?: string;
+  fxWbs?: string;
+  fxText?: string;
 }
 // Bank account numbers are deliberately NOT stored anywhere in the app's data.
 
@@ -25,6 +34,8 @@ export interface Coding {
   assignment?: string;
   taxJurisdiction?: string;
   ruleId?: string;         // rule this was suggested from
+  /** #252 – FX Loss / Gain entry for the difference between a payment's bank amount and its SAP amount: no tax jurisdiction, cost object optional, Assignment required */
+  fx?: 'loss' | 'gain';
   diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP Documents (signed like the bank amount)
 }
 
@@ -64,7 +75,7 @@ export interface BankTxn {
 /** A Bank Transaction removed as a duplicate import – its key stays so the same export doesn't bring it back. */
 export interface RemovedTxn { entity: string; srcKey: string; date: string; cents: number; desc: string; at: string }
 
-export interface Payment { /** direction, always taken from the bank amount sign: out = money left the bank */ kind: 'out' | 'in'; /** who it is with (a vendor can refund us; a customer can be refunded). Older data: out→vendor, in→customer */ party?: 'vendor' | 'customer'; /** the SAP text as typed on the Payments tab; blank = "Payment to/from NAME" */ text?: string; name: string; partyId: string; /** part of a batch payment run (batch file import comes later) */ batch?: boolean }
+export interface Payment { /** direction, always taken from the bank amount sign: out = money left the bank */ kind: 'out' | 'in'; /** who it is with (a vendor can refund us; a customer can be refunded). Older data: out→vendor, in→customer */ party?: 'vendor' | 'customer'; /** the SAP text as typed on the Payments tab; blank = "Payment to/from NAME" */ text?: string; name: string; partyId: string; /** #249 – one bank transaction that pays several vendors at once (entered in SAP outside the app): no vendor name or ID; the SAP Document is optional */ batch?: boolean; /** #247 – the payment rule that filled in the name and ID (cleared when they are changed) */ ruleId?: string; /** optional note on a batch payment */ note?: string }
 
 export interface SapItem {
   id: string;
@@ -117,10 +128,15 @@ export interface PayRule {
   sign?: 'debit' | 'credit';
   amountCents?: number;
   payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' };
+  /** #239 – the Vendors & Customers entry this rule points to: editing that entry updates the name, ID and type here */
+  partyRef?: string;
   uses: number;
   lastUsed?: string;
   source?: 'user';
 }
+
+/** #239 – a saved vendor or customer (Vendors & Customers tab): payment rules point to one instead of repeating its name and ID. Shared by all companies. */
+export interface Party { id: string; name: string; partyId: string; party?: 'vendor' | 'customer' }
 
 export interface PeriodMeta {
   beginCents?: number;       // bank beginning balance
@@ -168,6 +184,8 @@ export interface Store {
   rules: Rule[];
   /** payment rules (#218); absent in older data = none */
   payRules?: PayRule[];
+  /** saved vendors and customers (#239); absent in older data (version 1) until migrated */
+  parties?: Party[];
   meta: Record<string, PeriodMeta>;     // key: `${entity}|${yyyy-mm}`
   people: string[];
   vendor: Record<string, { note?: string; responsible?: string; payment?: Payment }>;   // normalized desc (or AMT:entity:cents) -> remembered note / owner

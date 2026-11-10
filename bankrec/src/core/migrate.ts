@@ -1,5 +1,6 @@
 import type { BankTxn, Entity, PeriodMeta, Rule, SapItem, Store } from './types';
 import { nextYm } from './util';
+import { migrateParties } from './parties';
 
 /**
  * Backups and data files must keep loading in every future version of the app.
@@ -8,7 +9,7 @@ import { nextYm } from './util';
  *   2. Never delete or rename a field without a migration step.
  *   3. Unknown fields (written by a newer version) are carried through untouched.
  */
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 /** Tax jurisdiction defaults (only used on JE lines whose GL is 60000000–69999999). Editable per company in Settings. */
 export const DEFAULT_ENTITIES: Entity[] = [
@@ -28,7 +29,10 @@ type Json = Record<string, unknown>;
  * Version 1 is the baseline (2026-10-13, before the app went into use). Add a step here for every later change:
  * key = the version it upgrades from, e.g. `1: d => { ... }` upgrades v1 data to v2 in place.
  */
-const MIGRATIONS: Record<number, (d: Json) => void> = {};
+const MIGRATIONS: Record<number, (d: Json) => void> = {
+  // v2 (2026-11-10, #239): saved Vendors & Customers (`parties`), built from the payment rules and the payees used so far. #247: Payment.ruleId, #249: Payment.note, #252: Entity fx* fields and Coding.fx are optional – nothing to convert.
+  1: d => migrateParties(d as Parameters<typeof migrateParties>[0]),
+};
 
 export interface LoadResult { store: Store; from: number; newer: boolean; notes: string[] }
 
@@ -79,6 +83,7 @@ function normalize(d: Json, version: number): Store {
   }
   return {
     ...d, ...{ version }, entities: ents, bank, sap, rules, meta,
+    parties: Array.isArray(d.parties) ? d.parties : [],
     people: arr<string>(d.people).length ? arr<string>(d.people) : base.people,
     vendor: (d.vendor && typeof d.vendor === 'object' ? d.vendor : {}) as Store['vendor'],
     prefs: (d.prefs && typeof d.prefs === 'object' ? d.prefs : {}) as Store['prefs'],

@@ -24,7 +24,7 @@ export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
       <div className="muted maxw-760">When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company; a company's own rule wins over an “All Companies” one. Add your own with keywords from the bank description, or tick “Remember This” when you make a Journal Entry.</div>
       <div className="row wrap">
         <input type="search" className="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search rules" />
-        <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} duo /> New Rule</button>
+        <button className="btn primary" onClick={() => setEdit(blank())}><Icon name="spark" size={14} /> New Rule</button>
         <span className="muted ml-auto">{s.rules.length} rule{s.rules.length === 1 ? '' : 's'}</span>
       </div>
       {groups.filter(g => g.list.length || (!needle && (g.code === '' || s.bank.some(b => b.entity === g.code)))).map(g => (

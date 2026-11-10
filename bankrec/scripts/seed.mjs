@@ -19,7 +19,7 @@ await page.setInputFiles('[data-testid=file-input]', [
   first('1320_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1280_Bank_Transactions_09.01.26_-09.28.26_1.csv'), first('Bank_Transactions_09.23.2026.csv'),
   P_SCRATCH + 'testdata/SAP_US_Inc_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Tech_2026-09.xlsx', P_SCRATCH + 'testdata/SAP_Quebec_2026-09.xlsx']);
 await page.waitForSelector('table.t tbody tr >> nth=9');
-await page.click('text=/Import \\d+ Files/');
+await page.click('text=/Import \\d+ Files/'); await page.getByRole('button', { name: 'Confirm Import' }).click();
 await page.waitForTimeout(800);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(400);
 const json = await page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('store'); g.onsuccess = () => r(JSON.stringify(g.result)); }); });

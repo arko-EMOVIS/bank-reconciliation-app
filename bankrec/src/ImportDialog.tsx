@@ -5,6 +5,7 @@ import { parseFileBuffer, parsePastedText } from './core/importers';
 import { resolveEntity, entityByGL, entityByAccountName, sapOtherCompany, type ImportReport } from './core/apply';
 import type { ImportResult, Store } from './core/types';
 import { fmtDate, fmtMoney, monthLabel } from './core/util';
+import { applyCutoff, isBankKind, previewImport, validCutoff } from './core/cutoff';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; data?: Uint8Array; }
 interface Book { file: string; entity?: string; ym?: string; txns: number; sap: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string }
@@ -39,7 +40,9 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
   const teachRef = useRef<HTMLInputElement>(null);
   const [teachLog, setTeachLog] = useState<string[]>([]);
   const [imgNote, setImgNote] = useState(false);
-  const [summary, setSummary] = useState<{ reps: ImportReport[]; books: Book[]; left: Item[]; entity?: string; ym?: string } | null>(null);
+  const [summary, setSummary] = useState<{ reps: ImportReport[]; books: Book[]; left: Item[]; entity?: string; ym?: string; cuts: Record<string, number>; cutoff?: string } | null>(null);
+  const [cutoff, setCutoff] = useState(''); // #236 – optional; not remembered, so an old cutoff never hides rows by surprise
+  const [confirm, setConfirm] = useState<Item[] | null>(null); // #236 – the import summary to confirm; nothing is imported before that
 
   const guessEntity = (r: ImportResult, name: string): string | undefined => {
     if (r.kind === 'sap') return r.sap.length ? entityByGL(s, r.sap[0].gl) : undefined;
@@ -87,14 +90,19 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
   function doImport(list: Item[]) {
     // bank and SAP files first, then the finished rec workbooks (they keep what is already in the app and complete Month End, #197)
     const books = list.filter(i => i.result.kind === 'recbook'), files = list.filter(i => i.result.kind !== 'recbook');
-    const reps = store.importResults(files.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));
+    const cutoffDay = validCutoff(cutoff) ? cutoff : undefined;
+    const cut = files.map(i => ({ ...i, ...applyCutoff(i.result, cutoffDay) }));
+    const cuts: Record<string, number> = {};
+    for (const c of cut) if (c.skipped) cuts[c.name] = (cuts[c.name] ?? 0) + c.skipped;
+    const reps = store.importResults(cut.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));
     const done: Book[] = books.map(i => {
       const r = store.learnWorkbook(i.data!, i.name, i.entity);
       return { file: i.name, entity: r.entity, ym: r.ym, txns: r.txns, sap: r.sap, matched: r.matched, kept: r.kept, entered: r.entered, tied: r.tied, label: r.label };
     });
-    const ent = files.find(i => i.result.txns.length)?.entity ?? done[0]?.entity;
-    const last = files.flatMap(i => i.result.txns.map(t => t.date)).sort().pop() ?? done.map(b => b.ym).sort().pop();
-    setSummary({ reps, books: done, left: [...known.filter(i => !list.includes(i)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7) });
+    const ent = cut.find(i => i.result.txns.length)?.entity ?? done[0]?.entity;
+    const last = cut.flatMap(i => i.result.txns.map(t => t.date)).sort().pop() ?? done.map(b => b.ym).sort().pop();
+    setConfirm(null);
+    setSummary({ reps, books: done, left: [...known.filter(i => !list.includes(i)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7), cuts, cutoff: cutoffDay });
   }
   async function teach(files: FileList) {
     setBusy('Learning…'); const log: string[] = [];
@@ -109,14 +117,17 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
 
   if (summary) return <ImportSummary s={s} {...summary} onDone={() => onDone(summary.entity, summary.ym)} onGoTo={onGoTo} />;
 
+  const hasBank = items.some(i => isBankKind(i.result.kind));
+  if (confirm) return <ConfirmImport s={s} list={confirm} cutoff={validCutoff(cutoff) ? cutoff : undefined} onBack={() => setConfirm(null)} onConfirm={() => doImport(confirm)} onClose={onClose} />;
+
   const label = missing.length
     ? `Pick the Company for ${plural(missing.length, 'File')}`
     : `Import ${ready.length || ''} File${ready.length === 1 ? '' : 's'}`;
   return (
     <Modal title="Import" onClose={onClose} wide dirty={items.length || backups.length || paste.trim() ? (items.length || backups.length ? 'the queued files' : 'the pasted rows') : false}
       footer={<><button className="btn" onClick={onClose}>Close</button>
-        {missing.length > 0 && ready.length > 0 && <button className="btn" onClick={() => doImport(ready)} title={`${plural(missing.length, 'file has', 'files have')} no company and won't be imported`}>Import the Other {ready.length} Anyway</button>}
-        <button className="btn primary" disabled={!ready.length || missing.length > 0} onClick={() => doImport(ready)}><Icon name="down" /> {label}</button></>}>
+        {missing.length > 0 && ready.length > 0 && <button className="btn" onClick={() => setConfirm(ready)} title={`${plural(missing.length, 'file has', 'files have')} no company and won't be imported`}>Import the Other {ready.length} Anyway</button>}
+        <button className="btn primary" disabled={!ready.length || missing.length > 0} onClick={() => setConfirm(ready)}><Icon name="down" /> {label}</button></>}>
       <div className={`drop ${over ? 'over' : ''}`} tabIndex={0}
         onPaste={e => { const it = Array.from(e.clipboardData?.items ?? []); if (it.some(x => x.type.startsWith('image/'))) { e.preventDefault(); setImgNote(true); } else if (e.clipboardData?.files?.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }}
         onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -177,13 +188,51 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
         </div>
       )}
 
+      {hasBank && (
+        <label className="f imp-cutoff" data-testid="cutoff-field">Only Import Bank Items After
+          <span className="row gap-2"><input type="date" value={cutoff} onChange={e => setCutoff(e.target.value)} aria-label="Cutoff Date" />
+            {cutoff && <button className="btn sm" onClick={() => setCutoff('')}>Clear</button>}</span>
+          <span className="faint fs-12">Optional. Items dated on or before this day are skipped; later ones are imported. Leave empty to import everything. SAP files are never cut.</span>
+        </label>)}
+
       <hr className="sep" />
       <div className="col gap-2">
         <div className="fw-600">Teach It from Past Months</div>
         <div className="muted">Completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs) can also be dropped in the box at the top – this does the same. The app loads them as history and learns your notes, owners, SAP wording and any JE coding, so next month starts pre-filled. Bank Transactions already in the app are kept as they are.</div>
-        <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" duo /> {busy || 'Choose Past Rec Workbooks…'}</button>
+        <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" /> {busy || 'Choose Past Rec Workbooks…'}</button>
           <input ref={teachRef} type="file" multiple accept=".xlsx" hidden data-testid="teach-input" onChange={e => { if (e.target.files) void teach(e.target.files); e.target.value = ''; }} /></div>
         {teachLog.map((l, i) => <div key={i} className="muted fs-12_5" data-testid="teach-log">✓ {l}</div>)}
+      </div>
+    </Modal>
+  );
+}
+
+/** #236 – what is about to be imported, with the cutoff applied. Nothing is imported until Confirm Import. */
+function ConfirmImport({ s, list, cutoff, onBack, onConfirm, onClose }: { s: Store; list: Item[]; cutoff?: string; onBack: () => void; onConfirm: () => void; onClose: () => void }) {
+  const rows = list.map(i => ({ i, p: i.result.kind === 'recbook' ? undefined : previewImport(i.result, cutoff) }));
+  const nothing = rows.every(x => x.p && x.p.items === 0);
+  const skipped = rows.reduce((a, x) => a + (x.p?.skipped ?? 0), 0);
+  return (
+    <Modal title="Confirm Import" onClose={onClose} wide
+      footer={<><button className="btn" onClick={onBack}>Back</button>
+        <button className="btn primary" autoFocus disabled={nothing} onClick={onConfirm}><Icon name="down" /> Confirm Import</button></>}>
+      <div className="col gap-3" data-testid="confirm-import">
+        <div className="muted fs-13">{cutoff ? <>Only bank items dated after <b>{fmtDate(cutoff)}</b> are imported{skipped ? <> – <b>{plural(skipped, 'item')}</b> on or before it will be skipped</> : ''}.</> : 'Everything in the files is imported. Nothing is imported until you confirm.'}</div>
+        <div className="card imp-queue">
+          <table className="t">
+            <thead><tr><th>File</th><th>Company</th><th className="r">Items</th><th>Dates</th><th className="r">Total</th><th className="r">Skipped by Cutoff</th></tr></thead>
+            <tbody>{rows.map(({ i, p }) => (
+              <tr key={i.id} data-testid="confirm-item">
+                <td className="maxw-260 of-hidden ellipsis" title={i.name}>{i.name}<div className="faint fs-12">{KIND[i.result.kind]}</div></td>
+                <td>{entName(s, i.entity)}</td>
+                <td className="r num">{p ? p.items : i.result.rec?.bank.length ?? 0}</td>
+                <td>{p?.from ? `${fmtDate(p.from)} – ${fmtDate(p.to!)}` : ''}</td>
+                <td className="r">{p && p.items ? <Money c={p.totalCents} copy={false} /> : ''}</td>
+                <td className="r num">{p?.skipped || ''}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+        {nothing && <div className="c-bad fs-13">Nothing would be imported – every item is dated on or before the cutoff. Go back and change it.</div>}
       </div>
     </Modal>
   );
@@ -220,7 +269,7 @@ function MissingSap({ s, ids, pick, setPick }: { s: Store; ids: string[]; pick: 
   );
 }
 
-function ImportSummary({ s, reps, books, left, onDone, onGoTo }: { s: Store; reps: ImportReport[]; books: Book[]; left: Item[]; onDone: () => void; onGoTo: (entity: string, txnId: string) => void }) {
+function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: { s: Store; reps: ImportReport[]; books: Book[]; left: Item[]; cuts: Record<string, number>; cutoff?: string; onDone: () => void; onGoTo: (entity: string, txnId: string) => void }) {
   const byId = new Map(s.bank.map(b => [b.id, b]));
   const tot = (f: (r: ImportReport) => number) => reps.reduce((a, r) => a + f(r), 0);
   const jeLinked = reps[0]?.jeLinked ?? 0;
@@ -259,6 +308,7 @@ function ImportSummary({ s, reps, books, left, onDone, onGoTo }: { s: Store; rep
                   <div><dt>Re-Worded</dt><dd>{r.updatedTxns}</dd></div>
                   <div className={r.skipped.length ? 'c-bad' : ''}><dt>Skipped</dt><dd>{r.skipped.length}</dd></div>
                   {r.removedSkipped > 0 && <div><dt>Removed Earlier</dt><dd>{r.removedSkipped}</dd></div>}
+                  {cuts[r.file] > 0 && <div><dt>Skipped by Cutoff</dt><dd>{cuts[r.file]}</dd></div>}
                 </>) : (<>
                   <div><dt>Lines Read</dt><dd>{r.rows}</dd></div>
                   <div><dt>New</dt><dd>{r.addedSap}</dd></div>
@@ -301,6 +351,7 @@ function ImportSummary({ s, reps, books, left, onDone, onGoTo }: { s: Store; rep
           <span>{plural(tot(r => r.addedSap), 'new SAP Document line')}</span>
           {tot(r => r.updatedTxns) > 0 && <span>{tot(r => r.updatedTxns)} re-worded</span>}
           {tot(r => r.updatedSap) > 0 && <span>{tot(r => r.updatedSap)} SAP lines updated</span>}
+          {cutoff && <span>{Object.values(cuts).reduce((a, b) => a + b, 0)} on or before {fmtDate(cutoff)} left out</span>}
           {tot(r => r.skipped.length) > 0 && <span className="c-bad">{tot(r => r.skipped.length)} skipped</span>}
           {jeLinked > 0 && <span>{plural(jeLinked, 'posted entry', 'posted entries')} matched by SAP Document</span>}
         </div>

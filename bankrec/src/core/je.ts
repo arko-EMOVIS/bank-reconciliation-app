@@ -1,4 +1,4 @@
-import type { BankTxn, Entity } from './types';
+import type { BankTxn, Coding, Entity } from './types';
 
 export interface JeLine {
   date?: string; gl: string; cents: number; side: 'Dr' | 'Cr'; assignment: string; text: string; company: string;
@@ -23,12 +23,17 @@ export const isTaxGL = (gl: string | undefined) => inRange(gl ?? '', TAX_GL);
 /** Tax jurisdiction for one JE line: only on tax GLs, from the company's setting (Settings → Companies & GL accounts). */
 export const taxJurisdictionFor = (e: Pick<Entity, 'taxJurisdiction'>, gl: string) => (isTaxGL(gl) ? (e.taxJurisdiction ?? '').trim() : '');
 
-type CodingLike = { gl?: string; text?: string; assignment?: string; costCenter?: string; wbs?: string; diffCents?: number };
+type CodingLike = { gl?: string; text?: string; assignment?: string; costCenter?: string; wbs?: string; diffCents?: number; fx?: 'loss' | 'gain' };
 /** What is missing on a JE coding. `bankCents` is the Bank Transaction's amount; a difference JE uses its own amount. */
 export function codingProblems(c: CodingLike | undefined, bankCents: number): { assignment?: string; costObject?: string } {
   if (!c) return {};
   const p: { assignment?: string; costObject?: string } = {};
   const cc = !!c.costCenter?.trim(), wbs = !!c.wbs?.trim();
+  if (c.fx) { // #252 – an FX Loss / Gain entry: Assignment is required, a Cost Center or WBS is optional (never required, even on a 6xxxxxxx–9xxxxxxx GL), but not both
+    if (!(c.assignment ?? '').trim()) p.assignment = 'Required for the FX entry';
+    if (cc && wbs) p.costObject = 'Use a Cost Center or a WBS Element, not both';
+    return p;
+  }
   if (needsCostObject(c.gl, c.diffCents ?? bankCents) && !(c.assignment ?? '').trim()) p.assignment = 'Required for GL 60000000–99999999';
   if (cc && wbs) p.costObject = 'Use a Cost Center or a WBS Element, not both';
   else if (!cc && !wbs && needsCostObject(c.gl, c.diffCents ?? bankCents)) p.costObject = 'Enter a Cost Center or a WBS Element';
@@ -50,8 +55,10 @@ export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
   const text = c.text || '';
   const asg = c.assignment || ''; // optional – left blank when not filled in
   const base = { assignment: asg, text, company: e.code, txnId: t.id };
-  const offset = { ...base, gl: c.gl, cents: amt, costCenter: c.costCenter ?? '', wbs: c.wbs ?? '', taxJurisdiction: taxJurisdictionFor(e, c.gl) };
-  const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: taxJurisdictionFor(e, bankSide) };
+  // an FX entry carries no tax jurisdiction on either line (#252)
+  const tax = (gl: string) => (c.fx ? '' : taxJurisdictionFor(e, gl));
+  const offset = { ...base, gl: c.gl, cents: amt, costCenter: c.costCenter ?? '', wbs: c.wbs ?? '', taxJurisdiction: tax(c.gl) };
+  const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: tax(bankSide) };
   return signed < 0
     ? [{ ...offset, side: 'Dr', date: t.date }, { ...out, side: 'Cr' }]
     : [{ ...out, side: 'Dr', date: t.date }, { ...offset, side: 'Cr' }];
@@ -80,4 +87,24 @@ export function jeToSheetRow(l: JeLine): (string | number | null)[] {
 export function jeCopyRows(lines: JeLine[]): string {
   const fmt = (v: unknown, i: number) => (i === JE_COL.amount && typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v == null ? '' : String(v));
   return lines.map(l => jeToSheetRow(l).map(fmt).join('\t') + '\r\n').join('');
+}
+
+/* ---------- #252 FX Loss / Gain ---------- */
+/** The difference (bank minus SAP, signed like the bank amount) is a loss when the bank took out more than SAP booked, or brought in less (negative);
+ *  a gain when it is positive. */
+export const fxKind = (diffCents: number): 'loss' | 'gain' => (diffCents < 0 ? 'loss' : 'gain');
+/** A Bank Transaction can get an FX entry when it is matched to SAP Documents with a difference and is not a batch payment. */
+export const fxOffered = (t: Pick<BankTxn, 'payment'>, diffCents: number | undefined) => !!diffCents && !t.payment?.batch;
+/** Whether the company has what an FX entry needs: the FX Loss GL (the Gain GL is the same account unless set), and an Assignment. */
+export const fxSetup = (e: Entity | undefined): string => (!e ? '' : !GL_RE.test((e.fxLossGL ?? '').trim()) ? 'Set the FX Loss GL for this company in Settings first' : e.fxGainGL?.trim() && !GL_RE.test(e.fxGainGL.trim()) ? 'The FX Gain GL in Settings must be 8 digits' : !(e.fxAssignment ?? '').trim() ? 'Set the FX Assignment for this company in Settings first' : '');
+/** Pre-filled coding for the FX entry from the company's settings. Never carries a tax jurisdiction; Cost Center / WBS only when the company has one. */
+export function fxCoding(e: Entity, diffCents: number): Coding {
+  const kind = fxKind(diffCents);
+  return {
+    gl: kind === 'gain' && e.fxGainGL?.trim() ? e.fxGainGL.trim() : (e.fxLossGL ?? '').trim(),
+    text: (e.fxText ?? '').trim() || (kind === 'loss' ? 'FX Loss' : 'FX Gain'),
+    assignment: (e.fxAssignment ?? '').trim(),
+    costCenter: e.fxCostCenter?.trim() || undefined, wbs: e.fxCostCenter?.trim() ? undefined : e.fxWbs?.trim() || undefined,
+    diffCents, fx: kind,
+  };
 }

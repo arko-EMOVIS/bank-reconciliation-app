@@ -20,7 +20,7 @@ ok(await items.count() === 2, 'two rec workbooks queued');
 ok((await items.allInnerTexts()).every(t => t.includes('Past Rec Workbook')), 'listed as Past Rec Workbook');
 const all = (await items.allInnerTexts()).join('\n');
 ok(all.includes('1279') && all.includes('1320'), 'company picked from each workbook (1279, 1320)');
-await p.getByRole('button', { name: /^Import 2 Files$/ }).click();
+await p.getByRole('button', { name: /^Import 2 Files$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
 await p.waitForTimeout(1500);
 const books = p.getByTestId('summary-book');
 ok(await books.count() === 2, 'summary lists both workbooks');

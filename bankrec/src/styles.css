@@ -407,19 +407,25 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .copycell:hover, .amt:hover { border-color: var(--soft-ring); background: var(--fill); }
 .copycell:focus-visible, .amt:focus-visible { background: var(--fill); }
 .copycell:hover > svg, .amt:hover .ci { opacity: 1; color: var(--accent-text); }
-.t .copycell:not(.cc-btn), .t .amt { border-color: transparent; background: transparent; }
-.t .copycell:not(.cc-btn) > svg, .t .amt .ci { opacity: 0; }
-.t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
-.t .copycell:not(.cc-btn):hover > svg, .t .copycell:not(.cc-btn):focus-visible > svg, .t .amt:hover .ci, .t .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
-.copycell.done, .amt.done, .t .copycell.done, .t .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
-.copycell.done > svg, .amt.done .ci, .t .copycell.done > svg, .t .amt.done .ci { opacity: 1; color: var(--ok); }
+.copycell:not(.cc-btn), .amt { border-color: transparent; background: transparent; }
+.copycell:not(.cc-btn) > svg, .amt .ci { opacity: 0; }
+tr:hover .copycell:not(.cc-btn) > svg, tr:hover .amt .ci { opacity: .5; }
+.copycell:not(.cc-btn):hover, .copycell:not(.cc-btn):focus-visible, .amt:hover, .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
+.copycell:not(.cc-btn):hover > svg, .copycell:not(.cc-btn):focus-visible > svg, .amt:hover .ci, .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
+/* #238 – copy controls stay visible where copying is the purpose (.keep-copy: JE copy blocks, Payments, Clearing) and on touch screens, which have no hover */
+.keep-copy .copycell:not(.cc-btn) { border-color: var(--border2); background: var(--well); }
+.keep-copy .copycell:not(.cc-btn) > svg, .keep-copy .amt .ci { opacity: .6; }
+.keep-copy .t .copycell:not(.cc-btn) { border-color: transparent; background: transparent; }
+@media (hover: none) { .copycell:not(.cc-btn) > svg, .amt .ci { opacity: .6; } }
+.copycell.done, .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
+.copycell.done > svg, .amt.done .ci { opacity: 1; color: var(--ok); }
 .copycell.mono .v { font-family: var(--mono); font-size: var(--fs-sm); } .t .copycell.mono .v { font-size: inherit; }
 .copycell.block { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: 8px 10px; }
 .copycell.block > svg { margin-top: 2px; }
 .copycell.block > table { flex: 1; min-width: 0; }
 .copycell.icon-only { padding: 6px; justify-content: center; } .copycell.icon-only.disabled { opacity: .35; cursor: default; }
 .t .copycell.icon-only { padding: 7px; }
-.t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .8; }
+.keep-copy .t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .8; }
 .date-cc, .date-cc.block { padding: 1px 7px; }
 .date-cc.block { display: inline-flex; width: auto; align-items: center; } .date-cc.block > svg { margin-top: 0; }
 td.r .amt { margin: -3px -9px -3px 0; }
@@ -560,6 +566,8 @@ table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical
    headers 12px, status badges 11.5px. Controls (buttons, owner pills) keep their own size. */
 table.t td .mono, table.t td.mono, table.t td .chip { font-size: inherit; }
 table.t tr.r { cursor: pointer; } table.t tr.r:hover td { background: var(--bg-hover); }
+/* #242 – the keyboard focus ring of a row sits inside the row: the default ring outside it was cut off by the table's scroll box, which looked like a box around one cell */
+table.t tr.r:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 table.t tr.sel td { background: var(--row-sel); } /* #103 – selected row: neutral, the status bar stays */
 table.t td.r, table.t th.r { text-align: right; }
 table.t tfoot td { border-top: 2px solid var(--border2); background: var(--bg3); }
@@ -1142,3 +1150,4 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
 .co-order .grow { flex: 1; }
 
 .paytbl tr.pay-rem td { padding: var(--s-3) var(--s-4); background: var(--hov-neutral); }
+.imp-cutoff { margin-top: var(--s-3); max-width: 420px; }

@@ -88,7 +88,7 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   const je = buildJe(t, ent); if (!je) return null;
   const date = postingDate(t, meta);
   return (
-    <div className="je-copy">
+    <div className="je-copy keep-copy">
       <div><span className="k">Date</span><CopyCell value={fmtSapDate(date)} label="date" />{date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>}</div>
       <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
       <div className="full"><span className="k">SAP Entry</span>
@@ -116,11 +116,11 @@ function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide
 const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
 /** The "a rule fits this line" note. When only the wording fits (#222) it shows both amounts and offers Update Rule to the new amount. */
 function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: (m: string) => void }) {
-  if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
+  if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
   const amt = Math.abs(t.cents);
   return (
     <div className="sug p-7px-10px" data-testid="rule-differs">
-      <span className="fs-13"><Icon name="spark" size={13} duo /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
+      <span className="fs-13"><Icon name="spark" size={13} /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
       <div className="row wrap"><button className="btn sm" onClick={() => toast(store.updateRuleAmount(rule.id, amt))}>Update Rule to {fmtMoney(amt)}</button></div>
     </div>
   );
@@ -177,7 +177,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const sum = t.coding && <><span className="mono">{t.coding.gl}</span>{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</>;
 
   return (
-    <div className="je-acc">
+    <div className="je-acc keep-copy">
       {(diff !== undefined || (t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
         {diff !== undefined && <div className="muted fs-13">Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
         {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
@@ -250,7 +250,7 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
     toast(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
   };
   return (
-    <div className="col je-quick gap-10px">
+    <div className="col je-quick gap-10px keep-copy">
       <div className={`je-opt ${any ? 'has' : ''}`}>
         {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}

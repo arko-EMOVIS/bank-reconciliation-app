@@ -1,6 +1,6 @@
 // SAP FB50 paste layout (JE_Tool): 29 columns A–AC, no header/date/Dr-Cr, exact tab counts; tax jurisdiction; GL 60M–99M requirements.
 // Pure synthetic data – needs no testdata.
-import { buildJe, codingComplete, codingProblems, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
+import { buildJe, codingComplete, codingProblems, fxCoding, fxKind, fxOffered, fxSetup, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
 import type { BankTxn, Entity } from '../src/core/types';
 import { DEFAULT_ENTITIES } from '../src/core/migrate';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
@@ -34,4 +34,27 @@ ok(Object.keys(need('62270000', 100, { assignment: 'a', wbs: 'W' })).length === 
 ok(!codingComplete({ gl: '62270000', text: 't' }, 100) && codingComplete({ gl: '62270000', text: 't', assignment: 'a', costCenter: 'c' }, 100) && codingComplete({ gl: '12345678', text: 't' }, 100), 'codingComplete follows the rule');
 ok(buildJe(txn(-100, { gl: '62270000', text: 't' }), ent('1391')) === null, 'no JE lines generated for an incomplete coding');
 ok(!!buildJe(txn(-100, { gl: '62270000', text: 't', diffCents: 0 }), ent('1391')), 'zero difference amount needs nothing');
+
+/* #252 FX Loss / Gain: direction, exemptions, batch payments excluded */
+console.log('FX Loss / Gain');
+const fxE: Entity = { ...ent('1391'), fxLossGL: '79000000', fxGainGL: '', fxAssignment: 'FX', fxText: '' };
+ok(fxSetup(fxE) === '' && fxSetup({ ...fxE, fxLossGL: '' }) !== '' && fxSetup({ ...fxE, fxAssignment: '' }) !== '', 'FX needs the loss GL and an Assignment in Settings');
+// owner's example: SAP 40,000 out, bank 41,000 out -> difference -1,000 -> loss
+const loss = fxCoding(fxE, -100000), gain = fxCoding({ ...fxE, fxGainGL: '79000001' }, 100000);
+ok(fxKind(-100000) === 'loss' && fxKind(100000) === 'gain', 'bank paid more = loss, bank paid less = gain');
+ok(loss.gl === '79000000' && loss.text === 'FX Loss' && loss.assignment === 'FX' && loss.fx === 'loss' && loss.diffCents === -100000, 'loss coding comes from the company settings');
+ok(gain.gl === '79000001' && gain.text === 'FX Gain', 'gain uses the FX Gain GL when set');
+ok(fxCoding(fxE, 100000).gl === '79000000', 'gain falls back to the FX Loss GL when no Gain GL is set');
+const fxT = txn(-4100000, loss);
+const jl = buildJe(fxT, fxE)!;
+ok(jl.length === 2 && jl[0].gl === '79000000' && jl[0].side === 'Dr' && jl[1].gl === '51193301' && jl[1].side === 'Cr' && jl[0].cents === 100000, 'loss: row 1 = FX Loss (debit), row 2 = posting GL (credit), amount = the difference only');
+const gl2 = buildJe(txn(-3900000, { ...gain, gl: '79000000' }), fxE)!;
+ok(gl2[0].gl === '51193301' && gl2[0].side === 'Dr' && gl2[1].gl === '79000000' && gl2[1].side === 'Cr', 'gain: the order flips (posting GL debit, FX GL credit)');
+ok(jl.every(l => l.taxJurisdiction === ''), 'no tax jurisdiction on an FX entry, even on a 6xxxxxxx–7xxxxxxx GL');
+ok(!codingProblems(loss, -4100000).costObject && !codingProblems(loss, -4100000).assignment && codingComplete(loss, -4100000), 'no Cost Center / WBS needed on GL 79000000');
+ok(codingProblems({ ...loss, assignment: '' }, -4100000).assignment !== undefined && !codingComplete({ ...loss, assignment: '' }, -4100000), 'Assignment is still required');
+ok(codingProblems({ ...loss, costCenter: 'E1', wbs: 'W1' }, -4100000).costObject !== undefined, 'a Cost Center and a WBS together are still refused');
+ok(codingProblems({ ...loss, fx: undefined }, -4100000).costObject !== undefined, 'the same coding without the FX flag still needs a cost object (rule unchanged)');
+ok(fxCoding({ ...fxE, fxCostCenter: 'E279050007' }, -100).costCenter === 'E279050007' && fxCoding({ ...fxE, fxWbs: 'W-1' }, -100).wbs === 'W-1', 'optional Cost Center / WBS from Settings');
+ok(fxOffered({ payment: undefined }, -100000) && !fxOffered({ payment: undefined }, 0) && !fxOffered({ payment: { kind: 'out', name: '', partyId: '', batch: true } }, -100000), 'offered for a difference, never for a batch payment or no difference');
 process.exit(fails ? 1 : 0);

@@ -5,16 +5,16 @@ import { fmtMoney } from './core/util';
 import { sameText } from './core/normalize';
 import { SOLAR } from './icons';
 
-/** Solar icons: 'line' (Linear) for everyday buttons, `duo` (Bold Duotone) where the icon carries the page – nav, panel tabs, hero actions. */
-export const Icon = ({ name, size = 18, duo }: { name: string; size?: number; duo?: boolean }) => {
-  const body = (duo ? SOLAR.duo[name] : undefined) ?? SOLAR.line[name] ?? '';
-  return <svg className={`ic${duo ? ' duo' : ''}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
+/** Solar icons, Bold Duotone only (#250). New icons: add them to scripts/mkicons.cjs and run `npm run icons`. */
+export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
+  const body = SOLAR[name] ?? '';
+  return <svg className="ic" width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
 };
 
 /** statuses shown as a suggestion (#189): solid pink with the stars icon */
 const SUG_STATUS: string[] = ['suggested', 'near', 'pay_suggested'];
 export const Badge = ({ status, label, title }: { status: Status | string; label?: string; title?: string }) => (
-  <span className={`badge b-${status}`} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} duo />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
+  <span className={`badge b-${status}`} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
 );
 
 /** #233 – matched but not tying: "Partial Match", with the variance (bank − SAP, the group's total for a group) inline where there is room
@@ -58,7 +58,7 @@ export function Money({ c, bold, plus, copy = true }: { c: number | undefined; b
     // a span (not a <button>) so it can sit inside rows, labels and buttons; it copies and does nothing else
     <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''} ${bold ? 'fw-600' : ''}`} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR.line[tick ? 'check' : 'copy'] }} />
+      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR[tick ? 'check' : 'copy'] }} />
       <span className="v">{bracketed(text)}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
     </span>
   );
@@ -92,7 +92,8 @@ export function Modal({ title, onClose, children, footer, wide, dirty }: { title
     if (ref.current && !ref.current.contains(document.activeElement)) (ref.current.querySelector<HTMLElement>('.body input,.body textarea,.body select,.body .drop') ?? ref.current.querySelector<HTMLElement>('footer .primary,footer button'))?.focus();
     return () => { window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1); if (back && document.contains(back)) back.focus(); };
   }, []);
-  return (
+  // #241 – rendered on document.body: inside a glass card (backdrop-filter) a position:fixed dialog is sized to that card, not the screen, and was cut off
+  return createPortal(
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget && !dirty) onClose(); }}>
       <div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
@@ -101,8 +102,7 @@ export function Modal({ title, onClose, children, footer, wide, dirty }: { title
           <span className="row"><button className="btn" autoFocus onClick={() => setAsk(false)}>Keep Editing</button><button className="btn danger-fill" onClick={onClose}>Discard</button></span></div>}
         {footer && <footer>{footer}</footer>}
       </div>
-    </div>
-  );
+    </div>, document.body);
 }
 
 export function useToast() {

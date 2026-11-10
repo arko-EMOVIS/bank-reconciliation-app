@@ -22,7 +22,7 @@ async function importFiles(p, files, { done = true } = {}) {
   await p.getByRole('button', { name: /^Import( Files)?$/ }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles(files);
   await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click();
+  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
   await p.getByTestId('import-summary').waitFor();
   if (done) { await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(400); }
 }

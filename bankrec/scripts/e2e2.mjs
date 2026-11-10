@@ -54,7 +54,7 @@ await page.waitForSelector('.modal table.t tbody tr >> nth=3');
 await pick(page, 'aria-label=Company', '1279');
 const preview = await page.locator('.modal table.t tbody').innerText();
 ok(/Pasted Bank Rows/.test(preview), 'pasted rows recognised as bank rows');
-await page.click('text=/Import \\d+ Files?/'); await page.getByRole('button', { name: 'Done' }).click();
+await page.click('text=/Import \\d+ Files?/'); await page.getByRole('button', { name: 'Confirm Import' }).click(); await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForTimeout(700);
 console.log('  toast:', await toast());
 
@@ -214,7 +214,7 @@ const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.bann
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 await page.getByRole('button', { name: 'Yes, It Saved' }).click(); await page.waitForTimeout(200);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
-ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
+ok(bkJson.version === 2 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');
 ok(await page.locator('.banner.backup').count() === 0, 'reminder clears after backing up');
 const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.carryTo).length, cleared: bkJson.sap.filter(s => s.clearedInApp).length, meta: JSON.stringify(bkJson.meta) };
