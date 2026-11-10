@@ -158,7 +158,7 @@ console.log('#166 split match that doesn\'t add up');
   ok(rows.every(r => r.group?.diff === 1000 && r.status === 'diff'), 'both rows know their group\'s difference');
   ok(t.diffBook === 0, `book check ties (${t.diffBook}) – was Off by (150.00)`);
   const ws = buildRecWorkbook(st, '1279', '2026-09', rows).getWorksheet('Bank')!;
-  const e = [2, 3].map(r => Number((ws.getCell(`E${r}`).value as { result?: number })?.result ?? ws.getCell(`E${r}`).value));
+  const e = [5, 6].map(r => Number((ws.getCell(`E${r}`).value as { result?: number })?.result ?? ws.getCell(`E${r}`).value));
   ok(Math.round((e[0] + e[1]) * 100) === 15000, `Bank sheet Match Total adds up to the SAP Document once (${e.join(' + ')})`);
 }
 
@@ -220,8 +220,8 @@ console.log('#182 the workbook says whether it tied');
   setClose(st, '1279', '2026-09', '2026-09-28');
   st.meta['1279|2026-09'] = { ...st.meta['1279|2026-09'], beginCents: 100, bankEndCents: 0, bankEndDate: '2026-09-28', sapClearedCents: 500 };
   const ws = buildRecWorkbook(st, '1279', '2026-09', computeEntity(st, '1279', '2026-09').rows).getWorksheet('Month End')!;
-  const a3 = String(ws.getCell('A3').value);
-  ok(/^Period Ending Sep 28, 2026 · Off by/.test(a3) && /as of /.test(a3), `Month End sheet: "${a3}"`);
+  const a3 = String(ws.getCell('A4').value);
+  ok(/^Period Ending Sep 28, 2026 · Off by/.test(a3) && /as of /.test(a3), `Month End sheet (row 4, under the title block): "${a3}"`);
 }
 
 console.log('#201 known variances keep the month green (not tied to a company)');
@@ -238,7 +238,7 @@ console.log('#201 known variances keep the month green (not tied to a company)')
   const cells: string[] = []; ws.eachRow(r => r.eachCell(c => cells.push(typeof c.value === 'object' && c.value && 'formula' in c.value ? `=${(c.value as { result?: unknown }).result}` : String(c.value))));
   ok(cells.some(x => /Schedule \d – Known Variances/.test(x)) && cells.some(x => /Adjusted Bank Balance/.test(x)) && cells.some(x => /Adjusted Book Balance/.test(x)) && cells.some(x => /Prepared by/.test(x)), 'workbook has the standard bank-to-book layout, known-variance schedule and sign-off');
   let diffRow = -1; ws.eachRow((r, n) => { if (/^Difference – Adjusted Book/.test(String(r.getCell(2).value))) diffRow = n; });
-  ok(diffRow > 0 && /Ties Out/.test(String(ws.getCell('A3').value)), 'reconciliation difference row is there and the Month End sheet says it ties: ' + String(ws.getCell('A3').value).slice(0, 40));
+  ok(diffRow > 0 && /Ties Out/.test(String(ws.getCell('A4').value)), 'reconciliation difference row is there and the Month End sheet says it ties: ' + String(ws.getCell('A4').value).slice(0, 40));
 }
 
 console.log('#209 company order');
