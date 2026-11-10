@@ -1,6 +1,6 @@
 // SAP FB50 paste layout (JE_Tool): 29 columns A–AC, no header/date/Dr-Cr, exact tab counts; tax jurisdiction; GL 60M–99M requirements.
 // Pure synthetic data – needs no testdata.
-import { buildJe, codingComplete, codingProblems, fxCoding, fxKind, fxOffered, fxSetup, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
+import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, isSplit, withLines, fxCoding, fxKind, fxOffered, fxSetup, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
 import type { BankTxn, Entity } from '../src/core/types';
 import { DEFAULT_ENTITIES } from '../src/core/migrate';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
@@ -57,4 +57,41 @@ ok(codingProblems({ ...loss, costCenter: 'E1', wbs: 'W1' }, -4100000).costObject
 ok(codingProblems({ ...loss, fx: undefined }, -4100000).costObject !== undefined, 'the same coding without the FX flag still needs a cost object (rule unchanged)');
 ok(fxCoding({ ...fxE, fxCostCenter: 'E279050007' }, -100).costCenter === 'E279050007' && fxCoding({ ...fxE, fxWbs: 'W-1' }, -100).wbs === 'W-1', 'optional Cost Center / WBS from Settings');
 ok(fxOffered({ payment: undefined }, -100000) && !fxOffered({ payment: undefined }, 0) && !fxOffered({ payment: { kind: 'out', name: '', partyId: '', batch: true } }, -100000), 'offered for a difference, never for a batch payment or no difference');
+
+/* #259 – one JE split over several offset lines */
+console.log('Split JE (#259)');
+const sp = txn(-56456, { gl: '62270000', text: 'Merchant fees', assignment: 'Fees', costCenter: 'E279050007' });
+const one = jeCopyRows(buildJe(sp, ent('1391'))!);
+ok(codingLines(sp.coding!, sp.cents).length === 1 && !isSplit(sp.coding), 'a coding with no lines is one line for the whole amount (existing JEs load unchanged)');
+const two = withLines(sp.coding!, [{ gl: '62270000', text: 'Merchant fees', assignment: 'Fees', costCenter: 'E279050007', cents: 50000 }, { gl: '62280000', text: 'Late fee', assignment: 'Fees', wbs: '1391-182472-992', cents: 6456 }]);
+const spt = { ...sp, coding: two };
+ok(isSplit(two) && two.gl === '62270000' && two.text === 'Merchant fees' && allocLeft(two, sp.cents) === 0 && codingComplete(two, sp.cents), 'two lines that add up to the bank amount are complete; line 1 is mirrored into the plain fields');
+const sl = buildJe(spt, ent('1391'))!;
+ok(sl.length === 3 && sl.map(l => l.side).join() === 'Dr,Dr,Cr' && sl.map(l => l.gl).join() === '62270000,62280000,51193301', 'withdrawal: every offset line is a debit, then the bank / outstanding line as a credit (debits first)');
+ok(sl[2].cents === 56456 && sl[0].cents === 50000 && sl[1].cents === 6456 && sl.slice(0, 2).reduce((a, l) => a + l.cents, 0) === sl[2].cents, 'the bank line carries the full amount, the offsets add up to it');
+const sr = jeCopyRows(sl).split('\r\n');
+ok(sr.length === 4 && sr.slice(0, 3).every(r => r.split('\t').length === 29), 'the copy text has one 29-column row per line');
+ok(sr[0].split('\t')[10] === 'Merchant fees' && sr[1].split('\t')[10] === 'Late fee' && sr[1].split('\t')[28] === '1391-182472-992' && sr[0].split('\t')[17] === 'E279050007' && sr[1].split('\t')[17] === '', 'each line pastes its own text, cost center and WBS');
+ok(sr[0].split('\t')[6] === '010000000' && sr[1].split('\t')[6] === '010000000' && sr[2].split('\t')[6] === '', 'tax jurisdiction per line by its own GL');
+ok(sl[0].date === '2026-09-10' && sl[1].date === undefined, 'only the first line carries the date');
+// deposit: bank debit first, then each offset as a credit
+const dep = buildJe({ ...spt, cents: 56456 }, ent('1391'))!;
+ok(dep.map(l => l.side).join() === 'Dr,Cr,Cr' && dep[0].gl === '51193301' && dep[0].cents === 56456, 'deposit: bank line (debit) first, offsets as credits');
+// balancing
+const short = withLines(two, [{ ...two.lines![0], cents: 50000 }, { ...two.lines![1], cents: 5000 }]);
+ok(allocLeft(short, sp.cents) === 1456 && !codingComplete(short, sp.cents) && buildJe({ ...sp, coding: short }, ent('1391')) === null && /left to allocate/.test(codingIssue(short, sp.cents)), 'lines that do not add up: amount left shown, not ready, nothing to copy');
+const over = withLines(two, [{ ...two.lines![0], cents: 60000 }, two.lines![1]]);
+ok(allocLeft(over, sp.cents) === -10000 && !codingComplete(over, sp.cents) && /too much/.test(codingIssue(over, sp.cents)), 'too much allocated is refused too');
+ok(!codingComplete(withLines(two, [{ ...two.lines![0], cents: 56456 }, { ...two.lines![1], cents: 0 }]), sp.cents), 'a line with no amount is refused');
+// per-line validation
+const perLine = withLines(two, [two.lines![0], { gl: '62280000', text: 'Late fee', cents: 6456 }]);
+ok(!codingComplete(perLine, sp.cents) && /^Line 2: /.test(codingIssue(perLine, sp.cents)), 'each line is checked by itself: line 2 on GL 62280000 needs an Assignment and a Cost Center or WBS');
+ok(/^Line 1: Offset GL/.test(codingIssue(withLines(two, [{ ...two.lines![0], gl: '123' }, two.lines![1]]), sp.cents)), 'a short GL on line 1 is named as line 1');
+ok(!codingComplete(withLines(two, [two.lines![0], { ...two.lines![1], assignment: 'a', costCenter: 'c', wbs: 'w' }]), sp.cents), 'a line with both Cost Center and WBS is refused');
+// a difference JE splits the difference, not the bank amount
+const dsp = withLines({ ...two, diffCents: -2000 }, [{ ...two.lines![0], cents: 1500 }, { ...two.lines![1], cents: 500 }]);
+ok(codingComplete(dsp, -56456) && buildJe({ ...sp, coding: dsp }, ent('1391'))!.slice(-1)[0].cents === 2000, 'a difference JE splits the difference amount');
+// back to one line
+const back = withLines(two, [two.lines![0]]);
+ok(!isSplit(back) && back.lines === undefined && JSON.stringify(back) === JSON.stringify(sp.coding) && jeCopyRows(buildJe({ ...sp, coding: back }, ent('1391'))!) === one, 'removing the extra line gives the plain single-line JE again, byte for byte');
 process.exit(fails ? 1 : 0);

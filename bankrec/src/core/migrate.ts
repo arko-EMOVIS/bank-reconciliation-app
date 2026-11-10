@@ -1,6 +1,7 @@
 import type { BankTxn, Entity, PeriodMeta, Rule, SapItem, Store } from './types';
 import { nextYm } from './util';
 import { migrateParties } from './parties';
+import { dropSilentMemory } from './memory';
 
 /**
  * Backups and data files must keep loading in every future version of the app.
@@ -9,7 +10,7 @@ import { migrateParties } from './parties';
  *   2. Never delete or rename a field without a migration step.
  *   3. Unknown fields (written by a newer version) are carried through untouched.
  */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 /** Tax jurisdiction defaults (only used on JE lines whose GL is 60000000–69999999). Editable per company in Settings. */
 export const DEFAULT_ENTITIES: Entity[] = [
@@ -32,6 +33,8 @@ type Json = Record<string, unknown>;
 const MIGRATIONS: Record<number, (d: Json) => void> = {
   // v2 (2026-11-10, #239): saved Vendors & Customers (`parties`), built from the payment rules and the payees used so far. #247: Payment.ruleId, #249: Payment.note, #252: Entity fx* fields and Coding.fx are optional – nothing to convert.
   1: d => migrateParties(d as Parameters<typeof migrateParties>[0]),
+  // v3 (2026-11-10, #254): no silent memory – remembered notes and payees deleted, owners kept as suggestions, learned (`seed`) rules removed. #259: Coding.lines is optional – nothing to convert (a coding without `lines` is one line).
+  2: d => dropSilentMemory(d),
 };
 
 export interface LoadResult { store: Store; from: number; newer: boolean; notes: string[] }

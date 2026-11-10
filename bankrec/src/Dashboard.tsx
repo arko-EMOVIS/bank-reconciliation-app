@@ -7,7 +7,7 @@ import { clearingDays } from './core/clearing';
 import { Icon, Money, StackBar } from './ui';
 import { fmtDate, fmtLongDate, fmtMoney, monthLabel, periodOf } from './core/util';
 
-type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number }; state: 'closed' | 'tied' | 'unflagged' | 'off' | 'open' | 'none'; exported?: string;
+type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number; pend: number; pendPay: number }; state: 'closed' | 'tied' | 'unflagged' | 'off' | 'open' | 'none'; exported?: string;
   /** #226 – items carried to next month (green, but shown in gray), lines still to be flagged (amber), carried-in lines still open (amber), known variance counted */
   carry?: { n: number; cents: number; to: string }; unflag?: { n: number; cents: number }; aged?: { from: string; n: number }[]; known?: number };
 
@@ -17,7 +17,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone 
   openUnmatched: (person?: string) => void; exportRec: () => void; phone?: boolean;
 }) {
   const cos = useMemo<Co[]>(() => s.entities.map(e => {
-    if (!recTxns(s, e.code, ym).length) return { e, open: { sort: 0, je: 0, pay: 0, clear: 0, clearDays: 0 }, state: 'none' as const };
+    if (!recTxns(s, e.code, ym).length) return { e, open: { sort: 0, je: 0, pay: 0, clear: 0, clearDays: 0, pend: 0, pendPay: 0 }, state: 'none' as const };
     const d = computeEntity(s, e.code, ym);
     const t = tieOut(s, e.code, ym, d.rows);
     const n = (f: (st: string) => boolean) => d.rows.filter(r => r.carried !== 'out' && f(r.status)).length;
@@ -27,6 +27,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone 
       je: n(x => ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported'].includes(x)),
       pay: n(x => x === 'pay_ready'),
       clear: days.filter(x => x.pending.length).length, clearDays: days.length,
+      pend: d.rows.filter(r => r.carried !== 'out' && r.pending).length, pendPay: d.rows.filter(r => r.carried !== 'out' && r.pending && !!r.txn.payment).length,   // #258 – typed SAP Documents waiting for the next import (not open work)
     };
     const last = [...d.rows].filter(r => r.txn.balanceCents !== undefined && r.carried !== 'in').sort((a, b) => (a.txn.date < b.txn.date ? 1 : -1))[0];
     const bank = t.bankEnd ?? last?.txn.balanceCents;
@@ -79,7 +80,7 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
   const [more, setMore] = useState(false);
   const st = STATE[c.state];
   const { e, t } = c;
-  const todo: [string, number, string][] = [['To Sort', c.open.sort, 'reconcile'], ['Journal Entr' + (c.open.je === 1 ? 'y' : 'ies'), c.open.je, 'jes'], ['Payment' + (c.open.pay === 1 ? '' : 's'), c.open.pay, 'payments'], ...(e.clears ? [['Clearing Date' + (c.open.clear === 1 ? '' : 's'), c.open.clear, 'clearing'] as [string, number, string]] : [])];
+  const todo: [string, number, string][] = [['To Sort', c.open.sort, 'reconcile'], ['Journal Entr' + (c.open.je === 1 ? 'y' : 'ies'), c.open.je, 'jes'], ['Payment' + (c.open.pay === 1 ? '' : 's'), c.open.pay, 'payments'], ...(e.clears ? [['Clearing Date' + (c.open.clear === 1 ? '' : 's'), c.open.clear, 'clearing'] as [string, number, string]] : []), ...(c.open.pend ? [['Pending Match', c.open.pend, c.open.pendPay * 2 > c.open.pend ? 'payments' : 'jes'] as [string, number, string]] : [])];
   const done = c.d ? c.d.summary.byStatus.matched + c.d.summary.byStatus.netzero + c.d.summary.byStatus.ignored : 0;
   const total = c.d?.summary.total ?? 0;
   const none = c.state === 'none';
@@ -117,8 +118,8 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
         </div>
         <div className="co-todo">
           {todo.map(([label, n, v]) => phone // a phone can't open those screens: plain text, not a button
-            ? <span key={v} className={`todo plain ${n ? '' : 'zero'}`}><b>{n}</b> {label}</span>
-            : <button key={v} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
+            ? <span key={label} className={`todo plain ${n ? '' : 'zero'}`}><b>{n}</b> {label}</span>
+            : <button key={label} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
         </div>
         <button className="co-toggle" aria-expanded={more} aria-controls={id} onClick={() => setMore(m => !m)}>{more ? 'Hide Details' : 'Show Details'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
         {more && <div className="co-more" id={id}>
@@ -163,7 +164,7 @@ function Welcome({ openImport, askRestore }: { openImport: () => void; askRestor
       <ol className="lh-1_9 desk-only">
         <li>Drop the <b>bank export</b> for each company (Santander / RBC).</li>
         <li>Drop the <b>SAP GL export</b> for the outstanding-bank GL.</li>
-        <li>Optional: drop last month's <b>completed rec workbooks</b> so it learns your notes, owners and coding.</li>
+        <li>Optional: drop last month's <b>completed rec workbooks</b> to load them as history; any coding rules they suggest are listed for you to confirm.</li>
       </ol>
       <div className="row wrap">
         <button className="btn primary desk-only" onClick={openImport}><Icon name="upload" /> Import Files</button>

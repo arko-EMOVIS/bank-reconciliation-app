@@ -1,6 +1,5 @@
 import type { BankTxn, Entity, ImportResult, RawSap, SapItem, Store } from './types';
 import { isTransfer } from './normalize';
-import { noteKey, respKey } from './rules';
 import { closingDayOf, fmtDate, fmtLongDate, fmtMoney, hash, monthLabel, monthOf, periodOf } from './util';
 import { reconstructChain } from './importers';
 import { periodKey } from './derive';
@@ -183,9 +182,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
         srcKey: t.srcKey, source: fileName, asOf, sapIds: [], note: '', responsible: '',
       };
       if (idx >= 0) { txn.possibleDupOf = store.bank[idx].id; rep.possibleDups.push(txn.id); }
-      const vn = store.vendor[noteKey(txn)], vr = store.vendor[respKey(txn)];
-      if (vn?.note) txn.note = vn.note;
-      void vr; // the remembered owner is offered as a suggestion on Reconcile (one click to accept), not filled in silently
+      // #254 – nothing is carried over from other transactions: no remembered note, and the owner is only a suggestion on Reconcile
       store.bank.push(txn); rep.addedTxns++;
       if (!txn.note) pairTransfer(store, txn, E);
     }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { BankTxn, Coding, Entity, Rule, Store } from './core/types';
-import type { Row } from './core/derive';
+import type { BankTxn, Coding, CodingLine, Entity, Rule, Store } from './core/types';
+import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store, useStore } from './store';
-import { CopyCell, FromRule, Icon, Select, Money, copyText, fmtSapDate, goView } from './ui';
+import { Badge, CopyCell, FromRule, Icon, Select, Money, copyText, fmtSapDate, goView } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
-import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
+import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, needsCostObject, postingGL, sapDoc, withLines } from './core/je';
 import { useRemember } from './Remember';
 import { fmtDate, fmtMoney, postingDate } from './core/util';
 
@@ -37,8 +37,27 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
   );
 }
 
+/** #257 / #258 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments, batch payments): the number(s) of the matched SAP lines, else the typed one with its
+ *  "Pending Match" tag until an SAP import contains it. Rows not matched yet keep the box to type the number. */
+export function DocCell({ r, toast, noBox }: { r: Row; toast: (m: string) => void; noBox?: boolean }) {
+  const t = r.txn;
+  if (r.status === 'matched') return <span className="badge b-ok" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{r.docs.join(', ') || 'SAP'} · Matched</span>;
+  return (
+    <span className="doc-cell">
+      {r.status === 'diff' && r.docs.length > 0 && <span className="row gap-1"><span className="chip">{r.docs.slice(0, 2).join(', ')}{r.docs.length > 2 ? ` +${r.docs.length - 2}` : ''}</span><Badge status="diff" label="Partial Match" /></span>}
+      {r.status !== 'diff' && !noBox && <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}
+      {r.pending && <span className="badge b-pay_posted" data-testid="pending-match" title={PENDING_HINT}>{PENDING_MATCH}</span>}
+    </span>
+  );
+}
+
 /** the five fields as one comparable string (blanks and trailing spaces don't count) */
-const normCoding = (x?: Coding) => JSON.stringify([x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()));
+const normCoding = (x?: Coding) => JSON.stringify([[x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()), isSplit(x) ? x!.lines!.map(l => [l.gl, l.text, l.costCenter, l.wbs, l.assignment, l.cents].map(v => (typeof v === 'number' ? v : (v ?? '').trim()))) : null]);
+/** a coding as it is saved: every box trimmed, blanks dropped (#259: every line too) */
+const cleanCoding = (c: Coding, diffCents?: number): Coding => {
+  const one = <T extends { gl: string; text: string; costCenter?: string; wbs?: string; assignment?: string }>(x: T): T => ({ ...x, gl: x.gl.trim(), text: x.text.trim(), costCenter: x.costCenter?.trim() || undefined, wbs: x.wbs?.trim() || undefined, assignment: x.assignment?.trim() || undefined });
+  return { ...one(c), ...(c.lines ? { lines: c.lines.map(one) } : {}), diffCents };
+};
 /** #234 – the Journal Entry details are the transaction's one set of details: when they change somewhere else (the Transactions panel or the Journal Entries screen) the boxes here show the new values. */
 function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?: () => void) {
   const last = useRef(normCoding(t.coding));
@@ -72,13 +91,13 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: 
 }
 
 /** The JE lines as SAP will get them – shown inside the "SAP entry" copy box, columns in the same order as the paste.
- *  Empty optional columns are left out; Debit/Credit isn't pasted (it's picked by hand in SAP) so it comes last. */
+ *  Empty optional columns are left out; Debit/Credit isn't pasted (it's picked by hand in SAP) so it is shown first, where it is never cut off (#256). */
 export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const je = buildJe(t, ent); if (!je) return null;
   const has = (k: 'taxJurisdiction' | 'assignment' | 'costCenter' | 'wbs') => je.some(l => l[k]);
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th></tr></thead>
-      <tbody>{je.map((l, i) => <tr key={i}><td className="mono">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono">{l.wbs}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td></tr>)}</tbody></table></div>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}</tr></thead>
+      <tbody>{je.map((l, i) => <tr key={i}><td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono brk-any">{l.costCenter}</td>}{has('wbs') && <td className="mono brk-any">{l.wbs}</td>}</tr>)}</tbody></table></div>
   );
 }
 
@@ -97,7 +116,7 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   );
 }
 
-type StepN = 1 | 2 | 3;
+type StepN = 1 | 2;
 /** One accordion step on the Journal Entries panel: a full-width header (number or ✓, title, one-line summary, chevron) that opens its body. */
 function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide }: { n: StepN; title: string; done: boolean; open: boolean; locked?: boolean; summary?: ReactNode; onOpen: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -126,8 +145,17 @@ function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; d
   );
 }
 
-/** Journal Entries panel: fill in → copy into SAP → SAP Document, one step open at a time so the whole flow fits a 1080p screen.
- *  Saving opens step 2, copying the SAP entry opens step 3, saving the SAP Document closes the flow with a "next" prompt. */
+/** An amount box that keeps what is typed ("5.", "1,2") and reports whole cents. */
+function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: number) => void; label: string }) {
+  const [v, setV] = useState(cents ? (cents / 100).toFixed(2) : '');
+  useEffect(() => { const n = Math.round((parseFloat(v.replace(/,/g, '')) || 0) * 100); if (n !== cents) setV(cents ? (cents / 100).toFixed(2) : ''); }, [cents]); // eslint-disable-line react-hooks/exhaustive-deps  // changed from outside (Use Remaining): show it
+  return <input type="text" inputMode="decimal" className="je-amt num" value={v} placeholder="0.00" aria-label={label}
+    onChange={e => { const x = e.target.value.replace(/[^\d.,]/g, ''); setV(x); onChange(Math.round((parseFloat(x.replace(/,/g, '')) || 0) * 100)); }}
+    onBlur={() => setV(cents ? (cents / 100).toFixed(2) : '')} />;
+}
+
+/** Journal Entries panel: fill in → copy into SAP (with the SAP Document box at the bottom, #256), two steps. Saving opens step 2; copying keeps it open
+ *  (the Debit / Credit column is needed while the entry is keyed into SAP); saving the SAP Document shows the "next" prompt. */
 export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: Row; store: Store; ent: Entity; diff?: number; toast: (m: string) => void; onNext: () => void }) {
   const t = row.txn;
   const rule = row.ruleId ? st.rules.find(r => r.id === row.ruleId) : ruleFor(t, st.rules);  // row.ruleDiffers: only the wording fits (#222)
@@ -136,7 +164,13 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const [tried, setTried] = useState(false);
   const rem = useRemember(t, ent.name, 'je');
   const [touched, setTouched] = useState(false);
-  const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => ({ ...x, [k]: v })); };
+  const split = isSplit(c);
+  const total = jeTotal(c, t.cents), left = allocLeft(c, t.cents);
+  const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => (isSplit(x) ? withLines({ ...x, [k]: v }, x.lines!.map((l, i) => (i === 0 ? { ...l, [k]: v } : l))) : { ...x, [k]: v })); };
+  /** #259 – edit one line of a split entry (line 1 is mirrored into the plain fields) */
+  const setLine = (i: number, patch: Partial<CodingLine>) => { setTouched(true); setC(x => withLines(x, x.lines!.map((l, j) => (j === i ? { ...l, ...patch } : l)))); };
+  const addLine = () => { setTouched(true); setC(x => withLines(x, [...codingLines(x, t.cents), { gl: '', text: '', cents: 0 }])); };
+  const removeLine = (i: number) => { setTouched(true); setC(x => withLines(x, x.lines!.filter((_, j) => j !== i))); };
   const missingGL = !postingGL(ent);
   const ready = codingComplete(t.coding, t.cents);
   const dirty = normCoding(t.coding) !== normCoding(c);
@@ -145,25 +179,25 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   /** #234 – what is typed is kept as the details of the transaction when you leave a box (not only on Save Entry), so the Transactions panel shows the same. Values filled in from a rule are not saved until changed. */
   const persist = () => {
     if (!touched || !dirty) return;
-    const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment);
+    const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment) || split;
     if (!any) { if (t.coding) store.setCoding(t.id, undefined); return; }
-    store.setCoding(t.id, { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents });
+    store.setCoding(t.id, cleanCoding(c, diff ?? c.diffCents));
   };
   const posted = t.jeState === 'posted';
   const copied = t.jeState === 'exported' || posted;
-  // which step is open: the first one not done yet; 0 = all done (posted)
-  const [step, setStep] = useState<StepN | 0>(!ready ? 1 : !copied ? 2 : !t.jeDoc ? 3 : 0);
+  // which step is open: the first one not done yet; 0 = a posted entry stays folded
+  const [step, setStep] = useState<StepN | 0>(!ready ? 1 : t.jeDoc ? 0 : 2);
   const open = (n: StepN) => setStep(o => (o === n ? 0 : n));
   useEffect(() => { if (!ready && step !== 1) setStep(1); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps  // details cleared or undone elsewhere: back to step 1 (the panel isn't remounted on a status change any more – it would lose what you are typing)
 
   function save() {
     setTried(true);
     if (!dirty && ready && !rem.on) { wasReady.current = true; setStep(2); toast('Ready to copy'); return; }  // the details were already kept as you typed
-    const pr = codingProblems({ ...c, diffCents: diff ?? c.diffCents }, t.cents);
-    if (glProblem(c.gl) || !c.text.trim() || pr.assignment || pr.costObject) { toast(glProblem(c.gl) ? `Offset GL: ${glProblem(c.gl)}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
-    const coding: Coding = { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined, diffCents: diff ?? c.diffCents };
-    const n = store.setCoding(t.id, coding, rem.on ? rem.opts : undefined);
-    const wasRemember = rem.on;
+    const coding = cleanCoding(c, diff ?? c.diffCents);
+    const issue = codingIssue(coding, t.cents);
+    if (issue) { toast(issue); return; }
+    const n = store.setCoding(t.id, coding, rem.on && !split ? rem.opts : undefined);
+    const wasRemember = rem.on && !split;
     rem.setOn(false); setTouched(false); wasReady.current = true;
     if (codingComplete(coding, t.cents)) setStep(2);
     toast(wasRemember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
@@ -171,10 +205,11 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const copyEntry = async () => {
     if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
     if (!posted) store.markJe([t.id], 'exported');
-    toast('SAP entry copied – paste it into SAP');
-    setStep(3);
+    toast('SAP entry copied – paste it into SAP'); // #256 – the step stays open: the Debit / Credit column is needed while keying it in
   };
-  const sum = t.coding && <><span className="mono">{t.coding.gl}</span>{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</>;
+  const sum = t.coding && <><span className="mono">{t.coding.gl}</span>{isSplit(t.coding) && <span>+{t.coding.lines!.length - 1} more line{t.coding.lines!.length === 2 ? '' : 's'}</span>}{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</>;
+  const lineCoding = (l: CodingLine): Coding => ({ gl: l.gl, text: l.text, assignment: l.assignment, costCenter: l.costCenter, wbs: l.wbs, diffCents: l.cents });
+  const issues = codingIssue(c, t.cents);
 
   return (
     <div className="je-acc keep-copy">
@@ -188,30 +223,52 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
         {t.coding?.ruleId && !dirty && st.rules.some(r => r.id === t.coding!.ruleId) && <FromRule name={ruleName(st.rules.find(r => r.id === t.coding!.ruleId)!)} onEdit={() => goView('rules')} />}
-        <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
+        {!split ? <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
+          : (
+            <div className="col gap-3" data-testid="je-lines">
+              {c.lines!.map((l, i) => (
+                <div key={i} className="je-line" data-testid="je-line">
+                  <div className="je-line-h">
+                    <b>Line {i + 1}</b>
+                    <label className="f f-row">Amount <AmountBox cents={l.cents} label={`Amount for line ${i + 1}`} onChange={n => setLine(i, { cents: n })} />
+                      {tried && !(l.cents > 0) && <span className="err">Enter an amount</span>}</label>
+                    <span className="grow" />
+                    {left !== 0 && <button className="btn sm" disabled={l.cents + left <= 0} title="Put the amount that is still left on this line" onClick={() => { setLine(i, { cents: l.cents + left }); }}>Use Remaining</button>}
+                    <button className="btn subtle sm danger" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)}><Icon name="x" size={14} /> Remove</button>
+                  </div>
+                  <JeFields c={lineCoding(l)} set={(k, v) => setLine(i, { [k]: v } as Partial<CodingLine>)} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
+                </div>))}
+              <div className={`je-alloc ${left === 0 ? 'ok' : 'bad'}`} role="status" data-testid="je-alloc">
+                <span>Entry Total <b className="num">{fmtMoney(total)}</b></span>
+                <span>Allocated <b className="num">{fmtMoney(total - left)}</b></span>
+                <span>{left === 0 ? <b>Balanced ✓</b> : <><b>Doesn't Add Up</b> · {left > 0 ? 'Left to Allocate' : 'Over by'} <b className="num">{fmtMoney(Math.abs(left))}</b></>}</span>
+              </div>
+            </div>)}
+        {!c.fx && <div className="row"><button className="btn sm" data-testid="je-add-line" onClick={addLine}><Icon name="plus" size={14} /> Add Line</button>
+          {!split && <span className="faint fs-12">Split this entry over more than one GL (each line has its own amount and coding).</span>}</div>}
         {rem.fields}
         <div className="acc-foot">
-          {rem.check('use it automatically next time')}
+          {!split && rem.check('use it automatically next time')}
+          {split && <span className="faint fs-12">A rule can't hold a split entry.</span>}
           <span className="grow" />
           {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear Details</button>}
           <button className="btn primary" onClick={save} disabled={wasReady.current && ready && !dirty && !rem.on}>{wasReady.current && ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
         </div>
+        {split && tried && issues && <div className="badge b-warn ws-normal" role="status">{issues}</div>}
       </AccStep>
 
-      <AccStep n={2} wide title="Copy It into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={copied ? 'Copied' : undefined}>
+      <AccStep n={2} wide title="Copy It into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={t.jeDoc ? `SAP Document ${t.jeDoc}` : copied ? 'Copied' : undefined}>
         {dirty ? <div className="badge b-warn ws-normal">You changed the details – press “Update Entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
         <div className="acc-foot">
-          <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit for line 1, Credit for line 2.</span>
+          <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit or Credit for each line as shown.</span>
           <span className="grow" />
-          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP Entry <Icon name="next" size={14} /></button>
+          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP Entry</button>
         </div>
+        {/* #256 – always there under the SAP Entry: just type the SAP Document, no step to open */}
+        <div className="je-doc" data-testid="je-doc"><label className="f">SAP Document<PostedDoc key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={posted} toast={toast} /></label></div>
       </AccStep>
 
-      <AccStep n={3} title="Posted? Enter the SAP Document" done={!!t.jeDoc} locked={!ready} open={step === 3 && ready} onOpen={() => open(3)} summary={t.jeDoc ? `SAP Document ${t.jeDoc}` : undefined}>
-        <PostedDoc key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={posted} toast={toast} />
-      </AccStep>
-
-      {t.jeDoc && step === 0 && (
+      {t.jeDoc && ready && (
         <div className="je-done">
           <span><Icon name="check" size={14} /> Posted – SAP Document {t.jeDoc} matches on the next GL import.</span>
           <span className="grow" />
@@ -252,6 +309,12 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
     rem.setOn(false);
     toast(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
   };
+  // #259 – a split entry is edited on the Journal Entries screen only (a rule can't hold it, and saving single fields here would drop the other lines)
+  if (isSplit(t.coding)) return (
+    <div className="col je-quick gap-10px" data-testid="je-split-note">
+      <div className="badge b-info ws-normal">Split over {t.coding!.lines!.length} lines: {t.coding!.lines!.map(l => `${l.gl} ${fmtMoney(l.cents)}`).join(' · ')}</div>
+      <button className="btn sm as-start" onClick={() => goView('jes')}>Edit the Lines on Journal Entries</button>
+    </div>);
   return (
     <div className="col je-quick gap-10px keep-copy">
       <div className={`je-opt ${any ? 'has' : ''} ${applied ? 'from-rule' : ''}`}>

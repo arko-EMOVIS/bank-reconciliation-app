@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Store } from './core/types';
 import { Icon, Modal } from './ui';
-import { UNASSIGNED, unmatchedCounts } from './core/unmatched';
+import { unmatchedCounts, unmatchedPeople } from './core/unmatched';
 import { exportUnmatched } from './exporters';
 import { monthLabel, recMonth } from './core/util';
 
@@ -13,34 +13,37 @@ export function UnmatchedDialog({ s, ym, entity, initialPerson, onClose, toast }
   const [busy, setBusy] = useState(false);
   const ents = scope === 'all' ? withData : [entity];
   const counts = useMemo(() => unmatchedCounts(s, ym, ents), [s, ym, ents.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const people = [...new Set([...s.people, ...Object.keys(counts.byPerson)])].sort((a, b) => (a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b)));
+  const people = unmatchedPeople(counts.byPerson);   // #261 – most items first, nobody with nothing to export
+  const nothing = counts.total.bank + counts.total.sap === 0;
+  const who = person && people.some(p => p.name === person) ? person : '';   // the chosen person has nothing in this company: back to Everyone
   const ent = s.entities.find(e => e.code === entity);
-  const sel = person ? counts.byPerson[person] ?? { bank: 0, sap: 0 } : counts.total;
+  const sel = who ? counts.byPerson[who] ?? { bank: 0, sap: 0 } : counts.total;
 
   return (
     <Modal title="Export Unmatched Items" onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={busy} onClick={async () => {
+        <button className="btn primary" disabled={busy || nothing} onClick={async () => {
           setBusy(true);
-          try { const r = await exportUnmatched(s, ym, ents, person || undefined); toast(`Saved ${r.name} – ${r.bank} bank, ${r.sap} SAP`); onClose(); }
+          try { const r = await exportUnmatched(s, ym, ents, who || undefined); toast(`Saved ${r.name} – ${r.bank} bank, ${r.sap} SAP`); onClose(); }
           catch (e) { toast(`Export failed: ${String((e as Error).message || e)}`); setBusy(false); }
-        }}><Icon name="down" /> Export {person || 'Everyone'}'s List</button></>}>
+        }}><Icon name="down" /> Export {who || 'Everyone'}'s List</button></>}>
       <div className="muted fs-13">An Excel file with a Bank tab and an SAP tab for each company: Bank Transactions not matched to SAP, and SAP Documents not matched yet ({monthLabel(ym)}). GL, Cost Center / WBS, Assignment and Notes are blank cells to fill in.</div>
       <div className="row wrap">
         <label className="chk"><input type="radio" name="scope" checked={scope === 'one'} onChange={() => setScope('one')} /> {ent ? `${ent.code} · ${ent.name}` : 'This Company'}</label>
         {withData.length > 1 && <label className="chk"><input type="radio" name="scope" checked={scope === 'all'} onChange={() => setScope('all')} /> All Companies ({withData.length})</label>}
       </div>
-      <div className="who-grid" role="radiogroup" aria-label="Whose items">
-        <button role="radio" aria-checked={!person} className={`who ${!person ? 'on' : ''}`} onClick={() => setPerson('')}>
-          <b>Everyone</b><span>{counts.total.bank} bank · {counts.total.sap} SAP</span></button>
-        {people.map(p => { const c = counts.byPerson[p] ?? { bank: 0, sap: 0 }; return (
-          <button key={p} role="radio" aria-checked={person === p} className={`who ${person === p ? 'on' : ''}`} onClick={() => setPerson(p)}>
-            <b>{p}</b><span>{c.bank} bank · {c.sap} SAP</span></button>); })}
-      </div>
-      <div className="faint fs-12_5">
-        {person ? `${person}'s file: ${sel.bank} Bank Transaction${sel.bank === 1 ? '' : 's'} where they're the responsible person, and ${sel.sap} SAP Document${sel.sap === 1 ? '' : 's'} posted by their SAP user name.` : 'Everything unmatched, with the responsible person on each row.'}
-        {' '}SAP user names are linked to people in Settings → People.
-      </div>
+      {nothing ? <div className="empty p-30px" data-testid="nothing-unmatched"><h2 className="fs-16">Nothing unmatched</h2><div>Every Bank Transaction and SAP Document for {ents.length === 1 ? 'this company' : 'these companies'} in {monthLabel(ym)} is matched, so there is nothing to export.</div></div> : (<>
+        <div className="who-grid" role="radiogroup" aria-label="Whose items">
+          <button role="radio" aria-checked={!who} className={`who ${!who ? 'on' : ''}`} onClick={() => setPerson('')}>
+            <b>Everyone</b><span>{counts.total.bank} bank · {counts.total.sap} SAP</span></button>
+          {people.map(p => (
+            <button key={p.name} role="radio" aria-checked={who === p.name} className={`who ${who === p.name ? 'on' : ''}`} onClick={() => setPerson(p.name)}>
+              <b>{p.name}</b><span>{p.bank} bank · {p.sap} SAP</span></button>))}
+        </div>
+        <div className="faint fs-12_5">
+          {who ? `${who}'s file: ${sel.bank} Bank Transaction${sel.bank === 1 ? '' : 's'} where they're the responsible person, and ${sel.sap} SAP Document${sel.sap === 1 ? '' : 's'} posted by their SAP user name.` : 'Everything unmatched, with the responsible person on each row.'}
+          {' '}SAP user names are linked to people in Settings → People.
+        </div></>)}
     </Modal>
   );
 }

@@ -29,7 +29,7 @@ ok(d.payRules!.every(r => r.partyRef && findParty(d.parties, r.payment.name)?.id
 ok(JSON.stringify(d.payRules!.map(r => [r.pattern, r.payment.name, r.payment.partyId])) === JSON.stringify(v1.payRules.map(r => [r.pattern, r.payment.name, r.payment.partyId])), 'no rule lost or changed (name, ID, phrase)');
 const again = JSON.stringify(d); migrateParties(d); ok(JSON.stringify(d) === again, 'migrating twice changes nothing');
 const loaded = loadAny({ ...emptyStore(), version: 1, payRules: v1.payRules, vendor: v1.vendor, bank: [] });
-ok(loaded.from === 1 && loaded.store.version === 2 && (loaded.store.parties?.length ?? 0) === 3 && loaded.store.payRules!.every(r => r.partyRef), 'a version 1 backup loads, is upgraded, and keeps its rules');
+ok(loaded.from === 1 && loaded.store.version === 3 && (loaded.store.parties?.length ?? 0) === 3 && loaded.store.payRules!.every(r => r.partyRef), 'a version 1 backup loads, is upgraded, and keeps its rules');
 ok(loadAny({ ...emptyStore(), bank: [] }).store.parties?.length === 0, 'a store with no payment data gets an empty directory');
 const clash: Parameters<typeof migrateParties>[0] = { payRules: [rule('c1', 'A', 'FedEx', '111'), rule('c2', 'B', 'FedEx', '222')] };
 migrateParties(clash);
@@ -65,7 +65,7 @@ ok(filterOwners(st, '1391', []).join() === 'Arko,Hector', 'plus people set up fo
 
 console.log('#249 batch payment rules');
 const brule: PayRule = { id: 'b1', pattern: 'PAYROLL RUN', payment: { name: '', partyId: '', batch: true }, uses: 0 };
-const pe = payeeFor({ payRules: [brule], vendor: {} }, txn('PAYROLL RUN 0912', -900000));
+const pe = payeeFor({ payRules: [brule] }, txn('PAYROLL RUN 0912', -900000));
 ok(pe?.payment.batch === true && pe.payment.name === '' && pe.payment.ruleId === 'b1', 'a rule can mark a bank description as a Batch Payment (no vendor)');
-ok(payeeFor({ payRules: [rule('p1', 'FEDEX', 'FedEx', '1')], vendor: {} }, txn('FEDEX 1', -1))?.payment.batch === undefined, 'a normal rule is not a batch');
+ok(payeeFor({ payRules: [rule('p1', 'FEDEX', 'FedEx', '1')] }, txn('FEDEX 1', -1))?.payment.batch === undefined, 'a normal rule is not a batch');
 process.exit(fails ? 1 : 0);

@@ -4,11 +4,12 @@ import { store, useStore } from './store';
 import { parseFileBuffer, parsePastedText } from './core/importers';
 import { resolveEntity, entityByGL, entityByAccountName, sapOtherCompany, type ImportReport } from './core/apply';
 import type { ImportResult, Store } from './core/types';
+import type { RuleProposal } from './core/rules';
 import { fmtDate, fmtMoney, monthLabel } from './core/util';
 import { applyCutoff, isBankKind, previewImport, validCutoff } from './core/cutoff';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; data?: Uint8Array; }
-interface Book { file: string; entity?: string; ym?: string; txns: number; sap: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string }
+interface Book { file: string; entity?: string; ym?: string; txns: number; sap: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string; proposals: RuleProposal[] }
 let seq = 1;
 const KIND: Record<string, string> = { santander: 'Santander Export', rbc: 'RBC Export', bai: 'Santander PR (BAI) Export', table: 'Pasted Bank Rows', sap: 'SAP GL Export', recbook: 'Past Rec Workbook', unknown: 'Not Recognised' };
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -39,6 +40,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
   const fileRef = useRef<HTMLInputElement>(null);
   const teachRef = useRef<HTMLInputElement>(null);
   const [teachLog, setTeachLog] = useState<string[]>([]);
+  const [teachProposals, setTeachProposals] = useState<{ file: string; list: RuleProposal[] }[]>([]);
   const [imgNote, setImgNote] = useState(false);
   const [summary, setSummary] = useState<{ reps: ImportReport[]; books: Book[]; left: Item[]; entity?: string; ym?: string; cuts: Record<string, number>; cutoff?: string } | null>(null);
   const [cutoff, setCutoff] = useState(''); // #236 – optional; not remembered, so an old cutoff never hides rows by surprise
@@ -97,7 +99,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     const reps = store.importResults(cut.map(i => ({ result: i.result, fileName: i.name, entity: i.entity })));
     const done: Book[] = books.map(i => {
       const r = store.learnWorkbook(i.data!, i.name, i.entity);
-      return { file: i.name, entity: r.entity, ym: r.ym, txns: r.txns, sap: r.sap, matched: r.matched, kept: r.kept, entered: r.entered, tied: r.tied, label: r.label };
+      return { file: i.name, entity: r.entity, ym: r.ym, txns: r.txns, sap: r.sap, matched: r.matched, kept: r.kept, entered: r.entered, tied: r.tied, label: r.label, proposals: r.proposals };
     });
     const ent = cut.find(i => i.result.txns.length)?.entity ?? done[0]?.entity;
     const last = cut.flatMap(i => i.result.txns.map(t => t.date)).sort().pop() ?? done.map(b => b.ym).sort().pop();
@@ -105,14 +107,15 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     setSummary({ reps, books: done, left: [...known.filter(i => !list.includes(i)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7), cuts, cutoff: cutoffDay });
   }
   async function teach(files: FileList) {
-    setBusy('Learning…'); const log: string[] = [];
+    setBusy('Reading…'); const log: string[] = []; const props: { file: string; list: RuleProposal[] }[] = [];
     for (const f of Array.from(files)) {
       try {
         const r = store.learnWorkbook(new Uint8Array(await f.arrayBuffer()), f.name);
-        log.push(r.entity ? `${f.name}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches learned, ${plural(r.rules, 'coding rule')}, ${plural(r.vendorNotes, 'vendor note')}${r.kept ? ` · ${r.kept} already in the app – kept yours` : ''}` : `${f.name}: could not identify the entity`);
+        log.push(r.entity ? `${f.name}: ${r.txns} Bank Transactions, ${r.sap} SAP Documents, ${r.matched} matches${r.proposals.length ? `, ${plural(r.proposals.length, 'rule')} to review` : ''}${r.kept ? ` · ${r.kept} already in the app – kept yours` : ''}` : `${f.name}: could not identify the company`);
+        if (r.proposals.length) props.push({ file: f.name, list: r.proposals });
       } catch (e) { log.push(`${f.name}: ${String(e)}`); }
     }
-    setTeachLog(log); setBusy('');
+    setTeachLog(log); setTeachProposals(props); setBusy('');
   }
 
   if (summary) return <ImportSummary s={s} {...summary} onDone={() => onDone(summary.entity, summary.ym)} onGoTo={onGoTo} />;
@@ -198,10 +201,11 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
       <hr className="sep" />
       <div className="col gap-2">
         <div className="fw-600">Teach It from Past Months</div>
-        <div className="muted">Completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs) can also be dropped in the box at the top – this does the same. The app loads them as history and learns your notes, owners, SAP wording and any JE coding, so next month starts pre-filled. Bank Transactions already in the app are kept as they are.</div>
+        <div className="muted">Completed rec workbooks (the ones with the Bank / SAP / JE Tool tabs) can also be dropped in the box at the top – this does the same. The app loads them as history. Notes are not carried over, and no rule is created on its own: any coding rules a workbook suggests are listed for you to review, and only the ones you tick are created. Bank Transactions already in the app are kept as they are.</div>
         <div className="row"><button className="btn" disabled={!!busy} onClick={() => teachRef.current?.click()}><Icon name="spark" /> {busy || 'Choose Past Rec Workbooks…'}</button>
           <input ref={teachRef} type="file" multiple accept=".xlsx" hidden data-testid="teach-input" onChange={e => { if (e.target.files) void teach(e.target.files); e.target.value = ''; }} /></div>
         {teachLog.map((l, i) => <div key={i} className="muted fs-12_5" data-testid="teach-log">✓ {l}</div>)}
+        {teachProposals.map(p => <RuleReview key={p.file} file={p.file} list={p.list} />)}
       </div>
     </Modal>
   );
@@ -335,10 +339,11 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
                 <div><dt>New Bank Transactions</dt><dd>{b.txns}</dd></div>
                 <div><dt>Already in the App</dt><dd>{b.kept}</dd></div>
                 <div><dt>New SAP Document Lines</dt><dd>{b.sap}</dd></div>
-                <div><dt>Matches Learned</dt><dd>{b.matched}</dd></div>
+                <div><dt>Matches Loaded</dt><dd>{b.matched}</dd></div>
                 <div><dt>Clearing Entered</dt><dd>{b.entered}</dd></div>
               </dl>
-              {b.label && <div className={`badge ${b.tied ? 'b-ok' : 'b-warn'} ws-normal p-6px-3 as-start`}>Month End: {b.label}</div>}</>)}
+              {b.label && <div className={`badge ${b.tied ? 'b-ok' : 'b-warn'} ws-normal p-6px-3 as-start`}>Month End: {b.label}</div>}
+              {b.proposals.length > 0 && <RuleReview file={b.file} list={b.proposals} />}</>)}
           </div>))}
         {left.map(i => (
           <div key={i.id} className="card pad col gap-1 imp-file">
@@ -357,5 +362,31 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** #254 – rules a finished rec workbook suggests. Every one is shown with a checkbox and nothing is created until the owner confirms; unticked ones are dropped. */
+function RuleReview({ file, list }: { file: string; list: RuleProposal[] }) {
+  const [on, setOn] = useState<Set<string>>(new Set());
+  const [made, setMade] = useState<number | null>(null);
+  const toggle = (id: string) => setOn(x => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  if (made !== null) return <div className="muted fs-13" data-testid="rule-review-done">{made ? `✓ ${made} rule${made === 1 ? '' : 's'} created from ${file}.` : `No rules created from ${file}.`}</div>;
+  const ent = (code: string) => store.state.entities.find(e => e.code === code)?.name ?? code;
+  return (
+    <div className="card pad col gap-2" data-testid="rule-review">
+      <div className="row wrap jc-between"><b>Review Suggested Rules</b><span className="muted fs-13">{list.length} from {file} · none is created until you confirm</span></div>
+      <div className="tbl-wrap"><table className="t">
+        <thead><tr><th className="tick-col"><input type="checkbox" aria-label="Select All Suggested Rules" checked={on.size === list.length} onChange={e => setOn(e.target.checked ? new Set(list.map(p => p.id)) : new Set())} /></th><th>When the Description Contains</th><th>Company</th><th>Offset GL</th><th>Assignment</th><th>Text</th><th>Cost Center / WBS</th><th>From</th></tr></thead>
+        <tbody>{list.map(p => { const c = p.rule.coding; return (
+          <tr key={p.id} className="r" data-testid="rule-review-row">
+            <td className="tick-col"><input type="checkbox" checked={on.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Create a rule for ${p.rule.pattern}`} /></td>
+            <td>{p.rule.pattern}{p.rule.amountCents !== undefined && <span className="ml-6px"><Money c={p.rule.amountCents} /></span>}<div className="faint fs-12 ellipsis maxw-260" title={p.bankDesc}>{p.bankDesc}</div></td>
+            <td>{ent(p.entity)}</td><td><span className="chip">{c.gl}</span></td><td>{c.assignment}</td><td>{c.text}</td><td className="mono">{c.costCenter || c.wbs}</td><td className="muted">{p.from}</td>
+          </tr>); })}</tbody></table></div>
+      <div className="row gap-2">
+        <button className="btn primary" disabled={!on.size} data-testid="rule-review-create" onClick={() => { setMade(store.addRules(list.filter(p => on.has(p.id)).map(p => p.rule))); }}>Create {on.size || ''} Selected Rule{on.size === 1 ? '' : 's'}</button>
+        <button className="btn" data-testid="rule-review-discard" onClick={() => setMade(0)}>Discard All</button>
+      </div>
+    </div>
   );
 }

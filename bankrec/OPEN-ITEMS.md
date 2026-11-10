@@ -29,6 +29,8 @@ Owner: SAP accepts debit or credit on any row; owner prefers **debits first**, w
 
 **FX Loss / Gain entries (#252, 2026-11-10)**: drafted like difference entries – amount = bank minus SAP, debit row first (bank paid more = FX Loss debit / posting GL credit; paid less = gain, flipped), no tax jurisdiction, Assignment required, Cost Center / WBS optional. Unverified against real SAP: record here after the first one is posted.
 
+**Split JEs (#259, 2026-11-10)**: a JE with several offset lines pastes one row per offset line (each with its own GL, text, assignment, cost center / WBS and tax jurisdiction by its own GL) and one bank / outstanding row with the full amount; debits first (withdrawal: all offsets as debits, then the bank credit; deposit: bank debit, then the offsets as credits). Unverified against real SAP: record here after the first split entry is posted.
+
 ### Original notes
 
 **What it does now.** The pasted rows have no sign and no Dr/Cr marker. Both amounts are positive, and the **row order** is the only thing that says which side is which:
@@ -50,6 +52,6 @@ Owner confirmed SAP takes **M/D/YYYY with no leading zeros** (9/3/2026). Every c
 ## 4. Smaller open items carried from earlier versions
 
 - **`xlsx` (SheetJS) security warning – DONE (v9.8):** switched from the abandoned npm `xlsx` 0.18.5 to SheetJS's own 0.20.3 (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`).
-- **Not built:** batch payment file import; a Windows .exe wrapper (Tauri was discussed); importing bank screenshots with offline OCR.
+- **Not built:** saving a multi-line JE as a rule (a rule stays single-line, #259); batch payment file import; a Windows .exe wrapper (Tauri was discussed); importing bank screenshots with offline OCR.
 - **Company 1280 (Puerto Rico)** has bank exports (BAI CSV) but no historical rec workbook, so replay doesn't cover its matching.
 - **Replay misses** to look at someday: 4 wrong medium-confidence suggestions (two identical 401k amounts on the same day swapped, a Rippling tax line, an Unum line) and 10 lines with no suggestion. 3 of those have no accountant match either; of the other 7, six are 9/29–9/30 lines and one is a treasury transfer. Run `npm test` to list them.

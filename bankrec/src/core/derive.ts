@@ -9,7 +9,7 @@ export type Status =
 
 export const STATUS_LABEL: Record<Status, string> = {
   matched: 'Matched', diff: 'Partial Match', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE Rule Found',
-  je_ready: 'JE to Copy', je_exported: 'JE Copied', je_posted: 'JE Posted', pay_suggested: 'Payment?', unsorted: 'To Sort', pay_ready: 'Payment to Enter', pay_posted: 'Payment Posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next Month', theirs: 'Someone Else\'s',
+  je_ready: 'JE to Copy', je_exported: 'JE Copied', je_posted: 'Pending Match', pay_suggested: 'Payment?', unsorted: 'To Sort', pay_ready: 'Payment to Enter', pay_posted: 'Pending Match', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next Month', theirs: 'Someone Else\'s',
 };
 /** #237 – work priority for sorting by Status: what needs action first, Matched last. Defined once, here. */
 export const STATUS_ORDER: Record<Status, number> = {
@@ -19,7 +19,7 @@ export const STATUS_ORDER: Record<Status, number> = {
 };
 /** What a status chip shows: one chip per track (Journal Entry, Payment). The finer stage lives in STATUS_LABEL (Status sort, Excel export) and the JE/Payments filters. */
 export const CHIP_LABEL: Record<Status, string> = {
-  ...STATUS_LABEL, coding_suggested: 'Journal Entry', je_ready: 'Journal Entry', je_exported: 'Journal Entry', je_posted: 'Journal Entry', pay_ready: 'Payment', pay_posted: 'Payment',
+  ...STATUS_LABEL, coding_suggested: 'Journal Entry', je_ready: 'Journal Entry', je_exported: 'Journal Entry', pay_ready: 'Payment',
 };
 
 /** Statuses that still need the accountant */
@@ -42,6 +42,19 @@ export const filterOwners = (s: Store, entity: string, rows: { txn: BankTxn }[])
 export const isTheirs = (t: BankTxn, me: string) => !!t.responsible && !!me && t.responsible !== me;
 export const PAY_STATUSES: Status[] = ['pay_suggested', 'pay_ready', 'pay_posted'];
 
+/** #258 – the tag for a JE or payment whose SAP Document number was typed in but is not in an SAP import yet. It clears when the next import contains that document. */
+export const PENDING_MATCH = 'Pending Match';
+export const PENDING_HINT = 'Waiting for the next SAP import – it matches by SAP Document number, amount and company';
+
+/** #257 – the one place that decides which SAP Document number(s) a Bank Transaction shows, on every screen (Transactions, Payments, Journal Entries, panel, tie-out, Excel):
+ *  the documents of the SAP lines it is matched to (all of them, once each), else the number typed after posting. `typed` says the number
+ *  is only typed so far – no SAP line carries it yet. */
+export function rowDocs(r: { sapLines: SapItem[]; txn: BankTxn }): { docs: string[]; typed: boolean } {
+  const docs = [...new Set(r.sapLines.map(l => l.doc.trim()).filter(Boolean))];
+  const jeDoc = (r.txn.jeDoc ?? '').trim();
+  return docs.length ? { docs, typed: false } : { docs: jeDoc ? [jeDoc] : [], typed: !!jeDoc };
+}
+
 export interface Row {
   txn: BankTxn;
   status: Status;
@@ -52,6 +65,10 @@ export interface Row {
   /** #240 – a payment rule fits the wording but not its amount: suggested as "Update Rule to …", never applied by itself */
   payRuleDiffers?: PayRule;
   sapLines: SapItem[];
+  /** #257 – SAP Document number(s) to show for this row: the matched SAP lines', else the typed one (see `rowDocs`) */
+  docs: string[];
+  /** #258 – a JE / payment whose SAP Document number is typed but not in an SAP import yet: shown as "Pending Match"; clears (Matched, or Partial Match when the amount differs) once that document is imported */
+  pending?: boolean;
   groupTie: boolean;
   /** 'out': on this month's statement but recorded in a later month (carried over, or after the closing day – see `after`).
    *  'in': carried over from an earlier month. */
@@ -160,8 +177,8 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
       const sapSum = sapLines.reduce((a, s) => a + s.cents, 0);
       if (sapSum === t.cents) { status = 'matched'; groupTie = true; }
       else if (group && group.txnIds.length > 1 && group.diff === 0) { status = 'matched'; groupTie = true; }
-      else if (codingComplete(t.coding, t.cents)) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';
-      else status = 'diff';
+      else if (codingComplete(t.coding, t.cents) && !(t.jeState === 'posted' && t.coding?.diffCents === undefined && !!t.jeDoc && sapLines.some(l => l.doc.trim() === t.jeDoc!.trim()))) status = t.jeState === 'posted' ? 'je_posted' : t.jeState === 'exported' ? 'je_exported' : 'je_ready';  // a JE that books the difference of a Partial Match
+      else status = 'diff';  // #258 – the document is in SAP but the amount differs: the usual Partial Match, never "Matched" and never still pending
     } else if ((t.payment || codingComplete(t.coding, t.cents)) && flaggedSuggestion(t, sugg.get(t.id), sapById)) {
       // #220 – flagged as a Payment / JE (doc # typed or not, typo or not) but the SAP posting is now imported: suggest it like any other line
       sug = sugg.get(t.id); status = 'suggested';
@@ -188,7 +205,12 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
     }
     const sapSum = sapLines.reduce((a, l) => a + l.cents, 0);
     const variance = sapLines.length && status !== 'matched' && carried !== 'out' && !t.ignore && !t.netZero ? (group && group.txnIds.length > 1 ? group.diff : t.cents - sapSum) : undefined;
-    return { txn: t, status, sug, ruleId, ruleDiffers, payRuleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group, variance };
+    // #258 – a posted JE / payment is "Pending Match" until an SAP line carries its own document number; that number is shown next to any lines attached to a partial match
+    const rd = rowDocs({ sapLines, txn: t }), typedDoc = (t.jeDoc ?? '').trim();
+    const posted = (status === 'je_posted' || status === 'pay_posted') && carried !== 'out';
+    const pending = posted && !sapLines.some(l => l.doc.trim() === typedDoc) ? true : undefined;
+    const docs = pending && typedDoc && !rd.docs.includes(typedDoc) ? [...rd.docs, typedDoc] : rd.docs;
+    return { txn: t, status, sug, ruleId, ruleDiffers, payRuleDiffers, sapLines, docs, pending, groupTie, carried, after: after || undefined, recYm, group, variance };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;

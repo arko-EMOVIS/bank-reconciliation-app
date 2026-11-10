@@ -78,13 +78,13 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   if (bal?.from) endNote = `Ending balance is for ${fmtDate(m.bankEndDate!)}; closing day is ${fmtDate(close)} – using the ${fmtDate(close)} balance ${bal.from === 'file' ? 'from the bank file' : '(ending balance less the transactions after the closing day)'}`;
   else if (bankEnd !== undefined && m.bankEndDate && m.bankEndDate < close && !complete && !endStale && close !== monthEnd(ym)) endNote = `Ending balance is for ${fmtDate(m.bankEndDate)}; closing day is ${fmtDate(close)}`;
 
-  const item = (r: Row, cents = r.txn.cents): TieItem => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents, note: r.txn.note, doc: [...new Set(r.sapLines.map(l => l.doc))].join(', ') });
+  const item = (r: Row, cents = r.txn.cents): TieItem => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents, note: r.txn.note, doc: r.docs.join(', ') });
   const live = rows.filter(r => r.carried !== 'out');
   // rows after the closing day aren't in this month's ending balance – only rows carried over by hand are taken off it
   const carriedOut = rows.filter(r => r.carried === 'out' && !r.after).map(r => item(r));
   const carriedIn = rows.filter(r => r.carried === 'in').map(r => item(r));
   const unrecorded = live.filter(r => !r.sapLines.length && r.status !== 'netzero' && r.status !== 'ignored')
-    .map(r => ({ ...item(r), extra: r.status === 'suggested' || r.status === 'near' ? 'Suggested match not confirmed yet' : r.txn.payment ? (r.txn.jeState === 'posted' ? 'Payment posted – re-import SAP to match it' : `Payment ${r.txn.payment.kind === 'out' ? 'to' : 'from'} ${r.txn.payment.name} not entered yet`) : r.txn.jeState === 'posted' ? 'JE posted – re-import SAP to match it' : r.txn.coding ? 'JE drafted' : r.status === 'unsorted' ? 'Not sorted yet' : 'Needs a JE' }));
+    .map(r => ({ ...item(r), extra: r.status === 'suggested' || r.status === 'near' ? 'Suggested match not confirmed yet' : r.txn.payment ? (r.txn.jeState === 'posted' ? 'Pending Match – payment posted, re-import SAP to match it' : `Payment ${r.txn.payment.kind === 'out' ? 'to' : 'from'} ${r.txn.payment.name} not entered yet`) : r.txn.jeState === 'posted' ? 'Pending Match – JE posted, re-import SAP to match it' : r.txn.coding ? 'JE drafted' : r.status === 'unsorted' ? 'Not sorted yet' : 'Needs a JE' }));
   const ignoredNz = live.filter(r => r.status === 'netzero' || r.status === 'ignored').map(r => ({ ...item(r), extra: r.status === 'ignored' ? 'Ignored' : 'Nets to $0' }));
   const netZeroCents = sum(ignoredNz.filter(x => x.extra === 'Nets to $0'));
   // a difference is counted once per match group (#166): all bank rows in the group minus all SAP Documents they share
