@@ -1174,3 +1174,4 @@ table.t td.r .copycell:not(.block):not(.icon-only) { flex-direction: row-reverse
 table.t td.r .copycell.date-cc { left: 8px; }
 th.r .th-sort .sort-ic { order: -1; }
 table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child:not(.sortable), table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child .th-sort { padding-left: 16px; }
+@media (max-width: 1500px) { table.je-tbl td:not(:first-child), table.je-tbl th:not(:first-child) .th-sort, table.je-tbl th:not(.sortable):not(:first-child) { padding-left: 8px; padding-right: 8px; } } /* #246 – Journal Entries on a 1366px screen */
