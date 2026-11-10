@@ -220,6 +220,24 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .brand .logo { width: 30px; height: 30px; display: block; flex: none; }
 .brand .name { display: flex; flex-direction: column; line-height: 1.15; }
 .brand .name small { font-weight: 500; font-size: var(--fs-badge); color: var(--text3); letter-spacing: .2px; }
+.nav-toggle { margin-left: auto; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text3); cursor: pointer; flex: none; }
+.nav-toggle:hover, .nav-toggle:focus-visible { background: var(--hov); color: var(--text); }
+.nav-toggle .ic { transition: transform .2s var(--ease); }
+/* #274 – collapsed menu: a 76px icon rail (never on a phone or the one-row narrow menu) */
+@media (min-width: 761px) {
+  .app.collapsed { grid-template-columns: 76px 1fr; }
+  .app.collapsed .nav { position: relative; z-index: 30; overflow: visible; align-items: stretch; padding-left: var(--s-3); padding-right: var(--s-3); }
+  .app.collapsed .brand { flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 10px; }
+  .app.collapsed .brand .name, .app.collapsed .nav .foot { display: none; }
+  .app.collapsed .nav-toggle { margin-left: 0; } .app.collapsed .nav-toggle .ic { transform: rotate(180deg); }
+  .app.collapsed .nav-h { height: 1px; margin: var(--s-2) var(--s-3); padding: 0; overflow: hidden; font-size: 0; background: var(--border); }
+  .app.collapsed .nav button.item { justify-content: center; gap: 0; padding: 8px 0; overflow: visible; }
+  .app.collapsed .nav button.item .lbl { display: none; }
+  .app.collapsed .nav .count { position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; margin: 0; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: var(--fs-cap); line-height: 16px; justify-content: center; box-shadow: 0 0 0 2px var(--glass2); }
+  .app.collapsed .nav button.item.active .count { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px #fff; }
+  .app.collapsed .nav button.item::after { content: attr(data-tip); position: absolute; left: calc(100% + 12px); top: 50%; z-index: 60; transform: translateY(-50%); padding: 4px 10px; border-radius: var(--r-sm); background: var(--glass2); border: 1px solid var(--border2); box-shadow: var(--pop-shadow); color: var(--text); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; }
+  .app.collapsed .nav button.item:hover::after, .app.collapsed .nav button.item:focus-visible::after { opacity: 1; }
+}
 .nav-h { font-size: var(--fs-cap); text-transform: uppercase; letter-spacing: .08em; color: var(--text3); padding: 18px 12px 6px; margin: -3px 0; font-weight: 600; }
 .nav button.item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px; overflow: hidden;
   border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--text2); font-size: var(--fs-base); text-align: left; cursor: pointer;
@@ -242,7 +260,7 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .ttl h1 { margin: 0; font-size: var(--fs-h1); font-weight: 600; letter-spacing: -.2px; }
 .ttl .sub { font-size: var(--fs-sm); color: var(--text2); line-height: 1.3; max-width: 60ch; } /* #61 – wraps instead of cutting off */
 .content { flex: 1; overflow: auto; padding: 18px var(--s-5) 28px; min-height: 0; }
-.content.flush { padding: 0; overflow: hidden; }
+.content.flush { padding: var(--s-4); overflow: hidden; } /* #273 – Transactions: two floating cards on the page background */
 .banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 9px var(--s-5); background: var(--banner-bg); color: var(--warn); border-bottom: 1px solid var(--border); font-size: var(--fs-ui); }
 .banner.backup { background: var(--banner-backup-bg); color: var(--text); }
 .banner.backup svg { color: var(--accent-text); flex: none; }
@@ -599,8 +617,9 @@ td.row-acts { text-align: right; }
 
 /* ========== screens ========== */
 /* Transactions: bank list | review panel */
-.split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 40vw, 600px); height: 100%; min-height: 0; }
-.split .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 40vw, 600px); gap: var(--s-4); height: 100%; min-height: 0; }
+.split .left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--glass); box-shadow: var(--card-shadow); overflow: clip; }
+.split .panel { border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--glass); box-shadow: var(--card-shadow); }
 .split .desc { max-width: 230px; }
 .split table.t th:not(.sortable), .split table.t td { padding-left: 8px; padding-right: 8px; }
 .filters { display: flex; gap: 6px; padding: 10px 14px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); background: var(--bar-bg); overflow-x: clip; }
@@ -641,7 +660,6 @@ td.row-acts { text-align: right; }
 .ptab-wrap { position: relative; display: flex; } .ptab-wrap > .ptab { flex: 1; }
 .ptab-other .caret { font-size: var(--fs-cap); }
 .ptabs .ptab-other.open:not(.on) { background: var(--fill2); border-color: transparent; color: var(--text); }
-.posted-doc { display: flex; flex-direction: column; gap: 4px; } .posted-doc input { flex: 1; }
 /* SAP Documents list (#81): text and amount on one line, muted details below, checkbox centred */
 .gl-pane { display: flex; flex-direction: column; gap: 14px; }
 .gl-top { display: flex; flex-direction: column; gap: 10px; }
@@ -666,7 +684,7 @@ td.row-acts { text-align: right; }
 .je-split > .je-panel { position: sticky; top: 0; padding: 0; display: flex; flex-direction: column; }
 /* #246 – the cells of this table render with the shared 10px padding (`table.t td` outranks `.je-tbl td`), so its headers use it too instead of 7px */
 .je-tbl td.dcol { min-width: 150px; }
-.je-tbl .doc-in input { width: 122px; }
+.je-tbl .doc-box { width: 192px; }
 .txt-cell .copycell { max-width: 220px; }
 .je-tbl .txt-cell .copycell { max-width: 130px; }
 .je-head { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
@@ -693,7 +711,6 @@ td.row-acts { text-align: right; }
 .acc-foot .grow { flex: 1; }
 .acc-note { font-size: var(--fs-xs); cursor: help; }
 .acc-b .je-grid { gap: 8px 12px; }
-.acc-b .posted-doc .row { gap: 8px; }
 .je-done { display: flex; align-items: center; gap: 10px; margin: 2px 18px 16px; padding: 10px 14px; border-radius: var(--r-md); background: var(--ok-bg); color: var(--ok); font-size: var(--fs-ui); }
 .je-done .grow { flex: 1; }
 .je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); }
@@ -705,7 +722,7 @@ td.row-acts { text-align: right; }
 .je-alloc.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .je-alloc.bad { background: var(--bad-bg); color: var(--bad-ink); }
 .je-doc { border-top: 1px solid var(--line); padding-top: var(--s-3); }
-.je-doc .posted-doc { max-width: 420px; }
+.je-doc .doc-box { width: 280px; }
 .je-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .je-grid .span2 { grid-column: 1 / -1; }
 .je-copy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
@@ -728,17 +745,40 @@ td.row-acts { text-align: right; }
 .acc-b .je-prev td.brk-any { overflow-wrap: anywhere; }
 .acc-b .je-prev td.nw { white-space: nowrap; }
 .acc-b .je-prev td:not(.r) { white-space: normal; } /* #122 – long SAP text wraps so the whole entry fits the panel at 1080p */
-/* SAP Document box + its Save button (Payments, Journal Entries, Clearing) */
-.doc-in { display: inline-flex; align-items: center; gap: 6px; }
-.doc-in input { width: 128px; }
-.doc-save { flex: none; gap: 5px; }
-.doc-save:disabled { opacity: .6; }
-.btn.sm.doc-save { min-width: 34px; justify-content: center; }
+/* SAP Document box (#272): one joined control everywhere – the text box with its Save segment attached on the right, the focus ring on the whole unit */
+.posted-doc { display: flex; flex-direction: column; gap: 4px; }
+.doc-box { display: inline-flex; align-items: stretch; width: 214px; max-width: 100%; border: 1px solid var(--border2); border-radius: var(--r-sm); background: var(--well); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.doc-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft-ring); }
+.doc-box input[type=text] { flex: 1; min-width: 0; width: 100%; min-height: 30px; padding: 0 9px; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; }
+.doc-save { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 56px; padding: 0 10px; border: 0; border-left: 1px solid var(--border2); border-radius: 0; background: var(--fill); color: var(--text3); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s; }
+.doc-save:disabled { cursor: default; }
+.doc-box.save .doc-save, .doc-box.remove .doc-save { border-left-color: transparent; background: var(--btn); color: var(--btn-fg); }
+.doc-box.save .doc-save:hover, .doc-box.remove .doc-save:hover { background: var(--btn-hover); }
+.doc-box.saved .doc-save { color: var(--ok); }
+.badge-btn { border: 0; font-family: inherit; cursor: pointer; }
+.badge-btn:hover, .badge-btn:focus-visible { background: var(--fill2); }
 
 /* Payments */
 table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
-.paytbl .desc { max-width: 260px; } .paytbl .pay-desc-n { display: none; }
+.paytbl .desc-1 { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pay-text input { width: clamp(220px, 16vw, 340px); } .pay-id input { width: 120px; }
+/* #271 – one row per payment: the five copy fields sit on a faint strip, the actions are three icon buttons */
+.paytbl td.pay-copy { background: var(--hov-neutral); }
+.in-rule { position: relative; display: inline-flex; align-items: center; }
+.in-rule input.has-chip { padding-right: 32px; }
+.rule-chip { position: absolute; right: 5px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--info-bg); color: var(--info); cursor: pointer; }
+.rule-chip:hover, .rule-chip:focus-visible { background: var(--fill2); }
+.no-wrap { flex-wrap: nowrap; white-space: nowrap; } .use-sap { max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 28px; }
+.icon-acts { display: inline-flex; align-items: center; gap: 2px; }
+.paytbl .btn.icon { width: 30px; min-width: 30px; min-height: 30px; padding: 0; }
+.paytbl .btn.icon[aria-pressed=true] { background: var(--tile-on); color: var(--accent-ink); }
+.batch-row { cursor: pointer; } .batch-row.open > td { border-bottom-color: transparent; }
+.paytbl tr.batch-detail > td { padding: var(--s-2) var(--s-4) var(--s-4); background: var(--hov-neutral); }
+.batch-docs { width: 100%; background: transparent; } .batch-docs tr.tot td { border-top: 1px solid var(--border2); }
+.batch-extra { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-2); } .pad-s { padding: var(--s-2) 0; }
+.rem-card { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--well); }
+.rem-head { display: flex; align-items: center; gap: var(--s-2); } .rem-head .ic { color: var(--accent-text); }
+.rem-foot { display: flex; justify-content: flex-end; gap: var(--s-2); }
 /* folding cards (#88) */
 .fold-head { display: flex; align-items: center; gap: 10px; padding: var(--s-3) 14px; }
 .fold.open .fold-head { padding-bottom: var(--s-2); }
@@ -1062,18 +1102,17 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   .pay-id input { width: 84px; } .paytbl th .th-sort { white-space: normal; }
-  .paytbl th.dcol, .paytbl td.dcol { display: none; } .paytbl .pay-desc-n { display: block; max-width: 112px; margin-top: 2px; font-size: var(--fs-xs); } /* the bank description moves under the date */
-  .pay-text input { width: 100px; } .paytbl td.row-acts .btn.sm { padding: 0 5px; } .paytbl .doc-in input { width: 100px; } /* room for "Payment to NAME" and the SAP Document placeholder */
-  .paytbl td.row-acts .btn.sm { padding: 0 8px; }
+  .paytbl th.dcol, .paytbl td.dcol { display: none; } /* the bank description is one line; on narrow screens it is left out (Show Row has it) */
+  .pay-text input { width: 100px; } .paytbl .doc-box { width: 150px; } /* room for "Payment to NAME" and the SAP Document placeholder */
+  .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; } /* #273 – the two cards keep a tighter gap so the table still fits without scrolling sideways */
   .tie-inputs { grid-template-columns: minmax(0, 1fr); } /* #230 – the two groups stack */
   .rec-tbl .desc { max-width: 232px; } .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
-  .paytbl td.row-acts { white-space: normal; } /* #232 – Remember This wraps under To JE / Show Row instead of widening the table */
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
   .app { grid-template-columns: 200px 1fr; } .nav { padding-left: var(--s-2); padding-right: var(--s-2); } .nav button.item { gap: var(--s-2); padding-left: 10px; padding-right: 10px; white-space: nowrap; }
   .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 160px; } /* Import stays on the first line */
-  .split { grid-template-columns: minmax(0, 1fr) 346px; }
+  .split { grid-template-columns: minmax(0, 1fr) 326px; }
   .ttl .sub { display: none; } /* #180 – the page subtitle wrapped to 3 lines; the page title says enough */
   .rec-tbl .desc { max-width: 260px; } .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
   .split table.rec-tbl th:not(.sortable), .split table.rec-tbl td, .rec-tbl th .th-sort { padding-left: 4px; padding-right: 4px; } .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 10px; }
@@ -1084,7 +1123,7 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 @media (max-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .je-split { grid-template-columns: 1fr; } }
 @media (max-width: 980px) {
-  .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } .split .panel.hidden { display: none; }
+  .content.flush { padding: var(--s-2); } .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; border: 0; border-radius: 0; box-shadow: none; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } .split .panel.hidden { display: none; }
   .only-narrow, .btn.only-narrow { display: inline-flex; }
   .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 220px; }
 }

@@ -13,10 +13,11 @@ export function jeCopyText(t: BankTxn, ent: Entity): string {
   const je = buildJe(t, ent); return je ? jeCopyRows(je) : '';
 }
 
-/** After posting in SAP: type the SAP Document and press Save (or Enter). Nothing is saved just by leaving the box, so a row never
- *  jumps away while you type. Saving an empty box removes the document; Escape puts back what was saved.
- *  The transaction matches itself as soon as that document is in a GL import. */
-export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; jeDoc?: string; posted: boolean; toast: (m: string) => void; compact?: boolean }) {
+/** #272 – the one SAP Document box, everywhere the number is typed: a text box with a Save segment attached on its right (one outlined unit).
+ *  After posting in SAP: type the number and press Save (or Enter). Nothing is saved just by leaving the box, so a row never jumps away while you type.
+ *  The segment is filled when there is something to save, shows ✓ once saved and "Remove" when the box was emptied; Escape puts back what was saved.
+ *  The transaction matches itself as soon as that document is in a GL import. `help` adds the explanation line under the box (panels). */
+export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: string; jeDoc?: string; toast: (m: string) => void; help?: boolean; focus?: boolean; onDone?: () => void }) {
   const [v, setV] = useState(jeDoc ?? '');
   const saved = jeDoc ?? '', d = v.trim(), dirty = d !== saved;
   const commit = () => {
@@ -24,29 +25,34 @@ export function PostedDoc({ id, jeDoc, posted, toast, compact }: { id: string; j
     if (!dirty) { if (!d) toast('Type the SAP Document first'); return; }
     const hit = store.setJeDoc(id, d);
     toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
+    onDone?.();
   };
-  const input = <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setV(saved); }} placeholder={compact ? 'SAP Doc #' : 'SAP Document'} aria-label="SAP Document" />;
-  const label = !dirty && saved ? 'Saved' : dirty && !d ? 'Remove' : compact || posted ? 'Save' : 'Save as Posted';
-  const btn = <button type="button" className={`btn ${compact ? 'sm' : ''} ${dirty && d ? 'primary' : ''} doc-save`} disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={!dirty && saved ? 'Saved' : undefined}>{!dirty && saved && <Icon name="check" size={14} />}{compact && !dirty && saved ? null : label}</button>;
-  if (compact) return <span className="doc-in" onClick={e => e.stopPropagation()}>{input}{btn}</span>;
+  const state = !dirty && saved ? 'saved' : dirty && !d ? 'remove' : dirty ? 'save' : 'idle';
   return (
-    <div className="posted-doc">
-      <div className="row">{input}{btn}</div>
-      <span className="faint fs-12">{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>
+    <div className="posted-doc" onClick={e => e.stopPropagation()}>
+      <span className={`doc-box ${state}`}>
+        <input type="text" inputMode="numeric" className="mono" value={v} autoFocus={focus} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
+        <button type="button" className="doc-save" disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={state === 'saved' ? 'Saved' : state === 'remove' ? 'Remove' : 'Save'}>
+          {state === 'saved' ? <Icon name="check" size={14} /> : state === 'remove' ? 'Remove' : 'Save'}
+        </button>
+      </span>
+      {help && <span className="faint fs-12">{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>}
     </div>
   );
 }
 
-/** #257 / #258 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments, batch payments): the number(s) of the matched SAP lines, else the typed one with its
- *  "Pending Match" tag until an SAP import contains it. Rows not matched yet keep the box to type the number. */
+/** #257 / #258 / #272 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments): the number(s) of the matched SAP lines (green "Matched");
+ *  a typed number that no SAP import contains yet is a gray "<number> · Pending Match" chip (click it to change the number); otherwise the box to type it. */
 export function DocCell({ r, toast, noBox }: { r: Row; toast: (m: string) => void; noBox?: boolean }) {
   const t = r.txn;
+  const [edit, setEdit] = useState(false);
   if (r.status === 'matched') return <span className="badge b-ok" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{r.docs.join(', ') || 'SAP'} · Matched</span>;
   return (
     <span className="doc-cell">
       {r.status === 'diff' && r.docs.length > 0 && <span className="row gap-1"><span className="chip">{r.docs.slice(0, 2).join(', ')}{r.docs.length > 2 ? ` +${r.docs.length - 2}` : ''}</span><Badge status="diff" label="Partial Match" /></span>}
-      {r.status !== 'diff' && !noBox && <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}
-      {r.pending && <span className="badge b-pay_posted" data-testid="pending-match" title={PENDING_HINT}>{PENDING_MATCH}</span>}
+      {r.status !== 'diff' && !noBox && (r.pending && !edit
+        ? <button type="button" className="badge b-mute badge-btn" data-testid="pending-match" title={`${PENDING_HINT} – click to change the number`} onClick={e => { e.stopPropagation(); setEdit(true); }}>{r.docs.join(', ') || t.jeDoc} · {PENDING_MATCH}</button>
+        : <SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} focus={edit} onDone={() => setEdit(false)} />)}
     </span>
   );
 }
@@ -262,10 +268,10 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
         <div className="acc-foot">
           <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit or Credit for each line as shown.</span>
           <span className="grow" />
-          <button className="btn primary" disabled={dirty || missingGL} onClick={() => void copyEntry()}><Icon name="copy" size={14} /> Copy SAP Entry</button>
+          <button className="btn primary" disabled={dirty || missingGL} title="Copy the SAP entry" aria-label="Copy SAP Entry" onClick={() => void copyEntry()}><Icon name="copy" size={14} /> SAP</button>
         </div>
         {/* #256 – always there under the SAP Entry: just type the SAP Document, no step to open */}
-        <div className="je-doc" data-testid="je-doc"><label className="f">SAP Document<PostedDoc key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={posted} toast={toast} /></label></div>
+        <div className="je-doc" data-testid="je-doc"><label className="f">SAP Document<SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} help /></label></div>
       </AccStep>
 
       {t.jeDoc && ready && (
