@@ -27,8 +27,8 @@ console.log('#257 / #258 Transactions');
 await nav(p, 'Transactions');
 const tr = t => p.locator('tr.r', { hasText: t }).first();
 ok((await p.locator('th.act-col').innerText()) === 'Action', 'the column header is "Action"');
-ok(/1500000374/.test(await tr('ZZ VENDOR PAY ONE').innerText()) && /Matched/.test(await tr('ZZ VENDOR PAY ONE').innerText()), 'a payment matched through Match shows its SAP Document and Matched on Transactions');
-ok(/Pending Match/.test(await tr('ZZ JE FEE POSTED').innerText()) && /1500000999/.test(await tr('ZZ JE FEE POSTED').innerText()), 'a JE with a typed number shows "Pending Match" and the typed number');
+ok(/1500000374/.test(await tr('ZZ VENDOR PAY ONE').textContent()) && /Matched/.test(await tr('ZZ VENDOR PAY ONE').innerText()), 'a payment matched through Match shows its SAP Document and Matched on Transactions');
+ok(/Pending Match/.test(await tr('ZZ JE FEE POSTED').innerText()) && /1500000999/.test(await tr('ZZ JE FEE POSTED').textContent()), 'a JE with a typed number shows "Pending Match" and the typed number');
 ok(/Pending Match/.test(await tr('ZZ PAY PENDING').innerText()), 'a payment with a typed number shows "Pending Match"');
 
 console.log('#257 Payments tab');

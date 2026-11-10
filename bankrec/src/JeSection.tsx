@@ -91,13 +91,13 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: 
 }
 
 /** The JE lines as SAP will get them – shown inside the "SAP entry" copy box, columns in the same order as the paste.
- *  Empty optional columns are left out; Debit/Credit isn't pasted (it's picked by hand in SAP) so it comes last. */
+ *  Empty optional columns are left out; Debit/Credit isn't pasted (it's picked by hand in SAP) so it is shown first, where it is never cut off (#256). */
 export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const je = buildJe(t, ent); if (!je) return null;
   const has = (k: 'taxJurisdiction' | 'assignment' | 'costCenter' | 'wbs') => je.some(l => l[k]);
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th></tr></thead>
-      <tbody>{je.map((l, i) => <tr key={i}><td className="mono">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono">{l.wbs}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td></tr>)}</tbody></table></div>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}</tr></thead>
+      <tbody>{je.map((l, i) => <tr key={i}><td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono brk-any">{l.costCenter}</td>}{has('wbs') && <td className="mono brk-any">{l.wbs}</td>}</tr>)}</tbody></table></div>
   );
 }
 

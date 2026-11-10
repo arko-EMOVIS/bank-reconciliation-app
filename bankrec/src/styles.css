@@ -699,7 +699,8 @@ td.row-acts { text-align: right; }
 .je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); }
 .je-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .je-line-h .grow { flex: 1; }
-.je-amt { width: 130px; text-align: right; }
+.je-amt, label.f .je-amt { flex: 0 0 110px; width: 110px; min-width: 0; text-align: right; }
+.je-line-h label.f { flex: 0 0 auto; }
 .je-alloc { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-ui); }
 .je-alloc.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .je-alloc.bad { background: var(--bad-bg); color: var(--bad-ink); }
@@ -722,8 +723,10 @@ td.row-acts { text-align: right; }
 .je-prev .r { text-align: right; }
 .je-prev th.drcr-h { color: var(--text3); font-weight: 500; }
 .acc-b .je-prev { font-size: var(--fs-xs); }
-.acc-b .je-prev th { font-size: var(--fs-cap); padding: 2px 7px 4px 0; vertical-align: bottom; }
-.acc-b .je-prev td { padding: 3px 7px 3px 0; }
+.acc-b .je-prev th { font-size: var(--fs-cap); padding: 2px 4px 4px 0; vertical-align: bottom; }
+.acc-b .je-prev td { padding: 3px 4px 3px 0; }
+.acc-b .je-prev td.brk-any { overflow-wrap: anywhere; }
+.acc-b .je-prev td.nw { white-space: nowrap; }
 .acc-b .je-prev td:not(.r) { white-space: normal; } /* #122 – long SAP text wraps so the whole entry fits the panel at 1080p */
 /* SAP Document box + its Save button (Payments, Journal Entries, Clearing) */
 .doc-in { display: inline-flex; align-items: center; gap: 6px; }
