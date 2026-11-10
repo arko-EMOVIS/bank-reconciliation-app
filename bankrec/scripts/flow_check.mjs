@@ -10,7 +10,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 await p.screenshot({ path: O + `n-reconcile-start-${sc}.png` });
 const ov = await p.locator('.split .tbl-wrap').first().evaluate(el => [el.scrollWidth, el.clientWidth]);
 ok(ov[0] <= ov[1] + 1, `list fits without sideways scrolling at ${process.env.W || 1440}px (${ov[0]} / ${ov[1]})`);
@@ -43,7 +43,7 @@ ok(steveRows >= 2 && await p.locator('tbody tr.r .pp.on', { hasText: 'Steve' }).
 await p.getByLabel('Whose Transactions').first().click(); await p.getByRole('option', { name: 'Everyone' }).click(); await p.waitForTimeout(100);
 await p.screenshot({ path: O + `n-reconcile-sorting-${sc}.png` });
 // 2 match (after the GL export comes in)
-await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']); await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
+await p.getByRole('button', { name: /^Import$/ }).click(); await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']); await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 
 // (a line flagged JE / Payment whose posting just arrived is suggested too – #220 – so take a plain one)
 const sugRow = p.locator('tr.r.st-suggested').filter({ hasNot: p.locator('.qb.on') }).first(); const sugText = (await sugRow.locator('.desc').innerText()).split('\n')[0];

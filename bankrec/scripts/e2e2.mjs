@@ -54,7 +54,7 @@ await page.waitForSelector('.modal table.t tbody tr >> nth=3');
 await pick(page, 'aria-label=Company', '1279');
 const preview = await page.locator('.modal table.t tbody').innerText();
 ok(/Pasted Bank Rows/.test(preview), 'pasted rows recognised as bank rows');
-await page.click('text=/Import \\d+ Files?/'); await page.getByRole('button', { name: 'Done' }).click();
+await page.click('text=/Import \\d+ Files?/'); await page.getByRole('button', { name: 'Confirm Import' }).click(); await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForTimeout(700);
 console.log('  toast:', await toast());
 
@@ -70,14 +70,15 @@ const everyonePill = await page.locator('.who:has-text("Everyone") span').innerT
 const [udl] = await Promise.all([page.waitForEvent('download'), page.click('.modal button:has-text("Export Steve")')]);
 await udl.saveAs(OUT + udl.suggestedFilename());
 const uw = new ExcelJS.Workbook(); await uw.xlsx.readFile(OUT + udl.suggestedFilename());
-const ub = uw.getWorksheet('Unmatched Bank'), us = uw.getWorksheet('Unmatched SAP');
-const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) steveRows.push(r.getCell(4).value + ' | ' + r.getCell(9).value); });
+const ub = uw.getWorksheet('1279 Unmatched Bank'), us = uw.getWorksheet('1279 Unmatched SAP');
+const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) steveRows.push(r.getCell(3).value + ' | ' + String(ub.getCell('A2').value).includes("Steve's items")); });
 ok(udl.suggestedFilename() === '09 2026 Emovis Tech US Unmatched - Steve.xlsx', 'file ' + udl.suggestedFilename());
-ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| Steve'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
+ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| true'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
 const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items'); await page.click('.modal button:has-text("Export Everyone")'); })()]);
 await udl2.saveAs(OUT + udl2.suggestedFilename());
 const ew = new ExcelJS.Workbook(); await ew.xlsx.readFile(OUT + udl2.suggestedFilename());
-let eb = 0, es = 0; ew.getWorksheet('Unmatched Bank').eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) eb++; }); ew.getWorksheet('Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(4).value instanceof Date) es++; });
+let eb = 0, es = 0; ew.getWorksheet('1279 Unmatched Bank').eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) eb++; }); ew.getWorksheet('1279 Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(3).value instanceof Date) es++; });
+ok(String(ew.getWorksheet('1279 Unmatched Bank').getCell('A1').value).endsWith('– Bank Not in SAP') && [5, 6, 7, 8].every(c => String(ew.getWorksheet('1279 Unmatched Bank').getCell(4, c).value) === ['GL', 'Cost Center / WBS', 'Assignment', 'Notes'][c - 5]), 'Unmatched Bank tab title and the four fill-in columns');
 ok(`${eb} bank · ${es} SAP` === everyonePill, `everyone's file: ${eb} bank, ${es} SAP (dialog said ${everyonePill})`);
 void firstDesc;
 
@@ -214,7 +215,7 @@ const [bk] = await Promise.all([page.waitForEvent('download'), page.click('.bann
 const bkPath = OUT + bk.suggestedFilename(); await bk.saveAs(bkPath);
 await page.getByRole('button', { name: 'Yes, It Saved' }).click(); await page.waitForTimeout(200);
 const bkJson = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
-ok(bkJson.version === 1 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
+ok(bkJson.version === 2 && bkJson.bank.length > 0, `backup ${bk.suggestedFilename()} (v${bkJson.version}, ${bkJson.bank.length} bank lines)`);
 ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b => /^[SRB]\|\d/.test(b.srcKey)), 'no bank account numbers in the backup settings or keys');
 ok(await page.locator('.banner.backup').count() === 0, 'reminder clears after backing up');
 const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.carryTo).length, cleared: bkJson.sap.filter(s => s.clearedInApp).length, meta: JSON.stringify(bkJson.meta) };
@@ -243,7 +244,7 @@ await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
 await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
 await page.waitForSelector('text=Replace My Current Data');
 const peek = await page.locator('.modal').innerText();
-ok(/version 1\b/.test(peek) && !/version 1 \((older|newer)/.test(peek), 'seeded backup recognised as the current format');
+ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'seeded (version 1) backup recognised and upgraded to the current format (v2)');
 await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
 await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
 ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');

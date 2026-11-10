@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
-import type { BankTxn, Coding, Entity, ImportResult, PayRule, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
+import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
+import { findParty, syncRules, upsertParty } from './core/parties';
 import { codingFromRule, learnFromRecWorkbook, newPayRule, newRuleFromCoding, noteKey, payeeFor, respKey, ruleFor } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
@@ -22,7 +23,7 @@ function cloneStore(s: Store): Store {
   return {
     ...s,
     entities: s.entities.map(e => ({ ...e })),
-    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
+    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, parties: s.parties ? [...s.parties] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
     meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
     vendor: Object.fromEntries(Object.entries(s.vendor).map(([k, v]) => [k, { ...v }])),
   };
@@ -772,27 +773,76 @@ class AppStore {
     return `Rule ${r.name || r.keywords?.join(' / ') || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
   }
   /** #218 – save a payment rule from a line. The other unsorted lines it fits show as "Payment?" (Add N to the List accepts them – a per-row decision, nothing is flagged here); returns how many. One undo step. */
-  addPayRule(id: string, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+  addPayRule(id: string, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
     const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
-    const rule = newPayRule(t, payment, opts);
-    const payRules = [...(this.state.payRules ?? []), rule];
-    const n = this.ruleTargets({ ...this.state, payRules }, rule, id).filter(x => !this.state.bank.find(b => b.id === x)?.route).length;
-    this.set({ ...this.state, payRules });
+    const { rule: linked, parties } = this.linkParty(newPayRule(t, payment, opts));
+    const payRules = [...(this.state.payRules ?? []), linked];
+    const n = this.ruleTargets({ ...this.state, payRules }, linked, id).filter(x => !this.state.bank.find(b => b.id === x)?.route).length;
+    this.set({ ...this.state, payRules, parties });
     return n;
   }
-  upsertPayRule(r: PayRule) { const l = this.state.payRules ?? []; this.set({ ...this.state, payRules: l.some(x => x.id === r.id) ? l.map(x => (x.id === r.id ? r : x)) : [...l, r] }); }
+  /** #239 – a payment rule points to a Vendors & Customers entry: the one it already points to (kept in step with its name and ID), else the one with that name, else a new one. */
+  private linkParty(rule: PayRule): { rule: PayRule; parties: Party[] | undefined } {
+    const name = rule.payment.name.trim();
+    if (!name) return { rule, parties: this.state.parties };
+    const list = this.state.parties ?? [];
+    const cur = rule.partyRef ? list.find(p => p.id === rule.partyRef) : undefined;
+    if (cur && cur.name === name && cur.partyId === rule.payment.partyId) return { rule, parties: this.state.parties };
+    const byName = findParty(list, name);
+    // a name already in the directory under another ID keeps its entry: the rule's own ID wins on the rule, and the entry is not rewritten behind the owner's back
+    if (byName && byName.partyId !== rule.payment.partyId && rule.payment.partyId) return { rule: { ...rule, partyRef: undefined }, parties: this.state.parties };
+    const u = upsertParty(list, { name, partyId: rule.payment.partyId || byName?.partyId || '', party: rule.payment.party ?? byName?.party });
+    return { rule: { ...rule, partyRef: u.party.id, payment: { ...rule.payment, partyId: rule.payment.partyId || u.party.partyId } }, parties: u.list };
+  }
+  upsertPayRule(r0: PayRule) {
+    const { rule: r, parties } = this.linkParty(r0);
+    const l = this.state.payRules ?? [];
+    this.set({ ...this.state, parties, payRules: l.some(x => x.id === r.id) ? l.map(x => (x.id === r.id ? r : x)) : [...l, r] });
+  }
+  /** #239 – add or edit a saved vendor / customer; every payment rule pointing to it gets the new name, ID and type. One undo step. */
+  saveParty(p: { id?: string; name: string; partyId: string; party?: 'vendor' | 'customer' }): Party {
+    const u = upsertParty(this.state.parties ?? [], p);
+    this.set({ ...this.state, parties: u.list, payRules: syncRules(this.state.payRules, u.party) });
+    return u.party;
+  }
+  /** Several entries at once (Vendors → "Save N"): one change, one undo. */
+  saveParties(list: { name: string; partyId: string; party?: 'vendor' | 'customer' }[]) {
+    let parties = this.state.parties ?? [];
+    for (const p of list) parties = upsertParty(parties, p).list;
+    this.set({ ...this.state, parties });
+  }
+  /** Remove a saved vendor / customer. Rules that pointed to it keep their own copy of the name and ID. */
+  deleteParty(id: string) {
+    this.set({ ...this.state, parties: (this.state.parties ?? []).filter(p => p.id !== id), payRules: this.state.payRules?.map(r => (r.partyRef === id ? { ...r, partyRef: undefined } : r)) });
+  }
+  /** #240 – a payment rule's fixed amount changed (a bill went up): update the rule to the new amount. */
+  updatePayRuleAmount(ruleId: string, cents: number): string {
+    const r = this.state.payRules?.find(x => x.id === ruleId); if (!r) return '';
+    const amt = (c?: number) => (Math.abs(c ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.set({ ...this.state, payRules: this.state.payRules!.map(x => (x.id === ruleId ? { ...x, amountCents: Math.abs(cents) } : x)) });
+    return `Payment rule ${r.name || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
+  }
   deletePayRule(id: string) { this.set({ ...this.state, payRules: (this.state.payRules ?? []).filter(r => r.id !== id) }); }
   /** Record a Bank Transaction as a vendor/customer payment (replaces any JE coding). Payees are no longer remembered silently (#218): save a payment rule instead. */
   setPayment(id: string, payment: Payment | undefined, remember = false) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
     const vendor = { ...this.state.vendor };
     if (payment) payment = { ...payment, kind: t.cents < 0 ? 'out' : 'in' };
+    // #247 – the name and ID stay "from the rule" only while they are the rule's; #249 – a batch payment has no vendor
+    if (payment?.ruleId) { const r = this.state.payRules?.find(x => x.id === payment!.ruleId); if (!r || r.payment.name !== payment.name || r.payment.partyId !== payment.partyId) payment = { ...payment, ruleId: undefined }; }
+    if (payment?.batch) payment = { ...payment, name: '', partyId: '', text: payment.text?.trim() || undefined };
     if (payment && remember) { const k = noteKey(t); vendor[k] = { ...vendor[k], payment }; }
     this.set({ ...this.state, vendor, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
   }
   /** Sort a line as "needs a JE" (or undo that). */
-  markForJe(ids: string[], on = true) {
-    this.patchTxns(ids, b => (on ? { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined ? b.sapIds : [], netZero: false, ignore: false } : { route: undefined, coding: undefined, jeState: undefined }));
+  markForJe(ids: string[], on = true, useRule = false) {
+    // #248 – with `useRule` an exact JE rule fills the coding in at the same moment (one step, one undo); a rule whose amount differs is only ever suggested
+    this.patchTxns(ids, b => {
+      if (!on) return { route: undefined, coding: undefined, jeState: undefined };
+      const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined ? b.sapIds : [], netZero: false, ignore: false };
+      const r = useRule && !b.coding && !b.sapIds.length ? ruleFor(b, this.state.rules) : undefined;
+      return r ? { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : base;
+    });
   }
   /** Fill remembered payees in for every "Payment?" line. */
   applyRememberedPayments(ids: string[]) {

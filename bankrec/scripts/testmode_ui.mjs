@@ -13,7 +13,7 @@ const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1500);
+await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 1 File/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1500);
 const nav = n => p.locator('nav').getByRole('button', { name: new RegExp('^' + n) }).click();
 const count = async () => +((await p.getByRole('button', { name: /^Backup/ }).locator('.pill').innerText().catch(() => '0')) || 0);
 

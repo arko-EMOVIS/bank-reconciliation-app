@@ -31,7 +31,7 @@ await p.waitForTimeout(200);
 ok(await p.getByRole('alertdialog').count() === 1 && /Discard the queued files\?/.test(await p.getByRole('alertdialog').innerText()), 'Escape with queued files asks to discard');
 await p.getByRole('button', { name: 'Keep Editing' }).click();
 ok(await p.getByTestId('import-item').count() === 2, 'Keep Editing keeps the queue');
-await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click();
+await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
 await p.getByTestId('import-summary').waitFor();
 await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(400);
 

@@ -18,17 +18,18 @@ fs.mkdirSync(OUT, { recursive: true });
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { console.log(cond ? '  ✓' : '  ✗', msg); if (!cond) fails++; };
 
-/* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults */
-console.log('1. data format (v1 baseline)');
+/* 1. data format: version 1 is the baseline; loading keeps everything and fills defaults (version 2 = Vendors & Customers, #239) */
+console.log('1. data format (v1 baseline, v2 upgrade)');
 const base = emptyStore();
-ok(DATA_VERSION === 1 && base.version === 1, `DATA_VERSION ${DATA_VERSION}`);
+ok(DATA_VERSION === 2 && base.version === 2, `DATA_VERSION ${DATA_VERSION}`);
 ok(base.entities.find(e => e.code === '1320')!.taxJurisdiction === 'CA00' && base.entities.find(e => e.code === '1280')!.taxJurisdiction === '00660000000', 'default companies carry their Tax Jurisdiction');
-const round = loadAny(JSON.stringify({ ...base, bank: [{ id: 'b1', entity: '1279', date: '2026-09-01', type: 'ACH', desc: 'X', cents: -100, srcKey: 'k', source: 's', sapIds: [], note: '', responsible: '' }] }));
+const round = loadAny(JSON.stringify({ ...base, version: 1, bank: [{ id: 'b1', entity: '1279', date: '2026-09-01', type: 'ACH', desc: 'X', cents: -100, srcKey: 'k', source: 's', sapIds: [], note: '', responsible: '' }] }));
 ok(round.from === 1 && !round.newer && round.store.bank.length === 1 && JSON.stringify(round.store.entities) === JSON.stringify(base.entities), 'a v1 backup loads unchanged');
 const partial = loadAny({ version: 1, entities: [{ code: '1279', name: 'T', currency: 'USD', clears: true, outstandingGL: '51193301', bankGL: '51293301' }], bank: [] });
 ok(partial.store.entities.find(e => e.code === '1279')!.taxJurisdiction === '' && partial.store.entities.length === 4 && Array.isArray(partial.store.rules), 'a partial file gets defaults (missing companies added, blank Tax Jurisdiction kept blank)');
 const seeded = JSON.parse(fs.readFileSync(P_DELIVER + 'BankRec-data.json', 'utf8'));
-ok(seeded.version === DATA_VERSION && !loadAny(seeded).newer, `seeded test store is data version ${seeded.version}`);
+const seededLoad = loadAny(seeded);
+ok(seeded.version <= DATA_VERSION && !seededLoad.newer && seededLoad.store.version === DATA_VERSION && Array.isArray(seededLoad.store.parties), `seeded test store (data version ${seeded.version}) loads and is upgraded to ${DATA_VERSION}`);
 // a backup from a newer version keeps unknown fields
 const future = loadAny({ ...round.store, version: 99, futureThing: { a: 1 }, bank: round.store.bank.map(b => ({ ...b, newField: 'x' })) });
 ok(future.newer && (future.store as Record<string, unknown>).futureThing !== undefined && (future.store.bank[0] as unknown as Record<string, unknown>).newField === 'x', 'newer-version backup loads and keeps unknown fields');

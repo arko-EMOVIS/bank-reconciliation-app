@@ -13,7 +13,7 @@ const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(700); await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByTestId('import-summary').waitFor();
+await p.waitForTimeout(700); await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByTestId('import-summary').waitFor();
 await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(800);
 await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(300);
 await p.locator('button.mainf:has-text("All")').click().catch(() => {}); await p.waitForTimeout(200);
@@ -74,7 +74,7 @@ console.log('no suggestion: no question (a fresh copy with only the bank file â€
   await q.goto(APP_URL); await q.waitForTimeout(300);
   await q.getByRole('button', { name: 'Import Files' }).first().click();
   await q.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx']);
-  await q.waitForTimeout(500); await q.getByRole('button', { name: /Import 1 File/ }).click(); await q.getByRole('button', { name: 'Done' }).click(); await q.waitForTimeout(1500);
+  await q.waitForTimeout(500); await q.getByRole('button', { name: /Import 1 File/ }).click(); await q.getByRole('button', { name: 'Confirm Import' }).click(); await q.getByRole('button', { name: 'Done' }).click(); await q.waitForTimeout(1500);
   const d2 = () => q.getByRole('dialog', { name: 'Already in SAP?' });
   const u = () => q.locator('tr.r.st-unsorted').first();
   const id = await u().getAttribute('id');

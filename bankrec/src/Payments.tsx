@@ -3,9 +3,11 @@ import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import type { Row } from './core/derive';
 import { store } from './store';
-import { CopyCell, FoldCard, Icon, Money, SegFilter, Select, useSort, fmtSapDate } from './ui';
+import { doUndo } from './UndoBar';
+import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Select, useSort, fmtSapDate, goView } from './ui';
 import { postingGL } from './core/je';
-import { payeeFor } from './core/rules';
+import { payeeFor, ruleHit } from './core/rules';
+import { fmtMoney } from './core/util';
 import { monthLabel, postingDate } from './core/util';
 import { subType } from './core/normalize';
 import { PostedDoc } from './JeSection';
@@ -26,7 +28,9 @@ const nameFrom = (text: string) => text.replace(/^\s*payment\s+(to|from)(\s+|$)/
 export function knownParties(s: Store): Map<string, Payment> {
   const m = new Map<string, Payment>();
   for (const v of Object.values(s.vendor)) if (v.payment?.name) m.set(v.payment.name.trim().toLowerCase(), v.payment);
-  for (const b of s.bank) if (b.payment?.name) m.set(b.payment.name.trim().toLowerCase(), b.payment);
+  for (const b of s.bank) if (b.payment?.name && !b.payment.batch) m.set(b.payment.name.trim().toLowerCase(), b.payment);
+  // #239 – the saved Vendors & Customers directory is the source of truth: it wins over what was typed on past payments
+  for (const p of s.parties ?? []) m.set(p.name.trim().toLowerCase(), { kind: 'out', party: p.party, name: p.name, partyId: p.partyId });
   return m;
 }
 
@@ -42,20 +46,36 @@ export function flagPayment(t: BankTxn, s: Store, on: boolean, name = '') {
 
 /** Save a Payment Rule from a payment line (Transactions panel and Payments screen alike, #232). */
 function savePayRule(t: BankTxn, rem: ReturnType<typeof useRemember>, toast: (m: string) => void) {
-  const p = t.payment; if (!p?.name.trim()) { toast('Type the payee name first'); return; }
-  const n = store.addPayRule(t.id, { name: p.name, text: p.text, partyId: p.partyId, party: partyOf(p) }, rem.opts);
+  const p = t.payment; if (!p?.batch && !p?.name.trim()) { toast('Type the payee name first'); return; }
+  const n = store.addPayRule(t.id, p!.batch ? { name: '', partyId: '', batch: true } : { name: p!.name, text: p!.text, partyId: p!.partyId, party: partyOf(p!) }, rem.opts);
   rem.setOn(false);
   toast(n ? `Payment rule saved – ${n} other transaction${n === 1 ? '' : 's'} now show${n === 1 ? 's' : ''} as Payment?` : 'Payment rule saved for next time');
 }
 
+/** #248 – one click flags the line AND fills in the rule's payee; Undo takes both back at once. */
+function applyPayRule(t: BankTxn, toast: (m: string, a?: { label: string; run: () => void }) => void) {
+  flagPayment(t, store.state, true);
+  const rem = payeeFor(store.state, t)?.payment;
+  toast(rem?.batch ? 'Flagged as a Batch Payment from your rule' : rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name} – from your rule` : 'Flagged as a payment', { label: 'Undo', run: () => doUndo(toast) });
+}
+/** Flag as a payment but leave the rule's values out. */
+function flagWithoutRule(t: BankTxn, toast: (m: string, a?: { label: string; run: () => void }) => void) {
+  store.setPayment(t.id, { kind: t.cents < 0 ? 'out' : 'in', party: t.cents < 0 ? 'vendor' : 'customer', name: '', partyId: '' });
+  toast('Flagged as a payment – without the rule', { label: 'Undo', run: () => doUndo(toast) });
+}
+
 /* ---------- Reconcile panel, Payment tab (the tab button itself is the flag); name and ID are typed here like JE details (#219) and can be remembered as a rule (#218) ---------- */
-export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: string) => void }) {
+export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: string, a?: { label: string; run: () => void }) => void }) {
   const t = row.txn;
   const on = !!t.payment;
+  const batch = !!t.payment?.batch;
   const found = !on ? payeeFor(s, t) : undefined;
   const remembered = found?.payment;
+  // #240 – a rule fits the wording but not the amount: suggested, never applied by itself
+  const differs = !on && !found ? row.payRuleDiffers : undefined;
   const [name, setName] = useState(t.payment?.name ?? '');
   const [pid, setPid] = useState(t.payment?.partyId ?? '');
+  const [note, setNote] = useState(t.payment?.note ?? '');
   const parties = useMemo(() => knownParties(s), [s]);
   const listId = 'payees-' + t.id;
   const party = t.payment ? partyOf(t.payment) : t.cents < 0 ? 'vendor' : 'customer';
@@ -72,32 +92,64 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
       toast('Flagged as a payment');
     }
   };
-  // a name used before brings its ID along when the ID is still empty
-  const commitName = () => { const nm = name.trim(); const k = nm ? parties.get(nm.toLowerCase()) : undefined; const id = pid.trim() || k?.partyId || ''; if (id !== pid) setPid(id); commit(nm, id); };
+  // a name from the Vendors & Customers list (or used before) brings its ID along: into an empty ID, and over the old vendor's ID when the name was changed to another
+  const commitName = () => {
+    const nm = name.trim(), k = nm ? parties.get(nm.toLowerCase()) : undefined;
+    const changed = nm.toLowerCase() !== (t.payment?.name ?? '').trim().toLowerCase();
+    const id = changed && k?.partyId ? k.partyId : pid.trim() || k?.partyId || '';
+    if (id !== pid) setPid(id); commit(nm, id);
+  };
   // #234 – name and ID are the transaction's one payee: when they change on the Payments screen the boxes here show the new values
-  useEffect(() => { setName(t.payment?.name ?? ''); setPid(t.payment?.partyId ?? ''); }, [t.payment?.name, t.payment?.partyId]);
+  useEffect(() => { setName(t.payment?.name ?? ''); setPid(t.payment?.partyId ?? ''); setNote(t.payment?.note ?? ''); }, [t.payment?.name, t.payment?.partyId, t.payment?.note]);
   const ent = s.entities.find(e => e.code === t.entity);
   const rem = useRemember(t, ent?.name ?? t.entity, 'pay');
   const saveRule = () => savePayRule(t, rem, toast);
-  const rule = on ? payeeFor(s, t)?.rule : undefined;
+  const rule = on ? s.payRules?.find(r => r.id === t.payment?.ruleId) : undefined; // #247 – only while the name and ID are still the rule's
+  const setBatch = (v: boolean) => {
+    const base: Payment = t.payment ?? { kind: t.cents < 0 ? 'out' : 'in', party, name: '', partyId: '' };
+    store.setPayment(t.id, { ...base, batch: v || undefined, ...(v ? { name: '', partyId: '' } : {}) });
+    toast(v ? 'Flagged as a Batch Payment' : 'No longer a Batch Payment');
+  };
+  const known = !!name.trim() && !!pid.trim() && (s.parties ?? []).some(x => x.name.trim().toLowerCase() === name.trim().toLowerCase() && x.partyId === pid.trim());
+  const ruleName = (r: { name?: string; pattern: string }) => r.name || r.pattern || 'amount only';
   return (
-    <div className="col gap-10px">
+    <div className="col gap-10px keep-copy">
       <div className="faint fs-12_5">{t.cents < 0 ? 'Money out – a vendor payment (or a refund to a customer).' : 'Money in – a customer payment (or a refund from a vendor).'}</div>
-      {remembered && <div className="sug p-7px-10px fs-13"><span><Icon name="spark" size={13} duo /> {found?.rule ? 'Your payment rule' : 'Same description as'} {found?.rule ? `“${found.rule.name || found.rule.pattern}” says` : 'a Payment'} {t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b>{found?.rule ? '' : ' before'} – click Payment to use that.</span></div>}
-      <div className={`je-opt ${name || pid ? 'has' : ''}`}>
-        <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
-          <input type="text" list={listId} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" /></label>
-        <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} />)}</datalist>
-        <label className="f"><span>{idLabel} <span className="faint">optional, digits only</span></span>
-          <input type="text" className="mono" inputMode="numeric" value={pid} aria-label={idLabel} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={() => commit()} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. 100234" /></label>
-        {on && payText(t.payment!) && <span className="faint fs-12">SAP text: “{payText(t.payment!)}”</span>}
-        {rule && <span className="faint fs-12">From your payment rule “{rule.name || rule.pattern || 'amount only'}” – edit it under Rules.</span>}
-      </div>
-      {on && !!t.payment!.name.trim() && (
+      {remembered && (
+        <div className="sug p-7px-10px fs-13 col gap-2" data-testid="pay-rule-banner">
+          <span><Icon name="spark" size={13} /> {found?.rule ? 'Your payment rule' : 'Same description as'} {found?.rule ? `“${ruleName(found.rule)}” says` : 'a Payment'} {remembered.batch ? <>this is a <b>Batch Payment</b></> : <>{t.cents < 0 ? 'to' : 'from'} <b>{remembered.name}</b></>}{found?.rule ? '' : ' before'}.</span>
+          <span className="row wrap"><button className="btn primary sm" onClick={() => applyPayRule(t, toast)}>Apply Rule</button><button className="btn sm" onClick={() => flagWithoutRule(t, toast)}>Flag Without Rule</button></span>
+        </div>)}
+      {differs && (
+        <div className="sug p-7px-10px fs-13 col gap-2" data-testid="pay-rule-differs">
+          <span><Icon name="spark" size={13} /> Your payment rule “{ruleName(differs)}” fits this description, but its amount is {fmtMoney(Math.abs(differs.amountCents ?? 0))} and this line is {fmtMoney(Math.abs(t.cents))}.</span>
+          <span className="row wrap"><button className="btn primary sm" onClick={() => { toast(store.updatePayRuleAmount(differs.id, Math.abs(t.cents))); applyPayRule(t, toast); }}>Update Rule to {fmtMoney(Math.abs(t.cents))} and Apply</button><button className="btn sm" onClick={() => applyPayRule(t, toast)}>Apply Rule as Is</button><button className="btn sm" onClick={() => flagWithoutRule(t, toast)}>Flag Without Rule</button></span>
+        </div>)}
+      <label className="chk" title="One bank transaction that pays several vendors. The individual payments are entered in SAP outside the app.">
+        <input type="checkbox" checked={batch} onChange={e => setBatch(e.target.checked)} /> <span><b>Batch Payment</b> – pays several vendors at once</span></label>
+      {batch ? (
+        <div className="je-opt has">
+          <span className="badge b-pay_ready as-start">Batch Payment</span>
+          <label className="f"><span>Note <span className="faint">optional</span></span>
+            <input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== (t.payment?.note ?? '')) store.setPayment(t.id, { ...t.payment!, note: note.trim() || undefined }); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. Weekly vendor run" /></label>
+          <span className="faint fs-12">No vendor name or ID. Enter the payments in SAP, then save the SAP Document that clears this transaction on the Payments tab (optional).</span>
+        </div>
+      ) : (
+        <div className={`je-opt ${name || pid ? 'has' : ''}`}>
+          {rule && <FromRule name={ruleName(rule)} onEdit={() => goView('rules')} />}
+          <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
+            <input type="text" list={listId} className={rule ? 'from-rule' : ''} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" autoComplete="off" /></label>
+          <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} label={x.partyId ? `ID ${x.partyId}` : undefined} />)}</datalist>
+          <label className="f"><span>{idLabel} <span className="faint">optional, digits only</span></span>
+            <input type="text" className={`mono ${rule ? 'from-rule' : ''}`} inputMode="numeric" value={pid} aria-label={idLabel} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={() => commit()} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. 100234" /></label>
+          {on && payText(t.payment!) && <span className="faint fs-12">SAP text: “{payText(t.payment!)}”</span>}
+          {on && !!name.trim() && !known && <button className="btn sm as-start" title="Save this vendor / customer and its ID to the Vendors & Customers list, so it is suggested next time" onClick={() => { store.saveParty({ name: name.trim(), partyId: pid.trim(), party }); toast('Saved to Vendors & Customers'); }}>Save to Vendors & Customers</button>}
+        </div>)}
+      {on && (batch || !!t.payment!.name.trim()) && (
         <div className="col gap-2">
           {rem.fields}
           <div className="row wrap">
-            {rem.check('fill in this payee automatically next time')}
+            {rem.check(batch ? 'mark this description as a Batch Payment next time' : 'fill in this payee automatically next time')}
             <span className="grow" />
             {rem.on && <button className="btn primary sm" onClick={saveRule}>Save Payment Rule</button>}
           </div>
@@ -109,6 +161,7 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
 /** Text and ID on the Payments tab: typed straight into the table, each with its own copy button. */
 function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => void; parties: Map<string, Payment>; gl: React.ReactNode; amt: React.ReactNode }) {
   const p = t.payment!;
+  const ruleOf = p.ruleId ? store.state.payRules?.find(r => r.id === p.ruleId) : undefined; // #247
   const shown = payText(p) || prefix(p);
   const [text, setText] = useState(shown);
   const [id, setId] = useState(p.partyId);
@@ -125,7 +178,8 @@ function PayeeCells({ t, mark, parties, gl, amt }: { t: BankTxn; mark: () => voi
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }); };
   return (<>
     <td className="pay-text"><span className="in-copy"><input type="text" value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
-      <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span></td>
+      <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span>
+      {ruleOf && <div className="mt-1"><FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} onEdit={() => goView('rules')} /></div>}</td>
     <td>{gl}</td>
     <td className="r">{amt}</td>
     <td className="pay-id"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
@@ -153,7 +207,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
   const parties = useMemo(() => knownParties(s), [s]);
   const nOpen = all.filter(r => !isEntered(r)).length;
   return (
-    <div className="col gap-4">
+    <div className="col gap-4 keep-copy">
       <div className="row wrap">
         <SegFilter value={f} onChange={setF} options={[
           { id: 'all', label: 'All', n: all.length, hint: 'Every payment this month – entered ones at the bottom' },
@@ -163,7 +217,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast }: { s: Store; en
       </div>
       {suggested.length > 0 && (
         <div className="sug fd-row fw-wrap ai-center jc-between">
-          <span><Icon name="spark" size={14} duo /> {suggested.length} transaction{suggested.length === 1 ? ' looks' : 's look'} like payments to/from payees you've used before.</span>
+          <span><Icon name="spark" size={14} /> {suggested.length} transaction{suggested.length === 1 ? ' looks' : 's look'} like payments to/from payees you've used before.</span>
           <button className="btn primary sm" onClick={() => { store.applyRememberedPayments(suggested.map(r => r.txn.id)); toast(`Added ${suggested.length} payment${suggested.length === 1 ? '' : 's'}`); }}>Add {suggested.length} to the List</button>
         </div>
       )}
@@ -197,13 +251,13 @@ function BatchSection({ list, ent, toast, openTxn, open, onToggle }: { list: Row
         const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), desc: r => (r.txn.desc || r.txn.type).toLowerCase(), doc: r => r.txn.jeDoc }, { k: 'date', dir: 1 });
         if (!list.length) return null;
         return (
-          <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · Importing the batch file (one line per vendor) is coming next.</>}>
+          <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · one bank transaction that pays several vendors – the individual payments are entered in SAP outside the app</>}>
             <div className="tbl-wrap"><table className="t paytbl">
               <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description', 'dcol')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('doc', 'SAP Document')}<th /></tr></thead>
               <tbody>{enteredLast(sorted).map(r => { const t = r.txn; const mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); }; return (
                 <tr key={t.id} data-txn={t.id} className={isEntered(r) ? 'entered' : ''}>
                   <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
-                  <td className="muted dcol"><div className="desc">{t.desc || t.type}</div></td>
+                  <td className="muted dcol"><div className="desc"><span className="badge b-pay_ready" data-testid="batch-badge">Batch Payment</span> {t.desc || t.type}{t.payment?.note && <small>{t.payment.note}</small>}</div></td>
                   <td><CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono /></td>
                   <td className="r"><CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} /></td>
                   <td>{r.status === 'matched' ? <span className="chip">{t.jeDoc}</span> : <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} />}</td>

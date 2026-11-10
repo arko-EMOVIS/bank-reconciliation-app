@@ -8,7 +8,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 await p.evaluate(() => document.fonts.ready);
 const f = await p.evaluate(() => ({ loaded: [...document.fonts].filter(x => x.family.replace(/"/g, '') === 'Inter' && x.status === 'loaded').map(x => x.weight), check: document.fonts.check('600 14px Inter') }));
 ok(f.loaded.length >= 2 && f.check, `Inter embedded and loaded (weights in use: ${f.loaded.join(', ')})`);

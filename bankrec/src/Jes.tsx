@@ -4,7 +4,7 @@ import { STATUS_LABEL, type Row } from './core/derive';
 import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
-import { Badge, CopyCell, DateCopy, Icon, Money, SegFilter, useSort } from './ui';
+import { Badge, CopyCell, DateCopy, Icon, Money, SegFilter, goView, useSort } from './ui';
 import { buildJe, codingComplete, glProblem, postingGL } from './core/je';
 import { fmtDate } from './core/util';
 import { subType } from './core/normalize';
@@ -51,7 +51,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           { id: 'fill', label: 'To Fill In', n: counts.fill, hint: 'GL, text or other details still missing' },
           { id: 'enter', label: 'To Enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
           { id: 'posted', label: 'Posted', n: counts.posted, hint: 'SAP Document typed – matches itself on the next GL import' }]} />
-        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} duo /> Fill {codable.length} from Coding Rules</button>}
+        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); toast(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} /> Fill {codable.length} from Coding Rules</button>}
       </div>
       {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show All</button></div>}
       {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
@@ -69,7 +69,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   <td className="dcol"><div className="desc">{t.desc || t.type}<small>{subType(t)}</small></div></td>
                   <td className="r"><Money c={jeAmt(r)} /></td>
                   <td className="lo-col">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}</td>
-                  <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}</td>
+                  <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}{(() => { const ru = t.coding?.ruleId ? s.rules.find(x => x.id === t.coding!.ruleId) : undefined; return ru && <button type="button" className="badge b-info" title={`Filled in by your rule “${ru.name || ru.keywords?.join(' / ') || ru.pattern || 'amount only'}” – click to edit it under Rules`} onClick={e => { e.stopPropagation(); goView('rules'); }}>From Rule</button>; })()}</td>
                   <td className="lo-col">{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" className="cc-btn" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">Copy JE</span></CopyCell>
                     : <span className="faint fs-12">fill in first</span>}</td>
                   <td>{je || t.jeDoc ? <PostedDoc compact key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} posted={t.jeState === 'posted'} toast={toast} /> : <span className="faint">—</span>}</td>

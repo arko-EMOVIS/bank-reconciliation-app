@@ -407,19 +407,26 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .copycell:hover, .amt:hover { border-color: var(--soft-ring); background: var(--fill); }
 .copycell:focus-visible, .amt:focus-visible { background: var(--fill); }
 .copycell:hover > svg, .amt:hover .ci { opacity: 1; color: var(--accent-text); }
-.t .copycell:not(.cc-btn), .t .amt { border-color: transparent; background: transparent; }
-.t .copycell:not(.cc-btn) > svg, .t .amt .ci { opacity: 0; }
-.t .copycell:not(.cc-btn):hover, .t .copycell:not(.cc-btn):focus-visible, .t .amt:hover, .t .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
-.t .copycell:not(.cc-btn):hover > svg, .t .copycell:not(.cc-btn):focus-visible > svg, .t .amt:hover .ci, .t .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
-.copycell.done, .amt.done, .t .copycell.done, .t .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
-.copycell.done > svg, .amt.done .ci, .t .copycell.done > svg, .t .amt.done .ci { opacity: 1; color: var(--ok); }
+.copycell:not(.cc-btn), .amt { border-color: transparent; background: transparent; }
+.copycell:not(.cc-btn) > svg, .amt .ci { opacity: 0; }
+tr:hover .copycell:not(.cc-btn) > svg, tr:hover .amt .ci { opacity: .5; }
+.copycell:not(.cc-btn):hover, .copycell:not(.cc-btn):focus-visible, .amt:hover, .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
+.copycell:not(.cc-btn):hover > svg, .copycell:not(.cc-btn):focus-visible > svg, .amt:hover .ci, .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
+/* #238 – copy controls stay visible where copying is the purpose (.keep-copy: JE copy blocks, Payments, Clearing) and on touch screens, which have no hover */
+.keep-copy .copycell:not(.cc-btn) { border-color: var(--border2); background: var(--well); }
+.keep-copy .copycell:not(.cc-btn) > svg, .keep-copy .amt .ci { opacity: .6; }
+.keep-copy .t .copycell:not(.cc-btn) { border-color: transparent; background: transparent; }
+tr .copycell:not(.cc-btn):hover > svg, tr .copycell:not(.cc-btn):focus-visible > svg, tr .amt:hover .ci, tr .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); } /* beats the fainter row-hover reveal above */
+@media (hover: none) { .copycell:not(.cc-btn) > svg, .amt .ci { opacity: .6; } }
+.copycell.done, .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
+.copycell.done > svg, .amt.done .ci { opacity: 1; color: var(--ok); }
 .copycell.mono .v { font-family: var(--mono); font-size: var(--fs-sm); } .t .copycell.mono .v { font-size: inherit; }
 .copycell.block { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: 8px 10px; }
 .copycell.block > svg { margin-top: 2px; }
 .copycell.block > table { flex: 1; min-width: 0; }
 .copycell.icon-only { padding: 6px; justify-content: center; } .copycell.icon-only.disabled { opacity: .35; cursor: default; }
 .t .copycell.icon-only { padding: 7px; }
-.t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .8; }
+.keep-copy .t .copycell.icon-only:not(:hover):not(.done) > svg { opacity: .8; }
 .date-cc, .date-cc.block { padding: 1px 7px; }
 .date-cc.block { display: inline-flex; width: auto; align-items: center; } .date-cc.block > svg { margin-top: 0; }
 td.r .amt { margin: -3px -9px -3px 0; }
@@ -560,6 +567,8 @@ table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical
    headers 12px, status badges 11.5px. Controls (buttons, owner pills) keep their own size. */
 table.t td .mono, table.t td.mono, table.t td .chip { font-size: inherit; }
 table.t tr.r { cursor: pointer; } table.t tr.r:hover td { background: var(--bg-hover); }
+/* #242 – the keyboard focus ring of a row sits inside the row: the default ring outside it was cut off by the table's scroll box, which looked like a box around one cell */
+table.t tr.r:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 table.t tr.sel td { background: var(--row-sel); } /* #103 – selected row: neutral, the status bar stays */
 table.t td.r, table.t th.r { text-align: right; }
 table.t tfoot td { border-top: 2px solid var(--border2); background: var(--bg3); }
@@ -655,7 +664,7 @@ td.row-acts { text-align: right; }
 /* Journal Entries: list | one panel with the steps as an accordion that fits a 1080p screen (#97) */
 .je-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 33vw, 640px); gap: 14px; align-items: start; }
 .je-split > .je-panel { position: sticky; top: 0; padding: 0; display: flex; flex-direction: column; }
-.je-tbl td, .je-tbl th .th-sort, .je-tbl th:not(.sortable) { padding-left: 7px; padding-right: 7px; }
+/* #246 – the cells of this table render with the shared 10px padding (`table.t td` outranks `.je-tbl td`), so its headers use it too instead of 7px */
 .je-tbl td.dcol { min-width: 150px; }
 .je-tbl .doc-in input { width: 122px; }
 .txt-cell .copycell { max-width: 220px; }
@@ -1142,3 +1151,27 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
 .co-order .grow { flex: 1; }
 
 .paytbl tr.pay-rem td { padding: var(--s-3) var(--s-4); background: var(--hov-neutral); }
+.imp-cutoff { margin-top: var(--s-3); max-width: 420px; }
+/* #247 – "From Rule": a badge with the rule's name, and a soft tint on the fields the rule filled in */
+.from-rule-note { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+input.from-rule, .from-rule > input, .je-opt.from-rule input { background: var(--fill); border-color: var(--soft-ring); }
+/* #240 – click the words of a bank description to build a rule */
+.word-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.word-chip { font: inherit; font-size: var(--fs-sm); font-family: var(--mono); padding: 3px 9px; border-radius: var(--r-sm); border: 1px solid var(--border2); background: var(--well); color: var(--text); cursor: pointer; min-height: 0; }
+.word-chip:hover { border-color: var(--soft-ring); background: var(--fill); }
+.word-chip.on { background: var(--btn); border-color: var(--btn-edge); color: var(--btn-fg); }
+.word-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* #252 – the FX Loss / Gain option sits behind a quiet disclosure on the Partial Match panel */
+.fx-more { font-size: var(--fs-ui); } .fx-more > summary { cursor: pointer; color: var(--text2); padding: 2px 0; } .fx-more[open] > summary { margin-bottom: var(--s-2); }
+/* #246 – table headers line up with what is under them. One set of rules for every table:
+   · text columns: the cell's copy box has padding + border that pushed its text in from the header – pull the box out by exactly that, so the text sits on the header's edge (the box still grows around it on hover);
+   · number columns: the sort arrow sits to the LEFT of a right-aligned header, so the label ends where the numbers end;
+   · the first column of a row with a status bar has the same extra left padding in the header. */
+/* shifted with `position: relative`, not a negative margin: a negative margin shrinks the column and the value gets cut off ("9…") */
+table.t td .copycell:not(.block):not(.icon-only) { position: relative; left: -9px; }
+table.t td .date-cc, table.t td .date-cc:not(.block) { left: -8px; }
+table.t td.r .copycell:not(.block):not(.icon-only) { flex-direction: row-reverse; left: 9px; }
+table.t td.r .copycell.date-cc { left: 8px; }
+th.r .th-sort .sort-ic { order: -1; }
+table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child:not(.sortable), table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child .th-sort { padding-left: 16px; }
+@media (max-width: 1500px) { table.je-tbl td:not(:first-child), table.je-tbl th:not(:first-child) .th-sort, table.je-tbl th:not(.sortable):not(:first-child) { padding-left: 8px; padding-right: 8px; } } /* #246 – Journal Entries on a 1366px screen */

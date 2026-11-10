@@ -18,7 +18,7 @@ async function importFiles(p) {
   await p.getByRole('button', { name: /^Import( Files)?$/ }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([BANK, SAP]);
   await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click();
+  await p.getByRole('button', { name: /^Import \d+ Files?$/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click();
   await p.getByTestId('import-summary').waitFor();
   await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(400);
 }

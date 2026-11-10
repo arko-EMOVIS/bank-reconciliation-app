@@ -58,7 +58,7 @@ export function ruleFor<R extends Matcher>(t: BankTxn, rules: R[]): R | undefine
 /** Payee remembered for a line: a payment rule if one fits, else the payee remembered silently before payment rules existed. */
 export function payeeFor(s: Pick<Store, 'payRules' | 'vendor'>, t: BankTxn): { payment: Payment; rule?: PayRule } | undefined {
   const r = ruleFor(t, s.payRules ?? []);
-  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text }, rule: r };
+  if (r) return { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id, batch: r.payment.batch || undefined }, rule: r };
   const p = s.vendor[noteKey(t)]?.payment;
   return p ? { payment: { ...p, kind: t.cents < 0 ? 'out' : 'in' } } : undefined;
 }
@@ -71,7 +71,7 @@ export function codingFromRule(r: Rule): Coding {
   return { ...c, assignment: c.assignment || undefined, ruleId: r.id };
 }
 
-export function newPayRule(t: BankTxn, payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer' }, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
+export function newPayRule(t: BankTxn, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
   const pattern = shownDesc(opts.usePattern !== undefined ? opts.usePattern : t.desc ? descKey(t.desc, t.type) : '');
   return {
     id: 'p_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),
@@ -161,4 +161,25 @@ export function learnFromRecWorkbook(store: Store, rw: RecWorkbook, entity: Enti
     rules++;
   }
   return { vendorNotes, rules };
+}
+
+/* ---------- #240 click keywords from the bank description ---------- */
+/** The words of a bank description as the rules see them (upper case, numbers included). */
+export const descTokens = (desc: string | undefined) => shownDesc(desc).split(' ').filter(Boolean);
+/** Build a rule's matcher from the words clicked (indexes into `tokens`). Words that are next to each other become one phrase (`pattern`);
+ *  words that are apart become keywords that must all be present (`match: 'all'`). */
+export function phraseFromTokens(tokens: string[], picked: number[]): { pattern: string; keywords: string[]; match: 'all' | undefined } {
+  const idx = [...new Set(picked)].filter(i => i >= 0 && i < tokens.length).sort((a, b) => a - b);
+  if (!idx.length) return { pattern: '', keywords: [], match: undefined };
+  const contiguous = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
+  return contiguous ? { pattern: idx.map(i => tokens[i]).join(' '), keywords: [], match: undefined } : { pattern: '', keywords: idx.map(i => tokens[i]), match: 'all' };
+}
+/** Which words of `tokens` a matcher currently uses (to show the clicked ones). */
+export function pickedTokens(tokens: string[], m: { pattern?: string; keywords?: string[] }): number[] {
+  const kws = (m.keywords ?? []).map(k => k.trim().toUpperCase()).filter(Boolean);
+  if (kws.length) return tokens.flatMap((t, i) => (kws.includes(t) ? [i] : []));
+  const p = shownDesc(m.pattern).split(' ').filter(Boolean);
+  if (!p.length) return [];
+  for (let i = 0; i + p.length <= tokens.length; i++) if (p.every((w, j) => tokens[i + j] === w)) return p.map((_, j) => i + j);
+  return [];
 }

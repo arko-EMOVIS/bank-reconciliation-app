@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, Entity, Rule, Store } from './core/types';
 import type { Row } from './core/derive';
 import { store, useStore } from './store';
-import { CopyCell, Icon, Select, Money, copyText, fmtSapDate } from './ui';
+import { CopyCell, FromRule, Icon, Select, Money, copyText, fmtSapDate, goView } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
 import { buildJe, codingComplete, codingProblems, costObj, glProblem, sapDoc, isTaxGL, jeCopyRows, needsCostObject, postingGL } from './core/je';
 import { useRemember } from './Remember';
@@ -56,13 +56,13 @@ const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.
 function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void }) {
   const gp = c.gl ? glProblem(c.gl) : showErrors ? 'Required' : '';
   const tp = !c.text?.trim() && showErrors ? 'Required' : '';
-  const need = needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
+  const need = !c.fx && needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
   const ap = showErrors ? pr.assignment : '', op = pr.costObject && (showErrors || (c.costCenter?.trim() && c.wbs?.trim())) ? pr.costObject : '';
   const opt = (req: boolean) => (req ? <span title="One of Cost Center / WBS Element is required for this GL">*</span> : <span className="faint">optional</span>);
   return (
     <div className="je-grid" onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
       <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
-      <label className="f"><span>Assignment {need ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
+      <label className="f"><span>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
       <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
       <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
@@ -88,7 +88,7 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   const je = buildJe(t, ent); if (!je) return null;
   const date = postingDate(t, meta);
   return (
-    <div className="je-copy">
+    <div className="je-copy keep-copy">
       <div><span className="k">Date</span><CopyCell value={fmtSapDate(date)} label="date" />{date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>}</div>
       <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
       <div className="full"><span className="k">SAP Entry</span>
@@ -116,11 +116,11 @@ function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide
 const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
 /** The "a rule fits this line" note. When only the wording fits (#222) it shows both amounts and offers Update Rule to the new amount. */
 function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: (m: string) => void }) {
-  if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} duo /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
+  if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
   const amt = Math.abs(t.cents);
   return (
     <div className="sug p-7px-10px" data-testid="rule-differs">
-      <span className="fs-13"><Icon name="spark" size={13} duo /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
+      <span className="fs-13"><Icon name="spark" size={13} /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
       <div className="row wrap"><button className="btn sm" onClick={() => toast(store.updateRuleAmount(rule.id, amt))}>Update Rule to {fmtMoney(amt)}</button></div>
     </div>
   );
@@ -177,15 +177,17 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const sum = t.coding && <><span className="mono">{t.coding.gl}</span>{t.coding.assignment && <span>{t.coding.assignment}</span>}<span>{t.coding.text}</span>{t.coding.costCenter && <span className="mono">{t.coding.costCenter}</span>}{t.coding.wbs && <span className="mono">{t.coding.wbs}</span>}</>;
 
   return (
-    <div className="je-acc">
-      {(diff !== undefined || (t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
+    <div className="je-acc keep-copy">
+      {(diff !== undefined || (t.coding && !t.coding.fx && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
+        {t.coding?.fx && <div className="badge b-info ws-normal" data-testid="fx-badge">FX {t.coding.fx === 'loss' ? 'Loss' : 'Gain'} – books the difference between what the bank paid and what SAP recorded. No tax jurisdiction; Cost Center / WBS Element optional.</div>}
         {diff !== undefined && <div className="muted fs-13">Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
-        {t.coding && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
+        {t.coding && !t.coding.fx && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
         {missingGL && <div className="badge b-warn ws-normal">Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
       </div>}
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
+        {t.coding?.ruleId && !dirty && st.rules.some(r => r.id === t.coding!.ruleId) && <FromRule name={ruleName(st.rules.find(r => r.id === t.coding!.ruleId)!)} onEdit={() => goView('rules')} />}
         <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
         {rem.fields}
         <div className="acc-foot">
@@ -229,6 +231,7 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
   const rule = !t.coding && row.status === 'coding_suggested' ? (row.ruleId ? rules.find(r => r.id === row.ruleId) : ruleFor(t, rules)) : undefined;
   const [c, setC] = useState<Coding>(() => ({ ...blankCoding(t), ...(t.coding ?? (rule ? codingFromRule(rule) : {})), text: t.coding?.text ?? (rule ? codingFromRule(rule).text : '') }));
   const [touched, setTouched] = useState(false);
+  const applied = t.coding?.ruleId && !touched ? rules.find(r => r.id === t.coding!.ruleId) : undefined; // #247 – the rule filled this in
   const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => ({ ...x, [k]: v })); };
   useSyncCoding(t, c, setC, () => setTouched(true));  // #234 – details typed on the Journal Entries screen show here at once
   const rem = useRemember(t, entName, 'je');
@@ -250,8 +253,9 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
     toast(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
   };
   return (
-    <div className="col je-quick gap-10px">
-      <div className={`je-opt ${any ? 'has' : ''}`}>
+    <div className="col je-quick gap-10px keep-copy">
+      <div className={`je-opt ${any ? 'has' : ''} ${applied ? 'from-rule' : ''}`}>
+        {applied && <FromRule name={ruleName(applied)} onEdit={() => goView('rules')} />}
         {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} />

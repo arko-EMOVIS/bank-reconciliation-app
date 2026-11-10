@@ -1,6 +1,6 @@
 import { nav } from './history';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTENTION, STATUS_LABEL, isTheirs, meOf, ownersFor, type Row } from './core/derive';
+import { ATTENTION, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
 import { Badge, Icon, Modal, Money, PartialBadge, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
@@ -11,9 +11,10 @@ import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
 import type { SapItem, Store } from './core/types';
-import { payeeFor, respKey } from './core/rules';
+import { payeeFor, respKey, ruleFor } from './core/rules';
 import { subType } from './core/normalize';
 import { fmtDate, fmtMoney, monthLabel, monthOf, nextYm, periodOf } from './core/util';
+import { fxCoding, fxOffered, fxSetup } from './core/je';
 
 function useWide(): boolean {
   const q = '(min-width: 981px)';
@@ -68,6 +69,9 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   const sugOwner = (r: Row) => { const o = r.txn.responsible ? undefined : s.vendor[respKey(r.txn)]?.responsible; return o && ownersFor(s, r.txn.entity).includes(o) ? o : undefined; };   // #194: only people who work on that company
   const ownerSugs = rows.filter(r => r.carried !== 'out' && sugOwner(r) && s.people.includes(sugOwner(r)!));
   const unassigned = rows.filter(r => r.carried !== 'out' && !r.txn.responsible).length;
+  /** #245 – the owner filter lists only people who have lines in this company or are set up as its owners */
+  const whoList = filterOwners(s, entity, rows);
+  useEffect(() => { if (who && who !== '-' && !whoList.includes(who)) setWho(''); }, [entity]); // eslint-disable-line react-hooks/exhaustive-deps
   const assign = (r: Row, p: string) => store.setResponsible(r.txn.id, r.txn.responsible === p ? '' : p);
   const sapById = useMemo(() => new Map(s.sap.map(x => [x.id, x])), [s.sap]);
 
@@ -97,7 +101,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   }, [inSearch, main, sub, who, review]);
   const { sorted: shown, th, reset: clear } = useSort(visible, {
     date: r => r.txn.date, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), amt: r => r.txn.cents,
-    docs: r => r.sapLines[0]?.doc, status: r => STATUS_LABEL[r.status], note: r => r.txn.note?.toLowerCase(), owner: r => (r.txn.responsible || sugOwner(r) || '').toLowerCase(),
+    docs: r => r.sapLines[0]?.doc, status: r => STATUS_ORDER[r.carried === 'out' ? 'carried' : r.status], note: r => r.txn.note?.toLowerCase(), owner: r => (r.txn.responsible || sugOwner(r) || '').toLowerCase(),
   });
   const sel = rows.find(r => r.txn.id === selId);
   const tickedRows = shown.length || ticked.length ? rows.filter(r => ticked.includes(r.txn.id) && r.carried !== 'out') : [];
@@ -154,8 +158,8 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (key === 'n') { e.preventDefault(); nextAttention(); }
       else if (/^[1-9]$/.test(e.key) && sel && ownersFor(s, sel.txn.entity, sel.txn.responsible)[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); const p = ownersFor(s, sel.txn.entity, sel.txn.responsible)[+e.key - 1]; store.setResponsible(sel.txn.id, p); toast(`Assigned to ${p}`); move(1); }
-      else if (key === 'j' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'je', { next: true })) return; store.markForJe([sel.txn.id]); toast('Flagged for Journal Entries'); setTimeout(nextAttention, 0); }
-      else if (key === 'p' && sel && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'pay', { next: true })) return; const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
+      else if (key === 'j' && sel && !isTheirs(sel.txn, me) && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'je', { next: true })) return; flagJe(sel.txn, toast); setTimeout(nextAttention, 0); }
+      else if (key === 'p' && sel && !isTheirs(sel.txn, me) && !sel.carried && !['matched', 'netzero', 'ignored', 'diff'].includes(sel.status)) { e.preventDefault(); if (askFlag(sel, 'pay', { next: true })) return; const was = !!sel.txn.payment; togglePayment(sel.txn, s, toast); if (!was) setTimeout(nextAttention, 0); }
       else if (e.key === 'Enter' && sel?.sug && sel.sug.kind !== 'near' && !sel.txn.sapIds.length && !sel.txn.netZero) { e.preventDefault(); const pair = sel.sug.kind === 'net-zero' && sel.sug.pairId ? data.sugg.get(sel.sug.pairId) : undefined; store.acceptSuggestions(pair ? [sel.sug, pair] : [sel.sug]); toast('Match accepted'); setTimeout(nextAttention, 0); }
     };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
@@ -169,7 +173,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         <div className="filters">
           <span ref={mainRef} className="mainseg slider" role="group" aria-label="Show">{MAINS.map(f => <button key={f.id} title={f.hint} className={`fchip mainf ${main === f.id ? 'on' : ''}`} onClick={() => { setMain(f.id); setSub(''); }}>{f.label}<span className="n">{mainCounts[f.id]}</span></button>)}</span>
           <span className="ml-auto" /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Transactions">
-            <option value="">Everyone</option>{s.people.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
+            <option value="">Everyone</option>{whoList.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
           <input type="search" className="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
           {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
@@ -183,7 +187,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         )}
         {(true) && (
           <div className="quick">
-            <Icon name="spark" size={14} duo />
+            <Icon name="spark" size={14} />
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
             {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {tickedRows.length === 1 && <span className="faint fs-12_5" data-testid="tick-hint">1 ticked – tick another to match them to one SAP Document <button className="lnk" onClick={() => setTicked([])}>Clear</button></span>}
@@ -193,7 +197,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef}>
           <table className="t rec-tbl">
-            <thead><tr><th className="tick-col" aria-label="Select" />{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Sort</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
+            <thead><tr><th className="tick-col" aria-label="Select" />{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Flag As</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} r={r} ticked={ticked.includes(r.txn.id)} onTick={(on, shift) => tick(r.txn.id, on, shift)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={8}><div className="empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
@@ -209,7 +213,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
             footer={<><button className="btn" autoFocus onClick={close}>Cancel</button>
               <button className="btn primary" onClick={() => {
                 close();
-                if (ask.kind === 'je') { store.markForJe([r.txn.id]); toast('Flagged for Journal Entries'); }
+                if (ask.kind === 'je') flagJe(r.txn, toast);
                 else togglePayment(r.txn, s, toast);
                 if (ask.next) setTimeout(nextAttention, 0);
                 if (ask.panel) setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: ask.kind })), 0); // the open panel goes to its Journal Entry / Payment tab
@@ -235,7 +239,7 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
       tabIndex={selected ? 0 : -1} aria-selected={selected} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === ' ' || (e.key === 'Enter' && !selected)) { e.preventDefault(); e.stopPropagation(); onSelect(); } }}>
       <td className="tick-col" onClick={e => e.stopPropagation()}><input type="checkbox" checked={ticked} disabled={r.carried === 'out'} aria-label={`Select ${t.desc || t.type} to match with other transactions`} title="Tick several transactions (Shift-click for a range) to match them to the same SAP Documents" onChange={e => onTick(e.target.checked, (e.nativeEvent as MouseEvent).shiftKey === true)} /></td>
       <td><DateCopy iso={t.date} short /></td>
-      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && (subType(t) || t.note) && <small>{[subType(t), t.note].filter(Boolean).join(' · ')}</small>}</div></td>
+      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && (subType(t) || t.note) && <small>{[subType(t), t.note].filter(Boolean).join(' · ')}</small>}{(r.ruleDiffers || r.payRuleDiffers) && !t.sapIds.length && <small className="c-warn" data-testid="rule-hint">A rule fits, but not its amount – open it to update the rule</small>}</div></td>
       <td className="r"><Money c={t.cents} /></td>
       <td className="own-col" onClick={e => e.stopPropagation()}>
         {people.length <= 4 ? <span className="pp-row" role="group" aria-label="Owner">{people.map((p, i) => {
@@ -245,10 +249,10 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
       <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} />}{r.carried === 'in' ? <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
-        : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
+        : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.payment?.batch && <span className="badge b-mute ml-6px" title="One bank transaction that pays several vendors">Batch</span>}{(t.coding?.ruleId || t.payment?.ruleId) && <span className="badge b-info ml-6px" title="Filled in by one of your rules">From Rule</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} accept={accept} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1">{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
-        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip sug-fill" title="Suggested SAP Document"><Icon name="spark" size={12} duo />{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
+        {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip sug-fill" title="Suggested SAP Document"><Icon name="spark" size={12} />{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
     </tr>
   );
@@ -273,7 +277,14 @@ function alreadyInSapText(r: Row, sapById: Map<string, SapItem>, kind: FlagAsk['
 function togglePayment(t: Row['txn'], s: Store, toast: (m: string) => void) {
   const on = !t.payment; flagPayment(t, s, on);
   const rem = on ? payeeFor(s, t)?.payment : undefined;
-  toast(!on ? 'Not a payment' : rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}` : 'Flagged as a payment – add the name on the Payments tab');
+  toast(!on ? 'Not a payment' : rem?.batch ? 'Flagged as a Batch Payment – from your rule' : rem?.name ? `Payment ${t.cents < 0 ? 'to' : 'from'} ${rem.name}${t.payment?.ruleId || payeeFor(s, t)?.rule ? ' – from your rule' : ''}` : 'Flagged as a payment – add the name on the Payments tab');
+}
+
+/** #248 – flag as a Journal Entry; an exact rule fills the coding in at once (one click, one Undo). */
+function flagJe(t: Row['txn'], toast: Toast) {
+  const rule = !t.coding && !t.sapIds.length ? ruleFor(t, store.state.rules) : undefined;
+  store.markForJe([t.id], true, true);
+  toast(rule ? `Flagged for Journal Entries – filled in from your rule “${rule.name || rule.keywords?.join(' / ') || rule.pattern || 'amount only'}”` : 'Flagged for Journal Entries', rule ? { label: 'Undo', run: () => doUndo(toast) } : undefined);
 }
 
 /** Clicking Match takes a Journal Entry / Payment flag off (one undo step) so the transaction is back to being matched. A posted Journal Entry keeps its flag. */
@@ -292,7 +303,9 @@ function QuickSort({ r, theirs, toast, onOpen, accept }: { r: Row; theirs: boole
   if (r.carried === 'out' || ['matched', 'netzero', 'ignored', 'diff'].includes(r.status)) return null;
   const isJe = t.route === 'je' || !!t.coding;
   const isPay = !!t.payment;
-  const flagPay = () => { if (!isPay && askFlag(r, 'pay')) return; togglePayment(t, s, toast); };
+  const goTab = (m: Mode) => { onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: m })), 0); }; // #244 – the panel follows the button
+  const flagPay = () => { if (!isPay && askFlag(r, 'pay', { panel: true })) { onOpen(); return; } togglePayment(t, s, toast); if (!isPay) goTab('pay'); };
+  const lock = theirs ? `Assigned to ${t.responsible} – only Match is open for it` : '';
   return (
     <span className="qs" role="group" aria-label="Sort this transaction">
       <button type="button" className="qb" title={isJe || isPay ? 'Take the flag off and pick the SAP Document to match' : accept ? 'Accept the suggested SAP match (Enter)' : 'Open it to pick the SAP Document to match'} onClick={() => {
@@ -301,8 +314,8 @@ function QuickSort({ r, theirs, toast, onOpen, accept }: { r: Row; theirs: boole
         onOpen(); setTimeout(() => window.dispatchEvent(new CustomEvent('br-mode', { detail: 'match' })), 0);
         if (!unflag(t, s, toast)) toast('Pick the SAP Document to match');
       }}>Match</button>
-      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} title={isJe ? 'Flagged for Journal Entries – click to undo' : theirs ? 'Flag for a Journal Entry (J) – it is assigned to someone else' : 'Flag for a Journal Entry (J)'} onClick={() => { if (!isJe && askFlag(r, 'je')) return; store.markForJe([t.id], !isJe); toast(isJe ? 'Unflagged' : 'Flagged for Journal Entries'); }}>JE</button>
-      <button type="button" className={`qb ${isPay ? 'on' : ''}`} aria-pressed={isPay} title={isPay ? 'Flagged as a payment – click to undo' : 'Flag as a payment (P)'} onClick={flagPay}>Pay</button>
+      <button type="button" className={`qb ${isJe ? 'on' : ''}`} aria-pressed={isJe} disabled={theirs} title={lock || (isJe ? 'Flagged for Journal Entries – click to undo' : 'Flag for a Journal Entry (J)')} onClick={() => { if (!isJe && askFlag(r, 'je', { panel: true })) { onOpen(); return; } if (isJe) { store.markForJe([t.id], false); toast('Unflagged'); } else { flagJe(t, toast); goTab('je'); } }}>JE</button>
+      <button type="button" className={`qb ${isPay ? 'on' : ''}`} aria-pressed={isPay} disabled={theirs} title={lock || (isPay ? 'Flagged as a payment – click to undo' : 'Flag as a payment (P)')} onClick={flagPay}>Pay</button>
     </span>
   );
 }
@@ -344,11 +357,12 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
   void ent;
   const jeOn = t.route === 'je' || !!t.coding;
   const payOn = !!t.payment;
+  const theirs = isTheirs(t, meOf(st)); // #243 – someone else's line: only Match (and Other) are open
   // the Journal Entry and Payment tabs are also the flags: clicking one flags the transaction, clicking it again while it's open unflags it
   const clickJe = () => {
     nav.patch({ mode: 'je' }); // so undo of the flag comes back to this tab
     if (!jeOn && askFlag(row, 'je', { panel: true })) return;
-    if (!jeOn) { store.markForJe([t.id]); toast('Flagged for Journal Entries'); }
+    if (!jeOn) flagJe(t, toast);
     else if (mode === 'je') { store.markForJe([t.id], false); toast('Not a Journal Entry'); }
     setMode('je');
   };
@@ -404,13 +418,21 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
             {row.sapLines.map(l => <SapLineView key={l.id} l={l} />)}
             <div className="faint fs-12_5">Book the difference as a Journal Entry on the Journal Entries tab (it is already listed there), or unmatch and pick other SAP Documents.</div>
             <div className="row wrap"><button className="btn primary sm" onClick={() => openJe(t.id)}><Icon name="je" size={14} /> Book It on Journal Entries</button><button className="btn sm" onClick={() => unmatch(t, toast)}>Unmatch</button></div>
+            {(row.group?.txnIds.length ?? 0) <= 1 && fxOffered(t, t.cents - sapSum) && (
+              <details className="fx-more" data-testid="fx-more"><summary>Different Currency? Book the Difference as FX</summary>
+                <div className="col gap-2 fs-13">
+                  <span className="muted">If the bank paid {t.cents - sapSum < 0 ? 'more' : 'less'} than SAP recorded because of the exchange rate, book the {fmtMoney(Math.abs(t.cents - sapSum))} difference as an FX {t.cents - sapSum < 0 ? 'Loss' : 'Gain'} instead. It is drafted on Journal Entries like any other entry.</span>
+                  {fxSetup(ent) && <span className="c-warn">{fxSetup(ent)}.</span>}
+                  <span><button className="btn sm" disabled={!!fxSetup(ent)} onClick={() => { store.setCoding(t.id, fxCoding(ent, t.cents - sapSum)); toast(`FX ${t.cents - sapSum < 0 ? 'Loss' : 'Gain'} entry drafted – finish it on Journal Entries`, { label: 'Undo', run: () => doUndo(toast) }); }}>Draft FX {t.cents - sapSum < 0 ? 'Loss' : 'Gain'} Entry</button></span>
+                </div>
+              </details>)}
           </div>
           <GlPane bare row={row} entity={entity} toast={toast} onNext={onNext} />
         </>) : (<>
           <div ref={ptabsRef} className="ptabs slider" role="group" aria-label="How to resolve this transaction">
-            <button type="button" title="Match it to SAP Documents (Enter accepts the suggestion)" aria-pressed={mode === 'match'} className={`ptab ${mode === 'match' ? 'on' : ''}`} onClick={() => { nav.patch({ mode: 'match' }); unflag(t, st, toast); setMode('match'); }}><Icon name="link" size={22} duo /><span>Match</span></button>
-            <button type="button" title={jeOn ? (mode === 'je' ? 'Flagged for a Journal Entry – click again to unflag' : 'Flagged for a Journal Entry') : 'Flag it for a Journal Entry (shortcut J)'} aria-pressed={jeOn} className={`ptab ${mode === 'je' ? 'on' : ''} ${jeOn ? 'flag' : ''}`} onClick={clickJe}><Icon name="je" size={22} duo /><span>Journal Entry</span></button>
-            <button type="button" title={payOn ? (mode === 'pay' ? 'Flagged as a Payment – click again to unflag' : 'Flagged as a Payment') : 'Flag it as a vendor or customer Payment (shortcut P)'} aria-pressed={payOn} className={`ptab ${mode === 'pay' ? 'on' : ''} ${payOn ? 'flag' : ''}`} onClick={clickPay}><Icon name="pay" size={22} duo /><span>Payment</span></button>
+            <button type="button" title="Match it to SAP Documents (Enter accepts the suggestion)" aria-pressed={mode === 'match'} className={`ptab ${mode === 'match' ? 'on' : ''}`} onClick={() => { nav.patch({ mode: 'match' }); unflag(t, st, toast); setMode('match'); }}><Icon name="link" size={22} /><span>Match</span></button>
+            <button type="button" title={theirs ? `Assigned to ${t.responsible} – only Match is open for it` : jeOn ? (mode === 'je' ? 'Flagged for a Journal Entry – click again to unflag' : 'Flagged for a Journal Entry') : 'Flag it for a Journal Entry (shortcut J)'} aria-pressed={jeOn} disabled={theirs} className={`ptab ${mode === 'je' ? 'on' : ''} ${jeOn ? 'flag' : ''}`} onClick={clickJe}><Icon name="je" size={22} /><span>Journal Entry</span></button>
+            <button type="button" title={theirs ? `Assigned to ${t.responsible} – only Match is open for it` : payOn ? (mode === 'pay' ? 'Flagged as a Payment – click again to unflag' : 'Flagged as a Payment') : 'Flag it as a vendor or customer Payment (shortcut P)'} aria-pressed={payOn} disabled={theirs} className={`ptab ${mode === 'pay' ? 'on' : ''} ${payOn ? 'flag' : ''}`} onClick={clickPay}><Icon name="pay" size={22} /><span>Payment</span></button>
             <OtherMenu row={row} data={data} toast={toast} onNext={onNext} netSug={netSug} on={mode === 'other'} onPick={() => setMode('other')} />
           </div>
           <div className="seg-help faint">{mode === 'match' ? 'It is already in SAP – tick the SAP Document(s) it belongs to.'
@@ -475,7 +497,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
   return (
     <div className="ptab-wrap" ref={wrap}>
       <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, ignore, or remove a duplicate import" onClick={() => setOpen(o => !o)}>
-        <Icon name="more" size={22} duo /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
+        <Icon name="more" size={22} /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
       {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
         {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{bracketText(o.help)}</small></button>)}
       </div>}

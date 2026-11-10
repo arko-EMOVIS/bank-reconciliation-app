@@ -13,7 +13,7 @@ for (const [W, H] of sizes) for (const sc of schemes) {
   await p.goto(APP_URL); await p.waitForTimeout(300);
   await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-  await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1800);
+  await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(1800);
   // some state: flag 2 JEs (one with full details), 2 payments, assign owners
   const row = t => p.locator('tr.r', { hasText: t }).first();
   await row('AMERIFLEX LLC PPDFUNDING2609').locator('.qb', { hasText: 'JE' }).click();

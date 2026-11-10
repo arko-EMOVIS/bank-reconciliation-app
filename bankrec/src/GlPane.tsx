@@ -118,7 +118,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
                     <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}{hdr ? ` · ${hdr}` : ''}</span>
                     {mine && <span className="badge b-ok">Matched Here</span>}
                     {partial.has(x.id) && <PartialBadge variance={partial.get(x.id)} group />}
-                    {isSug && <span className="badge sug-fill"><Icon name="spark" size={12} duo />Suggested</span>}
+                    {isSug && <span className="badge sug-fill"><Icon name="spark" size={12} />Suggested</span>}
                     {!mine && !isSug && !other && same && <span className="badge b-mute">Same Amount</span>}
                     {other && !partial.has(x.id) && <span className="badge b-mute" title={`Already matched to: ${other}. Tick it to add this transaction to that match.`}>On Another Transaction</span>}
                     {x.clearedInApp && <span className="badge b-warn" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''}`}>Clearing Entered</span>}

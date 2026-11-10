@@ -1,4 +1,4 @@
-import type { BankTxn, Entity, SapItem, Store } from './types';
+import type { BankTxn, Entity, PayRule, SapItem, Store } from './types';
 import type { Suggestion } from './match';
 import { payeeFor, ruleHit } from './rules';
 import { codingComplete } from './je';
@@ -10,6 +10,12 @@ export type Status =
 export const STATUS_LABEL: Record<Status, string> = {
   matched: 'Matched', diff: 'Partial Match', suggested: 'Suggested', near: 'Possible', needs_coding: 'Journal Entry', coding_suggested: 'JE Rule Found',
   je_ready: 'JE to Copy', je_exported: 'JE Copied', je_posted: 'JE Posted', pay_suggested: 'Payment?', unsorted: 'To Sort', pay_ready: 'Payment to Enter', pay_posted: 'Payment Posted', netzero: 'Nets $0', ignored: 'Ignored', carried: 'Next Month', theirs: 'Someone Else\'s',
+};
+/** #237 – work priority for sorting by Status: what needs action first, Matched last. Defined once, here. */
+export const STATUS_ORDER: Record<Status, number> = {
+  unsorted: 0, diff: 1, suggested: 2, near: 3, pay_suggested: 4, coding_suggested: 5,
+  needs_coding: 6, je_ready: 7, je_exported: 8, je_posted: 9, pay_ready: 10, pay_posted: 11,
+  theirs: 12, carried: 13, ignored: 14, matched: 15, netzero: 16,
 };
 /** What a status chip shows: one chip per track (Journal Entry, Payment). The finer stage lives in STATUS_LABEL (Status sort, Excel export) and the JE/Payments filters. */
 export const CHIP_LABEL: Record<Status, string> = {
@@ -27,6 +33,11 @@ export const meOf = (s: Store) => s.prefs.me || s.people[0] || '';
 /** People offered as owner for a company (#194): everyone not limited to other companies, plus `keep` (an owner already on the row). */
 export const ownersFor = (s: Store, entity: string, keep?: string) =>
   s.people.filter(p => p === keep || !s.prefs.ownerCompanies?.[p] || s.prefs.ownerCompanies[p].includes(entity));
+/** #245 – names for the owner filter of one company: me, people set up as owners of it (Settings → People) and people with lines in it. */
+export const filterOwners = (s: Store, entity: string, rows: { txn: BankTxn }[]) => {
+  const me = meOf(s), used = new Set(rows.map(r => r.txn.responsible).filter(Boolean));
+  return s.people.filter(p => p === me || used.has(p) || !!s.prefs.ownerCompanies?.[p]?.includes(entity));
+};
 /** Assigned to someone else – theirs to enter; I only match it once their entry shows up in SAP. */
 export const isTheirs = (t: BankTxn, me: string) => !!t.responsible && !!me && t.responsible !== me;
 export const PAY_STATUSES: Status[] = ['pay_suggested', 'pay_ready', 'pay_posted'];
@@ -38,6 +49,8 @@ export interface Row {
   ruleId?: string;
   /** the suggested rule fits the wording but not its amount (#222) – never filled in automatically */
   ruleDiffers?: boolean;
+  /** #240 – a payment rule fits the wording but not its amount: suggested as "Update Rule to …", never applied by itself */
+  payRuleDiffers?: PayRule;
   sapLines: SapItem[];
   groupTie: boolean;
   /** 'out': on this month's statement but recorded in a later month (carried over, or after the closing day – see `after`).
@@ -135,6 +148,7 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
     let sug: Suggestion | undefined;
     let ruleId: string | undefined;
     let ruleDiffers: boolean | undefined;
+    let payRuleDiffers: PayRule | undefined;
     const recYm = recMonth(t, store.meta), nat = periodOf(store.meta, entity, t.date);
     const after = recYm !== ym && nat !== ym;
     const carried: Row['carried'] = recYm !== ym ? 'out' : t.carryTo === ym && nat !== ym ? 'in' : undefined;
@@ -169,12 +183,12 @@ export function buildRows(store: Store, entity: string, ym: string, sugg: Map<st
         status = 'theirs'; // their entry isn't in SAP yet – nothing for me to sort
       } else {
         const h = ruleHit(t, store.rules);
-        if (h) { status = 'coding_suggested'; ruleId = h.rule.id; ruleDiffers = h.amountDiffers || undefined; } else if (payeeFor(store, t)) status = 'pay_suggested'; else status = 'unsorted';
+        if (h) { status = 'coding_suggested'; ruleId = h.rule.id; ruleDiffers = h.amountDiffers || undefined; } else if (payeeFor(store, t)) status = 'pay_suggested'; else { status = 'unsorted'; const ph = ruleHit(t, store.payRules ?? []); if (ph?.amountDiffers) payRuleDiffers = ph.rule; }
       }
     }
     const sapSum = sapLines.reduce((a, l) => a + l.cents, 0);
     const variance = sapLines.length && status !== 'matched' && carried !== 'out' && !t.ignore && !t.netZero ? (group && group.txnIds.length > 1 ? group.diff : t.cents - sapSum) : undefined;
-    return { txn: t, status, sug, ruleId, ruleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group, variance };
+    return { txn: t, status, sug, ruleId, ruleDiffers, payRuleDiffers, sapLines, groupTie, carried, after: after || undefined, recYm, group, variance };
   });
   rows.sort((a, b) => (a.txn.date === b.txn.date ? 0 : a.txn.date < b.txn.date ? 1 : -1));
   return rows;

@@ -9,7 +9,7 @@ const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Import Files' }).first().click();
 await p.locator('input[type=file][multiple]').first().setInputFiles([P_SAMPLE + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', P_SAMPLE + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
-await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
+await p.waitForTimeout(600); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 const nav = n => p.locator('nav').getByRole('button', { name: new RegExp('^' + n) }).click().then(() => p.waitForTimeout(300));
 
 console.log('#225 Known Variances toggle');

@@ -27,6 +27,8 @@ The bank/outstanding line carries only GL, amount, text and company code. Rules 
 
 Owner: SAP accepts debit or credit on any row; owner prefers **debits first**, which is also the usual convention. Current behavior (debit row first) stays. Still unverified against real SAP: deposit and difference JEs.
 
+**FX Loss / Gain entries (#252, 2026-11-10)**: drafted like difference entries – amount = bank minus SAP, debit row first (bank paid more = FX Loss debit / posting GL credit; paid less = gain, flipped), no tax jurisdiction, Assignment required, Cost Center / WBS optional. Unverified against real SAP: record here after the first one is posted.
+
 ### Original notes
 
 **What it does now.** The pasted rows have no sign and no Dr/Cr marker. Both amounts are positive, and the **row order** is the only thing that says which side is which:

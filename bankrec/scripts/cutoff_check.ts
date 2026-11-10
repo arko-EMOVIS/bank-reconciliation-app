@@ -1,0 +1,20 @@
+import { applyCutoff, previewImport } from '../src/core/cutoff';
+import type { ImportResult } from '../src/core/types';
+let bad = 0; const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) bad++; };
+const tx = (date: string, cents: number) => ({ date, type: 'x', desc: 'd', cents, srcKey: date + cents });
+const r: ImportResult = { kind: 'santander', txns: [tx('2026-10-30', -100), tx('2026-10-31', 250), tx('2026-11-01', -300), tx('2026-11-02', 50)], sap: [], openingCents: 1000, closingCents: 900, closingDate: '2026-11-02', warnings: [] };
+const a = applyCutoff(r, '2026-10-31');
+ok(a.result.txns.length === 2 && a.skipped === 2, 'items on or before the cutoff are skipped, later ones imported');
+ok(a.result.txns.every(t => t.date > '2026-10-31'), 'the cutoff day itself is excluded');
+ok(a.result.openingCents === undefined && a.result.closingCents === 900, 'opening balance dropped when rows are cut, closing kept');
+ok(applyCutoff(r, '').result === r && applyCutoff(r, undefined).skipped === 0, 'empty cutoff imports everything (same object)');
+ok(applyCutoff(r, 'garbage').result === r, 'an invalid cutoff is ignored');
+ok(applyCutoff(r, '2026-01-01').result === r, 'a cutoff before everything changes nothing, opening balance kept');
+ok(applyCutoff(r, '2027-01-01').result.txns.length === 0, 'a cutoff after everything imports nothing');
+const sap: ImportResult = { kind: 'sap', txns: [], sap: [{ doc: '1', date: '2026-10-01', cents: 5, text: '', header: '', assignment: '', gl: '', ref: '', user: '', cleared: false }], warnings: [] };
+ok(applyCutoff(sap, '2026-12-31').result === sap, 'SAP files are never cut');
+const p = previewImport(r, '2026-10-31');
+ok(p.items === 2 && p.from === '2026-11-01' && p.to === '2026-11-02' && p.totalCents === -250 && p.skipped === 2, 'preview: count, dates, total and skipped');
+const p2 = previewImport(sap);
+ok(p2.items === 1 && p2.totalCents === 5, 'preview of an SAP file');
+if (bad) { console.error(`${bad} failed`); process.exit(1); }
