@@ -35,6 +35,9 @@ const STATUS: Record<string, string> = {
   theirs: 'Waiting on their entry', suggested: 'Suggested match – not confirmed', near: 'Possible match – not confirmed', diff: 'Partial Match – attached but doesn\'t tie',
 };
 
+/** A Payment that is a Batch Payment says so (#251). */
+const BATCH_STATUS: Record<string, string> = { pay_suggested: 'Batch Payment (remembered payee)', pay_ready: 'Batch Payment not entered yet', pay_posted: 'Batch Payment posted – not in SAP export yet' };
+
 /** Everything not matched yet for one month, optionally only one person's items. */
 export function unmatchedFor(store: Store, ym: string, entities: string[], person?: string) {
   const owners = sapUserOwners(store);
@@ -51,7 +54,7 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
       // a group matched together has one difference (#166): bank rows − SAP Documents, on every row of the group
       const g = r.group && r.group.txnIds.length > 1 ? r.group : undefined;
       const diff = r.status === 'diff' ? (g ? ` (group of ${g.txnIds.length}: bank − SAP = ${(g.diff / 100).toFixed(2)})` : ` (bank − SAP = ${((r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)) / 100).toFixed(2)})`) : '';
-      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym, store.meta) });
+      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (r.txn.payment?.batch && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'pay_suggested') ? BATCH_STATUS[r.status] : STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym, store.meta) });
     }
     const t = tieOut(store, ent, ym, d.rows);
     for (const x of t.sapOpen) {

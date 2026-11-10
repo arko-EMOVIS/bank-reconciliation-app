@@ -70,14 +70,15 @@ const everyonePill = await page.locator('.who:has-text("Everyone") span').innerT
 const [udl] = await Promise.all([page.waitForEvent('download'), page.click('.modal button:has-text("Export Steve")')]);
 await udl.saveAs(OUT + udl.suggestedFilename());
 const uw = new ExcelJS.Workbook(); await uw.xlsx.readFile(OUT + udl.suggestedFilename());
-const ub = uw.getWorksheet('Unmatched Bank'), us = uw.getWorksheet('Unmatched SAP');
-const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) steveRows.push(r.getCell(4).value + ' | ' + r.getCell(9).value); });
+const ub = uw.getWorksheet('1279 Unmatched Bank'), us = uw.getWorksheet('1279 Unmatched SAP');
+const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) steveRows.push(r.getCell(3).value + ' | ' + String(ub.getCell('A2').value).includes("Steve's items")); });
 ok(udl.suggestedFilename() === '09 2026 Emovis Tech US Unmatched - Steve.xlsx', 'file ' + udl.suggestedFilename());
-ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| Steve'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
+ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| true'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
 const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items'); await page.click('.modal button:has-text("Export Everyone")'); })()]);
 await udl2.saveAs(OUT + udl2.suggestedFilename());
 const ew = new ExcelJS.Workbook(); await ew.xlsx.readFile(OUT + udl2.suggestedFilename());
-let eb = 0, es = 0; ew.getWorksheet('Unmatched Bank').eachRow((r, n) => { if (n >= 5 && r.getCell(2).value instanceof Date) eb++; }); ew.getWorksheet('Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(4).value instanceof Date) es++; });
+let eb = 0, es = 0; ew.getWorksheet('1279 Unmatched Bank').eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) eb++; }); ew.getWorksheet('1279 Unmatched SAP').eachRow((r, n) => { if (n >= 5 && r.getCell(3).value instanceof Date) es++; });
+ok(String(ew.getWorksheet('1279 Unmatched Bank').getCell('A1').value).endsWith('– Bank Not in SAP') && [5, 6, 7, 8].every(c => String(ew.getWorksheet('1279 Unmatched Bank').getCell(4, c).value) === ['GL', 'Cost Center / WBS', 'Assignment', 'Notes'][c - 5]), 'Unmatched Bank tab title and the four fill-in columns');
 ok(`${eb} bank · ${es} SAP` === everyonePill, `everyone's file: ${eb} bank, ${es} SAP (dialog said ${everyonePill})`);
 void firstDesc;
 
