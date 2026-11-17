@@ -134,8 +134,8 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
         </div>
       ) : (
         <div className={`je-opt ${name || pid ? 'has' : ''}`}>
-          <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span>{rule && <FromRule name={ruleName(rule)} ruleId={rule.id} />}</span>
-            <input type="text" list={listId} className={rule ? 'from-rule' : ''} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" autoComplete="off" /></label>
+          <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
+            <span className="in-rule"><input type="text" list={listId} className={rule ? 'from-rule has-chip' : ''} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" autoComplete="off" />{rule && <FromRule name={ruleName(rule)} ruleId={rule.id} />}</span></label>
           <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} label={x.partyId ? `ID ${x.partyId}` : undefined} />)}</datalist>
           <label className="f"><span>{idLabel} <span className="faint">optional, digits only</span></span>
             <input type="text" className={`mono ${rule ? 'from-rule' : ''}`} inputMode="numeric" value={pid} aria-label={idLabel} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={() => commit()} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. 100234" /></label>

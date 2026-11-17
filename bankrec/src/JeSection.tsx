@@ -78,7 +78,7 @@ function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?:
 const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
 
 /** The five JE fields, in SAP row order everywhere: GL Account · Assignment · Text · Cost Center · WBS Element / Project #. */
-function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void; /** #268 – the rule chip, shown in the Text label; the boxes are tinted while it is set */ mark?: ReactNode }) {
+function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void; /** #268 – the rule chip, shown inside the Text box (after the input, so the label still belongs to the box); the boxes are tinted while it is set */ mark?: ReactNode }) {
   const gp = c.gl ? glProblem(c.gl) : showErrors ? 'Required' : '';
   const tp = !c.text?.trim() && showErrors ? 'Required' : '';
   const need = !c.fx && needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
@@ -88,7 +88,7 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding;
     <div className={`je-grid ${mark ? 'from-rule' : ''}`} onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
       <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f"><span>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
-      <label className="f span2"><span>Text *{mark}</span><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
+      <label className="f span2">Text *<span className="in-rule"><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={`${tp ? 'bad' : ''} ${mark ? 'has-chip' : ''}`} />{mark}</span>{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
       <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}

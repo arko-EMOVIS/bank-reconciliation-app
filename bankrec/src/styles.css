@@ -781,9 +781,9 @@ table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
 .rule-chip:hover, .rule-chip:focus-visible { background: var(--fill2); }
 span.rule-chip { cursor: help; }
 .in-rule .rule-chip { position: absolute; right: 5px; }
-.txt-cell .rule-chip, .f .rule-chip { margin-left: var(--s-2); }
+.txt-cell .rule-chip { margin-left: var(--s-2); }
+.f .in-rule { display: flex; } .f .in-rule input { flex: 1; min-width: 0; }
 .txt-cell:has(.rule-chip) { white-space: nowrap; }
-.f .rule-chip { width: 18px; height: 18px; }
 .no-wrap { flex-wrap: nowrap; white-space: nowrap; } .use-sap { max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 28px; }
 .icon-acts { display: inline-flex; align-items: center; gap: 2px; }
 .paytbl .btn.icon { width: 30px; min-width: 30px; min-height: 30px; padding: 0; }
