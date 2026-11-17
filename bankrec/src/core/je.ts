@@ -140,12 +140,19 @@ export const fxKind = (diffCents: number): 'loss' | 'gain' => (diffCents < 0 ? '
 export const fxOffered = (t: Pick<BankTxn, 'payment'>, diffCents: number | undefined) => !!diffCents && !t.payment?.batch;
 /** Whether the company has what an FX entry needs: the FX Loss GL (the Gain GL is the same account unless set), and an Assignment. */
 export const fxSetup = (e: Entity | undefined): string => (!e ? '' : !GL_RE.test((e.fxLossGL ?? '').trim()) ? 'Set the FX Loss GL for this company in Settings first' : e.fxGainGL?.trim() && !GL_RE.test(e.fxGainGL.trim()) ? 'The FX Gain GL in Settings must be 8 digits' : !(e.fxAssignment ?? '').trim() ? 'Set the FX Assignment for this company in Settings first' : '');
-/** Pre-filled coding for the FX entry from the company's settings. Never carries a tax jurisdiction; Cost Center / WBS only when the company has one. */
-export function fxCoding(e: Entity, diffCents: number): Coding {
+/** #276 – the matched SAP Document is a payment ("Payment to Adaptive Recognition" / "Payment from …"): returns the rest ("to Adaptive Recognition"), else '' */
+export const paymentParty = (sapTexts: string[]): string => {
+  for (const x of sapTexts) { const m = /^\s*payment\s+((?:to|from)\s+\S.*?)\s*$/i.exec(x ?? ''); if (m) return m[1].replace(/^(to|from)/i, w => w.toLowerCase()); }
+  return '';
+};
+/** Pre-filled coding for the FX entry from the company's settings. Never carries a tax jurisdiction; Cost Center / WBS only when the company has one.
+ *  #276 – matched to a payment, the text names the vendor / customer: "FX Loss to Adaptive Recognition" (SAP's 50-character text limit). */
+export function fxCoding(e: Entity, diffCents: number, sapTexts: string[] = []): Coding {
   const kind = fxKind(diffCents);
+  const party = paymentParty(sapTexts);
   return {
     gl: kind === 'gain' && e.fxGainGL?.trim() ? e.fxGainGL.trim() : (e.fxLossGL ?? '').trim(),
-    text: (e.fxText ?? '').trim() || (kind === 'loss' ? 'FX Loss' : 'FX Gain'),
+    text: party ? `FX ${kind === 'loss' ? 'Loss' : 'Gain'} ${party}`.slice(0, 50).trim() : (e.fxText ?? '').trim() || (kind === 'loss' ? 'FX Loss' : 'FX Gain'),
     assignment: (e.fxAssignment ?? '').trim(),
     costCenter: e.fxCostCenter?.trim() || undefined, wbs: e.fxCostCenter?.trim() ? undefined : e.fxWbs?.trim() || undefined,
     diffCents, fx: kind,

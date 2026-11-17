@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { matchGroups, type Row } from './core/derive';
 import { store, useStore } from './store';
+import { useTickList } from './tickList';
 import { Badge, Icon, Money, PartialBadge } from './ui';
 import type { SapItem } from './core/types';
 import { closingDayOf, daysBetween, fmtDate, monthLabel, parseMoney } from './core/util';
@@ -46,6 +47,9 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
     return all.filter(x => hit(x) && (showUsed || !usedBy.has(x.id) || t.sapIds.includes(x.id) || partial.has(x.id)))
       .sort((a, b) => rank(a) - rank(b) || dist(a) - dist(b));
   }, [all, q, showUsed, usedBy, t, sugIds, partial]);
+  // #269 – shared tick-list behaviour (Shift-click / Shift+↓↑ range, Ctrl+A, Escape) over the lines shown
+  const tickKeys = useMemo(() => (row.carried === 'out' ? [] : list.slice(0, limit).filter(x => !t.sapIds.includes(x.id)).map(x => x.id)), [list, limit, row.carried, t.sapIds]);
+  const tl = useTickList(tickKeys, pick, setPick);
 
   const pickSum = pick.reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0);
   const attachedSum = row.sapLines.reduce((a, l) => a + l.cents, 0);
@@ -102,7 +106,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
           <input className="gl-search" type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
           <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
         </div>
-        <div className="gl-list" role="group" aria-label="SAP Documents">
+        <div className="gl-list" role="group" aria-label="SAP Documents" {...tl.list}>
           {list.slice(0, limit).map(x => {
             const mine = t.sapIds.includes(x.id); const isSug = sugIds.has(x.id); const other = usedBy.get(x.id)?.join(' · ');
             const same = Math.abs(x.cents) === Math.abs(t.cents);
@@ -110,7 +114,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
             return (
               <label key={x.id} className={`gl-row ${mine ? 'mine' : ''} ${isSug ? 'sugg' : ''} ${other ? 'other' : ''}`}>
                 {mine ? <span className="gl-ck" title="Matched to this transaction"><Icon name="check" size={14} /></span>
-                  : <input type="checkbox" disabled={carriedOut} checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
+                  : <input type="checkbox" disabled={carriedOut} {...tl.box(x.id)} aria-label={`Select ${x.doc}`} title="Shift-click or Shift+↓ ticks a range, Ctrl+A ticks all, Escape clears" />}
                 {/* #81 – line 1: text + amount; line 2: SAP Document · date · user, then badges */}
                 <span className="gl-main">
                   <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>

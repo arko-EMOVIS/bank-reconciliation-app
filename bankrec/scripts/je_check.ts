@@ -1,6 +1,6 @@
 // SAP FB50 paste layout (JE_Tool): 29 columns A–AC, no header/date/Dr-Cr, exact tab counts; tax jurisdiction; GL 60M–99M requirements.
 // Pure synthetic data – needs no testdata.
-import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, isSplit, withLines, fxCoding, fxKind, fxOffered, fxSetup, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
+import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, isSplit, withLines, fxCoding, paymentParty, fxKind, fxOffered, fxSetup, jeCopyRows, taxJurisdictionFor } from '../src/core/je';
 import type { BankTxn, Entity } from '../src/core/types';
 import { DEFAULT_ENTITIES } from '../src/core/migrate';
 let fails = 0; const ok = (c: boolean, m: string) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
@@ -94,4 +94,8 @@ ok(codingComplete(dsp, -56456) && buildJe({ ...sp, coding: dsp }, ent('1391'))!.
 // back to one line
 const back = withLines(two, [two.lines![0]]);
 ok(!isSplit(back) && back.lines === undefined && JSON.stringify(back) === JSON.stringify(sp.coding) && jeCopyRows(buildJe({ ...sp, coding: back }, ent('1391'))!) === one, 'removing the extra line gives the plain single-line JE again, byte for byte');
+// #276 – FX entry against a payment names the vendor / customer
+ok(paymentParty(['Payment to Adaptive Recognition']) === 'to Adaptive Recognition' && paymentParty(['PAYMENT FROM Acme']) === 'from Acme' && paymentParty(['Ameriflex funding']) === '', 'a "Payment to / from" SAP text is recognised');
+ok(fxCoding(fxE, -15893, ['Payment to Adaptive Recognition']).text === 'FX Loss to Adaptive Recognition' && fxCoding(fxE, 100, ['Payment from Acme']).text === 'FX Gain from Acme', 'FX text: "FX Loss to <Vendor>"');
+ok(fxCoding(fxE, -100, ['Wire fee']).text === 'FX Loss' && fxCoding(fxE, -100, ['Payment to ' + 'X'.repeat(80)]).text.length === 50, 'other SAP text keeps the default; capped at 50 characters');
 process.exit(fails ? 1 : 0);

@@ -42,7 +42,7 @@ export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: strin
 }
 
 /** #257 / #258 / #272 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments): the number(s) of the matched SAP lines (green "Matched");
- *  a typed number that no SAP import contains yet is a gray "<number> · Pending Match" chip (click it to change the number); otherwise the box to type it. */
+ *  a typed number that no SAP import contains yet is shown grayed out (#268 – Pending Match, said in the tooltip; click it to change the number); otherwise the box to type it. */
 export function DocCell({ r, toast, noBox }: { r: Row; toast: (m: string) => void; noBox?: boolean }) {
   const t = r.txn;
   const [edit, setEdit] = useState(false);
@@ -51,7 +51,7 @@ export function DocCell({ r, toast, noBox }: { r: Row; toast: (m: string) => voi
     <span className="doc-cell">
       {r.status === 'diff' && r.docs.length > 0 && <span className="row gap-1"><span className="chip">{r.docs.slice(0, 2).join(', ')}{r.docs.length > 2 ? ` +${r.docs.length - 2}` : ''}</span><Badge status="diff" label="Partial Match" /></span>}
       {r.status !== 'diff' && !noBox && (r.pending && !edit
-        ? <button type="button" className="badge b-mute badge-btn" data-testid="pending-match" title={`${PENDING_HINT} – click to change the number`} onClick={e => { e.stopPropagation(); setEdit(true); }}>{r.docs.join(', ') || t.jeDoc} · {PENDING_MATCH}</button>
+        ? <button type="button" className="doc-pending" data-testid="pending-match" title={`${PENDING_MATCH} – ${PENDING_HINT} – click to change the number`} aria-label={`${r.docs.join(', ') || t.jeDoc}, ${PENDING_MATCH} – click to change the number`} onClick={e => { e.stopPropagation(); setEdit(true); }}>{r.docs.join(', ') || t.jeDoc}</button>
         : <SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} focus={edit} onDone={() => setEdit(false)} />)}
     </span>
   );
@@ -78,17 +78,17 @@ function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?:
 const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
 
 /** The five JE fields, in SAP row order everywhere: GL Account · Assignment · Text · Cost Center · WBS Element / Project #. */
-function JeFields({ c, set, t, showErrors, onBlur, onEnter }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void }) {
+function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void; /** #268 – the rule chip, shown in the Text label; the boxes are tinted while it is set */ mark?: ReactNode }) {
   const gp = c.gl ? glProblem(c.gl) : showErrors ? 'Required' : '';
   const tp = !c.text?.trim() && showErrors ? 'Required' : '';
   const need = !c.fx && needsCostObject(c.gl, c.diffCents ?? t.cents), pr = codingProblems(c, t.cents);
   const ap = showErrors ? pr.assignment : '', op = pr.costObject && (showErrors || (c.costCenter?.trim() && c.wbs?.trim())) ? pr.costObject : '';
   const opt = (req: boolean) => (req ? <span title="One of Cost Center / WBS Element is required for this GL">*</span> : <span className="faint">optional</span>);
   return (
-    <div className="je-grid" onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
+    <div className={`je-grid ${mark ? 'from-rule' : ''}`} onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
       <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
       <label className="f"><span>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
-      <label className="f span2">Text *<input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
+      <label className="f span2"><span>Text *{mark}</span><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={tp ? 'bad' : ''} />{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
       <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
@@ -180,6 +180,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const missingGL = !postingGL(ent);
   const ready = codingComplete(t.coding, t.cents);
   const dirty = normCoding(t.coding) !== normCoding(c);
+  const applied = t.coding?.ruleId && !dirty ? st.rules.find(r => r.id === t.coding!.ruleId) : undefined; // #247 / #268 – the rule filled this in
   useSyncCoding(t, c, setC, () => setTouched(false));
   const wasReady = useRef(ready);  // "Update Entry" once the entry was saved when the panel opened or by pressing Save Entry; until then autosaved details still show "Save Entry"
   /** #234 – what is typed is kept as the details of the transaction when you leave a box (not only on Save Entry), so the Transactions panel shows the same. Values filled in from a rule are not saved until changed. */
@@ -228,8 +229,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
-        {t.coding?.ruleId && !dirty && st.rules.some(r => r.id === t.coding!.ruleId) && <FromRule name={ruleName(st.rules.find(r => r.id === t.coding!.ruleId)!)} onEdit={() => goView('rules')} />}
-        {!split ? <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
+        {!split ? <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} />} />
           : (
             <div className="col gap-3" data-testid="je-lines">
               {c.lines!.map((l, i) => (
@@ -323,11 +323,10 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
     </div>);
   return (
     <div className="col je-quick gap-10px keep-copy">
-      <div className={`je-opt ${any ? 'has' : ''} ${applied ? 'from-rule' : ''}`}>
-        {applied && <FromRule name={ruleName(applied)} onEdit={() => goView('rules')} />}
+      <div className={`je-opt ${any ? 'has' : ''}`}>
         {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
           : <div className="faint fs-12">Details – optional, fill in now or later</div>}
-        <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} />
+        <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} />} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
       </div>
       {any && (

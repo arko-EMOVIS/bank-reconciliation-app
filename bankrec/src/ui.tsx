@@ -3,21 +3,27 @@ import { createPortal } from 'react-dom';
 import { CHIP_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
 import { sameText } from './core/normalize';
-import { SOLAR } from './icons';
+import { SOLAR, SOLAR_BOLD } from './icons';
 
-/** Solar icons, Bold Duotone only (#250). New icons: add them to scripts/mkicons.cjs and run `npm run icons`. */
+/** Solar icons: Bold Duotone (#250), plain Bold at small sizes (#263: 14px and under – rows, chips, copy boxes – where the duotone glyph reads as a solid blob).
+ *  New icons: add them to scripts/mkicons.cjs and run `npm run icons`. */
+export const SMALL_ICON = 14;
 export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
-  const body = SOLAR[name] ?? '';
+  const body = (size <= SMALL_ICON ? SOLAR_BOLD[name] : undefined) ?? SOLAR[name] ?? '';
   return <svg className="ic" width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
 };
 
-/** #247 – "From Rule": shown wherever a rule filled something in, with the rule's name and a link to edit it under Rules. */
 export const goView = (v: string) => window.dispatchEvent(new CustomEvent('br-view', { detail: v }));
-export const FromRule = ({ name, onEdit }: { name: string; onEdit?: () => void }) => (
-  <span className="from-rule-note" data-testid="from-rule">
-    <span className="badge b-info" title={`Filled in by your rule “${name}”`}><Icon name="rules" size={12} /> From Rule</span>
-    <span className="faint fs-12">“{name}”</span>{onEdit && <button type="button" className="lnk fs-12" onClick={onEdit}>Edit Rule</button>}
-  </span>
+/** #268 – open one rule for editing under Rules (the Rules screen picks up `pendingRule` when it mounts, or the event when it is already open) */
+export const pendingRule: { id?: string } = {};
+export const openRule = (id: string) => { pendingRule.id = id; goView('rules'); window.dispatchEvent(new CustomEvent('br-open-rule', { detail: id })); };
+/** #268 – the one sign, across the app, that a value comes from a rule or a suggestion: the double-star chip, inline (nothing stacked).
+ *  With a rule behind it, a click opens that rule for editing; a suggestion without a rule just explains itself in the tooltip.
+ *  The boxes the rule filled in are tinted (`.from-rule`) until the value is edited, then the chip goes away. */
+export const FromRule = ({ name, ruleId, hint }: { name?: string; ruleId?: string; hint?: string }) => (
+  ruleId
+    ? <button type="button" className="rule-chip" data-testid="from-rule" title={`From your rule “${name}” – click to open it`} aria-label={`From rule ${name} – open it`} onClick={e => { e.stopPropagation(); openRule(ruleId); }}><Icon name="spark" size={12} /></button>
+    : <span className="rule-chip" data-testid="from-suggestion" title={hint ?? 'Suggested'} aria-label={hint ?? 'Suggested'}><Icon name="spark" size={12} /></span>
 );
 
 /** statuses shown as a suggestion (#189): solid pink with the stars icon */

@@ -371,7 +371,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Bank Reconciliation'; wb.created = new Date();
   const exported = fmtDate(new Date().toISOString().slice(0, 10));
-  const sub = (n: number) => [`${n} item${n === 1 ? '' : 's'}`, monthLabel(ym), person ? `${person}'s items` : '', `exported ${exported}`].filter(Boolean).join(' · ');
+  const sub = (n: number) => [`${n} item${n === 1 ? '' : 's'}`, monthLabel(ym), `exported ${exported}`].join(' · ');  // #270 – no person's name (a person's export still lists only their rows)
 
   for (const code of entities) {
     const bank = u.bank.filter(b => b.entity === code), sap = u.sap.filter(x => x.entity === code);
@@ -420,8 +420,9 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
 
 export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string): Promise<{ name: string; bank: number; sap: number }> {
   const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
-  const co = entities.length === 1 ? ` ${store.entities.find(e => e.code === entities[0])?.name ?? entities[0]}` : '';
-  const name = `${safeName(`${ym.slice(5, 7)} ${ym.slice(0, 4)}${co} Unmatched - ${person ?? 'Everyone'}`)}.xlsx`;
+  // #270 – "Unmatched Transactions - 1279, 1391 - 2026-11-10.xlsx": every company code in the export and today's date, no person's name
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const name = `${safeName(`Unmatched Transactions - ${entities.join(', ')} - ${today}`)}.xlsx`;
   await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }

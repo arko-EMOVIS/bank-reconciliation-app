@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { matchGroups, type Row } from './core/derive';
 import { store, useStore } from './store';
+import { useTickList } from './tickList';
 import { Icon, Money, PartialBadge } from './ui';
 import type { SapItem } from './core/types';
 import { daysBetween, fmtDate, parseMoney } from './core/util';
@@ -38,6 +39,9 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
     const dist = (x: SapItem) => Math.abs(Math.abs(x.cents) - Math.abs(bankTotal)) * 1000 + Math.min(999, Math.abs(daysBetween(rows[0]?.txn.date ?? x.date, x.date)));
     return all.filter(x => hit(x) && (showUsed || !usedElsewhere.has(x.id) || mine.has(x.id) || partial.has(x.id) || pick.includes(x.id))).sort((a, b) => rank(a) - rank(b) || dist(a) - dist(b));
   }, [all, q, showUsed, usedElsewhere, mine, partial, bankTotal, rows, pick]);
+  // #269 – shared tick-list behaviour (Shift-click / Shift+↓↑ range, Ctrl+A, Escape) over the lines shown
+  const tickKeys = useMemo(() => list.slice(0, limit).filter(x => !mine.has(x.id)).map(x => x.id), [list, limit, mine]);
+  const tl = useTickList(tickKeys, pick, setPick);
 
   // what the match group would be after attaching: every ticked row on every ticked SAP Document
   const sim = useMemo(() => {
@@ -81,13 +85,13 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
             <input className="gl-search" type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
             <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
           </div>
-          <div className="gl-list" role="group" aria-label="SAP Documents">
+          <div className="gl-list" role="group" aria-label="SAP Documents" {...tl.list}>
             {list.slice(0, limit).map(x => {
               const isMine = mine.has(x.id), isPartial = partial.has(x.id);
               return (
                 <label key={x.id} className={`gl-row ${isMine ? 'mine' : ''}`}>
                   {isMine ? <span className="gl-ck" title="Already matched to a ticked transaction"><Icon name="check" size={14} /></span>
-                    : <input type="checkbox" checked={pick.includes(x.id)} onChange={e => setPick(p => (e.target.checked ? [...p, x.id] : p.filter(i => i !== x.id)))} aria-label={`Select ${x.doc}`} />}
+                    : <input type="checkbox" {...tl.box(x.id)} aria-label={`Select ${x.doc}`} title="Shift-click or Shift+↓ ticks a range, Ctrl+A ticks all, Escape clears" />}
                   <span className="gl-main">
                     <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
                     <span className="gl-l2">

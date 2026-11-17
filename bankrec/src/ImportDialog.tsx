@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Icon, Modal, Select, Money, useSort } from './ui';
+import { useTickList } from './tickList';
 import { store, useStore } from './store';
 import { parseFileBuffer, parsePastedText } from './core/importers';
 import { resolveEntity, entityByGL, entityByAccountName, sapOtherCompany, type ImportReport } from './core/apply';
@@ -367,24 +368,25 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
 
 /** #254 – rules a finished rec workbook suggests. Every one is shown with a checkbox and nothing is created until the owner confirms; unticked ones are dropped. */
 function RuleReview({ file, list }: { file: string; list: RuleProposal[] }) {
-  const [on, setOn] = useState<Set<string>>(new Set());
+  const [on, setOn] = useState<string[]>([]);
   const [made, setMade] = useState<number | null>(null);
-  const toggle = (id: string) => setOn(x => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const keys = useMemo(() => list.map(p => p.id), [list]);
+  const tl = useTickList(keys, on, setOn); // #269 – Shift-click / Shift+↓↑ range, Ctrl+A, Escape, partial "select all"
   if (made !== null) return <div className="muted fs-13" data-testid="rule-review-done">{made ? `✓ ${made} rule${made === 1 ? '' : 's'} created from ${file}.` : `No rules created from ${file}.`}</div>;
   const ent = (code: string) => store.state.entities.find(e => e.code === code)?.name ?? code;
   return (
     <div className="card pad col gap-2" data-testid="rule-review">
       <div className="row wrap jc-between"><b>Review Suggested Rules</b><span className="muted fs-13">{list.length} from {file} · none is created until you confirm</span></div>
-      <div className="tbl-wrap"><table className="t">
-        <thead><tr><th className="tick-col"><input type="checkbox" aria-label="Select All Suggested Rules" checked={on.size === list.length} onChange={e => setOn(e.target.checked ? new Set(list.map(p => p.id)) : new Set())} /></th><th>When the Description Contains</th><th>Company</th><th>Offset GL</th><th>Assignment</th><th>Text</th><th>Cost Center / WBS</th><th>From</th></tr></thead>
+      <div className="tbl-wrap" {...tl.list}><table className="t">
+        <thead><tr><th className="tick-col"><input type="checkbox" aria-label="Select All Suggested Rules" title="Tick every suggested rule (Ctrl+A); Escape clears the ticks" {...tl.all} /></th><th>When the Description Contains</th><th>Company</th><th>Offset GL</th><th>Assignment</th><th>Text</th><th>Cost Center / WBS</th><th>From</th></tr></thead>
         <tbody>{list.map(p => { const c = p.rule.coding; return (
           <tr key={p.id} className="r" data-testid="rule-review-row">
-            <td className="tick-col"><input type="checkbox" checked={on.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Create a rule for ${p.rule.pattern}`} /></td>
+            <td className="tick-col"><input type="checkbox" {...tl.box(p.id)} aria-label={`Create a rule for ${p.rule.pattern}`} title="Shift-click or Shift+↓ ticks a range" /></td>
             <td>{p.rule.pattern}{p.rule.amountCents !== undefined && <span className="ml-6px"><Money c={p.rule.amountCents} /></span>}<div className="faint fs-12 ellipsis maxw-260" title={p.bankDesc}>{p.bankDesc}</div></td>
             <td>{ent(p.entity)}</td><td><span className="chip">{c.gl}</span></td><td>{c.assignment}</td><td>{c.text}</td><td className="mono">{c.costCenter || c.wbs}</td><td className="muted">{p.from}</td>
           </tr>); })}</tbody></table></div>
       <div className="row gap-2">
-        <button className="btn primary" disabled={!on.size} data-testid="rule-review-create" onClick={() => { setMade(store.addRules(list.filter(p => on.has(p.id)).map(p => p.rule))); }}>Create {on.size || ''} Selected Rule{on.size === 1 ? '' : 's'}</button>
+        <button className="btn primary" disabled={!on.length} data-testid="rule-review-create" onClick={() => { setMade(store.addRules(list.filter(p => on.includes(p.id)).map(p => p.rule))); }}>Create {on.length || ''} Selected Rule{on.length === 1 ? '' : 's'}</button>
         <button className="btn" data-testid="rule-review-discard" onClick={() => setMade(0)}>Discard All</button>
       </div>
     </div>

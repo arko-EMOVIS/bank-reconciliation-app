@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PayRule, Rule, Store } from './core/types';
 import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
@@ -6,15 +6,26 @@ import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, u
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
 import { fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
-import { Icon, Modal, Select, Money, useSort } from './ui';
+import { Icon, Modal, Select, Money, pendingRule, useSort } from './ui';
 import { setTestMode, useTestMode } from './testMode';
 import { ruleFor, ruleLabel, shownDesc } from './core/rules';
 import { doUndo, type ToastFn } from './UndoBar';
 import { suggestParties } from './core/parties';
 import { DescWordPicker } from './WordChips';
 
+
+/** #268 – the double-star chip opens the rule that was applied: pick it up on mount (pendingRule) or while Rules is already open (br-open-rule) */
+function useOpenRule<T extends { id: string }>(list: T[], open: (r: T) => void) {
+  useEffect(() => {
+    const go = (id?: string) => { const r = id ? list.find(x => x.id === id) : undefined; if (r) { pendingRule.id = undefined; open(r); } };
+    go(pendingRule.id);
+    const h = (e: Event) => go((e as CustomEvent<string>).detail);
+    window.addEventListener('br-open-rule', h); return () => window.removeEventListener('br-open-rule', h);
+  }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const [edit, setEdit] = useState<Rule | null>(null);
+  useOpenRule(s.rules, setEdit);
   const [q, setQ] = useState('');
   const blank = (entity?: string): Rule => ({ id: 'r_' + Math.random().toString(36).slice(2), pattern: '', keywords: [], match: 'any', entity, coding: { gl: '', text: '' }, uses: 0, source: 'user' });
   const needle = q.trim().toLowerCase();
@@ -53,6 +64,7 @@ const payAmt = (c?: number) => (Math.abs(c ?? 0) / 100).toLocaleString('en-US', 
 function PayRulesCard({ s, needle, toast }: { s: Store; needle: string; toast: ToastFn }) {
   const [edit, setEdit] = useState<PayRule | null>(null);
   const all = s.payRules ?? [];
+  useOpenRule(all, setEdit);
   const list = all.filter(r => !needle || `${r.pattern} ${r.name ?? ''} ${r.payment.name} ${r.payment.text ?? ''} ${r.payment.partyId} ${r.entity ?? ''}`.toLowerCase().includes(needle));
   if (needle && !list.length) return null;
   return (

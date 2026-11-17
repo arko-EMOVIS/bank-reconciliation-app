@@ -4,7 +4,7 @@ import type { EntityData } from './compute';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store } from './store';
 import { doUndo } from './UndoBar';
-import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Select, useSort, fmtSapDate, goView } from './ui';
+import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Select, useSort, fmtSapDate } from './ui';
 import { postingGL } from './core/je';
 import { payeeFor, ruleHit } from './core/rules';
 import { fmtDate, fmtMoney, monthLabel, postingDate } from './core/util';
@@ -134,8 +134,7 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
         </div>
       ) : (
         <div className={`je-opt ${name || pid ? 'has' : ''}`}>
-          {rule && <FromRule name={ruleName(rule)} onEdit={() => goView('rules')} />}
-          <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span></span>
+          <label className="f"><span>Vendor / Customer Name <span className="faint">optional</span>{rule && <FromRule name={ruleName(rule)} ruleId={rule.id} />}</span>
             <input type="text" list={listId} className={rule ? 'from-rule' : ''} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} placeholder="e.g. FedEx" autoComplete="off" /></label>
           <datalist id={listId}>{[...parties.values()].map(x => <option key={x.name} value={x.name} label={x.partyId ? `ID ${x.partyId}` : undefined} />)}</datalist>
           <label className="f"><span>{idLabel} <span className="faint">optional, digits only</span></span>
@@ -156,7 +155,7 @@ export function PayQuick({ row, s, toast }: { row: Row; s: Store; toast: (m: str
   );
 }
 
-/** Text and ID on the Payments tab: typed straight into the table, each with its own copy button. */
+/** Text and ID on the Payments tab: typed straight into the table, each with its own copy button joined to the box's edge (#267). */
 function PayeeCells({ t, mark, parties, gl, amt, sapText }: { t: BankTxn; mark: () => void; parties: Map<string, Payment>; gl: React.ReactNode; amt: React.ReactNode; /** the text of the SAP line(s) this payment is matched to – set only for a matched row */ sapText?: string }) {
   const p = t.payment!;
   const ruleOf = p.ruleId ? store.state.payRules?.find(r => r.id === p.ruleId) : undefined; // #247
@@ -175,15 +174,15 @@ function PayeeCells({ t, mark, parties, gl, amt, sapText }: { t: BankTxn; mark: 
   };
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }); };
   return (<>
-    <td className="pay-text pay-copy"><span className="in-copy"><span className="in-rule"><input type="text" className={ruleOf ? 'has-chip' : ''} value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
-      {ruleOf && <button type="button" className="rule-chip" data-testid="from-rule" title={`From your rule “${ruleOf.name || ruleOf.pattern || 'amount only'}” – click to open Rules`} aria-label={`From rule ${ruleOf.name || ruleOf.pattern || 'amount only'} – open Rules`} onClick={() => goView('rules')}><Icon name="spark" size={12} /></button>}</span>
+    <td className="pay-text pay-copy"><span className="in-copy joined"><span className="in-rule"><input type="text" className={ruleOf ? 'has-chip from-rule' : ''} value={text} aria-label="SAP Text" onChange={e => setText(e.target.value)} onBlur={commitText} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(shown); }} />
+      {ruleOf && <FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} ruleId={ruleOf.id} />}</span>
       <CopyCell iconOnly value={payText(p)} label="text" onCopied={mark} /></span>
       {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text (inline, #271) */
         <span className="row gap-1 no-wrap ml-6px" data-testid="no-payee"><span className="badge b-warn" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
           {nameFrom(sapText) && <button type="button" className="btn subtle sm use-sap" title="Save the name from the matched SAP text as the payee" onClick={() => store.setPayment(t.id, { ...p, name: nameFrom(sapText) })}>Use “{nameFrom(sapText)}” from SAP</button>}</span>)}</td>
     <td className="pay-copy">{gl}</td>
     <td className="r pay-copy">{amt}</td>
-    <td className="pay-id pay-copy"><span className="in-copy"><input type="text" className="mono" value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
+    <td className="pay-id pay-copy"><span className="in-copy joined"><input type="text" className={`mono ${ruleOf ? 'from-rule' : ''}`} value={id} inputMode="numeric" aria-label="Vendor / Customer ID" placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} onChange={e => setId(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={commitId} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setId(p.partyId); }} />
       <CopyCell iconOnly value={p.partyId} label="ID" onCopied={mark} /></span></td>
   </>);
 }
