@@ -36,7 +36,7 @@ ok(await row.locator('td.pay-copy').count() === 5, 'the five copy cells carry th
 ok(await row.getByRole('button', { name: 'To JE' }).count() === 1 && await row.getByRole('button', { name: 'Remember This' }).count() === 1 && await row.getByRole('button', { name: 'Show Row' }).count() === 1, 'three icon buttons with names');
 ok((await row.getByRole('button', { name: 'Remember This' }).innerText()).trim() === '', 'the buttons are icon-only');
 ok(await row.getByLabel('SAP Document', { exact: true }).count() === 1 && await row.locator('.doc-box').count() === 1, 'the SAP Document box is the joined control');
-ok(await pr('ZZ PAY PENDING TWO').getByTestId('pending-match').count() === 1 && /1500000556 · Pending Match/.test(await pr('ZZ PAY PENDING TWO').innerText()), 'a typed number shows the gray "<number> · Pending Match" chip');
+ok(await pr('ZZ PAY PENDING TWO').getByTestId('pending-match').count() === 1 && (await pr('ZZ PAY PENDING TWO').getByTestId('pending-match').innerText()).trim() === '1500000556', 'a typed number is shown grayed out, number only (#268)');
 await pr('ZZ PAY PENDING TWO').getByTestId('pending-match').click(); await p.waitForTimeout(200);
 ok(await pr('ZZ PAY PENDING TWO').getByLabel('SAP Document', { exact: true }).inputValue() === '1500000556', 'clicking the chip switches to the box');
 await pr('ZZ PAY PENDING TWO').getByLabel('SAP Document', { exact: true }).press('Escape'); await p.waitForTimeout(200);

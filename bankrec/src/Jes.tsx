@@ -4,7 +4,7 @@ import { STATUS_LABEL, type Row } from './core/derive';
 import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
-import { Badge, CopyCell, DateCopy, Icon, Money, SegFilter, goView, useSort } from './ui';
+import { Badge, CopyCell, DateCopy, FromRule, Icon, Money, SegFilter, useSort } from './ui';
 import { buildJe, codingComplete, glProblem, isSplit, postingGL } from './core/je';
 import { fmtDate } from './core/util';
 import { subType } from './core/normalize';
@@ -57,7 +57,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
       {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
       {!rows.length ? <div className="card empty p-40px"><h2>No Journal Entries to make</h2><div>On Transactions, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
-          <div className="card as-start"><div className="tbl-wrap"><table className="t je-tbl">
+          <div className="card as-start keep-copy"><div className="tbl-wrap"><table className="t je-tbl">
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description', 'dcol')}{th('amt', 'Amount', 'r')}{th('gl', 'GL', 'lo-col')}{th('text', 'Text', 'lo-col')}<th className="lo-col">SAP Entry</th>{th('doc', 'SAP Document')}</tr></thead>
             <tbody>{ordered.map(r => {
               const t = r.txn;
@@ -69,7 +69,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   <td className="dcol"><div className="desc">{t.desc || t.type}<small>{subType(t)}</small></div></td>
                   <td className="r"><Money c={jeAmt(r)} /></td>
                   <td className="lo-col">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}{isSplit(t.coding) && <span className="badge b-mute ml-6px" title={`Split over ${t.coding!.lines!.length} lines`}>+{t.coding!.lines!.length - 1}</span>}</td>
-                  <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}{(() => { const ru = t.coding?.ruleId ? s.rules.find(x => x.id === t.coding!.ruleId) : undefined; return ru && <button type="button" className="badge b-info" title={`Filled in by your rule “${ru.name || ru.keywords?.join(' / ') || ru.pattern || 'amount only'}” – click to edit it under Rules`} onClick={e => { e.stopPropagation(); goView('rules'); }}>From Rule</button>; })()}</td>
+                  <td className="txt-cell lo-col">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}{(() => { const ru = t.coding?.ruleId ? s.rules.find(x => x.id === t.coding!.ruleId) : undefined; return ru && <FromRule ruleId={ru.id} name={ru.name || ru.keywords?.join(' / ') || ru.pattern || 'amount only'} />; })()}</td>
                   <td className="lo-col">{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" className="cc-btn" iconFirst title="Copy the SAP entry (Copy JE)" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">SAP</span></CopyCell>
                     : <span className="faint fs-12">fill in first</span>}</td>
                   <td>{je || t.jeDoc || r.status === 'matched' ? <DocCell r={r} toast={toast} /> : <span className="faint">—</span>}</td>

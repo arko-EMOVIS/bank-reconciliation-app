@@ -403,7 +403,7 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .pp { padding: 2px 8px; border-radius: var(--r-pill); color: var(--text3); }
 .pp:hover { border-color: var(--soft-ring); color: var(--text); }
 .pp.on, .pp.on:hover { background: var(--soft-fill); border-color: var(--soft-ring); color: var(--accent-ink); font-weight: 600; }
-.pp.hint { border-style: dashed; border-color: var(--soft-ring); color: var(--accent-text); }
+.pp.hint { display: inline-flex; align-items: center; gap: 3px; border-style: dashed; border-color: var(--soft-ring); color: var(--accent-text); } /* #268 – a suggestion carries the double star */
 .qb { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: var(--r-sm); color: var(--text2); }
 .qb:hover:not(:disabled) { color: var(--text); }
 .qb:hover:not(:disabled):not(.on) { border-color: var(--border2); background: var(--hov); }
@@ -426,16 +426,14 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .copycell:focus-visible, .amt:focus-visible { background: var(--fill); }
 .copycell:hover > svg, .amt:hover .ci { opacity: 1; color: var(--accent-text); }
 .copycell:not(.cc-btn), .amt { border-color: transparent; background: transparent; }
-.copycell:not(.cc-btn) > svg, .amt .ci { opacity: 0; }
-tr:hover .copycell:not(.cc-btn) > svg, tr:hover .amt .ci { opacity: .5; }
+/* #266 – outside the copy areas a copy box is plain text that shows its box on hover / focus, with no icon */
+.copycell:not(.cc-btn):not(.icon-only) > svg, .amt .ci { display: none; }
 .copycell:not(.cc-btn):hover, .copycell:not(.cc-btn):focus-visible, .amt:hover, .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
-.copycell:not(.cc-btn):hover > svg, .copycell:not(.cc-btn):focus-visible > svg, .amt:hover .ci, .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
-/* #238 – copy controls stay visible where copying is the purpose (.keep-copy: JE copy blocks, Payments, Clearing) and on touch screens, which have no hover */
-.keep-copy .copycell:not(.cc-btn) { border-color: var(--border2); background: var(--well); }
-.keep-copy .copycell:not(.cc-btn) > svg, .keep-copy .amt .ci { opacity: .6; }
-.keep-copy .t .copycell:not(.cc-btn) { border-color: transparent; background: transparent; }
-tr .copycell:not(.cc-btn):hover > svg, tr .copycell:not(.cc-btn):focus-visible > svg, tr .amt:hover .ci, tr .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); } /* beats the fainter row-hover reveal above */
-@media (hover: none) { .copycell:not(.cc-btn) > svg, .amt .ci { opacity: .6; } }
+/* #266 – where copying is the purpose (.keep-copy: Payments, Journal Entries copy step and table, Clearing, Month End) the outline box and its icon are always shown, tables included */
+.keep-copy .copycell:not(.cc-btn), .keep-copy .amt { border-color: var(--border2); background: var(--well); }
+.keep-copy .copycell:not(.cc-btn):not(.icon-only) > svg, .keep-copy .amt .ci { display: inline; opacity: .6; }
+.keep-copy .copycell:not(.cc-btn):hover, .keep-copy .copycell:not(.cc-btn):focus-visible, .keep-copy .amt:hover, .keep-copy .amt:focus-visible { border-color: var(--soft-ring); background: var(--fill); }
+.keep-copy .copycell:not(.cc-btn):hover > svg, .keep-copy .copycell:not(.cc-btn):focus-visible > svg, .keep-copy .amt:hover .ci, .keep-copy .amt:focus-visible .ci { opacity: 1; color: var(--accent-text); }
 .copycell.done, .amt.done { border-color: transparent; background: color-mix(in srgb, var(--ok) 14%, transparent); box-shadow: none; }
 .copycell.done > svg, .amt.done .ci { opacity: 1; color: var(--ok); }
 .copycell.mono .v { font-family: var(--mono); font-size: var(--fs-sm); } .t .copycell.mono .v { font-size: inherit; }
@@ -456,6 +454,15 @@ td.r .amt { margin: -3px -9px -3px 0; }
 .amt-empty { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 3px 10px; border: 1px dashed var(--border2); border-radius: var(--r-sm); color: var(--text3); font-size: var(--fs-ui); line-height: 1.4; }
 .num > .amt-empty, td > .amt-empty { display: flex; width: fit-content; margin-left: auto; }
 .in-copy { display: inline-flex; align-items: center; gap: 8px; }
+/* #267 – a box you type in and copy from: the copy button is joined to the box's right edge (same height, shared border) */
+.in-copy.joined { gap: 0; align-items: stretch; }
+.in-copy.joined input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.in-copy.joined > .copycell.icon-only, .keep-copy .in-copy.joined > .copycell.icon-only { margin-left: -1px; padding: 0 8px; border: 1px solid var(--border2); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--fill); color: var(--accent-text); }
+.in-copy.joined > .copycell.icon-only > svg { opacity: 1; color: var(--accent-text); }
+.in-copy.joined > .copycell.icon-only:hover, .in-copy.joined > .copycell.icon-only:focus-visible { background: var(--fill2); border-color: var(--soft-ring); }
+.in-copy.joined > .copycell.icon-only.done { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.in-copy.joined > .copycell.icon-only.done > svg { color: var(--ok); }
+.in-copy.joined > .copycell.icon-only.disabled { opacity: 1; } .in-copy.joined > .copycell.icon-only.disabled > svg { opacity: .35; }
 
 /* small chips + keycaps */
 .chip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: var(--fs-badge); padding: 1px 7px; border-radius: var(--r-xs); background: var(--well); border: 1px solid var(--border); }
@@ -757,6 +764,10 @@ td.row-acts { text-align: right; }
 .doc-box.saved .doc-save { color: var(--ok); }
 .badge-btn { border: 0; font-family: inherit; cursor: pointer; }
 .badge-btn:hover, .badge-btn:focus-visible { background: var(--fill2); }
+/* #268 – Pending Match: the typed SAP Document number, grayed out until an SAP import brings it in (then the green "<number> · Matched" chip) */
+.doc-pending { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-sm); color: var(--text3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; cursor: pointer; }
+.doc-pending:hover { background: var(--hov); color: var(--text2); }
+.doc-pending:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* Payments */
 table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
@@ -766,8 +777,13 @@ table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
 .paytbl td.pay-copy { background: var(--hov-neutral); }
 .in-rule { position: relative; display: inline-flex; align-items: center; }
 .in-rule input.has-chip { padding-right: 32px; }
-.rule-chip { position: absolute; right: 5px; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--info-bg); color: var(--info); cursor: pointer; }
+.rule-chip { display: inline-grid; vertical-align: middle; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-xs); background: var(--info-bg); color: var(--info); cursor: pointer; }
 .rule-chip:hover, .rule-chip:focus-visible { background: var(--fill2); }
+span.rule-chip { cursor: help; }
+.in-rule .rule-chip { position: absolute; right: 5px; }
+.txt-cell .rule-chip { margin-left: var(--s-2); }
+.f .in-rule { display: flex; } .f .in-rule input { flex: 1; min-width: 0; }
+.txt-cell:has(.rule-chip) { white-space: nowrap; }
 .no-wrap { flex-wrap: nowrap; white-space: nowrap; } .use-sap { max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 28px; }
 .icon-acts { display: inline-flex; align-items: center; gap: 2px; }
 .paytbl .btn.icon { width: 30px; min-width: 30px; min-height: 30px; padding: 0; }
@@ -1203,9 +1219,8 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
 
 .paytbl tr.pay-rem td { padding: var(--s-3) var(--s-4); background: var(--hov-neutral); }
 .imp-cutoff { margin-top: var(--s-3); max-width: 420px; }
-/* #247 – "From Rule": a badge with the rule's name, and a soft tint on the fields the rule filled in */
-.from-rule-note { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
-input.from-rule, .from-rule > input, .je-opt.from-rule input { background: var(--fill); border-color: var(--soft-ring); }
+/* #247 / #268 – a soft pink tint on the boxes a rule filled in, until the value is edited (the double-star chip says which rule) */
+input.from-rule, .from-rule > input, .je-opt.from-rule input, .je-grid.from-rule input:not(:placeholder-shown) { background: var(--fill); border-color: var(--soft-ring); }
 /* #240 – click the words of a bank description to build a rule */
 .word-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .word-chip { font: inherit; font-size: var(--fs-sm); font-family: var(--mono); padding: 3px 9px; border-radius: var(--r-sm); border: 1px solid var(--border2); background: var(--well); color: var(--text); cursor: pointer; min-height: 0; }

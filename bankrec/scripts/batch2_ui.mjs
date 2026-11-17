@@ -53,13 +53,15 @@ ok(idx2.every((v, i) => i === 0 || v <= idx2[i - 1]), 'descending reverses it');
 await p.getByRole('button', { name: 'Status' }).first().click(); await p.waitForTimeout(150);
 ok(await p.locator('th.act-col').innerText() === 'Action', 'the action column is "Action"');
 
-console.log('#238 copy controls hidden until hover');
+console.log('#266 copy boxes outside the copy areas: box on hover, no icon');
 const chip = p.locator('tbody tr.r .amt').first();
-const op = async el => +(await el.locator('.ci').evaluate(e => getComputedStyle(e).opacity));
+const vis = async el => await el.locator('.ci').evaluate(e => getComputedStyle(e).display !== 'none');
+const bord = async el => await el.evaluate(e => getComputedStyle(e).borderTopColor);
 await p.mouse.move(5, 5);
-ok(await op(chip) === 0, 'the amount chip has no visible copy icon at rest');
+const rest = await bord(chip);
+ok(!(await vis(chip)), 'the amount chip has no copy icon at rest');
 await chip.hover(); await p.waitForTimeout(250);
-ok(await op(chip) > 0.9, 'it appears on hover');
+ok(!(await vis(chip)) && (await bord(chip)) !== rest, 'on hover it shows its box, still with no icon');
 await p.locator('tbody tr.r .amt').first().focus(); 
 
 console.log('#243 / #244 owner-locked buttons, panel follows the row buttons');

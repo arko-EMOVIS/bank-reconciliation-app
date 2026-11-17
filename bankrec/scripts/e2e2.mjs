@@ -71,8 +71,8 @@ const [udl] = await Promise.all([page.waitForEvent('download'), page.click('.mod
 await udl.saveAs(OUT + udl.suggestedFilename());
 const uw = new ExcelJS.Workbook(); await uw.xlsx.readFile(OUT + udl.suggestedFilename());
 const ub = uw.getWorksheet('1279 Unmatched Bank'), us = uw.getWorksheet('1279 Unmatched SAP');
-const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) steveRows.push(r.getCell(3).value + ' | ' + String(ub.getCell('A2').value).includes("Steve's items")); });
-ok(udl.suggestedFilename() === '09 2026 Emovis Tech US Unmatched - Steve.xlsx', 'file ' + udl.suggestedFilename());
+const steveRows = []; ub.eachRow((r, n) => { if (n >= 5 && r.getCell(1).value instanceof Date) steveRows.push(r.getCell(3).value + ' | ' + !String(ub.getCell('A2').value).includes('Steve')); });
+ok(/^Unmatched Transactions - 1279 - \d{4}-\d{2}-\d{2}\.xlsx$/.test(udl.suggestedFilename()), 'file ' + udl.suggestedFilename());  // #270 – no person's name
 ok(!!ub && !!us && steveRows.length === 1 && steveRows[0].endsWith('| true'), `Steve's file has only his line: ${steveRows[0]} (everyone: ${everyonePill}, Steve: ${stevePill})`);
 const [udl2] = await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button:has-text("Open Items")'); await page.waitForSelector('text=Export Unmatched Items'); await page.click('.modal button:has-text("Export Everyone")'); })()]);
 await udl2.saveAs(OUT + udl2.suggestedFilename());
