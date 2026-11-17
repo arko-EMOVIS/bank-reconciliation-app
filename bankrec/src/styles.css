@@ -782,6 +782,7 @@ table.paytbl td { padding-top: 6px; padding-bottom: 6px; }
 span.rule-chip { cursor: help; }
 .in-rule .rule-chip { position: absolute; right: 5px; }
 .txt-cell .rule-chip, .f .rule-chip { margin-left: var(--s-2); }
+.txt-cell:has(.rule-chip) { white-space: nowrap; }
 .f .rule-chip { width: 18px; height: 18px; }
 .no-wrap { flex-wrap: nowrap; white-space: nowrap; } .use-sap { max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 28px; }
 .icon-acts { display: inline-flex; align-items: center; gap: 2px; }
@@ -1219,7 +1220,7 @@ button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline
 .paytbl tr.pay-rem td { padding: var(--s-3) var(--s-4); background: var(--hov-neutral); }
 .imp-cutoff { margin-top: var(--s-3); max-width: 420px; }
 /* #247 / #268 – a soft pink tint on the boxes a rule filled in, until the value is edited (the double-star chip says which rule) */
-input.from-rule, .from-rule > input, .je-opt.from-rule input, .je-grid.from-rule input { background: var(--fill); border-color: var(--soft-ring); }
+input.from-rule, .from-rule > input, .je-opt.from-rule input, .je-grid.from-rule input:not(:placeholder-shown) { background: var(--fill); border-color: var(--soft-ring); }
 /* #240 – click the words of a bank description to build a rule */
 .word-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .word-chip { font: inherit; font-size: var(--fs-sm); font-family: var(--mono); padding: 3px 9px; border-radius: var(--r-sm); border: 1px solid var(--border2); background: var(--well); color: var(--text); cursor: pointer; min-height: 0; }
