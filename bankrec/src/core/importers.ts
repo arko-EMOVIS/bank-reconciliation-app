@@ -155,12 +155,38 @@ function parseRbc(grid: Grid, hi: number): ImportResult {
   return { kind: 'rbc', account, accountName: accountName || undefined, txns, sap: [], warnings, skipped, openingCents: opening ?? chain.openingCents, closingCents: closing?.c ?? chain.closingCents, closingDate: closing?.d ?? chain.closingDate };
 }
 
+/** First column whose header is one of the names (in order of preference), or -1. */
+function colAny(hdr: unknown[], names: string[]): number {
+  const h = hdr.map(norm);
+  for (const n of names) { const i = h.indexOf(n); if (i >= 0) return i; }
+  return -1;
+}
+/** The Santander-PR (BAI) export's columns and the other names its layouts use for them (#278). */
+const BAI_COLS = {
+  date: ['post date', 'post', 'posting date', 'posted date'],
+  amount: ['transaction amount', 'amount'],
+  type: ['bai description', 'description'],
+  text: ['text', 'detail'],
+  account: ['account number'],
+};
+/** A BAI-style header in any column order: date, amount, something to describe the row, and the account columns. */
+function findBaiHeader(grid: Grid, maxRows = 400): number {
+  for (let i = 0; i < Math.min(grid.length, maxRows); i++) {
+    const r = grid[i];
+    if (colAny(r, BAI_COLS.date) >= 0 && colAny(r, BAI_COLS.amount) >= 0 && (colAny(r, BAI_COLS.type) >= 0 || colAny(r, BAI_COLS.text) >= 0)
+      && (colIndex(r, 'Account Number') >= 0 || colIndex(r, 'Account Name') >= 0)) return i;
+  }
+  return -1;
+}
+
 function parseBai(grid: Grid, hi: number): ImportResult {
   const h = grid[hi];
   // the BAI export comes in two layouts: "Post Date" + "Text" (with Summary rows first), or "Post" + "Detail" (transactions only)
-  const iAcct = colIndex(h, 'Account Number'), iDate = Math.max(colIndex(h, 'Post Date'), colIndex(h, 'Post')), iDesc = colIndex(h, 'BAI Description'),
-    iText = Math.max(colIndex(h, 'Text'), colIndex(h, 'Detail')), iAmt = colIndex(h, 'Transaction Amount'), iSrc = colIndex(h, 'Data Source'),
-    iSum = colIndex(h, 'Summary'), iName = colIndex(h, 'Account Name');
+  // #278: columns are found by name in any order; a third layout ("Bank Movement" .xlsx) names them Amount / Description / Text
+  const iAcct = colAny(h, BAI_COLS.account), iDate = colAny(h, BAI_COLS.date), iAmt = colAny(h, BAI_COLS.amount),
+    iSrc = colIndex(h, 'Data Source'), iSum = colIndex(h, 'Summary'), iName = colIndex(h, 'Account Name');
+  let iDesc = colAny(h, BAI_COLS.type), iText = colAny(h, BAI_COLS.text);
+  if (iText < 0) { iText = iDesc; iDesc = -1; } // only one description column: it is the description
   const txns: RawTxn[] = [];
   const skipped: string[] = [];
   let account = '', accountName = '';
@@ -173,7 +199,7 @@ function parseBai(grid: Grid, hi: number): ImportResult {
     account = account || str(r[iAcct]);
     accountName = accountName || (iName >= 0 ? str(r[iName]) : '');
     const src = str(r[iSrc]);
-    const bai = str(r[iDesc]);
+    const bai = iDesc >= 0 ? str(r[iDesc]) : '';
     if (/summary/i.test(src)) {
       if (iSum >= 0) {
         const v = parseMoney(r[iSum]);
@@ -251,6 +277,8 @@ export function detectAndParse(grid: Grid): ImportResult {
     const p = parseSapGrid(grid, hi);
     return { kind: 'sap', txns: [], sap: p.sap, openingCents: p.openingCents, closingCents: p.closingCents, warnings: [], skipped: p.skipped };
   }
+  hi = findBaiHeader(grid);
+  if (hi >= 0) return parseBai(grid, hi);
   return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP GL export.'] };
 }
 
@@ -258,8 +286,8 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
   const lower = name.toLowerCase();
   if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
     const text = new TextDecoder('utf-8').decode(data instanceof Uint8Array ? data : new Uint8Array(data)).replace(/^﻿/, '');
-    const r = detectAndParse(parseCSV(text) as Grid);
-    return [r];
+    const g = parseCSV(text) as Grid, r = detectAndParse(g);
+    return [r.kind === 'unknown' ? parseSimpleTable(g) ?? r : r];
   }
   const wb = XLSX.read(data, { type: 'array', cellDates: false });
   // a finished rec workbook (Bank + SAP + JE Tool, or this app's Month End export) is taught, not imported as a GL export
@@ -276,6 +304,8 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
     else if (wb.SheetNames.length === 1) results.push(r);
     void sheet;
   }
+  // last resort (#278): no sheet is a known export – read the first sheet that is a plain Date / Description / Amount table
+  if (!results.some(r => r.kind !== 'unknown')) for (const g of Object.values(grids)) { const t = parseSimpleTable(g); if (t) return [t]; }
   return results;
 }
 
@@ -302,18 +332,19 @@ function debitIsMoneyIn(rows: Grid, iBal: number, iDeb: number, iCred: number): 
   return bank === gl ? { flip: false, unknown: true } : { flip: gl > bank, unknown: false };
 }
 
+const DATE_NAMES = ['date', 'posting date', 'post date', 'posted date', 'transaction date', 'value date'];
 /** Rows pasted from any sheet with a Date column and either an Amount column or Withdrawal/Deposit (Debit/Credit)
- *  columns – e.g. copied from the Bank tab of a rec workbook. Only used for pasted text. */
+ *  columns – e.g. copied from the Bank tab of a rec workbook. Last resort for pasted text, and for files in which no sheet is a known export (#278). */
 function parseSimpleTable(grid: Grid): ImportResult | null {
   let hi = -1;
-  for (let i = 0; i < Math.min(grid.length, 10); i++) {
+  for (let i = 0; i < Math.min(grid.length, 60); i++) {
     const c = grid[i].map(norm);
-    if (c.includes('date') && (c.includes('amount') || (c.some(x => /^(withdrawals?|debits?)$/.test(x)) && c.some(x => /^(deposits?|credits?)$/.test(x))))) { hi = i; break; }
+    if (c.some(x => DATE_NAMES.includes(x)) && (c.includes('amount') || (c.some(x => /^(withdrawals?|debits?)$/.test(x)) && c.some(x => /^(deposits?|credits?)$/.test(x))))) { hi = i; break; }
   }
   if (hi < 0) return null;
   const h = grid[hi].map(norm);
   const find = (...names: string[]) => h.findIndex(x => names.includes(x));
-  const iD = find('date', 'posting date', 'post date'), iA = find('amount'), iDesc = find('description', 'desc', 'details', 'memo'), iT = find('transaction', 'type', 'transaction type');
+  const iD = find(...DATE_NAMES), iA = find('amount'), iDesc = find('description', 'desc', 'details', 'memo'), iT = find('transaction', 'type', 'transaction type');
   const iW = h.findIndex(x => /^(withdrawals?|debits?)$/.test(x)), iDep = h.findIndex(x => /^(deposits?|credits?)$/.test(x));
   const txns: RawTxn[] = []; const warnings: string[] = []; const skipped: string[] = [];
   const debitCredit = iA < 0 && /^debits?$/.test(h[iW]);
