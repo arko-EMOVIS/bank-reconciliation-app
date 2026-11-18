@@ -279,9 +279,6 @@ export function detectAndParse(grid: Grid): ImportResult {
   }
   hi = findBaiHeader(grid);
   if (hi >= 0) return parseBai(grid, hi);
-  // last resort (#278): any table with a date column, an amount (or withdrawal/deposit) column and a description
-  const t = parseSimpleTable(grid);
-  if (t) return t;
   return { kind: 'unknown', txns: [], sap: [], warnings: ['Could not recognise this file. Expected a Santander / RBC / Santander-PR bank export or an SAP GL export.'] };
 }
 
@@ -289,8 +286,8 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
   const lower = name.toLowerCase();
   if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
     const text = new TextDecoder('utf-8').decode(data instanceof Uint8Array ? data : new Uint8Array(data)).replace(/^﻿/, '');
-    const r = detectAndParse(parseCSV(text) as Grid);
-    return [r];
+    const g = parseCSV(text) as Grid, r = detectAndParse(g);
+    return [r.kind === 'unknown' ? parseSimpleTable(g) ?? r : r];
   }
   const wb = XLSX.read(data, { type: 'array', cellDates: false });
   // a finished rec workbook (Bank + SAP + JE Tool, or this app's Month End export) is taught, not imported as a GL export
@@ -307,12 +304,15 @@ export function parseFileBuffer(name: string, data: ArrayBuffer | Uint8Array): I
     else if (wb.SheetNames.length === 1) results.push(r);
     void sheet;
   }
+  // last resort (#278): no sheet is a known export – read the first sheet that is a plain Date / Description / Amount table
+  if (!results.some(r => r.kind !== 'unknown')) for (const g of Object.values(grids)) { const t = parseSimpleTable(g); if (t) return [t]; }
   return results;
 }
 
 export function parsePastedText(text: string): ImportResult {
   const grid = parsePasted(text) as Grid;
-  return detectAndParse(grid);
+  const r = detectAndParse(grid);
+  return r.kind === 'unknown' ? parseSimpleTable(grid) ?? r : r;
 }
 
 /** Does a Balance column say Debit is money in (balance goes up by debit - credit) rather than out? Votes row by row;
@@ -334,7 +334,7 @@ function debitIsMoneyIn(rows: Grid, iBal: number, iDeb: number, iCred: number): 
 
 const DATE_NAMES = ['date', 'posting date', 'post date', 'posted date', 'transaction date', 'value date'];
 /** Rows pasted from any sheet with a Date column and either an Amount column or Withdrawal/Deposit (Debit/Credit)
- *  columns – e.g. copied from the Bank tab of a rec workbook. Last resort for pasted text and files (#278). */
+ *  columns – e.g. copied from the Bank tab of a rec workbook. Last resort for pasted text, and for files in which no sheet is a known export (#278). */
 function parseSimpleTable(grid: Grid): ImportResult | null {
   let hi = -1;
   for (let i = 0; i < Math.min(grid.length, 60); i++) {
