@@ -118,7 +118,7 @@ Dashboard checklist follows this exact order: Import → Assign → Match → Fl
 - **FX against a payment (#276)**: Partial Match on a "Payment to / from …" SAP Document offers the FX entry open, as the main button; text "FX Loss to <Vendor>".
 
 ## Workflow details (unchanged)
-Imports (Santander, RBC, BAI, pasted rows, SAP line items; company from the account name in the file or the file-name code; bank account numbers never stored), auto-matching (1:1, batch, split, net-zero, near), carry-over to next month, clearing (one JE per posting date, D..N copy block), tie-out (1280 ties to current SAP balance, bank GL 51193303), rec export, versioned backups (DATA_VERSION 3, see `core/migrate.ts`).
+Imports (Santander, RBC, BAI – columns found by name in any order, three layouts incl. the 1280 "Bank Movement" .xlsx; any other Date / Description / Amount table as a fallback –, pasted rows, SAP line items; company from the account name in the file or the file-name code; bank account numbers never stored), auto-matching (1:1, batch, split, net-zero, near), carry-over to next month, clearing (one JE per posting date, D..N copy block), tie-out (1280 ties to current SAP balance, bank GL 51193303), rec export, versioned backups (DATA_VERSION 3, see `core/migrate.ts`).
 
 ## Validation
 - Replay of 376 historical bank lines: 356 same SAP docs as the accountant; all 319 high-confidence correct.

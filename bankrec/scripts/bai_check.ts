@@ -40,4 +40,20 @@ ok(rb.closingCents === 224261673 && rb.openingCents === 114533432, 'RBC opening 
 // a real gap still warns
 g[1][5] = 1139517.0;
 ok(detectAndParse(g as any).warnings.length === 1, 'a genuinely missing amount still warns');
+// #278 layout C ("Bank Movement" .xlsx): other column names, other order, no Data Source / Summary columns
+const hC = ['TRC Number', 'Account Number', 'Account Type', 'Account Name', 'Post Date', 'Reference', 'Additional Reference', 'Amount', 'Description', 'Type', 'Text'];
+const gC = [hC,
+  [1, 885, 'Checking', 'CORVAN OPERATIONS PUERTO RICO INC', 46331, null, null, -18483.28, 'ACH SETTLEMENT', 'Ach', 'ACH OFFSET'],
+  [1, 885, 'Checking', 'CORVAN OPERATIONS PUERTO RICO INC', 46343, 31024, 169, 410.08, 'COMMERCIAL DEPOSIT', 'Deposit', 'DDA DEPOSIT'],
+  [1, 885, 'Checking', 'CORVAN OPERATIONS PUERTO RICO INC', 46343, 'IV', null, -0.06, 'MISCELLANEOUS DEBIT', 'Check', 'IVU MUNICIPAL']];
+const rc = detectAndParse(gC as any);
+ok(rc.kind === 'bai' && rc.txns.length === 3 && rc.accountName === 'CORVAN OPERATIONS PUERTO RICO INC', `layout C recognised, ${rc.txns.length} transactions`);
+ok(rc.txns[0].cents === -1848328 && rc.txns[0].type === 'ACH SETTLEMENT' && rc.txns[0].desc === 'ACH OFFSET' && rc.txns[0].date === '2026-11-05', 'layout C: amount, BAI description and text read');
+ok(rc.txns[0].srcKey === 'B||2026-11-05|-1848328|ACH OFFSET#1', 'layout C: same key as the CSV layout (no duplicates when both are imported)');
+// only the needed columns, in a different order
+const rm = detectAndParse([['Text', 'Amount', 'Account Name', 'Post Date'], ['FEE', '(7.50)', 'CO', '9/18/2026']] as any);
+ok(rm.kind === 'bai' && rm.txns.length === 1 && rm.txns[0].cents === -750 && rm.txns[0].desc === 'FEE', 'minimal BAI columns in any order');
+// any other table with a date, an amount and a description
+const rt = parseFileBuffer('t.csv', enc('Transaction Date,Memo,Amount\n10/2/2026,Wire in,"1,000.00"\n'))[0];
+ok(rt.kind === 'table' && rt.txns.length === 1 && rt.txns[0].cents === 100000, 'plain Date / Description / Amount file read as a bank table');
 process.exit(fails ? 1 : 0);
