@@ -680,6 +680,7 @@ class AppStore {
   }
   setNote(id: string, note: string) {
     const t = this.state.bank.find(b => b.id === id); if (!t) return;
+    if ((t.note ?? '') === note) return; // the box saves on pause, on leaving and before closing: an unchanged note is no Undo step (a slow PC used to get an empty one, so Undo seemed to do nothing)
     this.set({ ...this.state, bank: this.state.bank.map(b => (b.id === id ? { ...b, note } : b)) }); // #254 – a note belongs to this transaction only
   }
   /** Assign several transactions at once ({ txnId: person }) – e.g. accepting every suggested owner. */
