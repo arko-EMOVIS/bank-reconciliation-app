@@ -75,3 +75,6 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
       </div>, document.body)}
   </span>);
 }
+
+/** #286 – a pop-up for an action that changed data always offers Undo (the same step as the Undo button in the top bar). */
+export const undoToast = (toast: ToastFn) => (m: string) => toast(m, { label: 'Undo', run: () => doUndo(toast) });

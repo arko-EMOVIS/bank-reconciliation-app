@@ -34,6 +34,8 @@ export interface Coding {
   assignment?: string;
   taxJurisdiction?: string;
   ruleId?: string;         // rule this was suggested from
+  /** #291 – the rule was applied by hand (Apply a Rule…) to a transaction it doesn't match by itself: one time only, the rule is not changed */
+  ruleByHand?: boolean;
   /** #252 – FX Loss / Gain entry for the difference between a payment's bank amount and its SAP amount: no tax jurisdiction, cost object optional, Assignment required */
   fx?: 'loss' | 'gain';
   /** #259 – a JE split over several offset lines (two or more), each with its own amount (positive cents) and coding. The top-level fields above always mirror
@@ -42,8 +44,9 @@ export interface Coding {
   diffCents?: number;      // JE covers only the difference between the bank amount and the matched SAP Documents (signed like the bank amount)
 }
 
-/** One offset line of a split JE (#259). `cents` is positive – the side (debit / credit) follows the bank amount. */
-export interface CodingLine { gl: string; text: string; assignment?: string; costCenter?: string; wbs?: string; cents: number }
+/** One offset line of a split JE (#259). `cents` is positive. #282 – the side is relative to the bank line: by default the opposite side
+ *  (a withdrawal's offset is a debit), `same: true` puts the line on the bank line's side. The lines net to the entry total: opposite − same. */
+export interface CodingLine { gl: string; text: string; assignment?: string; costCenter?: string; wbs?: string; cents: number; same?: boolean }
 
 export interface BankTxn {
   id: string;
@@ -112,6 +115,8 @@ export interface Rule {
   match?: 'any' | 'all';   // how `keywords` combine (default any)
   name?: string;           // optional label shown in the rules list
   entity?: string;         // restrict to an entity (blank = all)
+  /** #281 – restricted to several companies (two or more); a single company stays in `entity`. Neither = all companies. */
+  entities?: string[];
   sign?: 'debit' | 'credit';
   amountCents?: number;    // optional exact amount (useful when the bank description is blank)
   coding: Coding;
@@ -131,6 +136,8 @@ export interface PayRule {
   match?: 'any' | 'all';
   name?: string;
   entity?: string;
+  /** #281 – see Rule.entities */
+  entities?: string[];
   sign?: 'debit' | 'credit';
   amountCents?: number;
   payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer'; /** #249 – the rule marks the line as a Batch Payment (no vendor) */ batch?: boolean };
