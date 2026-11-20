@@ -103,7 +103,7 @@ export default function App() {
   const toast = useToast();
   const testMode = useTestMode();
 
-  useEffect(() => { void store.init().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void store.start().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // defaults once data is present
   const ordered = useMemo(() => orderedEntities(s.entities, s.prefs.companyOrder), [s.entities, s.prefs.companyOrder]);

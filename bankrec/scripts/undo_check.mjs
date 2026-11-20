@@ -42,7 +42,9 @@ await nav('Dashboard'); await p.waitForTimeout(300);
 await p.locator('body').click({ position: { x: 5, y: 5 } });
 await p.keyboard.press('Control+z'); await p.waitForTimeout(700);
 ok(await title() === 'Transactions' && await p.locator(`#${id}.sel`).count() === 1, 'undoing the note goes back to the row on Reconcile');
-ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === '', 'note field shows the restored (empty) value');
+// wait for the box to show the undone value (a slow CI runner can take longer than the fixed pause above)
+let noteBack = false; for (let i = 0; i < 25 && !noteBack; i++) { noteBack = (await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue()) === ''; if (!noteBack) await p.waitForTimeout(200); }
+ok(noteBack, 'note field shows the restored (empty) value');
 await p.keyboard.press('Control+y'); await p.waitForTimeout(600);
 ok(await p.getByPlaceholder('e.g. ADT, W/T to Emovis').inputValue() === 'Undo test note', 'Ctrl+Y redoes the note');
 
