@@ -248,7 +248,7 @@ function PaySection({ kind, f, all, list, ent, ym, parties, items, toast, openTx
       {list.length ? <div className="tbl-wrap"><table className="t paytbl">
         {/* #285 – the five values that go into SAP first and widest; the bank description sits under the Text; fixed widths, so nothing scrolls sideways */}
         <colgroup><col className="pc-date" /><col className="pc-text" /><col className="pc-gl" /><col className="pc-amt" /><col className="pc-id" /><col className="pc-doc" /><col className="pc-act" /></colgroup>
-        <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('doc', 'SAP Document')}<th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('doc', 'SAP Document')}<th aria-label="Actions" /></tr></thead>
         <tbody>{enteredLast(sorted).map(r => <PayRow key={r.txn.id} r={r} ent={ent} parties={parties} items={items} toast={toast} openTxn={openTxn} />)}</tbody></table></div>
         : <div className="muted pad sec-empty">No {kind === 'out' ? 'outgoing' : 'incoming'} payments{SAY[f]} for {monthLabel(ym)}.</div>}
     </FoldCard>
@@ -264,7 +264,7 @@ function BatchSection({ list, ent, openTxn, toast, open, onToggle }: { list: Row
     <FoldCard open={open} onToggle={onToggle} title="Batch Payments" sub={<>{list.length} · <Money c={list.reduce((a, r) => a + r.txn.cents, 0)} copy={false} /> · one bank transaction that pays several vendors – the individual payments are entered in SAP outside the app</>}>
       <div className="tbl-wrap"><table className="t paytbl batchtbl">
         <colgroup><col className="pc-date" /><col className="pc-text" /><col className="pc-gl" /><col className="pc-amt" /><col className="pc-doc2" /><col className="pc-act" /></colgroup>
-        <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('st', 'SAP Documents')}<th><span className="sr-only">Actions</span></th></tr></thead>
+        <thead><tr>{th('date', 'Date')}{th('desc', 'Bank Description')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('st', 'SAP Documents')}<th aria-label="Actions" /></tr></thead>
         <tbody>{enteredLast(sorted).map(r => {
           const t = r.txn, mark = () => { if (t.jeState !== 'posted' && t.jeState !== 'exported') store.markJe([t.id], 'exported'); };
           const n = r.sapLines.length, isOpen = openId === t.id, tied = r.status === 'matched';

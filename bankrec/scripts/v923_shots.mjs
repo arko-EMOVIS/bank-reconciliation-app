@@ -37,7 +37,6 @@ if (TAG === 'after') {
   await step('283', async () => { await nav('Payments'); await row('FEDERAL EXPRESS DEBIT').locator('td').first().locator('.copycell').hover(); await shot('283-payments-hover-date', p.locator('table.paytbl').first());
     await nav('Journal Entries'); await row('FEES FOR ACCOUNT').locator('.txt-cell .copycell').hover(); await shot('283-je-hover-text'); });
   await step('284', async () => { await nav('Payments'); await row('AMEX EPAYMENT').locator('.doc-cc').hover(); await shot('284-copy-sap-doc', p.locator('table.paytbl').first()); });
-  await step('286', async () => { await nav('Payments'); await row('FEDERAL EXPRESS DEBIT').getByRole('button', { name: 'To JE' }).click(); await p.waitForTimeout(300); await shot('286-undo-toast'); await p.locator('.toast-act').click(); await p.waitForTimeout(400); });
   await step('280', async () => { await openTxn('FEES FOR ACCOUNT'); await panelTab('Journal Entry'); await p.locator('.panel').getByText('Remember This').click(); await p.waitForTimeout(300); await shot('280-remember-company'); });
   await step('281', async () => { await nav('Rules'); await p.getByTestId('also-for').first().scrollIntoViewIfNeeded(); await shot('281-rules-list'); await p.locator('tr', { hasText: 'SETT-6017UOB' }).first().click(); await p.waitForTimeout(300); await shot('281-rule-editor'); });
   await step('282', async () => { await nav('Journal Entries'); await row('THE HARTFORD').click(); await p.waitForTimeout(300); const s1 = p.locator('.acc-h', { hasText: 'Fill In the Entry' }); if (await s1.getAttribute('aria-expanded') !== 'true') await s1.click(); await p.waitForTimeout(300); await shot('282-je-lines');
@@ -47,6 +46,7 @@ if (TAG === 'after') {
   await step('290', async () => { await nav('Payments'); await shot('290-payments-before-fx', p.locator('table.paytbl').first()); await row('WIRE TRANSFER OUTGOI').getByTestId('pay-fx').click(); await p.waitForTimeout(500); await shot('290-payments-pair');
     await row('WIRE TRANSFER OUTGOI').getByTestId('fx-link').click(); await p.waitForTimeout(600); await shot('290-je-pair');
     await openTxn('WIRE TRANSFER OUTGOI'); await shot('290-transactions-pair'); });
+  await step('286', async () => { await nav('Payments'); await row('FEDERAL EXPRESS DEBIT').getByRole('button', { name: 'To JE' }).click(); await p.waitForTimeout(300); await shot('286-undo-toast'); await p.locator('.toast-act').click(); await p.waitForTimeout(400); });
 }
 console.log(errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');
 await b.close();

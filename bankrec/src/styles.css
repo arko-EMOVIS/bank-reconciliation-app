@@ -842,7 +842,6 @@ span.rule-chip { cursor: help; }
 .co-pick .fchip { min-height: 28px; }
 /* #291 – Apply a Rule… opens a search box in place of the button */
 .tahead.apply-rule { width: 300px; max-width: 100%; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* folding cards (#88) */
 .fold-head { display: flex; align-items: center; gap: 10px; padding: var(--s-3) 14px; }
 .fold.open .fold-head { padding-bottom: var(--s-2); }
