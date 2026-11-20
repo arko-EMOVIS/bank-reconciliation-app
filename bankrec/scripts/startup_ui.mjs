@@ -19,6 +19,7 @@ console.log("Chrome's storage never answers");
   ok(await t.isVisible(), 'not stuck on Loading – the "couldn\'t be read" screen shows');
   ok(/didn't answer/.test(await p.locator('#unr-d').innerText().catch(() => '')), 'it says the storage did not answer');
   ok(await p.getByRole('button', { name: 'Try Again' }).isVisible(), 'Try Again is offered');
+  ok(await p.locator('.modal footer .btn').evaluateAll(bs => { const f = bs[0].parentElement.getBoundingClientRect(); return bs.length === 4 && bs.every(x => { const r = x.getBoundingClientRect(); return r.left >= f.left - 0.5 && r.right <= f.right + 0.5; }); }), 'all four buttons fit (the first one used to be cut off on the left)');
   await c.close();
 }
 
