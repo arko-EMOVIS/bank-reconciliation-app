@@ -536,7 +536,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .modal .body { display: flex; flex-direction: column; gap: 14px; padding: 6px var(--s-5) var(--s-4); overflow: auto; overflow-x: hidden; }
 .modal .body > * { min-width: 0; max-width: 100%; }
 .modal .body > .imp-queue { flex: none; overflow-x: auto; } /* the queued-file list grows with the files; the dialog body scrolls (#177) */
-.modal footer { display: flex; gap: 10px; justify-content: flex-end; padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border); }
+.modal footer { display: flex; gap: 10px; justify-content: flex-end; padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border); } .modal footer.wrap { flex-wrap: wrap; } /* the "couldn't be read" screen has four buttons: wrap instead of pushing the first off the left edge */
 .block-modal { width: min(520px, 100%); }
 .drop { padding: 26px; text-align: center; color: var(--text2); background: var(--bg3); border: 2px dashed var(--border2); border-radius: var(--r); }
 .drop.over { background: var(--accent-soft); color: var(--text); }
