@@ -1,5 +1,5 @@
 import { APP_URL, launchOpts } from './paths.mjs';
-// v9.22.1: the app never stays on "Loading…". Chrome's storage that never answers → the "couldn't be read" screen with the reason;
+// v9.23.1: the app never stays on "Loading…". Chrome's storage that never answers → the "couldn't be read" screen with the reason;
 // a data file that never answers (OneDrive offline) → the app opens with this browser's copy; a normal start still opens.
 import { chromium } from 'playwright-core';
 

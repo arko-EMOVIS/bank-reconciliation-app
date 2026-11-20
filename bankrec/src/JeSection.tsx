@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, CodingLine, Entity, Rule, Store } from './core/types';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store, useStore } from './store';
-import { Badge, CopyCell, FromRule, Icon, Select, Money, copyText, fmtSapDate, goView } from './ui';
-import { codingFromRule, ruleFor } from './core/rules';
-import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, needsCostObject, postingGL, sapDoc, withLines } from './core/je';
+import { Badge, CopyCell, FromRule, Icon, Money, Suggest, copyText, fmtSapDate, goView } from './ui';
+import { codingFromRule, ruleFor, ruleForCompany } from './core/rules';
+import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, lineSide, needsCostObject, postingGL, sameFor, sapDoc, withLines } from './core/je';
+import { doUndo, undoToast, type ToastFn } from './UndoBar';
 import { useRemember } from './Remember';
 import { fmtDate, fmtMoney, postingDate } from './core/util';
 
@@ -13,18 +14,18 @@ export function jeCopyText(t: BankTxn, ent: Entity): string {
   const je = buildJe(t, ent); return je ? jeCopyRows(je) : '';
 }
 
-/** #272 – the one SAP Document box, everywhere the number is typed: a text box with a Save segment attached on its right (one outlined unit).
- *  After posting in SAP: type the number and press Save (or Enter). Nothing is saved just by leaving the box, so a row never jumps away while you type.
- *  The segment is filled when there is something to save, shows ✓ once saved and "Remove" when the box was emptied; Escape puts back what was saved.
- *  The transaction matches itself as soon as that document is in a GL import. `help` adds the explanation line under the box (panels). */
-export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: string; jeDoc?: string; toast: (m: string) => void; help?: boolean; focus?: boolean; onDone?: () => void }) {
+/** #272 / #288 – the one SAP Document box, everywhere the number is typed: a plain text box like every other in the app. Once something is typed a
+ *  small Save button appears inside its right end (Enter saves too; an emptied box offers Remove). Nothing is saved just by leaving the box, so a row
+ *  never jumps away while you type; Escape puts back what was saved. The transaction matches itself as soon as that document is in a GL import.
+ *  `help` adds the explanation line under the box (panels). */
+export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: string; jeDoc?: string; toast: ToastFn; help?: boolean; focus?: boolean; onDone?: () => void }) {
   const [v, setV] = useState(jeDoc ?? '');
   const saved = jeDoc ?? '', d = v.trim(), dirty = d !== saved;
   const commit = () => {
     if (d !== v) setV(d);
     if (!dirty) { if (!d) toast('Type the SAP Document first'); return; }
     const hit = store.setJeDoc(id, d);
-    toast(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
+    undoToast(toast)(!d ? 'SAP Document removed' : hit ? `Matched to SAP Document ${d}` : `Saved – SAP Document ${d} will match automatically when you import the GL`);
     onDone?.();
   };
   const state = !dirty && saved ? 'saved' : dirty && !d ? 'remove' : dirty ? 'save' : 'idle';
@@ -32,33 +33,55 @@ export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: strin
     <div className="posted-doc" onClick={e => e.stopPropagation()}>
       <span className={`doc-box ${state}`}>
         <input type="text" inputMode="numeric" className="mono" value={v} autoFocus={focus} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
-        <button type="button" className="doc-save" disabled={!dirty} onClick={commit} title={dirty ? (d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document') : saved ? 'Saved' : undefined} aria-label={state === 'saved' ? 'Saved' : state === 'remove' ? 'Remove' : 'Save'}>
-          {state === 'saved' ? <Icon name="check" size={14} /> : state === 'remove' ? 'Remove' : 'Save'}
-        </button>
+        {(state === 'save' || state === 'remove') && <button type="button" className={`doc-save ${state}`} onMouseDown={e => e.preventDefault()} onClick={commit} title={d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document'} aria-label={state === 'remove' ? 'Remove' : 'Save'}>
+          {state === 'remove' ? 'Remove' : <>Save <span className="ret" aria-hidden>↵</span></>}
+        </button>}
       </span>
       {help && <span className="faint fs-12">{jeDoc ? `Waiting for SAP Document ${jeDoc} in a GL import – it matches automatically.` : 'Type the SAP Document number, then Save. This transaction matches itself the next time you import the GL.'}</span>}
     </div>
   );
 }
 
-/** #257 / #258 / #272 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments): the number(s) of the matched SAP lines (green "Matched");
- *  a typed number that no SAP import contains yet is shown grayed out (#268 – Pending Match, said in the tooltip; click it to change the number); otherwise the box to type it. */
-export function DocCell({ r, toast, noBox }: { r: Row; toast: (m: string) => void; noBox?: boolean }) {
+/** #284 – an SAP Document number you can copy (hover-to-copy, like the Transactions date); only the number is copied. */
+export const DocNo = ({ doc }: { doc: string }) => <CopyCell value={doc} label="SAP Document" mono className="doc-cc" title={`Copy ${doc}`} />;
+
+/** #287 – several SAP Documents in one compact chip ("11 SAP Documents · Matched"); a click opens the list under it, each number copyable. Never widens the table. */
+export function DocList({ docs, tone, label }: { docs: string[]; tone: 'ok' | 'diff' | 'mute'; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="doc-list" data-testid="doc-list">
+      <button type="button" className={`badge b-${tone} doc-n`} aria-expanded={open} title={open ? 'Hide the SAP Documents' : 'Show the SAP Documents'} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>
+        {docs.length} SAP Documents · {label}<span className={`acc-chev ${open ? 'up' : ''}`}><Icon name="chev" size={12} /></span></button>
+      {open && <span className="doc-grid" onClick={e => e.stopPropagation()}>{docs.map(d => <DocNo key={d} doc={d} />)}</span>}
+    </span>
+  );
+}
+
+/** #257 / #258 / #272 – the SAP Document cell of a JE or payment row on every screen (Journal Entries, Payments): the number(s) of the matched SAP lines (green "Matched";
+ *  several of them in one compact chip, #287); a typed number that no SAP import contains yet is shown grayed out (#268 – Pending Match, said in the tooltip; the pen
+ *  changes it); otherwise the box to type it. Every number is hover-to-copy (#284). `extra` goes after a Partial Match (e.g. the FX entry, #290). */
+export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: ToastFn; noBox?: boolean; extra?: ReactNode; /** #290 – on Payments the pair's payment document reads "Matched" (the FX entry is typed on Journal Entries) */ payTab?: boolean }) {
   const t = r.txn;
   const [edit, setEdit] = useState(false);
-  if (r.status === 'matched') return <span className="badge b-ok" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{r.docs.join(', ') || 'SAP'} · Matched</span>;
+  const docs = r.docs;
+  if (r.status === 'matched') return docs.length > 1 ? <DocList docs={docs} tone="ok" label="Matched" />
+    : <span className="badge b-ok doc-chip" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'}<span className="dc-sep">·</span>Matched</span>;
+  const shown = t.coding?.fx && t.payment && r.sapLines.length ? r.sapLines.map(l => l.doc) : [];
   return (
     <span className="doc-cell">
-      {r.status === 'diff' && r.docs.length > 0 && <span className="row gap-1"><span className="chip">{r.docs.slice(0, 2).join(', ')}{r.docs.length > 2 ? ` +${r.docs.length - 2}` : ''}</span><Badge status="diff" label="Partial Match" /></span>}
-      {r.status !== 'diff' && !noBox && (r.pending && !edit
-        ? <button type="button" className="doc-pending" data-testid="pending-match" title={`${PENDING_MATCH} – ${PENDING_HINT} – click to change the number`} aria-label={`${r.docs.join(', ') || t.jeDoc}, ${PENDING_MATCH} – click to change the number`} onClick={e => { e.stopPropagation(); setEdit(true); }}>{r.docs.join(', ') || t.jeDoc}</button>
+      {shown.length > 0 && (shown.length > 1 ? <DocList docs={shown} tone="ok" label={payTab ? 'Matched' : 'Payment'} /> : <span className="badge b-ok doc-chip" data-testid="pair-doc" title="The payment's SAP Document">{<DocNo doc={shown[0]} />}<span className="dc-sep">·</span>{payTab ? 'Matched' : 'Payment'}</span>)}
+      {r.status === 'diff' && docs.length > 0 && <span className="row gap-1 no-wrap">{docs.length > 2 ? <DocList docs={docs} tone="diff" label="Partial Match" /> : <>{docs.map(d => <span key={d} className="chip doc-chip">{<DocNo doc={d} />}</span>)}<Badge status="diff" label="Partial Match" /></>}</span>}
+      {r.status === 'diff' && extra}
+      {r.status !== 'diff' && !noBox && !(payTab && shown.length) && (r.pending && !edit
+        ? <span className="doc-pending" data-testid="pending-match" title={`${PENDING_MATCH} – ${PENDING_HINT}`}><CopyCell value={t.jeDoc || docs[0] || ''} label="SAP Document" mono className="doc-cc" title={`${PENDING_MATCH} – copy ${t.jeDoc || docs[0]}`} />
+            <button type="button" className="btn subtle icon doc-edit" aria-label={`Change SAP Document ${t.jeDoc || docs.join(', ')} (${PENDING_MATCH})`} title="Change the number" onClick={e => { e.stopPropagation(); setEdit(true); }}><Icon name="pen" size={13} /></button></span>
         : <SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} focus={edit} onDone={() => setEdit(false)} />)}
     </span>
   );
 }
 
 /** the five fields as one comparable string (blanks and trailing spaces don't count) */
-const normCoding = (x?: Coding) => JSON.stringify([[x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()), isSplit(x) ? x!.lines!.map(l => [l.gl, l.text, l.costCenter, l.wbs, l.assignment, l.cents].map(v => (typeof v === 'number' ? v : (v ?? '').trim()))) : null]);
+const normCoding = (x?: Coding) => JSON.stringify([[x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()), isSplit(x) ? x!.lines!.map(l => [l.gl, l.text, l.costCenter, l.wbs, l.assignment, l.cents, l.same ? 1 : 0].map(v => (typeof v === 'number' ? v : (v ?? '').trim()))) : null]);
 /** a coding as it is saved: every box trimmed, blanks dropped (#259: every line too) */
 const cleanCoding = (c: Coding, diffCents?: number): Coding => {
   const one = <T extends { gl: string; text: string; costCenter?: string; wbs?: string; assignment?: string }>(x: T): T => ({ ...x, gl: x.gl.trim(), text: x.text.trim(), costCenter: x.costCenter?.trim() || undefined, wbs: x.wbs?.trim() || undefined, assignment: x.assignment?.trim() || undefined });
@@ -140,7 +163,7 @@ function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide
 
 const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
 /** The "a rule fits this line" note. When only the wording fits (#222) it shows both amounts and offers Update Rule to the new amount. */
-function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: (m: string) => void }) {
+function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: ToastFn }) {
   if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
   const amt = Math.abs(t.cents);
   return (
@@ -160,17 +183,47 @@ function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: nu
     onBlur={() => setV(cents ? (cents / 100).toFixed(2) : '')} />;
 }
 
+/** #282 – Debit / Credit for one offset line (like SAP's D/C column). The default is the other side of the bank line. */
+function DcSwitch({ side, line, onChange }: { side: 'Dr' | 'Cr'; line: number; onChange: (s: 'Dr' | 'Cr') => void }) {
+  return (
+    <span className="dc-switch" role="radiogroup" aria-label={`Debit or Credit for line ${line}`} data-testid="je-dc">
+      {(['Dr', 'Cr'] as const).map(x => <button key={x} type="button" role="radio" aria-checked={side === x} className={`${side === x ? 'on' : ''} ${x === 'Dr' ? 'dr' : 'cr'}`} onClick={() => onChange(x)}>{x === 'Dr' ? 'Debit' : 'Credit'}</button>)}
+    </span>
+  );
+}
+
+/** #291 – "Apply a Rule…": use any of the company's Journal Entry rules for this transaction, one time. Every field is filled (lines too), the rule itself is
+ *  not changed and learns nothing; the entry shows the rule chip ("applied by hand"); the fields stay editable; Undo takes it back. */
+export function ApplyRule({ t, diffCents, toast, label = 'Apply a Rule…' }: { t: BankTxn; diffCents?: number; toast: ToastFn; label?: string }) {
+  const { rules } = useStore();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const list = rules.filter(r => ruleForCompany(r, t.entity));
+  if (!list.length) return null;
+  const items = list.map(r => ({ key: r.id, label: ruleName(r), sub: `${r.coding.gl}${(r.coding.lines?.length ?? 0) > 1 ? ` +${r.coding.lines!.length - 1}` : ''} · ${r.coding.text}`, find: `${r.pattern} ${r.coding.assignment ?? ''} ${r.coding.costCenter ?? ''} ${r.coding.wbs ?? ''}` }));
+  const apply = (id: string) => {
+    const r = rules.find(x => x.id === id); if (!r) return;
+    store.setCoding(t.id, { ...codingFromRule(r, true), diffCents });
+    setOpen(false); setQ('');
+    toast(`Filled in from your rule “${ruleName(r)}” – this time only`, { label: 'Undo', run: () => doUndo(toast) });
+  };
+  return open
+    ? <Suggest className="apply-rule" testId="apply-rule" autoFocus openOnFocus max={12} minList={420} value={q} onChange={setQ} items={items} ariaLabel="Apply a Rule" placeholder="Search your rules – name, GL or text" empty="No rule matches"
+        onPick={i => apply(i.key)} onCommit={() => { setOpen(false); setQ(''); }} onEscape={() => { setOpen(false); setQ(''); }} />
+    : <button type="button" className="btn sm" data-testid="apply-rule-btn" title="Fill this entry in from one of your rules, this time only – the rule doesn't change" onClick={() => setOpen(true)}><Icon name="spark" size={14} /> {label}</button>;
+}
+
 /** Journal Entries panel: fill in → copy into SAP (with the SAP Document box at the bottom, #256), two steps. Saving opens step 2; copying keeps it open
  *  (the Debit / Credit column is needed while the entry is keyed into SAP); saving the SAP Document shows the "next" prompt. */
-export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: Row; store: Store; ent: Entity; diff?: number; toast: (m: string) => void; onNext: () => void }) {
+export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: Row; store: Store; ent: Entity; diff?: number; toast: ToastFn; onNext: () => void }) {
   const t = row.txn;
   const rule = row.ruleId ? st.rules.find(r => r.id === row.ruleId) : ruleFor(t, st.rules);  // row.ruleDiffers: only the wording fits (#222)
   const initial: Coding = t.coding ?? (rule ? codingFromRule(rule) : blankCoding(t));
   const [c, setC] = useState<Coding>({ ...blankCoding(t), ...initial, diffCents: diff ?? t.coding?.diffCents });
   const [tried, setTried] = useState(false);
-  const rem = useRemember(t, ent.name, 'je');
-  const [touched, setTouched] = useState(false);
   const split = isSplit(c);
+  const rem = useRemember(t, ent.name, 'je', split);
+  const [touched, setTouched] = useState(false);
   const total = jeTotal(c, t.cents), left = allocLeft(c, t.cents);
   const set = (k: keyof Coding, v: string) => { setTouched(true); setC(x => (isSplit(x) ? withLines({ ...x, [k]: v }, x.lines!.map((l, i) => (i === 0 ? { ...l, [k]: v } : l))) : { ...x, [k]: v })); };
   /** #259 – edit one line of a split entry (line 1 is mirrored into the plain fields) */
@@ -181,6 +234,8 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   const ready = codingComplete(t.coding, t.cents);
   const dirty = normCoding(t.coding) !== normCoding(c);
   const applied = t.coding?.ruleId && !dirty ? st.rules.find(r => r.id === t.coding!.ruleId) : undefined; // #247 / #268 – the rule filled this in
+  const chip = applied && <FromRule name={ruleName(applied)} ruleId={applied.id} byHand={t.coding?.ruleByHand} />;
+  const signed = c.diffCents ?? t.cents;
   useSyncCoding(t, c, setC, () => setTouched(false));
   const wasReady = useRef(ready);  // "Update Entry" once the entry was saved when the panel opened or by pressing Save Entry; until then autosaved details still show "Save Entry"
   /** #234 – what is typed is kept as the details of the transaction when you leave a box (not only on Save Entry), so the Transactions panel shows the same. Values filled in from a rule are not saved until changed. */
@@ -203,11 +258,11 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
     const coding = cleanCoding(c, diff ?? c.diffCents);
     const issue = codingIssue(coding, t.cents);
     if (issue) { toast(issue); return; }
-    const n = store.setCoding(t.id, coding, rem.on && !split ? rem.opts : undefined);
-    const wasRemember = rem.on && !split;
+    const n = store.setCoding(t.id, coding, rem.on ? rem.opts : undefined);
+    const wasRemember = rem.on;
     rem.setOn(false); setTouched(false); wasReady.current = true;
     if (codingComplete(coding, t.cents)) setStep(2);
-    toast(wasRemember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
+    undoToast(toast)(wasRemember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
   }
   const copyEntry = async () => {
     if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
@@ -229,35 +284,37 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
         {rule && !t.coding && <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail={` (used ${rule.uses}×) – check it, then save.`} toast={toast} />}
-        {!split ? <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} />} />
+        {!split ? <JeFields c={c} set={set} t={t} showErrors={tried} onBlur={persist} onEnter={save} mark={chip} />
           : (
             <div className="col gap-3" data-testid="je-lines">
+              {chip && <div className="row gap-2 fs-12_5 muted">{chip} From your rule “{ruleName(applied!)}”{t.coding?.ruleByHand ? ', applied by hand' : ''}</div>}
               {c.lines!.map((l, i) => (
                 <div key={i} className="je-line" data-testid="je-line">
                   <div className="je-line-h">
                     <b>Line {i + 1}</b>
+                    <DcSwitch side={lineSide(l, signed)} line={i + 1} onChange={side => setLine(i, { same: sameFor(side, signed) })} />
                     <label className="f f-row">Amount <AmountBox cents={l.cents} label={`Amount for line ${i + 1}`} onChange={n => setLine(i, { cents: n })} />
                       {tried && !(l.cents > 0) && <span className="err">Enter an amount</span>}</label>
                     <span className="grow" />
-                    {left !== 0 && <button className="btn sm" disabled={l.cents + left <= 0} title="Put the amount that is still left on this line" onClick={() => { setLine(i, { cents: l.cents + left }); }}>Use Remaining</button>}
+                    {left !== 0 && <button className="btn sm" disabled={l.cents + (l.same ? -left : left) <= 0} title="Put the amount that is still left on this line" onClick={() => { setLine(i, { cents: l.cents + (l.same ? -left : left) }); }}>Use Remaining</button>}
                     <button className="btn subtle sm danger" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)}><Icon name="x" size={14} /> Remove</button>
                   </div>
                   <JeFields c={lineCoding(l)} set={(k, v) => setLine(i, { [k]: v } as Partial<CodingLine>)} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
                 </div>))}
               <div className={`je-alloc ${left === 0 ? 'ok' : 'bad'}`} role="status" data-testid="je-alloc">
                 <span>Entry Total <b className="num">{fmtMoney(total)}</b></span>
-                <span>Allocated <b className="num">{fmtMoney(total - left)}</b></span>
+                <span>Allocated <b className="num">{fmtMoney(total - left)}</b>{c.lines!.some(l => l.same) && <span className="faint"> (net of {lineSide({ same: true }, signed) === 'Dr' ? 'debits' : 'credits'})</span>}</span>
                 <span>{left === 0 ? <b>Balanced ✓</b> : <><b>Doesn't Add Up</b> · {left > 0 ? 'Left to Allocate' : 'Over by'} <b className="num">{fmtMoney(Math.abs(left))}</b></>}</span>
               </div>
             </div>)}
-        {!c.fx && <div className="row"><button className="btn sm" data-testid="je-add-line" onClick={addLine}><Icon name="plus" size={14} /> Add Line</button>
-          {!split && <span className="faint fs-12">Split this entry over more than one GL (each line has its own amount and coding).</span>}</div>}
+        {!c.fx && <div className="row wrap"><button className="btn sm" data-testid="je-add-line" onClick={addLine}><Icon name="plus" size={14} /> Add Line</button>
+          <ApplyRule t={t} diffCents={diff ?? c.diffCents} toast={toast} />
+          {!split && <span className="faint fs-12">Split this entry over more than one GL (each line has its own amount, side and coding).</span>}</div>}
         {rem.fields}
         <div className="acc-foot">
-          {!split && rem.check('use it automatically next time')}
-          {split && <span className="faint fs-12">A rule can't hold a split entry.</span>}
+          {rem.check(split ? 'use these lines automatically next time (this exact amount only)' : 'use it automatically next time')}
           <span className="grow" />
-          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); toast('Details cleared'); }}>Clear Details</button>}
+          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); undoToast(toast)('Details cleared'); }}>Clear Details</button>}
           <button className="btn primary" onClick={save} disabled={wasReady.current && ready && !dirty && !rem.on}>{wasReady.current && ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
         </div>
         {split && tried && issues && <div className="badge b-warn ws-normal" role="status">{issues}</div>}
@@ -286,7 +343,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
 }
 
 /** Reconcile panel, Journal Entry tab: the tab button itself flags the transaction; the details are optional (dim until you click into them) and save as you go. */
-export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) => void; entName: string }) {
+export function JeQuick({ row, toast, entName }: { row: Row; toast: ToastFn; entName: string }) {
   const t = row.txn;
   const on = t.route === 'je' || !!t.coding;
   const { rules } = useStore();
@@ -299,13 +356,14 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
   useSyncCoding(t, c, setC, () => setTouched(true));  // #234 – details typed on the Journal Entries screen show here at once
   const rem = useRemember(t, entName, 'je');
   const any = !!(c.gl || c.text || c.costCenter || c.wbs || c.assignment);
+  void doUndo;
   const persist = () => {
     const same = JSON.stringify([c.gl, c.text, c.costCenter, c.wbs, c.assignment].map(x => (x ?? '').trim())) === JSON.stringify([t.coding?.gl, t.coding?.text, t.coding?.costCenter, t.coding?.wbs, t.coding?.assignment].map(x => (x ?? '').trim()));
     if (rule && !touched) return; // rule values shown only – nothing is saved until the owner changes them
     if (same && (on || !any)) return;
     if (!any) { if (t.coding) store.setCoding(t.id, undefined); return; }
     store.setCoding(t.id, { gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined });
-    if (!on) toast('Flagged for Journal Entries');
+    if (!on) undoToast(toast)('Flagged for Journal Entries');
   };
   /** #232 – the same rule as Remember This on the Journal Entries screen: saves the details and the rule in one step */
   const saveRule = () => {
@@ -313,7 +371,7 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
     if (gp || !c.text.trim() || pr.assignment || pr.costObject) { toast(gp ? `Offset GL: ${gp}` : !c.text.trim() ? 'Enter the text for the entry' : pr.assignment ? 'Enter an assignment (required for this GL)' : pr.costObject!); return; }
     const n = store.setCoding(t.id, { ...c, gl: c.gl.trim(), text: c.text.trim(), costCenter: c.costCenter?.trim() || undefined, wbs: c.wbs?.trim() || undefined, assignment: c.assignment?.trim() || undefined }, rem.opts);
     rem.setOn(false);
-    toast(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
+    undoToast(toast)(`Rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}`);
   };
   // #259 – a split entry is edited on the Journal Entries screen only (a rule can't hold it, and saving single fields here would drop the other lines)
   if (isSplit(t.coding)) return (
@@ -322,11 +380,11 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: (m: string) 
       <button className="btn sm as-start" onClick={() => goView('jes')}>Edit the Lines on Journal Entries</button>
     </div>);
   return (
-    <div className="col je-quick gap-10px keep-copy">
+    <div className="col je-quick gap-10px">
       <div className={`je-opt ${any ? 'has' : ''}`}>
         {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
-          : <div className="faint fs-12">Details – optional, fill in now or later</div>}
-        <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} />} />
+          : <div className="row jc-between gap-2"><span className="faint fs-12">Details – optional, fill in now or later</span><ApplyRule t={t} diffCents={t.coding?.diffCents} toast={toast} /></div>}
+        <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} byHand={t.coding?.ruleByHand} />} />
         {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
       </div>
       {any && (

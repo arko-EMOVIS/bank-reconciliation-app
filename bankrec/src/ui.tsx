@@ -16,13 +16,15 @@ export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
 export const goView = (v: string) => window.dispatchEvent(new CustomEvent('br-view', { detail: v }));
 /** #268 – open one rule for editing under Rules (the Rules screen picks up `pendingRule` when it mounts, or the event when it is already open) */
 export const pendingRule: { id?: string } = {};
+/** #290 – jump to a transaction on Journal Entries or Payments (the two halves of a payment + FX entry pair link to each other) */
+export const openOn = (view: 'jes' | 'payments', id: string) => window.dispatchEvent(new CustomEvent('br-open', { detail: { view, id } }));
 export const openRule = (id: string) => { pendingRule.id = id; goView('rules'); window.dispatchEvent(new CustomEvent('br-open-rule', { detail: id })); };
 /** #268 – the one sign, across the app, that a value comes from a rule or a suggestion: the double-star chip, inline (nothing stacked).
  *  With a rule behind it, a click opens that rule for editing; a suggestion without a rule just explains itself in the tooltip.
  *  The boxes the rule filled in are tinted (`.from-rule`) until the value is edited, then the chip goes away. */
-export const FromRule = ({ name, ruleId, hint }: { name?: string; ruleId?: string; hint?: string }) => (
+export const FromRule = ({ name, ruleId, hint, byHand }: { name?: string; ruleId?: string; hint?: string; /** #291 – the rule was applied by hand, one time */ byHand?: boolean }) => (
   ruleId
-    ? <button type="button" className="rule-chip" data-testid="from-rule" title={`From your rule “${name}” – click to open it`} aria-label={`From rule ${name} – open it`} onClick={e => { e.stopPropagation(); openRule(ruleId); }}><Icon name="spark" size={12} /></button>
+    ? <button type="button" className="rule-chip" data-testid="from-rule" title={`From your rule “${name}”${byHand ? ', applied by hand (this time only)' : ''} – click to open it`} aria-label={`From rule ${name}${byHand ? ', applied by hand' : ''} – open it`} onClick={e => { e.stopPropagation(); openRule(ruleId); }}><Icon name="spark" size={12} /></button>
     : <span className="rule-chip" data-testid="from-suggestion" title={hint ?? 'Suggested'} aria-label={hint ?? 'Suggested'}><Icon name="spark" size={12} /></span>
 );
 
@@ -379,4 +381,82 @@ export function DescTip() {
   }, []);
   if (!tip) return null;
   return createPortal(<div className={`desc-tip ${tip.up ? 'up' : ''}`} role="tooltip" style={{ left: tip.x, ...(tip.up ? { bottom: innerHeight - tip.y } : { top: tip.y }) }}><div>{tip.main}</div>{tip.sub && <small>{tip.sub}</small>}</div>, document.body);
+}
+
+/** #280 / #281 – which companies a rule is for: "All Companies" or any set of company codes (toggle chips, the people-per-company look).
+ *  `value` empty = all companies. Used wherever a rule is made or edited (Remember This on every tab, Rules). */
+export function CompanyPicker({ entities, value, onChange, label = 'Companies' }: { entities: { code: string; name: string }[]; value: string[]; onChange: (v: string[]) => void; label?: string }) {
+  const all = !value.length;
+  const toggle = (code: string) => onChange(entities.map(e => e.code).filter(c => (c === code ? !value.includes(c) : value.includes(c))));
+  return (
+    <span className="row wrap gap-1 co-pick" role="group" aria-label={label} data-testid="company-picker">
+      <button type="button" className={`fchip ${all ? 'on' : ''}`} aria-pressed={all} title="The rule works for every company" onClick={() => onChange([])}>All Companies</button>
+      {entities.map(e => <button key={e.code} type="button" className={`fchip ${value.includes(e.code) ? 'on' : ''}`} aria-pressed={value.includes(e.code)} title={e.name} onClick={() => toggle(e.code)}>{e.code}</button>)}
+    </span>
+  );
+}
+
+/* ---------- type-ahead search box (#289 payees, #291 rules) ----------
+ * A normal text box; as you type, matching items show in a list attached under it (drawn on document.body, so a table or card never clips it
+ * and nothing around it moves). ↑ / ↓ move, Enter picks (or commits the typed text when nothing is highlighted), Escape closes / puts back.
+ * Free text is allowed: what is typed is kept even when it matches nothing. */
+export interface SuggestItem { key: string; label: string; sub?: string; /** extra words to search on, not shown */ find?: string }
+const words = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+export const filterItems = (items: SuggestItem[], q: string, max = 8) => {
+  const w = words(q);
+  // every typed word has to start a word of the name / ID / extra text ("f" finds FedEx and FTE, not Colonial Life)
+  const hit = w.length ? items.filter(i => { const toks = `${i.label} ${i.sub ?? ''} ${i.find ?? ''}`.toLowerCase().split(/[\s/·,()–-]+/); return w.every(x => toks.some(t => t.startsWith(x))); }) : items;
+  // names that start with what is typed come first
+  return [...hit].sort((a, b) => +!a.label.toLowerCase().startsWith(w[0] ?? '') - +!b.label.toLowerCase().startsWith(w[0] ?? '')).slice(0, max);
+};
+/** the typed words in bold inside a suggestion */
+function marked(text: string, q: string): ReactNode {
+  const w = words(q); if (!w.length) return text;
+  const re = new RegExp(`(?<=^|[\\s/·,()–-])(${w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
+  return text.split(re).map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p));
+}
+export function Suggest({ value, onChange, items, onPick, onCommit, onEscape, placeholder, ariaLabel, className = '', openOnFocus, autoFocus, max = 8, empty, testId, inputMode, query, inputClass, minList }: {
+  value: string; onChange: (v: string) => void; items: SuggestItem[]; onPick: (i: SuggestItem) => void; /** Enter / leaving the box with typed text */ onCommit?: () => void; onEscape?: () => void;
+  placeholder?: string; ariaLabel: string; className?: string; /** show the whole list as soon as the box is focused (e.g. pick a rule) */ openOnFocus?: boolean; autoFocus?: boolean; max?: number; /** shown when nothing matches (else the list hides) */ empty?: string; testId?: string; inputMode?: 'text' | 'numeric'; /** what to search for when it isn't the whole box (e.g. the name in "Payment to NAME") */ query?: string; inputClass?: string; /** the list is at least this wide (px) */ minList?: number;
+}) {
+  const [open, setOpen] = useState(!!(openOnFocus && autoFocus));
+  const [act, setAct] = useState(-1);
+  const [box, setBox] = useState<DOMRect | null>(null);
+  const ref = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const q = query ?? value;
+  const list = filterItems(items, q, max);
+  const show = open && (list.length > 0 || (!!empty && !!q.trim()));
+  useLayoutEffect(() => {
+    if (!show) return;
+    const place = () => { if (ref.current) setBox(ref.current.getBoundingClientRect()); };
+    place(); window.addEventListener('scroll', place, true); window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [show]);
+  useEffect(() => { setAct(-1); }, [value]);
+  const pick = (i: SuggestItem) => { onPick(i); setOpen(false); setAct(-1); };
+  const below = box ? window.innerHeight - box.bottom > Math.min(320, list.length * 44 + 16) || box.top < 320 : true;
+  return (
+    <span className={`tahead ${className}`} data-testid={testId}>
+      <input ref={ref} type="text" role="combobox" className={inputClass} aria-label={ariaLabel} aria-expanded={show} aria-controls={id} aria-autocomplete="list" autoComplete="off" spellCheck={false}
+        aria-activedescendant={show && act >= 0 ? `${id}-${act}` : undefined} value={value} placeholder={placeholder} autoFocus={autoFocus} inputMode={inputMode}
+        onChange={e => { onChange(e.target.value); setOpen(true); }} onFocus={() => { if (openOnFocus) setOpen(true); }} onClick={() => { if (openOnFocus) setOpen(true); }}
+        onBlur={() => { setOpen(false); onCommit?.(); }}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!show) { setOpen(true); return; } const n = list.length; setAct(a => (e.key === 'ArrowDown' ? (a + 1) % n : (a <= 0 ? n - 1 : a - 1))); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (show && act >= 0 && list[act]) pick(list[act]); else { setOpen(false); onCommit?.(); } }
+          else if (e.key === 'Escape') { if (show) { e.stopPropagation(); setOpen(false); } else onEscape?.(); }
+          else if (e.key === 'Tab' && show && act >= 0 && list[act]) pick(list[act]);
+        }} />
+      {show && box && createPortal(
+        <ul id={id} role="listbox" aria-label={ariaLabel} className={`tahead-list ${below ? '' : 'up'}`} data-testid={testId ? testId + '-list' : undefined}
+          style={{ left: box.left, width: Math.max(box.width, minList ?? 240), ...(below ? { top: box.bottom + 4 } : { bottom: window.innerHeight - box.top + 4 }) }}
+          onMouseDown={e => e.preventDefault() /* keep focus in the box, so a click picks instead of blurring first */}>
+          {list.length ? list.map((it, i) => (
+            <li key={it.key} id={`${id}-${i}`} role="option" aria-selected={i === act} className={i === act ? 'on' : ''} onMouseEnter={() => setAct(i)} onClick={() => pick(it)}>
+              <span className="sl">{marked(it.label, q)}</span>{it.sub && <span className="ss">{marked(it.sub, q)}</span>}
+            </li>)) : <li className="none" aria-disabled="true">{empty}</li>}
+        </ul>, document.body)}
+    </span>
+  );
 }

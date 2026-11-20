@@ -76,7 +76,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
   const last = t.lastTxnDate ? fmtDate(t.lastTxnDate) : '';
 
   return (
-    <div className="col tie gap-4 keep-copy">
+    <div className="col tie gap-4">
       <div className="row wrap jc-between gap-3">
         <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
         <span className="row wrap gap-2">

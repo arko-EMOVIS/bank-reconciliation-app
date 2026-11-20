@@ -38,7 +38,7 @@ ok(/1500000374/.test(await pr('ZZ VENDOR PAY ONE').innerText()) && /Matched/.tes
 ok(/1500000375/.test(await pr('ZZ VENDOR PAY TWO').innerText()), 'Payments: a second matched payment shows its number');
 ok(await pr('ZZ VENDOR PAY ONE').getByTestId('no-payee').count() === 1 && await pr('ZZ VENDOR PAY TWO').getByTestId('no-payee').count() === 0, 'a matched payment with no payee is marked "No Payee"; one with a payee is not');
 ok(await pr('ZZ PAY PENDING').getByTestId('pending-match').count() === 1 && /Pending Match/.test(await pr('ZZ PAY PENDING').getByTestId('pending-match').getAttribute('title')), 'Payments: the typed-number payment is shown grayed out, Pending Match in its tooltip (#268)');
-await pr('ZZ VENDOR PAY ONE').getByRole('button', { name: /Use .Zed Co. from SAP/ }).click(); await p.waitForTimeout(500);
+await pr('ZZ VENDOR PAY ONE').getByRole('button', { name: /Use .Zed Co./ }).click(); await p.waitForTimeout(500);
 ok(await pr('ZZ VENDOR PAY ONE').getByTestId('no-payee').count() === 0 && (await pr('ZZ VENDOR PAY ONE').getByLabel('SAP Text').inputValue()) === 'Payment to Zed Co', '"Use Zed Co from SAP" fills the payee and the marker goes away');
 await p.screenshot({ path: P_SCREENS + 'b3-payments.png' });
 

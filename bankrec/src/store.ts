@@ -4,8 +4,8 @@ import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, Pe
 import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
-import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleFor } from './core/rules';
-import type { RuleProposal } from './core/rules';
+import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleCompanies, ruleFor } from './core/rules';
+import type { RuleOpts, RuleProposal } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
 import { tieOut } from './core/tieout';
@@ -33,7 +33,7 @@ function cloneStore(s: Store): Store {
 /* ------------------------------ persistence ------------------------------ */
 
 const DB = 'bankrec', KV = 'kv';
-/** Startup never waits forever (v9.22.1): Chrome's storage or a data file in a syncing folder can stop answering, which left the app on "Loading…". */
+/** Startup never waits forever (v9.23.1): Chrome's storage or a data file in a syncing folder can stop answering, which left the app on "Loading…". */
 export const STARTUP_WAIT_MS: number = (globalThis as { __brStartupWait?: number }).__brStartupWait ?? 15000; // the browser check shortens it
 export const STORAGE_STUCK = `Chrome's storage for this app didn't answer within ${STARTUP_WAIT_MS / 1000} seconds. Close every Chrome window (and any other tab with this app), then open it again`;
 function timeout<T>(p: Promise<T>, what: string, ms = STARTUP_WAIT_MS): Promise<T> {
@@ -325,7 +325,9 @@ class AppStore {
       const d = describe(this.state, next, here.txnId);
       if (opts.label) { d.label = opts.label; d.detail = ''; d.key = undefined; d.txnId = undefined; d.view = undefined; d.entity = undefined; }
       // the panel tab only belongs to the step if the change was made on the row that was open
-      const loc: Loc = { ...here, view: d.view ?? here.view, entity: d.entity ?? here.entity, txnId: d.txnId ?? here.txnId, mode: !d.txnId || d.txnId === here.txnId ? here.mode : undefined };
+      // #286 – an action taken on Payments or Journal Entries is undone there (its Undo button keeps you on that screen)
+      const stay = here.view === 'payments' || here.view === 'jes';
+      const loc: Loc = { ...here, view: stay ? here.view : d.view ?? here.view, entity: d.entity ?? here.entity, txnId: d.txnId ?? here.txnId, mode: !d.txnId || d.txnId === here.txnId ? here.mode : undefined };
       const top = this.past[this.past.length - 1];
       // typing into the same field (a note, a JE amount…) within a few seconds is one step, not one per keystroke
       const merge = !!d.key && !!top && top.key === d.key && Date.now() - top.at < 4000 && this.future.length === 0;
@@ -742,7 +744,7 @@ class AppStore {
     return cand.filter(b => !sug.has(b.id)).map(b => b.id);
   }
   /** Save a coding for a line. With `remember` the coding also becomes a rule, applied to the other unsorted lines it fits; returns how many. One undo step. */
-  setCoding(id: string, coding: Coding | undefined, remember?: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+  setCoding(id: string, coding: Coding | undefined, remember?: RuleOpts): number {
     const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
     let rules = this.state.rules;
     let c = coding;
@@ -750,7 +752,7 @@ class AppStore {
     if (coding && remember) {
       const existing = coding.ruleId ? rules.find(r => r.id === coding.ruleId) : undefined;
       const rule = newRuleFromCoding(t, coding, remember);
-      if (existing && existing.pattern === rule.pattern && existing.entity === rule.entity) {
+      if (existing && existing.pattern === rule.pattern && ruleCompanies(existing).join() === ruleCompanies(rule).join()) {
         rules = rules.map(r => (r.id === existing.id ? { ...rule, id: existing.id, uses: existing.uses + 1 } : r));
         c = { ...coding, ruleId: existing.id };
         made = { ...rule, id: existing.id };
@@ -758,7 +760,8 @@ class AppStore {
     } else if (coding?.ruleId) {
       rules = rules.map(r => (r.id === coding.ruleId ? { ...r, uses: r.uses + 1, lastUsed: new Date().toISOString().slice(0, 10) } : r));
     }
-    let bank = this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' as const : b.route, payment: c ? undefined : b.payment, jeState: c ? (b.payment ? 'draft' as const : b.jeState ?? 'draft' as const) : undefined, sapIds: c && c.diffCents === undefined && !b.jeDoc && !this.tied(b) ? [] : b.sapIds, netZero: false } : b));
+    // #290 – an FX Loss / Gain entry sits next to the payment it belongs to (the pair); any other JE replaces a payment flag
+    let bank = this.state.bank.map(b => (b.id === id ? { ...b, coding: c, route: c ? 'je' as const : b.payment ? undefined : b.route, payment: c && !c.fx ? undefined : b.payment, jeState: c ? (b.payment && !c.fx ? 'draft' as const : b.payment && b.coding?.fx ? b.jeState ?? 'draft' as const : b.payment ? 'draft' as const : b.jeState ?? 'draft' as const) : undefined, jeDoc: !c && b.payment && b.coding?.fx ? undefined : b.jeDoc, sapIds: c && c.diffCents === undefined && !b.jeDoc && !this.tied(b) ? [] : b.sapIds, netZero: false } : b));
     let n = 0;
     if (made && c) {
       const ids = new Set(this.ruleTargets({ ...this.state, rules }, made, id));
@@ -788,7 +791,7 @@ class AppStore {
     return `Rule ${r.name || r.keywords?.join(' / ') || r.pattern}: amount ${amt(r.amountCents)} → ${amt(cents)}`;
   }
   /** #218 – save a payment rule from a line. The other unsorted lines it fits show as "Payment?" (Add N to the List accepts them – a per-row decision, nothing is flagged here); returns how many. One undo step. */
-  addPayRule(id: string, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): number {
+  addPayRule(id: string, payment: PayRule['payment'], opts: RuleOpts): number {
     const t = this.state.bank.find(b => b.id === id); if (!t) return 0;
     const { rule: linked, parties } = this.linkParty(newPayRule(t, payment, opts));
     const payRules = [...(this.state.payRules ?? []), linked];
@@ -845,7 +848,14 @@ class AppStore {
     // #247 – the name and ID stay "from the rule" only while they are the rule's; #249 – a batch payment has no vendor
     if (payment?.ruleId) { const r = this.state.payRules?.find(x => x.id === payment!.ruleId); if (!r || r.payment.name !== payment.name || r.payment.partyId !== payment.partyId) payment = { ...payment, ruleId: undefined }; }
     if (payment?.batch) payment = { ...payment, name: '', partyId: '', text: payment.text?.trim() || undefined };
-    this.set({ ...this.state, bank: this.state.bank.map(b => (b.id === id ? { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment && !this.tied(b) ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore } : b)) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => {
+      if (b.id !== id) return b;
+      // #290 – a payment and its FX Loss / Gain entry are one pair: changing the payment keeps the FX entry, unflagging the payment takes the FX entry off too (one undo step)
+      const fx = !!b.coding?.fx && !!b.payment;
+      if (fx && payment) return { ...b, payment, netZero: false, ignore: false };
+      if (fx && !payment) return { ...b, payment: undefined, coding: undefined, route: undefined, jeState: undefined, jeDoc: undefined };
+      return { ...b, payment, route: payment ? undefined : b.route, coding: payment ? undefined : b.coding, jeState: payment ? (b.jeDoc ? 'posted' : b.payment ? b.jeState : undefined) : (b.coding ? b.jeState : undefined), sapIds: payment && !b.payment && !this.tied(b) ? [] : b.sapIds, netZero: false, ignore: payment ? false : b.ignore };
+    }) });
   }
   /** #257 – a Bank Transaction whose matched SAP lines add up to its amount is Matched: flagging it as a Payment / JE afterwards keeps that match (and its document numbers). */
   private tied(b: BankTxn): boolean { return b.sapIds.length > 0 && b.sapIds.reduce((a, id) => a + (this.state.sap.find(x => x.id === id)?.cents ?? 0), 0) === b.cents; }
@@ -853,7 +863,7 @@ class AppStore {
   markForJe(ids: string[], on = true, useRule = false) {
     // #248 – with `useRule` an exact JE rule fills the coding in at the same moment (one step, one undo); a rule whose amount differs is only ever suggested
     this.patchTxns(ids, b => {
-      if (!on) return { route: undefined, coding: undefined, jeState: undefined };
+      if (!on) return { route: undefined, coding: undefined, jeState: undefined, ...(b.payment && b.coding?.fx ? { jeDoc: undefined } : {}) }; // #290 – the FX entry of a pair goes, the payment stays
       const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined || this.tied(b) ? b.sapIds : [], netZero: false, ignore: false };
       const r = useRule && !b.coding && !b.sapIds.length ? ruleFor(b, this.state.rules) : undefined;
       return r ? { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : base;

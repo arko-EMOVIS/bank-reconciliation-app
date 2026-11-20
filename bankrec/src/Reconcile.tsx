@@ -7,7 +7,7 @@ import { Badge, Icon, Modal, Money, PartialBadge, Select, useSort, DateCopy, use
 import { GlPane } from './GlPane';
 import { GroupMatch } from './GroupMatch';
 import { useTickList } from './tickList';
-import { PayQuick, flagPayment } from './Payments';
+import { FxPairNote, PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
@@ -243,7 +243,7 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
         })}</span>
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
-      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} />}{r.carried === 'in' ? <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
+      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} label={pairLabel(r)} />}{r.carried === 'in' ? <span className="badge b-mute ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
         : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.payment?.batch && <span className="badge b-mute ml-6px" title="One bank transaction that pays several vendors">Batch</span>}{t.possibleDupOf && <span className="badge b-warn ml-6px" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} accept={accept} /></td>
       <td className="hide-sm hide-md hide-lg">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1" title={r.pending ? PENDING_HINT : undefined}>{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
@@ -253,6 +253,8 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
   );
 }
 
+/** #290 – a payment with its FX Loss / Gain entry: both flags, one status ("Payment + FX JE") until the FX entry is matched too. */
+const pairLabel = (r: Row) => (r.txn.payment && r.txn.coding?.fx && r.status !== 'matched' ? `Payment + FX ${r.txn.coding.fx === 'loss' ? 'Loss' : 'Gain'}` : undefined);
 type FlagAsk = { id: string; kind: 'je' | 'pay'; next?: boolean; panel?: boolean };
 /** #165 – a row with a suggested SAP match may already be in SAP, so flagging it as a Journal Entry / Payment asks first. */
 const alreadyInSap = (r: Row) => r.status === 'suggested' && !!r.sug && r.sug.kind !== 'net-zero' && !r.txn.sapIds.length && r.carried !== 'out';
@@ -376,7 +378,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
     <div className="panel rside" aria-label="Review transaction">
       <div className="ph">
         <div className="row jc-between">
-          <div className="row">{row.status === 'diff' && row.carried !== 'out' ? <PartialBadge variance={row.variance} group={(row.group?.txnIds.length ?? 0) > 1} /> : <Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? (row.after ? `After Closing Day – In ${monthLabel(row.recYm)}` : `Recorded in ${monthLabel(row.recYm)}`) : undefined} />}<span className="muted">{fmtDate(t.date)}</span></div>
+          <div className="row">{row.status === 'diff' && row.carried !== 'out' ? <PartialBadge variance={row.variance} group={(row.group?.txnIds.length ?? 0) > 1} /> : <Badge status={row.carried === 'out' ? 'carried' : row.status} label={row.carried === 'out' ? (row.after ? `After Closing Day – In ${monthLabel(row.recYm)}` : `Recorded in ${monthLabel(row.recYm)}`) : pairLabel(row)} />}<span className="muted">{fmtDate(t.date)}</span></div>
           <div className="row"><button className="btn sm" onClick={onNext} title="Next transaction that still needs something (N)">Next to Do <Icon name="next" size={14} /></button><button onClick={onClose} aria-label="Close panel" className="btn subtle sm only-narrow"><Icon name="x" size={14} /></button></div>
         </div>
         <div className="bigamt num"><Money c={t.cents} plus /></div>
@@ -438,6 +440,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
             : mode === 'pay' ? (payOn ? 'Flagged as a Payment – it stays unmatched until the payment is in SAP. Enter it on the Payments tab. Click Payment again to unflag it.' : 'Not flagged. Click Payment to flag it for the Payments tab.')
             : 'Nets to $0, belongs to next month, or should be left out.'}</div>
           {mode === 'match' && <GlPane bare row={row} entity={entity} toast={toast} onNext={onNext} />}
+          {mode === 'je' && t.payment && t.coding?.fx && <FxPairNote t={t} where="je" />}
           {mode === 'je' && <JeQuick key={t.id + (t.route ?? '')} row={row} toast={toast} entName={ent.name} />}
           {mode === 'pay' && <PayQuick key={t.id} row={row} s={st} toast={toast} />}
           {mode === 'other' && <OtherHelp row={row} data={data} netSug={netSug} />}

@@ -41,7 +41,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   const goNext = () => { const n = days.findIndex((d, k) => k > i && d.pending.length); const any = days.findIndex(d => d.pending.length); setI(n >= 0 ? n : any >= 0 ? any : i); };
 
   return (
-    <div className="clr keep-copy">
+    <div className="clr">
       <div className="card pad row wrap gap-4">
         <div className="col gap-2px">
           <b className="fs-15">{monthLabel(ym)} Clearing · {ent.name}</b>

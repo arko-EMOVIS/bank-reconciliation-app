@@ -81,6 +81,10 @@ export default function App() {
   const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
   const [focusId, setFocusId] = useState<string | undefined>();
   const [jeFocus, setJeFocus] = useState<string | undefined>();
+  const [payFocus, setPayFocus] = useState<{ id?: string; tick: number }>({ tick: 0 });
+  const openRef = useRef<(d: { view: 'jes' | 'payments'; id: string }) => void>(() => {});
+  useEffect(() => { const h = (e: Event) => openRef.current((e as CustomEvent<{ view: 'jes' | 'payments'; id: string }>).detail); window.addEventListener('br-open', h); return () => window.removeEventListener('br-open', h); }, []);
+
   const [focusTick, setFocusTick] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
@@ -200,6 +204,8 @@ export default function App() {
   /** a jump from one screen to another (not the left menu): remember where we were */
   const jump = (v: View) => { pushBack(); setView(v); };
   jumpRef.current = jump;
+  // #290 – a payment and its FX entry link to each other: one click jumps to the other screen with that transaction picked
+  openRef.current = d => { pushBack(); if (d.view === 'jes') { setJeFocus(d.id); setView('jes'); } else { setPayFocus(p => ({ id: d.id, tick: p.tick + 1 })); setView('payments'); } };
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
@@ -290,7 +296,7 @@ export default function App() {
           {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
-          {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
+          {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} focus={payFocus} />}
           {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
           {view === 'tieout' && data && !noMonthData && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
