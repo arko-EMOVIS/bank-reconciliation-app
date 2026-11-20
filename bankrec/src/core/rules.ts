@@ -7,7 +7,18 @@ import { hash } from './util';
 export const shownDesc = (s: string | undefined) => (s ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 /** What a rule needs in order to match a Bank Transaction (JE rules and payment rules share it). */
-export type Matcher = Pick<Rule, 'id' | 'pattern' | 'keywords' | 'match' | 'entity' | 'sign' | 'amountCents'>;
+export type Matcher = Pick<Rule, 'id' | 'pattern' | 'keywords' | 'match' | 'entity' | 'entities' | 'sign' | 'amountCents'>;
+
+/** #281 – the companies a rule is for (empty = all companies): `entities` (two or more), else the one `entity`. */
+export const ruleCompanies = (r: Pick<Rule, 'entity' | 'entities'>): string[] => (r.entities?.length ? r.entities : r.entity ? [r.entity] : []);
+/** Store a set of companies on a rule: none = all, one = `entity` (as every rule before v9.23), two or more = `entities`. */
+export function withCompanies<R extends Pick<Rule, 'entity' | 'entities'>>(r: R, cos: string[]): R {
+  const u = [...new Set(cos.filter(Boolean))];
+  const { entity: _e, entities: _es, ...rest } = r; void _e; void _es;
+  return (u.length === 1 ? { ...rest, entity: u[0] } : u.length > 1 ? { ...rest, entities: u } : rest) as R;
+}
+/** Whether a rule applies to a company. */
+export const ruleForCompany = (r: Pick<Rule, 'entity' | 'entities'>, code: string) => { const c = ruleCompanies(r); return !c.length || c.includes(code); };
 export interface RuleHit<R> { rule: R; /** the description matches but the rule's amount doesn't (#222) */ amountDiffers: boolean }
 
 /** Best rule for a line. An exact match (description, and amount when the rule has one) always beats a rule whose amount differs;
@@ -18,7 +29,8 @@ export function ruleHit<R extends Matcher>(t: BankTxn, rules: R[]): RuleHit<R> |
   const shown = shownDesc(t.desc);
   let exact: { r: R; score: number } | undefined, loose: { r: R; score: number } | undefined;
   for (const r of rules) {
-    if (r.entity && r.entity !== t.entity) continue;
+    const cos = ruleCompanies(r);
+    if (cos.length && !cos.includes(t.entity)) continue;
     if (r.sign === 'debit' && t.cents >= 0) continue;
     if (r.sign === 'credit' && t.cents <= 0) continue;
     const amtDiffers = r.amountCents !== undefined && Math.abs(r.amountCents) !== Math.abs(t.cents);
@@ -38,7 +50,7 @@ export function ruleHit<R extends Matcher>(t: BankTxn, rules: R[]): RuleHit<R> |
     else if (key) continue;               // amount-only rules are for blank descriptions
     else worded = false;
     if (amtDiffers && !worded) continue;
-    if (r.entity) score += 50;
+    if (cos.length) score += cos.length === 1 ? 50 : 40;  // a rule for this company beats one for several, which beats one for all
     if (r.amountCents !== undefined && !amtDiffers) score += 100;
     if (r.sign) score += 5;
     const slot = amtDiffers ? loose : exact;
@@ -64,36 +76,44 @@ export function payeeFor(s: Pick<Store, 'payRules'>, t: BankTxn): { payment: Pay
 /** What to call a rule in lists: its name, else its keywords, else the learned description pattern. */
 export const ruleLabel = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(r.match === 'all' ? ' + ' : ' / ') : r.pattern || (r.amountCents !== undefined ? 'blank description' : '(empty)'));
 
-export function codingFromRule(r: Rule): Coding {
+export function codingFromRule(r: Rule, byHand?: boolean): Coding {
   const c = r.coding;
-  return { ...c, assignment: c.assignment || undefined, ruleId: r.id };
+  return { ...c, assignment: c.assignment || undefined, ruleId: r.id, ...(c.lines ? { lines: c.lines.map(l => ({ ...l })) } : {}), ...(byHand ? { ruleByHand: true } : {}) };
 }
 
-export function newPayRule(t: BankTxn, payment: PayRule['payment'], opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): PayRule {
+/** What "Remember This" saves a rule with: the companies it is for (#280: by default the transaction's company; empty = all, #281: several),
+ *  the description text, and whether the amount has to be the same. */
+export type RuleOpts = { companies: string[]; usePattern?: string; useAmount?: boolean };
+
+export function newPayRule(t: BankTxn, payment: PayRule['payment'], opts: RuleOpts): PayRule {
   const pattern = shownDesc(opts.usePattern !== undefined ? opts.usePattern : t.desc ? descKey(t.desc, t.type) : '');
-  return {
+  return withCompanies({
     id: 'p_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),
-    pattern, entity: opts.scopeEntity ? t.entity : undefined, sign: t.cents < 0 ? 'debit' : 'credit',
+    pattern, sign: t.cents < 0 ? 'debit' : 'credit',
     amountCents: opts.useAmount || !pattern ? Math.abs(t.cents) : undefined,
     payment, uses: 1, lastUsed: new Date().toISOString().slice(0, 10), source: 'user',
-  };
+  } as PayRule, opts.companies);
 }
 
-export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: { scopeEntity: boolean; usePattern?: string; useAmount?: boolean }): Rule {
+/** #282 – a multi-line entry can be a rule only when it is for one exact amount (owner, 2026-11-20); its lines keep their side relative to the bank line. */
+export const splitRuleNeedsAmount = 'A rule with several lines only applies at this exact amount';
+
+export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: RuleOpts): Rule {
   const key = descKey(t.desc, t.type);
   const pattern = opts.usePattern !== undefined ? shownDesc(opts.usePattern) : key;
-  return {
+  const split = (coding.lines?.length ?? 0) > 1;
+  const { ruleId: _r, ruleByHand: _h, diffCents: _d, fx: _f, ...keep } = coding; void _r; void _h; void _d; void _f;
+  return withCompanies({
     id: 'r_' + hash(`${pattern}|${t.entity}|${opts.useAmount ? t.cents : ''}|${Date.now()}|${Math.random()}`),
     pattern,
-    entity: opts.scopeEntity ? t.entity : undefined,
     sign: t.cents < 0 ? 'debit' : 'credit',
-    amountCents: opts.useAmount || (!pattern) ? Math.abs(t.cents) : undefined,
-    coding: { ...coding, ruleId: undefined, lines: undefined }, // #259 – a rule stays single-line
+    amountCents: opts.useAmount || split || (!pattern) ? Math.abs(t.cents) : undefined,
+    coding: split ? { ...keep, lines: coding.lines!.map(l => ({ ...l })) } : { ...keep, lines: undefined },
     responsible: t.responsible || undefined,
     uses: 1,
     lastUsed: new Date().toISOString().slice(0, 10),
     source: 'user',
-  };
+  } as Rule, opts.companies);
 }
 
 /* ------------------------------------------------------------------ */

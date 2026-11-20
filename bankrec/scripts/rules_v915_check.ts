@@ -54,7 +54,7 @@ console.log('#221 a new rule is applied to unsorted lines');
   st.bank.push(tx('to', '1391', 'TREAS.LINK TRANSFER TO ACCT 231372691 8942775454 X', -50000));
   st.people = ['Arko', 'Steve']; st.prefs.me = 'Arko';
   const s = store; s.state = st; const p0 = (s as any).past.length;
-  const n = s.setCoding('a', { gl: '51193301', text: 'Transfer' }, { scopeEntity: false, usePattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002' });
+  const n = s.setCoding('a', { gl: '51193301', text: 'Transfer' }, { companies: [], usePattern: 'TREAS.LINK TRANSFER FROM ACCT 231372691 9990000002' });
   const by = (id: string) => s.state.bank.find(b => b.id === id)!;
   ok(n === 2 && !!by('o0').coding && !!by('o1').coding && by('o0').coding!.text === 'Transfer', 'saved on one line, filled in on the 2 other unsorted lines (even in another month)');
   ok(!by('theirs').coding && by('coded').coding!.gl === '1' && !by('to').coding, 'not on a line that is someone else\'s, already coded, or another route');

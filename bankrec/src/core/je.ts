@@ -56,7 +56,13 @@ export function withLines(c: Coding, lines: CodingLine[]): Coding {
   return lines.length > 1 ? { ...rest, ...first, lines } : { ...rest, ...first };
 }
 /** Amount still to allocate (positive = lines are short, negative = too much); 0 when it balances. */
-export const allocLeft = (c: Coding, bankCents: number) => (isSplit(c) ? jeTotal(c, bankCents) - c.lines!.reduce((a, l) => a + l.cents, 0) : 0);
+export const allocLeft = (c: Coding, bankCents: number) => (isSplit(c) ? jeTotal(c, bankCents) - c.lines!.reduce((a, l) => a + (l.same ? -l.cents : l.cents), 0) : 0);
+/** #282 – the side of an offset line in SAP terms. The bank line is a debit for money in, a credit for money out (`signed` = the JE's signed amount);
+ *  an offset line is on the other side unless it is marked `same`. */
+export const bankSide = (signed: number): 'Dr' | 'Cr' => (signed < 0 ? 'Cr' : 'Dr');
+export const lineSide = (l: Pick<CodingLine, 'same'>, signed: number): 'Dr' | 'Cr' => { const b = bankSide(signed); return l.same ? b : b === 'Dr' ? 'Cr' : 'Dr'; };
+/** The `same` flag for a wanted side (what the D/C switch on a line sets). */
+export const sameFor = (side: 'Dr' | 'Cr', signed: number) => side === bankSide(signed) || undefined;
 /** One line as a coding of its own, for the per-line checks (its amount decides whether a cost object is required). */
 const lineAsCoding = (l: CodingLine): Coding => ({ gl: l.gl, text: l.text, assignment: l.assignment, costCenter: l.costCenter, wbs: l.wbs, diffCents: l.cents });
 /** Per-line problems of a split JE (the same rules as a single line, applied to each line by itself). */
@@ -91,8 +97,8 @@ export const postingGL = (e: Entity) => (e.clears ? e.outstandingGL : e.bankGL |
 
 export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
   const c = t.coding;
-  const bankSide = postingGL(e);
-  if (!c || !c.gl || !bankSide || !codingComplete(c, t.cents)) return null;
+  const bankGL = postingGL(e);
+  if (!c || !c.gl || !bankGL || !codingComplete(c, t.cents)) return null;
   const signed = c.diffCents ?? t.cents;
   const amt = Math.abs(signed);
   const text = c.text || '';
@@ -100,11 +106,13 @@ export function buildJe(t: BankTxn, e: Entity): JeLine[] | null {
   // an FX entry carries no tax jurisdiction on either line (#252)
   const tax = (gl: string) => (c.fx ? '' : taxJurisdictionFor(e, gl));
   // #259 – one offset line per coding line (a plain coding is one line for the whole amount); the bank / outstanding line stays one line with the full amount
-  const offsets = codingLines(c, t.cents).map(l => ({ ...base, text: l.text || '', assignment: l.assignment || '', gl: l.gl, cents: l.cents, costCenter: l.costCenter ?? '', wbs: l.wbs ?? '', taxJurisdiction: tax(l.gl) })); // assignment is optional – left blank when not filled in
-  const out = { ...base, assignment: '', gl: bankSide, cents: amt, costCenter: '', wbs: '', taxJurisdiction: tax(bankSide) };
-  return signed < 0
-    ? [...offsets.map((o, i) => ({ ...o, side: 'Dr' as const, ...(i === 0 ? { date: t.date } : {}) })), { ...out, side: 'Cr' as const }]
-    : [{ ...out, side: 'Dr' as const, date: t.date }, ...offsets.map(o => ({ ...o, side: 'Cr' as const }))];
+  // #282 – each offset line has its own side (opposite the bank line unless marked `same`)
+  const offsets = codingLines(c, t.cents).map(l => ({ ...base, text: l.text || '', assignment: l.assignment || '', gl: l.gl, cents: l.cents, costCenter: l.costCenter ?? '', wbs: l.wbs ?? '', taxJurisdiction: tax(l.gl), side: lineSide(l, signed) })); // assignment is optional – left blank when not filled in
+  const out = { ...base, assignment: '', gl: bankGL, cents: amt, costCenter: '', wbs: '', taxJurisdiction: tax(bankGL), side: bankSide(signed) };
+  // debits first (the order the owner picks Dr / Cr in SAP); the bank line leads its side; the date goes on the first line
+  const all: JeLine[] = [out, ...offsets];
+  const ordered = [...all.filter(l => l.side === 'Dr'), ...all.filter(l => l.side === 'Cr')];
+  return ordered.map((l, i) => (i === 0 ? { ...l, date: t.date } : l));
 }
 
 /** True when no credit line comes before a debit line – the order the owner picks Dr/Cr in SAP (the paste carries no Dr/Cr). */
