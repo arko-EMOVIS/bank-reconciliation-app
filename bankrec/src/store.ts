@@ -33,6 +33,12 @@ function cloneStore(s: Store): Store {
 /* ------------------------------ persistence ------------------------------ */
 
 const DB = 'bankrec', KV = 'kv';
+/** Startup never waits forever (v9.22.1): Chrome's storage or a data file in a syncing folder can stop answering, which left the app on "Loading…". */
+export const STARTUP_WAIT_MS: number = (globalThis as { __brStartupWait?: number }).__brStartupWait ?? 15000; // the browser check shortens it
+export const STORAGE_STUCK = `Chrome's storage for this app didn't answer within ${STARTUP_WAIT_MS / 1000} seconds. Close every Chrome window (and any other tab with this app), then open it again`;
+function timeout<T>(p: Promise<T>, what: string, ms = STARTUP_WAIT_MS): Promise<T> {
+  return new Promise<T>((res, rej) => { const t = setTimeout(() => rej(new Error(what)), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+}
 let dbP: Promise<IDBDatabase> | undefined;
 let dbNow: IDBDatabase | undefined;
 /** One connection for the life of the tab, so a save started while the tab closes doesn't wait for a new one. */
@@ -42,10 +48,11 @@ function idb(): Promise<IDBDatabase> {
     r.onupgradeneeded = () => r.result.createObjectStore(KV);
     r.onsuccess = () => { dbNow = r.result; res(r.result); };
     r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('Chrome is still closing an older copy of this app – close its other tabs and try again'));
   }).catch(e => { dbP = undefined; throw e; }));
 }
 async function idbGet<T>(k: string): Promise<T | undefined> {
-  try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction(KV).objectStore(KV).get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error); }); } catch { return undefined; }
+  try { const db = await idb(); return await timeout(new Promise<T>((res, rej) => { const q = db.transaction(KV).objectStore(KV).get(k); q.onsuccess = () => res(q.result as T); q.onerror = () => rej(q.error); }), STORAGE_STUCK); } catch { return undefined; }
 }
 /** Like idbGet but a failed read throws (Chrome's "Failed to read large IndexedDB value") instead of looking like "nothing saved". */
 async function idbRead<T>(k: string): Promise<T | undefined> {
@@ -171,11 +178,24 @@ class AppStore {
   get undoSteps(): readonly Step[] { return [...this.past].reverse(); }
   get redoSteps(): readonly Step[] { return [...this.future].reverse(); }
 
+  /** Startup that never leaves the app on "Loading…": a step that hangs or fails shows the "couldn't be read" screen (nothing is saved until the user chooses). */
+  async start() {
+    try { await this.init(); }
+    catch (e) {
+      console.error('Bank Reconciliation could not start', e);
+      this.save = { ...this.save, unreadable: { reason: String((e as Error)?.message || e || 'The app could not start'), kept: false } };
+      this.emit();
+    }
+  }
   async init() {
     let raw: Store | undefined;
     let opened = true;
-    try { await idb(); } catch { opened = false; } // storage blocked: the app works in memory (saves report the failure)
-    if (opened) { try { raw = await idbRead<Store>('store'); } catch (e) { this.save = { ...this.save, unreadable: { reason: String((e as Error)?.message || e || 'Failed to read the saved data'), kept: false } }; } }
+    try { await timeout(idb(), STORAGE_STUCK); } catch (e) {
+      // storage blocked (no IndexedDB at all): the app works in memory (saves report the failure). Storage that hangs is not that – data may be in it.
+      if ((e as Error)?.message === STORAGE_STUCK) throw e;
+      opened = false;
+    }
+    if (opened) { try { raw = await timeout(idbRead<Store>('store'), STORAGE_STUCK); } catch (e) { this.save = { ...this.save, unreadable: { reason: String((e as Error)?.message || e || 'Failed to read the saved data'), kept: false } }; } }
     let saved: Store | undefined;
     if (raw) {
       try { const r = loadAny(raw); saved = r.store; this.state = r.store; this.loadNotes = r.notes; }
@@ -198,11 +218,12 @@ class AppStore {
       this.handle = h;
       this.save = { ...this.save, mode: 'file', fileName: h.name };
       try {
-        const perm = await h.queryPermission?.({ mode: 'readwrite' });
+        const perm = await timeout(Promise.resolve(h.queryPermission?.({ mode: 'readwrite' })), 'The data file did not answer');
         if (perm === 'granted' && !this.save.unreadable) {
-          const f = await h.getFile();
+          // a data file in a syncing folder (OneDrive / SharePoint) can hang while offline: carry on with this browser's copy and ask to reconnect it
+          const f = await timeout(h.getFile(), 'The data file did not answer');
           this.fileStamp = f.lastModified;
-          const txt = await f.text();
+          const txt = await timeout(f.text(), 'The data file did not answer');
           if (txt.trim()) {
             const fromFile = loadAny(txt).store;
             if (!saved) this.state = fromFile;
