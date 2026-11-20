@@ -975,5 +975,30 @@ export function linkJeDocs(w: Store): number {
     pick.forEach(l => used.add(l.id)); n++;
     return { ...b, sapIds: [...b.sapIds, ...pick.map(l => l.id)], matchedBy: b.matchedBy ?? ('auto' as const), jeState: 'posted' as const };
   });
+  // One SAP Document typed on several Bank Transactions (one JE for the sum of two payments): when its lines are taken by the other
+  // transactions with that same number and everything together ties, all of them share the lines – one match group (#166/#213).
+  // A number that doesn't tie (a typo on one row) is left Pending Match, so it never pulls a matched row into a Partial Match.
+  const byLine = new Map<string, BankTxn[]>();
+  for (const b of w.bank) for (const id of b.sapIds) (byLine.get(id) ?? byLine.set(id, []).get(id)!).push(b);
+  const done = new Set<string>();
+  for (const b of w.bank) {
+    const d = b.jeDoc?.trim();
+    if (!d || done.has(`${b.entity}|${d}`) || b.sapIds.some(id => byId.get(id)?.doc.trim() === d)) continue;
+    done.add(`${b.entity}|${d}`);
+    const rows = w.bank.filter(x => x.entity === b.entity && x.jeDoc?.trim() === d);
+    const ids = new Set(rows.map(x => x.id));
+    const lines = w.sap.filter(x => x.entity === b.entity && x.doc.trim() === d && !x.reversed);
+    if (rows.length < 2 || !lines.length || lines.some(l => (byLine.get(l.id) ?? []).some(x => !ids.has(x.id)))) continue;
+    const other = new Set(rows.flatMap(x => x.sapIds.filter(id => byId.get(id)?.doc.trim() !== d)));
+    const sapCents = [...other].reduce((a, id) => a + (byId.get(id)?.cents ?? 0), 0) + lines.reduce((a, l) => a + l.cents, 0);
+    if (rows.reduce((a, x) => a + x.cents, 0) !== sapCents) continue;
+    const add = lines.map(l => l.id);
+    w.bank = w.bank.map(x => {
+      if (!ids.has(x.id)) return x;
+      const linked = x.sapIds.some(id => byId.get(id)?.doc.trim() === d);
+      if (!linked) n++;
+      return { ...x, sapIds: [...new Set([...x.sapIds, ...add])], matchedBy: x.matchedBy ?? ('auto' as const), jeState: 'posted' as const };
+    });
+  }
   return n;
 }

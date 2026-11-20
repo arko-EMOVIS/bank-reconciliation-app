@@ -32,4 +32,26 @@ ok(linkJeDocs(w) === 0, 're-running links nothing twice');
   const r2 = buildRows(v, '1279', '2026-09', new Map());
   ok(r2.every(r => r.status === 'matched'), `both Matched once their own document is imported (${r2.map(r => r.status).join(', ')})`);
 }
+// one JE for the sum of two incoming payments: the same SAP Document typed on both rows, one SAP line for the total
+for (const order of ['before', 'between'] as const) {
+  const v = emptyStore();
+  const sapLine = { ...sap('z1', '2500000018', 216044333), date: '2026-11-18' };
+  const inc = (id: string, date: string, cents: number) => ({ ...base, id, date, desc: 'STATE OF FLORIDA', cents, coding: { gl: '51194400', text: 'Payment from FTE', costCenter: '91900' }, jeState: 'posted' as const, jeDoc: '2500000018' });
+  if (order === 'before') { v.bank.push(inc('f1', '2026-11-13', 678665), inc('f2', '2026-11-17', 215365668)); v.sap.push(sapLine); linkJeDocs(v); }
+  else { v.bank.push(inc('f1', '2026-11-13', 678665)); v.sap.push(sapLine); linkJeDocs(v); v.bank.push(inc('f2', '2026-11-17', 215365668)); linkJeDocs(v); }
+  const rs = buildRows(v, '1279', '2026-11', new Map());
+  ok(rs.every(r => r.status === 'matched' && !r.pending), `shared doc typed ${order === 'before' ? 'before the SAP import' : 'on the 2nd row after it'}: both Matched (${rs.map(r => r.status + (r.pending ? '/pending' : '')).join(', ')})`);
+  ok(rs.every(r => r.group?.txnIds.length === 2 && r.group.diff === 0), 'one match group, no difference');
+  ok(linkJeDocs(v) === 0, 're-running links nothing more');
+}
+// the same number typed by mistake on an unrelated row: no tie, so the matched row stays Matched and the typo stays Pending Match
+{
+  const v = emptyStore();
+  v.bank.push({ ...base, id: 'g1', date: '2026-11-13', desc: 'A', cents: 5000, coding: { gl: '1', text: 'x' }, jeState: 'posted', jeDoc: '2500000019' });
+  v.bank.push({ ...base, id: 'g2', date: '2026-11-14', desc: 'B', cents: 7000, coding: { gl: '1', text: 'x' }, jeState: 'posted', jeDoc: '2500000019' });
+  v.sap.push({ ...sap('h1', '2500000019', 5000), date: '2026-11-13' });
+  linkJeDocs(v);
+  const rs = buildRows(v, '1279', '2026-11', new Map());
+  ok(rs.find(r => r.txn.id === 'g1')!.status === 'matched' && !!rs.find(r => r.txn.id === 'g2')!.pending, 'a number that does not tie is not shared');
+}
 process.exit(fails ? 1 : 0);
