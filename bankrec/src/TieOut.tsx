@@ -9,23 +9,43 @@ import { Icon, Modal, Money, useSort, DateCopy, bracketText } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
+/** #297 – a balance as typed or pasted: invisible characters, quotes, a leading "=" and a currency code at either end (copied from SAP or Excel) are
+ *  dropped before reading it; null when it still isn't an amount. */
+export function parseBalance(raw: string): number | null {
+  const s = raw.replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(/^\s*=/, '').replace(/["'\u201c\u201d]/g, '').trim()
+    .replace(/\s*\b(USD|CAD|EUR)\s*$/i, '').replace(/(\d)\.$/, '$1').trim();
+  return parseMoney(s);
+}
+
+/** One Month End balance box. What is typed is kept as typed until it is saved: on leaving the box, Enter, before every save, and when the screen,
+ *  company or month changes while the box still has unsaved text (#297 – before, leaving the screen without leaving the box lost it, and text
+ *  that couldn't be read was silently blanked). Text that can't be read stays in the box with a red note and is not saved. Escape puts back the saved value. */
 function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean; feeds?: string }) {
+  const [text, setText] = useState(fmtBal(value));
+  const [bad, setBad] = useState(false);
+  const draft = useRef<string | null>(null);   // typed and not saved yet
   const ref = useRef<HTMLInputElement>(null);
   const last = useRef({ value, onCommit }); last.current = { value, onCommit };
-  /** Save what is typed (unreadable text puts the saved balance back). Also runs before every save, so a reload or closing the tab keeps it. */
-  const commit = () => {
-    const el = ref.current; if (!el) return;
-    const t = el.value.trim(); const c = t === '' ? undefined : parseMoney(t);
-    if (c === null) { el.value = fmtBal(last.current.value); return; }
+  useEffect(() => { if (draft.current === null) { setText(fmtBal(value)); setBad(false); } }, [value]);
+  const commit = (quiet?: boolean) => {
+    const d = draft.current; if (d === null) return;
+    const t = d.trim(); const c = t === '' ? undefined : parseBalance(t);
+    // a save while the box is still being typed in (#297): keep what is readable so far, but leave the box and the cursor alone
+    if (quiet && ref.current && document.activeElement === ref.current) { if (c !== null && c !== last.current.value) last.current.onCommit(c); return; }
+    if (c === null) { setBad(true); return; }
+    draft.current = null; setBad(false); setText(fmtBal(c));
     if (c !== last.current.value) last.current.onCommit(c);
   };
-  useEffect(() => store.onBeforeSave(commit), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // also before every save (a reload or closing the tab keeps it) and when the box goes away (another screen, company or month)
+  useEffect(() => { const off = store.onBeforeSave(() => commit(true)); return () => { off(); commit(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <label className="f tie-in" htmlFor={id}><span className="tie-l">{label}</span>
-      <input ref={ref} id={id} type="text" inputMode="decimal" key={id + String(value)} defaultValue={fmtBal(value)} placeholder="enter balance"
-        onBlur={commit}
-        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-      <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>
+      <input ref={ref} id={id} type="text" inputMode="decimal" value={text} placeholder="enter balance" aria-invalid={bad || undefined} className={bad ? 'bad' : undefined}
+        onChange={e => { draft.current = e.target.value; setText(e.target.value); if (bad) setBad(false); }}
+        onBlur={() => commit()}
+        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { draft.current = null; setBad(false); setText(fmtBal(last.current.value)); } }} />
+      {bad ? <span className="tie-h bad-t" role="alert" data-testid="tie-bad">Can't Read This Amount – type it like 1,234.56 (not saved)</span>
+        : <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>}
       {feeds && <span className="tie-feeds">Used in: {feeds}</span>}
     </label>
   );
@@ -89,13 +109,13 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 p-1-3 badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
           <div className="tie-grp" role="group" aria-label="From the Bank Statement"><h4>From the Bank Statement</h4><div className="tie-grp-in">
-          <MoneyInput id="tie-begin" feeds="Bank Statement" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
-           <MoneyInput id="tie-end" feeds="Bank Statement and both SAP checks" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
+          <MoneyInput key={key + 'tie-begin'} id="tie-begin" feeds="Bank Statement" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
+           <MoneyInput key={key + 'tie-end'} id="tie-end" feeds="Bank Statement and both SAP checks" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
             onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })} />
           </div></div>
           <div className="tie-grp" role="group" aria-label="From SAP"><h4>From SAP</h4><div className="tie-grp-in">
-          <MoneyInput id="tie-sapbank" feeds={t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'} label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
-          {t.clears && <MoneyInput id="tie-sapclr" feeds="SAP Cleared Balance (the main check)" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
+          <MoneyInput key={key + 'tie-sapbank'} id="tie-sapbank" feeds={t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'} label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
+          {t.clears && <MoneyInput key={key + 'tie-sapclr'} id="tie-sapclr" feeds="SAP Cleared Balance (the main check)" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
           </div></div>
         </div>
         {t.prevEnd !== undefined && (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, CodingLine, Entity, Rule, Store } from './core/types';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store, useStore } from './store';
-import { Badge, CopyCell, FromRule, Icon, Money, Suggest, copyText, fmtSapDate, goView } from './ui';
+import { Badge, CopyCell, DateTextCopy, FromRule, Icon, Money, PART_MIN, PartCopy, Suggest, copyText, goView } from './ui';
 import { codingFromRule, ruleFor, ruleForCompany } from './core/rules';
 import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, lineSide, needsCostObject, postingGL, sameFor, sapDoc, withLines } from './core/je';
 import { doUndo, undoToast, type ToastFn } from './UndoBar';
@@ -124,9 +124,10 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding;
 export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const je = buildJe(t, ent); if (!je) return null;
   const has = (k: 'taxJurisdiction' | 'assignment' | 'costCenter' | 'wbs') => je.some(l => l[k]);
+  const ln = je.length >= PART_MIN;   // #296 – line numbers for Copy Part
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr><th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}</tr></thead>
-      <tbody>{je.map((l, i) => <tr key={i}><td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono brk-any">{l.costCenter}</td>}{has('wbs') && <td className="mono brk-any">{l.wbs}</td>}</tr>)}</tbody></table></div>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr>{ln && <th className="ln" title="Line">#</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th>Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th>WBS Element</th>}</tr></thead>
+      <tbody>{je.map((l, i) => <tr key={i}>{ln && <td className="ln faint">{i + 1}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td>{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono brk-any">{l.costCenter}</td>}{has('wbs') && <td className="mono brk-any">{l.wbs}</td>}</tr>)}</tbody></table></div>
   );
 }
 
@@ -135,12 +136,13 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   const meta = useStore().meta;
   const je = buildJe(t, ent); if (!je) return null;
   const date = postingDate(t, meta);
+  const exported = () => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); onCopied?.(); };
   return (
     <div className="je-copy keep-copy">
-      <div><span className="k">Date</span><CopyCell value={fmtSapDate(date)} label="date" />{date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>}</div>
-      <div className="grow"><span className="k">Text</span><CopyCell value={je[0].text} label="text" /></div>
+      <DateTextCopy date={date} text={je[0].text} dateNote={date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>} />
       <div className="full"><span className="k">SAP Entry</span>
-        <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); onCopied?.(); }}><JeTable t={t} ent={ent} /></CopyCell></div>
+        <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={exported}><JeTable t={t} ent={ent} /></CopyCell>
+        <PartCopy n={je.length} rows={(a, b) => jeCopyRows(je.slice(a - 1, b))} onCopied={exported} /></div>
     </div>
   );
 }
