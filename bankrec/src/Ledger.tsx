@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Store } from './core/types';
-import { Icon, Money, PartialBadge, useSort, DateCopy, useSlider } from './ui';
+import { Icon, Money, PartialBadge, useSort, DateCopy, useSlider, useRememberedFilter } from './ui';
 import { matchGroups } from './core/derive';
 import { daysBetween, fmtDate, monthEnd, monthLabel, parseMoney } from './core/util';
 import { sameText } from './core/normalize';
@@ -11,7 +11,7 @@ type Kind = 'open' | 'matched' | 'cleared' | 'reversed';
 
 /** The General Ledger (SAP Documents) for one company: what's on the books, and whether it's matched to a Bank Transaction yet. */
 export function Ledger({ s, entity, ym, openTxn, openUnmatched }: { s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
-  const [f, setF] = useState<F>('all');
+  const [f, setF] = useRememberedFilter<F>('ledger', entity, 'all', ['open', 'matched', 'cleared', 'all']); // #298
   const mainRef = useRef<HTMLSpanElement>(null);
   useSlider(mainRef, '.fchip.on', f);
   const [q, setQ] = useState('');

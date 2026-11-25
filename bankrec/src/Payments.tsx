@@ -4,7 +4,7 @@ import type { EntityData } from './compute';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store } from './store';
 import { doUndo, undoToast, type ToastFn } from './UndoBar';
-import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Suggest, openOn, useSort, fmtSapDate, type SuggestItem } from './ui';
+import { CopyCell, FoldCard, FromRule, Icon, Money, SegFilter, Suggest, useRememberedFilter, openOn, useSort, fmtSapDate, type SuggestItem } from './ui';
 import { fxCoding, fxOffered, fxSetup, paymentParty, postingGL } from './core/je';
 import { payeeFor } from './core/rules';
 import { fmtDate, fmtMoney, monthLabel, postingDate } from './core/util';
@@ -192,8 +192,8 @@ function PayeeBox({ value, onChange, onCommit, onEscape, items, onPick, query, c
 }
 
 type PayF = 'all' | 'open' | 'done';
-/** filter and folded sections, kept while you jump to Reconcile and come back */
-const mem: { f: PayF; folded: Set<string> } = { f: 'all', folded: new Set() };
+/** folded sections, kept while you jump to Reconcile and come back (the filter is remembered per company, #298) */
+const mem: { folded: Set<string> } = { folded: new Set() };
 const isEntered = (r: Row) => r.status !== 'pay_ready' && r.status !== 'suggested' && r.status !== 'diff'; // a payment with a suggested SAP match still needs a click (#220); a Partial Match still needs its FX entry or a fix (#290)
 /** entered payments (SAP Document typed, or already matched) sink to the bottom instead of leaving the list */
 const enteredLast = (rows: Row[]) => [...rows.filter(r => !isEntered(r)), ...rows.filter(isEntered)];
@@ -201,8 +201,7 @@ const PAY_ST = ['pay_ready', 'pay_posted', 'matched', 'suggested', 'diff', 'je_r
 
 export function Payments({ s, entity, ym, data, openTxn, toast, focus }: { s: Store; entity: string; ym: string; data: EntityData; openTxn: (id: string) => void; toast: ToastFn; focus?: { id?: string; tick: number } }) {
   const ent = s.entities.find(e => e.code === entity)!;
-  const [f, setFRaw] = useState<PayF>(mem.f);
-  const setF = (v: PayF) => { mem.f = v; setFRaw(v); };
+  const [f, setF] = useRememberedFilter<PayF>('payments', entity, 'all', ['all', 'open', 'done']); // #298 – the last pick, per company
   const [folded, setFolded] = useState(() => new Set(mem.folded));
   const fold = (k: string) => setFolded(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); mem.folded = n; return n; });
   const live = data.rows.filter(r => r.carried !== 'out');

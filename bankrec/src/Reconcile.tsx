@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ATTENTION, PENDING_HINT, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
-import { Badge, Icon, Modal, Money, PartialBadge, Select, useSort, DateCopy, useSlider, bracketText } from './ui';
+import { Badge, Icon, Modal, Money, PartialBadge, Select, useSort, DateCopy, useSlider, bracketText, useRememberedFilter } from './ui';
 import { GlPane } from './GlPane';
 import { GroupMatch } from './GroupMatch';
 import { useTickList } from './tickList';
@@ -49,7 +49,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
   entity: string; ym: string; data: EntityData; focusId?: string; setFocusId: (id?: string) => void; toast: Toast; openUnmatched: (person?: string) => void;
 }) {
   const s = useStore();
-  const [main, setMain] = useState<Main>('all'); // every tab starts on All and only changes when clicked (#108)
+  const [main, setMain] = useRememberedFilter<Main>('reconcile', entity, 'all', ['all', 'open', 'done']); // #298 – the last pick, per company (was: always All, #108)
   const [hiddenId, setHiddenId] = useState<string | undefined>(); // a jump landed on a row the chosen view hides
   const mainRef = useRef<HTMLSpanElement>(null);
   useSlider(mainRef, '.fchip.on', main);

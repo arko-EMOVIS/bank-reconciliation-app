@@ -3,7 +3,7 @@ import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { CLEARING_COLS, clearedGL, clearingDays, clearingLines, clearingTsv, DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { copyText, CopyCell, Icon, Money } from './ui';
+import { copyText, CopyCell, DateTextCopy, Icon, Money, PART_MIN, PartCopy } from './ui';
 import { fmtDate, monthLabel } from './core/util';
 import { sapDoc } from './core/je';
 
@@ -36,6 +36,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
   const day = days[Math.min(i, days.length - 1)];
   const lines = clearingLines(day.pending.length ? day.pending : day.lines, ent, text);
   const tsv = clearingTsv(lines);
+  const ln = lines.length >= PART_MIN;   // #296 – line numbers for Copy Part
   const allDone = entered === days.length;
   const dr = lines.filter(l => l.dc === 'Debit').reduce((a, l) => a + l.cents, 0), cr = lines.filter(l => l.dc === 'Credit').reduce((a, l) => a + l.cents, 0);
   const goNext = () => { const n = days.findIndex((d, k) => k > i && d.pending.length); const any = days.findIndex(d => d.pending.length); setI(n >= 0 ? n : any >= 0 ? any : i); };
@@ -83,11 +84,14 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
           {day.rolledIn.length > 0 && <div className="badge b-info ws-normal p-6px-3 as-start">Includes {day.rolledIn.length} line{day.rolledIn.length === 1 ? '' : 's'} posted {[...new Set(day.rolledIn.map(l => fmtDate(l.date)))].join(', ')} that never cleared – rolled into the first clearing entry of {monthLabel(ym)}.</div>}
           {day.of > 1 && <div className="badge b-info ws-normal p-6px-3 as-start">Entry {day.nth} of {day.of} for {fmtDate(day.date)} – {day.entered ? 'already entered; later transactions for this date are listed as their own entry.' : 'new lines matched after the earlier entry was made.'}</div>}
 
+          {/* #295 – the posting date and the text, ready to copy, like on Journal Entries */}
+          <div className="je-copy keep-copy clr-dt" data-testid="clr-copy"><DateTextCopy date={day.date} text={text} dateLabel="Posting Date" /></div>
           <div className="tbl-wrap clr-sheet">
             <table className="t sheet">
-              <thead><tr><th className="docc">SAP Document</th>{CLEARING_COLS.map((c, k) => <th key={k} className={`${c ? '' : 'gap'} ${c === 'Amount' ? 'r' : ''}`}>{c}</th>)}</tr></thead>
+              <thead><tr>{ln && <th className="ln" title="Line">#</th>}<th className="docc">SAP Document</th>{CLEARING_COLS.map((c, k) => <th key={k} className={`${c ? '' : 'gap'} ${c === 'Amount' ? 'r' : ''}`}>{c}</th>)}</tr></thead>
               <tbody>{lines.map((l, k) => (
                 <tr key={k} className={l.isTotal ? 'tot' : ''}>
+                  {ln && <td className="ln faint">{k + 1}</td>}
                   <td className="docc">{l.isTotal ? 'Total' : <span className="chip">{l.doc}</span>}{!l.isTotal && l.date && l.date !== day.date && <small className="faint"> {fmtDate(l.date)}</small>}</td>
                   <td className="mono">{l.gl}</td><td className="gap" />
                   <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r"><Money c={l.cents} copy={false} /></td>
@@ -112,6 +116,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                 : <button className="btn" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy Again</button>}
             </div>
 
+            <PartCopy key={day.key} n={lines.length} rows={(a, b) => clearingTsv(lines.slice(a - 1, b))} onCopied={(a, b) => toast(`Copied lines ${a}–${b} of ${lines.length} – paste them into SAP`)} />
             {day.pending.length > 0 ? (
               <div className="clr-enter">
                 <label className="f clr-doc"><span>SAP Document <span className="faint">optional</span></span><input type="text" inputMode="numeric" className="mono" value={doc} onChange={e => setDoc(sapDoc(e.target.value))} placeholder="e.g. 1500012345" /></label>

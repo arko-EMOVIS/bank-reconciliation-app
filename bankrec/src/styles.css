@@ -894,11 +894,14 @@ label.f.clr-doc { width: 200px; flex: none; }
 .tie-cont { gap: var(--s-2); align-items: center; }
 /* #230 – the balances sit in two groups (from the bank statement, from SAP); each label is directly above its own box and the hint under it, so a box can't be read as belonging to the next label */
 .tie-bal, .tie-items { max-width: 64rem; }
-.tie-inputs { display: grid; grid-template-columns: repeat(2, max-content); gap: var(--s-4) var(--s-8); align-items: start; }
+.tie-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: var(--s-4) var(--s-6); align-items: start; }
 .tie-grp { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); }
 .tie-grp > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
 .tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); }
-label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 14rem; }
+label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; max-width: 100%; min-width: 0; }
+.tie-grp { min-width: 0; }
+.tie-in .bad-t { font-size: var(--fs-xs); color: var(--bad); font-weight: 500; }
+.tie-in input.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .tie-in .tie-l { font-weight: 500; color: var(--text); font-size: var(--fs-ui); }
 .tie-in .tie-h { font-size: var(--fs-xs); min-width: 0; }
 .tie-in .tie-feeds { font-size: var(--fs-xs); color: var(--text3); }
@@ -1299,3 +1302,14 @@ table.t td.r .copycell.date-cc { left: 8px; }
 th.r .th-sort .sort-ic { order: -1; }
 table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child:not(.sortable), table.t:not(.rec-tbl):has(tr[class*="st-"]) thead th:first-child .th-sort { padding-left: 16px; }
 @media (max-width: 1500px) { table.je-tbl td:not(:first-child), table.je-tbl th:not(:first-child) .th-sort, table.je-tbl th:not(.sortable):not(:first-child) { padding-left: 8px; padding-right: 8px; } } /* #246 – Journal Entries on a 1366px screen */
+
+/* #295 – Clearing: posting date and text copy boxes above the entry */
+.clr-dt { margin-top: 2px; }
+/* #296 – Copy Part: line numbers and the line picker */
+th.ln, td.ln { width: 2.2em; text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; }
+.part-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.part-copy .k { font-size: var(--fs-badge); color: var(--text2); }
+.part-copy .part-pick { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text2); }
+.part-copy .part-pick select, .part-copy .part-pick .sel { min-width: 4.2em; }
+.part-copy .btn.done { border-color: var(--ok); color: var(--ok); }
+.part-copy .part-help { flex-basis: 100%; }

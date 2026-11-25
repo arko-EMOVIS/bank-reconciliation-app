@@ -4,7 +4,7 @@ import { STATUS_LABEL, type Row } from './core/derive';
 import type { Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
-import { Badge, CopyCell, DateCopy, FromRule, Icon, Money, SegFilter, useSort } from './ui';
+import { Badge, CopyCell, DateCopy, FromRule, Icon, Money, SegFilter, useSort, useRememberedFilter } from './ui';
 import { buildJe, codingComplete, glProblem, isSplit, postingGL } from './core/je';
 import { fmtDate } from './core/util';
 import { subType } from './core/normalize';
@@ -16,7 +16,6 @@ import { openOn } from './ui';
 const JE_ST = ['needs_coding', 'coding_suggested', 'je_ready', 'je_exported', 'je_posted', 'diff'];
 
 type JeF = 'all' | 'fill' | 'enter' | 'posted';
-const memF: { f: JeF } = { f: 'all' };
 /** where a JE stands: details still to fill in, ready to enter in SAP, or posted (SAP Document typed) */
 const stageOf = (r: Row): Exclude<JeF, 'all'> => (r.status === 'je_posted' || r.status === 'matched' || (r.txn.jeState === 'posted' && !!r.txn.jeDoc) ? 'posted' : codingComplete(r.txn.coding, r.txn.cents) ? 'enter' : 'fill');
 
@@ -26,8 +25,7 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
   // posted Journal Entries stay listed (at the bottom) even once SAP has the document and the row is matched or has a suggested match
   const rows = data.rows.filter(r => r.carried !== 'out' && (JE_ST.includes(r.status) || (r.status === 'suggested' && (r.txn.route === 'je' || !!r.txn.coding)) || (!!r.txn.coding && !!r.txn.jeDoc && r.txn.jeState === 'posted') || (r.status === 'matched' && (r.txn.route === 'je' || !!r.txn.coding)))).sort((a, b) => (a.txn.date < b.txn.date ? -1 : 1));
   const [selId, setSelId] = useState<string | undefined>(focusId);
-  const [f, setFRaw] = useState<JeF>(memF.f);
-  const setF = (v: JeF) => { memF.f = v; setFRaw(v); };
+  const [f, setF] = useRememberedFilter<JeF>('jes', entity, 'all', ['all', 'fill', 'enter', 'posted']); // #298 – the last pick, per company
   const list = rows.filter(r => f === 'all' || stageOf(r) === f);
   const jeAmt = (r: typeof rows[number]) => (r.status === 'diff' ? r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0) : r.txn.coding?.diffCents ?? r.txn.cents);
   const { sorted: shown, th } = useSort(list, { date: r => r.txn.date, desc: r => (r.txn.desc || r.txn.type).toLowerCase(), amt: jeAmt, gl: r => r.txn.coding?.gl, text: r => r.txn.coding?.text?.toLowerCase(), doc: r => r.docs[0] });

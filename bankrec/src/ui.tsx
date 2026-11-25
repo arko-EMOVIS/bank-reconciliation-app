@@ -460,3 +460,57 @@ export function Suggest({ value, onChange, items, onPick, onCommit, onEscape, pl
     </span>
   );
 }
+
+/** #298 – a filter choice (All / Still to Match / Matched…) remembered per screen and company, kept in this browser across reloads.
+ *  First visit: `def`. A stored value that is no longer an option falls back to `def`. Switching company reads that company's choice. */
+export function useRememberedFilter<T extends string>(view: string, entity: string, def: T, options: readonly T[]): [T, (v: T) => void] {
+  const k = `br-filter:${view}:${entity}`;
+  const read = (key: string): T => { try { const v = localStorage.getItem(key) as T | null; return v && options.includes(v) ? v : def; } catch { return def; } };
+  const [st, setSt] = useState(() => ({ k, v: read(k) }));
+  let v = st.v;
+  if (st.k !== k) { v = read(k); setSt({ k, v }); }   // company changed: that company's last choice
+  const set = (n: T) => { setSt({ k, v: n }); try { localStorage.setItem(k, n); } catch { /* storage unavailable */ } };
+  return [v, set];
+}
+
+/** #295 – the date and text copy boxes above an entry (Journal Entries copy step, each Clearing entry): same look, same copied flash.
+ *  Two cells for a `.je-copy` grid. */
+export function DateTextCopy({ date, text, dateLabel = 'Date', dateNote }: { date: string; text: string; dateLabel?: string; dateNote?: ReactNode }) {
+  return (
+    <>
+      <div data-testid="copy-date"><span className="k">{dateLabel}</span><CopyCell value={fmtSapDate(date)} label={dateLabel.toLowerCase()} />{dateNote}</div>
+      <div className="grow" data-testid="copy-text"><span className="k">Text</span><CopyCell value={text} label="text" /></div>
+    </>
+  );
+}
+
+/** #296 – entries with more lines than this get line numbers and "Copy Part". */
+export const PART_MIN = 6;
+/** #296 – copy only some lines of a long entry (SAP's entry screen can drop the lower lines of a big paste). Pick the first and last line;
+ *  "Copy Lines 11–19" copies just those lines, without a header row, in the same layout as the full copy. After a part that stops before the
+ *  end, the next part (the rest) is picked for you. The balance shown stays the full entry's. `rows(from, to)` gives the text (1-based, inclusive). */
+export function PartCopy({ n, rows, onCopied }: { n: number; rows: (from: number, to: number) => string; onCopied?: (from: number, to: number) => void }) {
+  const [from, setFrom] = useState(n > 10 ? 11 : Math.floor(n / 2) + 1);
+  const [to, setTo] = useState(n);
+  const [flash, , start] = useCopied();
+  const [last, setLast] = useState('');
+  if (n < PART_MIN) return null;
+  const nums = Array.from({ length: n }, (_, i) => i + 1);
+  const go = () => void copyText(rows(from, to)).then(ok => {
+    if (!ok) return;
+    setLast(`${from}–${to}`); start(); onCopied?.(from, to);
+    if (to < n) { setFrom(to + 1); setTo(n); }   // next: the rest
+  });
+  return (
+    <div className="part-copy" data-testid="part-copy" role="group" aria-label="Copy Part of the Entry">
+      <span className="k">Copy Part</span>
+      <span className="part-pick">Lines
+        <Select aria-label="First line to copy" value={from} onChange={e => { const v = +e.target.value; setFrom(v); if (to < v) setTo(v); }}>{nums.map(i => <option key={i} value={i}>{i}</option>)}</Select>
+        to
+        <Select aria-label="Last line to copy" value={to} onChange={e => { const v = +e.target.value; setTo(v); if (from > v) setFrom(v); }}>{nums.map(i => <option key={i} value={i}>{i}</option>)}</Select>
+      </span>
+      <button type="button" className={`btn sm ${flash ? 'done' : ''}`} data-testid="part-copy-btn" onClick={go}><Icon name={flash ? 'check' : 'copy'} size={14} /> {flash ? `Copied Lines ${last}` : `Copy Lines ${from}–${to}`}</button>
+      <span className="faint fs-12 part-help">For when SAP drops the lower lines of a long paste – copies just these lines, no header.</span>
+    </div>
+  );
+}
