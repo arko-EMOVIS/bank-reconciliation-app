@@ -23,7 +23,7 @@ const first = n => fs.readdirSync(U).filter(f => f.endsWith(n)).map(f => U + f)[
 const browser = await chromium.launch(launchOpts());
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true });
 await plainDownloads(ctx);
-const page = await ctx.newPage(); autoFlagAnyway(page);
+const page = await ctx.newPage(); await autoFlagAnyway(page);
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });

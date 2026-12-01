@@ -54,3 +54,37 @@ jobs:
           path: bankrec/out/
           retention-days: 7
           if-no-files-found: ignore
+
+  # After every green push to main (each merged batch): a GitHub Release with the built app, to download from the repo's Releases page.
+  # Release files don't count against the Actions artifact storage and don't expire. Tag: v<package.json version>, or
+  # v<version>-<short sha> when that version already has a release (a fix merged without a version bump).
+  release:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bankrec/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          tag="v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then tag="v$v-${GITHUB_SHA::7}"; fi
+          cp dist/index.html "BankRec-$tag.html"
+          title=$(git log -1 --format=%s)
+          printf 'Built from %s.\n\nDownload **BankRec-%s.html** below and open it in a desktop browser (on a phone it shows a blank page).\nWhat changed: bankrec/CHANGELOG.md.\n' "${GITHUB_SHA::7}" "$tag" > notes.md
+          gh release create "$tag" "BankRec-$tag.html" --target "$GITHUB_SHA" --title "$tag – $title" --notes-file notes.md

@@ -4,7 +4,7 @@ import { autoFlagAnyway } from './flag_anyway.mjs';
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const c = await b.newContext({ viewport: { width: 1920, height: 1080 } });
-const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
+const p = await c.newPage(); await autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const D = P_SAMPLE; let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
 await p.goto(APP_URL);

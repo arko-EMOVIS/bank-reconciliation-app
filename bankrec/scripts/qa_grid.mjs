@@ -22,7 +22,7 @@ export async function openApp(b, { W, H, os, pref }) {
   if (pref !== 'auto') await c.addInitScript(t => { try { if (!localStorage.getItem('br-theme')) localStorage.setItem('br-theme', t); } catch { /* storage unavailable */ } }, pref);
   // toasts come and go with timing; keep them out of the screenshots so runs compare cleanly (the undo pop-up stays)
   await c.addInitScript(() => addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.toast:not(.undo-pop){visibility:hidden!important}'; document.head.append(st); }));
-  const p = await c.newPage(); autoFlagAnyway(p); const errs = [];
+  const p = await c.newPage(); await autoFlagAnyway(p); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(APP_URL); await p.waitForTimeout(400);
   return { c, p, errs };

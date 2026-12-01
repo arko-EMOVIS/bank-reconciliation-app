@@ -9,7 +9,7 @@ const schemes = (process.env.SCHEMES || 'light,dark').split(',');
 let issues = 0;
 for (const [W, H] of sizes) for (const sc of schemes) {
   const c = await b.newContext({ colorScheme: sc, viewport: { width: W, height: H }, permissions: ['clipboard-read', 'clipboard-write'] });
-  const p = await c.newPage(); autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const p = await c.newPage(); await autoFlagAnyway(p); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(APP_URL); await p.waitForTimeout(300);
   await p.getByRole('button', { name: 'Import Files' }).first().click();
   await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_Bank_Transactions_09.01.26_-09.28.26.xlsx', D + '1279_SAP_GL_Line_Items_Sep_2026.xlsx']);
