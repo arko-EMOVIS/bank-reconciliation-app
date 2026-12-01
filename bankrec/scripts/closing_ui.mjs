@@ -13,7 +13,7 @@ const ok = (x, m) => { n++; console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) 
 const b = await chromium.launch(launchOpts());
 const errs = [];
 const newCtx = async vp => { const c = await b.newContext({ viewport: vp.viewport, acceptDownloads: true, colorScheme: 'light' }); await plainDownloads(c); return c; };
-const newPage = async c => { const p = await c.newPage(); autoFlagAnyway(p); p.on('pageerror', e => errs.push(e.message)); return p; };
+const newPage = async c => { const p = await c.newPage(); await autoFlagAnyway(p); p.on('pageerror', e => errs.push(e.message)); return p; };
 const nav = (p, name) => p.locator('.nav button.item', { hasText: name }).click();
 const shot = async (p, name) => { await p.locator('.toast').first().waitFor({ state: 'detached', timeout: 9000 }).catch(() => {}); await p.screenshot({ path: SHOTS + name + '.png' }); };
 const pick = async (p, label, text) => { if (label === 'Company') { await p.getByRole('group', { name: 'Company' }).getByRole('button', { name: text }).click(); await p.waitForTimeout(250); return; } await p.locator(`[role=combobox][aria-label="${label}"]`).click(); await p.locator('[role=option]', { hasText: text }).first().click(); await p.waitForTimeout(250); };

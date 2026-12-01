@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts());
 const out=ensure(P_SCREENS); const D=P_SAMPLE;
 let fails = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) fails++; };
-const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); autoFlagAnyway(p);
+const c = await b.newContext({ colorScheme: process.argv[2] || 'dark', viewport: {width:1440,height:900}, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); await autoFlagAnyway(p);
 const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto(APP_URL); await p.waitForTimeout(300);
 await p.getByRole('button',{name:'Import Files'}).first().click();
