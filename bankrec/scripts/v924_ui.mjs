@@ -91,6 +91,13 @@ await sb.click(); await sb.fill(''); await p.keyboard.type('12x4'); await p.keyb
 ok(await sb.inputValue() === '12x4' && await p.locator('[data-testid=tie-bad]').count() === 1, 'unreadable text stays in the box with "Can\'t Read This Amount"');
 await sb.click(); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 ok(await sb.inputValue() === '1,234.50' && await p.locator('[data-testid=tie-bad]').count() === 0, 'Escape puts the saved balance back');
+// the race behind the flaky check above: a save lands while the box is half typed ("12" of "12x4") and keeps that part; Escape still puts back 1,234.50
+await clr.click(); await clr.fill(''); await p.keyboard.type('3,983,776.45');
+await sb.click(); await sb.fill(''); await p.keyboard.type('12'); await p.waitForTimeout(700);   // leaving the other box saves ~350 ms later, mid-typing here
+await p.keyboard.type('x4'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);
+await sb.click(); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+ok(await sb.inputValue() === '1,234.50', `Escape after a save mid-typing still puts back 1,234.50 (got "${await sb.inputValue()}")`);
+await clr.click(); await clr.fill(''); await p.keyboard.type('3,983,776.44'); await p.locator('.tie-bal-h h3').click(); await p.waitForTimeout(300);
 // a save lands while typing (the cleared balance was just saved; saves run 350 ms later): the box keeps the typing and the cursor
 await clr.click(); await clr.fill(''); await p.keyboard.type('1'); await p.keyboard.press('Tab'); await p.waitForTimeout(50);
 await sb.fill(''); await p.keyboard.type('-$2,500.75', { delay: 120 }); await p.keyboard.press('Tab'); await p.waitForTimeout(300);
