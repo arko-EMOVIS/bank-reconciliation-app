@@ -58,8 +58,8 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
   }, [open]);
   const last = b.lastAt ? `Last saved ${when(b.lastAt)} · ${b.changes} change${b.changes === 1 ? '' : 's'} since` : 'No backup saved yet';
   return (<>
-    <button ref={btn} className={`btn ${due ? 'due' : ''}`} title={last} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-      <Icon name="save" /> <span className="hide-sm">Backup</span>{b.changes > 0 && <span className="pill">{b.changes > 99 ? '99+' : b.changes}</span>}
+    <button ref={btn} className={`btn ${due ? 'due' : ''}`} title={last} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <Icon name="save" /> <span className="hide-sm tb-lbl">Backup</span>{b.changes > 0 && <span className="pill">{b.changes > 99 ? '99+' : b.changes}</span>}
       <svg className="o-60" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
     <input ref={file} type="file" accept=".json,application/json" hidden data-testid="topbar-restore" onChange={e => { const f = e.target.files?.[0]; if (f) onRestore(f); e.target.value = ''; }} />
@@ -82,7 +82,7 @@ export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRE
   const test = useTestMode();
   if (test || !hasData || !due || b.changes >= required) return null;
   return (
-    <div className="banner backup" role="status">
+    <div className="banner backup s4-banner" data-tone="secondary" role="status">
       <Icon name="save" size={16} />
       <span><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Save a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
       <button className="btn sm primary" onClick={() => store.downloadBackup()}>Save a Backup</button>

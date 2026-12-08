@@ -44,6 +44,14 @@ ok(await p.locator('nav').getByRole('button', { name: /^Payments/ }).click({ tim
 const btn = p.getByRole('button', { name: /^Backup/ });
 ok(!(await btn.getAttribute('class')).includes('due') && /\d+/.test(await btn.locator('.pill').innerText()), 'the Backup button counter is muted (not pink) but still shows the count');
 ok(await btn.evaluate(el => getComputedStyle(el).backgroundColor) === await p.getByRole('button', { name: /Export/ }).evaluate(el => getComputedStyle(el).backgroundColor), 'the Backup button looks like a normal button');
+// QA (v9.26): the top bar stays one row at the laptop widths with the Backup count pill and the Test Mode badge showing (it wrapped and pushed every screen down)
+for (const W of [1280, 1366]) {
+  await p.setViewportSize({ width: W, height: 800 }); await p.waitForTimeout(250);
+  const tb = await p.evaluate(() => { const t = document.querySelector('.topbar'); const r = [...t.children].filter(k => k.offsetWidth).map(k => k.getBoundingClientRect());
+    return { h: t.offsetHeight, over: t.scrollWidth - t.clientWidth, oneRow: Math.max(...r.map(x => x.top)) < Math.min(...r.map(x => x.bottom)), pill: !!t.querySelector('.btn .pill'), badge: !!t.querySelector('[data-testid=test-badge]') }; });
+  ok(tb.pill && tb.badge && tb.oneRow && tb.over <= 0 && tb.h <= 72, `top bar is one row at ${W} with the Backup count and Test Mode (${tb.h}px high, ${tb.over}px cut)`);
+}
+await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(200);
 await btn.click(); await p.waitForTimeout(150);
 ok(await p.getByRole('menuitem', { name: /Save a Backup/ }).isVisible() && await p.getByRole('menuitem', { name: /Restore from a Backup/ }).isVisible(), 'Save a Backup and Restore are still in the Backup menu');
 const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Save a Backup/ }).click()]);
