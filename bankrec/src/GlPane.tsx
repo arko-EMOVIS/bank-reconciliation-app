@@ -103,7 +103,7 @@ export function GlPane({ row, entity, toast, onNext, bare }: { row: Row; entity:
       <div className={bare ? 'gl-list-box col' : 'sect gl-list-box'}>
         {!bare && <><h4>SAP Documents</h4><div className="sec-sub mt-n6px">{free} open, not matched to another transaction</div></>}
         <div className="row wrap">
-          <input className="gl-search" type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
+          <input className="gl-search" type="search" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
           <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
         </div>
         <div className="gl-list" role="group" aria-label="SAP Documents" {...tl.list}>

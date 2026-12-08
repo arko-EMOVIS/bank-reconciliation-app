@@ -130,10 +130,12 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         )}
         {glTotal !== undefined && (bookSuggest === undefined ? t.clears && t.sapBank === undefined : t.sapBank !== bookSuggest) && (
           <div className="row wrap muted fs-13" data-testid="book-suggest">
-            {t.clears ? <>The {t.ent.outstandingGL || 'outstanding GL'} SAP Documents through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b>
-              {bookSuggest === undefined ? <span>– enter the SAP Cleared Bank Balance first: the SAP Bank Balance is both together.</span>
-                : <>; with the cleared balance that is <b><Money c={bookSuggest} /></b><button className="btn sm" onClick={() => set({ sapBankCents: bookSuggest })}>Use as SAP Bank Balance</button></>}</>
-              : <>The SAP Documents imported through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b>
+            {/* QA #15 (v9.27): the sentence is one flow (one span), so the amounts sit in it like words; the button is the row's other item */}
+            {t.clears ? <><span>The {t.ent.outstandingGL || 'outstanding GL'} SAP Documents through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b>
+              {bookSuggest === undefined ? <> – enter the SAP Cleared Bank Balance first: the SAP Bank Balance is both together.</>
+                : <>; with the cleared balance that is <b><Money c={bookSuggest} /></b></>}</span>
+              {bookSuggest !== undefined && <button className="btn sm" onClick={() => set({ sapBankCents: bookSuggest })}>Use as SAP Bank Balance</button>}</>
+              : <><span>The SAP Documents imported through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b></span>
                 <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP Bank Balance</button></>}
           </div>
         )}

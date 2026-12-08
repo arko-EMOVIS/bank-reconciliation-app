@@ -1,7 +1,7 @@
 {
   "name": "bankrec",
   "private": true,
-  "version": "9.26.0",
+  "version": "9.27.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,7 @@
     "test": "tsx scripts/replay.ts",
     "answer-key": "tsx scripts/answer_key.ts",
     "check:data": "tsx scripts/replay.ts && tsx scripts/drcr_check.ts && tsx scripts/je_check.ts && tsx scripts/v2_check.ts && tsx scripts/jedoc_check.ts && tsx scripts/rules_kw_check.ts && tsx scripts/rules_v915_check.ts && tsx scripts/known_check.ts && tsx scripts/sep_check.ts && tsx scripts/sample_check.ts && tsx scripts/bai_check.ts && tsx scripts/backup_count_check.ts && tsx scripts/desc_check.ts && tsx scripts/qa_batch_check.ts && tsx scripts/recbook_check.ts && tsx scripts/closing_check.ts && tsx scripts/parse_formats_check.ts && tsx scripts/safety_check.ts && tsx scripts/share_check.ts && tsx scripts/partial_check.ts && tsx scripts/cutoff_check.ts && tsx scripts/batch_check.ts && tsx scripts/memory_check.ts && tsx scripts/docs_check.ts && tsx scripts/v923_check.ts",
-    "check:ui": "node scripts/undo_check.mjs && node scripts/delete_check.mjs && node scripts/e2e2.mjs && node scripts/v6_check.mjs && node scripts/ux_check.mjs && node scripts/flow_check.mjs && node scripts/pay_e2e.mjs && node scripts/font_check.mjs && node scripts/chip_check.mjs && node scripts/sweep.mjs && node scripts/seg_trail_check.mjs && node scripts/visual_check.mjs && node scripts/qa_batch_ui.mjs && node scripts/safety_ui.mjs && node scripts/polish_ui.mjs && node scripts/testmode_ui.mjs && node scripts/jp_warn_ui.mjs && node scripts/closing_ui.mjs && node scripts/recbook_ui.mjs && node scripts/company_order_ui.mjs && node scripts/month_dd_ui.mjs && node scripts/share_ui.mjs && node scripts/dash_ui.mjs && node scripts/batch_ui.mjs && node scripts/batch2_ui.mjs && node scripts/batch3_ui.mjs && node scripts/batch4_ui.mjs && node scripts/tick_ui.mjs && node scripts/v923_ui.mjs && node scripts/startup_ui.mjs && node scripts/v924_ui.mjs",
+    "check:ui": "node scripts/undo_check.mjs && node scripts/delete_check.mjs && node scripts/e2e2.mjs && node scripts/v6_check.mjs && node scripts/ux_check.mjs && node scripts/flow_check.mjs && node scripts/pay_e2e.mjs && node scripts/font_check.mjs && node scripts/chip_check.mjs && node scripts/sweep.mjs && node scripts/seg_trail_check.mjs && node scripts/visual_check.mjs && node scripts/qa_batch_ui.mjs && node scripts/safety_ui.mjs && node scripts/polish_ui.mjs && node scripts/testmode_ui.mjs && node scripts/jp_warn_ui.mjs && node scripts/closing_ui.mjs && node scripts/recbook_ui.mjs && node scripts/company_order_ui.mjs && node scripts/month_dd_ui.mjs && node scripts/share_ui.mjs && node scripts/dash_ui.mjs && node scripts/batch_ui.mjs && node scripts/batch2_ui.mjs && node scripts/batch3_ui.mjs && node scripts/batch4_ui.mjs && node scripts/tick_ui.mjs && node scripts/v923_ui.mjs && node scripts/startup_ui.mjs && node scripts/v924_ui.mjs && node scripts/v927_ui.mjs",
     "qa:grid": "node scripts/qa_grid.mjs",
     "qa:diff": "node scripts/qa_diff.mjs",
     "icons": "node scripts/mkicons.cjs"
