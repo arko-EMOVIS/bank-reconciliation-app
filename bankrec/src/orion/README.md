@@ -14,3 +14,8 @@ Orion 1.2.0, the owner's design system (repo `4RK0S4H4/Orion`, source commit `85
 app's own unlayered rules in `styles.css` always win; the app maps its own token names onto Orion's tokens at the top of
 `styles.css`. `orion.js` is not loaded (React owns the DOM): the brand file keys on `:root` and `data-theme`, so it works
 without it.
+
+**Brand dials (v9.26, owner 2026-12-08):** `data-gray="cool" data-corners="firm" data-density="compact"` are written on
+`<html>` in `index.html` (Orion's CSS answers to those attributes; without `orion.js` they are not set through `S4.theme`).
+`brand.css` does not change for them: `brand.mjs` has no gray, corners or density option and writes only the accent roles,
+so it is regenerated only when the brand color changes or Orion is updated (command above).

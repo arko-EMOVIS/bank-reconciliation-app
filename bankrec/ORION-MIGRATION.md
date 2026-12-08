@@ -25,14 +25,14 @@ next one starts.
 
 | # | Phase | What changes | Status |
 |---|---|---|---|
-| 1 | Foundations | Orion CSS and Inter in `src/orion/`, Emovis brand file, every app token repointed to Orion roles (color, type, shape, spacing, motion, status). No shadows, no blooms, glass only on floating chrome. No markup changes. | Done (v9.25.0), waiting for the owner |
-| 2 | Shell | Side nav as an Orion rail (rows, hamburger, solid Import as the main action), top app bar (glass when scrolled), phone nav, banners as Orion banners, the Test Mode badge as a status. | Next |
-| 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, 12 corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track, copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | |
+| 1 | Foundations | Orion CSS and Inter in `src/orion/`, Emovis brand file, every app token repointed to Orion roles (color, type, shape, spacing, motion, status). No shadows, no blooms, glass only on floating chrome. No markup changes. | Done (v9.25.0) |
+| 2 | Shell | Side nav as an Orion rail (rows, hamburger, section titles, counts as trailing text / badges), top app bar (glass when scrolled; Import stays there as the one filled action), the phone note as an Orion banner (the phone has no bottom nav), banners as Orion banners, the Test Mode badge as a status. Plus the owner's brand dials. | Done (v9.26.0), waiting for the owner |
+| 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, the field corner: 8 with firm corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track (the company switcher already is, v9.26), copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | |
 | 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | |
 | 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | |
 
 ## Open questions for the owner
 
-- **Brand dials.** A finance tool reads well as Orion's "pro tool" pairing: `gray: cool`, `corners: firm`, compact
-  density. Phase 1 uses Orion's defaults plus the Emovis accent, so there is something to compare against.
+- ~~**Brand dials.**~~ Decided (owner, 2026-12-08): Orion's "pro tool" pairing, `gray: cool`, `corners: firm`, compact
+  density. Set on `<html>` in `index.html` (`data-gray="cool" data-corners="firm" data-density="compact"`) since v9.26.
 - **Icons.** The app already uses Solar Bold Duotone (the same set as Orion), so nothing changes there.

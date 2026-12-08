@@ -10,14 +10,18 @@
    - Orion's fixed rules: filled (no outlined controls), no shadows, glass only on what floats (menus, pop-overs, dialogs, toasts, tooltips),
      content solid, anything clickable round.
    - One definition per control type (button, field, chip, pill, copy box, card, menu, dialog, table). Variants are modifiers on that rule.
-   - No !important (the only one left is the reduced-motion override). */
+   - No !important (the only one left is the reduced-motion override).
+   Orion issue #4 (https://github.com/4RK0S4H4/Orion/issues/4): Orion's page checker also lints Orion's own CSS inlined in dist/index.html,
+     so read only its findings for the app's rules.
+   Orion issue #6 (https://github.com/4RK0S4H4/Orion/issues/6): Orion has no tokens-only bundle, so the app loads orion.core.min.css (tokens,
+     base and every core component) and overrides what its base layer does to the app's markup (see base). */
 
 /* ========== tokens: aliases of Orion 1.2.0 (src/orion/orion.core.min.css + brand.css, the Emovis accent #ce0057) ========== */
 :root {
   color-scheme: light;
   /* type: Inter (Orion's variable font, src/orion/inter-variable.woff2), named sizes on Orion's type scale. Use these names, never a px literal. */
   --font: var(--md-ref-typeface-plain); --mono: var(--font);
-  --fs-cap: var(--md-sys-typescale-label-small-size);      /* 11 – tiny all-caps group labels (side-nav sections) – the only all-caps text */
+  --fs-cap: var(--md-sys-typescale-label-small-size);      /* 11 – the smallest labels (key hints); no text is set in capitals */
   --fs-badge: var(--md-sys-typescale-label-medium-size);   /* 12 – badges and count pills only (was 11.5, not on Orion's scale) */
   --fs-xs: var(--md-sys-typescale-body-small-size);        /* 12 – table headers, sub-lines, field labels, footnotes */
   --fs-sm: var(--md-sys-typescale-body-small-size);        /* 12 – hints, secondary lines, small buttons, filter pills (was 12.5) */
@@ -45,14 +49,15 @@
   --s-1: var(--s4-space-1); --s-2: var(--s4-space-2); --s-3: var(--s4-space-3); --s-4: var(--s4-space-4); --s-5: var(--s4-space-5);
   --s-6: var(--s4-space-6); --s-8: var(--s4-space-8); --s-10: var(--s4-space-10); --s-12: var(--s4-space-12); --s-16: var(--s4-space-16);
   /* motion: CSS uses Orion's pattern tokens directly (State for colours and fades, Ink for the sliding pills, Bend for chevrons,
-     Reveal's content fade for things that appear). Orion gap: Pop, Rise, Follow and Switch have no CSS token (orion.js runs them), so
-     menus, dialogs, toasts and the view change use the Reveal fade (--s4-motion-reveal-content). */
+     Reveal's content fade for things that appear). */
+  /* Orion issue #3 (https://github.com/4RK0S4H4/Orion/issues/3): Pop, Rise, Follow and Switch have no CSS token (orion.js runs them),
+     so menus, dialogs, toasts and the view change use the Reveal fade (--s4-motion-reveal-content). */
 
   /* surfaces: solid content, glass only on floating chrome */
   --bg: var(--md-sys-color-surface); --page: var(--bg);           /* the page */
   --card-bg: var(--md-sys-color-surface-container-low);           /* cards, panes, the Transactions list and panel */
-  --nav-bg: var(--md-sys-color-surface-container);                /* side menu */
-  --bar-bg: transparent;                                          /* top bar and filter rows sit on the surface under them */
+  --nav-bg: var(--md-sys-color-surface-container-low);            /* side menu: Orion's rail surface */
+  --bar-bg: transparent;                                          /* filter rows sit on the surface under them (the top bar is Orion's top app bar) */
   --th-bg: var(--md-sys-color-surface-container-low);             /* sticky table headers: solid, the card's own surface */
   --panel-bg: var(--card-bg);
   --well: var(--md-sys-color-surface-container-high);             /* copy boxes, small chips, boxes inside a card */
@@ -65,7 +70,7 @@
      Orion's tokens turn it solid with reduced transparency, more contrast or no backdrop-filter) */
   --glass-bg: color-mix(in srgb, var(--s4-glass-tint-float) calc(var(--s4-glass-tint-opacity-float) * 100%), transparent);
   --glass-blur: blur(var(--s4-glass-blur-float)) saturate(var(--s4-glass-saturation-float));
-  --glass-edge: inset 0 0 0 1px var(--s4-glass-edge-line);
+  --glass-edge: inset 0 0 0 1px var(--s4-glass-edge-line);   /* Orion issue #7 (https://github.com/4RK0S4H4/Orion/issues/7): Orion's device-pixel width (--_hair) is private, so the app's floating glass draws 1 CSS px */
   --pop-bg: var(--glass-bg);                                      /* menus, drop-down lists, hover hints */
   --pop-solid: var(--md-sys-color-surface-container);             /* <option>s (cannot be glass) */
   --modal-bg: color-mix(in srgb, var(--md-sys-color-surface-container-high) calc(var(--s4-glass-tint-opacity-modal) * 100%), transparent);
@@ -76,7 +81,7 @@
   --tip-bg: var(--glass-bg); --tip-fg: var(--md-sys-color-on-surface); --tip-fg2: var(--md-sys-color-on-surface);
   /* no shadows anywhere (Orion) */
   --shadow: none; --card-shadow: none; --pri-shadow: none; --pri-shadow-hover: none;
-  --attn-shadow: none; --nav-active-shadow: none; --seg-pill-shadow: none; --key-shadow: none;
+  --attn-shadow: none; --seg-pill-shadow: none; --key-shadow: none;
 
   /* text and lines */
   --text: var(--md-sys-color-on-surface); --text2: var(--md-sys-color-on-surface-variant); --text3: var(--md-sys-color-on-surface-variant);
@@ -111,14 +116,12 @@
   --tile-on: var(--md-sys-color-secondary-container);
   --chip-on: var(--md-sys-color-secondary-container); --chip-on-fg: var(--md-sys-color-on-secondary-container);   /* a selected chip */
   --nav-active: var(--md-sys-color-secondary-container); --nav-active-fg: var(--md-sys-color-on-secondary-container);   /* the navigation's selection */
-  --nav-count-on: color-mix(in srgb, var(--md-sys-color-on-secondary-container) 12%, transparent);
   --badge-bg: var(--s4-color-badge); --badge-fg: var(--s4-color-on-badge);
   --seg-track: var(--md-sys-color-surface-container-highest); --seg-line: transparent; --seg-pad: 4px; --seg-border: 1px solid var(--seg-line);
   --seg-on: var(--bg-sel); --seg-on-fg: var(--md-sys-color-on-surface);   /* a connected group's selection is neutral (Orion 0082) */
   --key-bg: var(--md-sys-color-surface-container-highest); --key-line: transparent;   /* key hints */
   --key-on-pri: color-mix(in srgb, var(--md-sys-color-on-primary) 16%, transparent);
   --danger-fill: var(--md-sys-color-error); --danger-fg: var(--md-sys-color-on-error);
-  --banner-bg: var(--s4-color-warning-container); --banner-backup-bg: var(--md-sys-color-secondary-container);
 
   /* status: Orion's fixed status roles; statuses are tints (container + its text), bars use the strong tone */
   --ok: var(--s4-color-success); --ok-bg: var(--s4-color-success-container); --ok-chip: var(--ok-bg); --ok-ink: var(--s4-color-on-success-container); --ok-bar: var(--ok);
@@ -149,7 +152,8 @@ body { background: var(--page); color: var(--text); font: var(--fs-base)/var(--l
   /* Inter digit style: open digits (ss01) + flat-top 3 (cv09). Never set font-feature-settings anywhere else (except .brk, which repeats them) – it would replace these. Use font-variant-numeric for tabular figures. */
   font-feature-settings: "ss01", "cv09"; }
 button, input, select, textarea { font: inherit; color: inherit; }
-/* Orion's base layer makes svg/img blocks and lets headings and cells break anywhere; the app's inline icons and nowrap columns keep the browser's defaults */
+/* Orion issue #5 (https://github.com/4RK0S4H4/Orion/issues/5): Orion's base layer makes svg/img blocks and lets headings and cells break anywhere;
+   the app's inline icons and nowrap columns keep the browser's defaults */
 svg, img { display: revert; max-width: revert; }
 h1, h2, h3, h4, h5, h6, p, li, dt, dd, th, td, caption, label, summary, legend { overflow-wrap: normal; }
 .num, .mono, table, input, .copycell, .chip, .kbd, .badge { font-variant-numeric: tabular-nums; }
@@ -173,57 +177,98 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .modal, .toast, .menu, .sel-list, .ptab-menu, .tahead-list, .desc-tip, .mainseg > .seg-tip, .month-hint {
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
-/* ========== shell ========== */
+/* ========== shell (Orion phase 2, v9.26: the rail as a desktop source list, the small top app bar, banners) ==========
+   Drawn from Orion's tokens on the app's own markup. The rail is not given Orion's `s4-nav-rail` classes: they need
+   orion.js (nav-rail.js sets data-expanded and the moving state; without it the labels are hidden) and Orion's
+   `.s4-nav-item` / `.s4-nav-label` markup. The top bar, the banners and the Test Mode status do carry their s4- classes
+   (`s4-top-app-bar` + `data-scrolled`, `s4-banner` + `data-tone`, `s4-status`): those draw correctly without orion.js. */
 .app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; }
-.nav { display: flex; flex-direction: column; gap: 6px; padding: var(--s-4) var(--s-3); overflow: auto; background: var(--nav-bg); border-right: 1px solid var(--nav-line); }
-.brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; font-weight: 600; font-size: var(--fs-title); }
+/* side nav = Orion's navigation rail as a source list (decisions 0043, 0062): rows of icon + label, section titles, one accent
+   selection (the navigation's, 0070), a hamburger that folds it to a column of icons */
+.nav { --_row: var(--s4-size-nav-row); --_pad: calc((var(--s4-size-nav-rail) - var(--_row)) / 2); --_ipad: calc((var(--_row) - var(--s4-size-icon)) / 2);
+  display: flex; flex-direction: column; gap: var(--s4-space-hairline); padding: var(--s-3) var(--_pad); overflow: auto; background: var(--nav-bg); color: var(--text3); }
+.brand { display: flex; align-items: center; gap: var(--s-3); min-height: var(--s4-size-icon-button); padding: 0 0 var(--s-3) calc(var(--_ipad) - (30px - var(--s4-size-icon)) / 2);
+  color: var(--text); font-weight: 600; font-size: var(--fs-title); }
 .brand .logo { width: 30px; height: 30px; display: block; flex: none; }
-.brand .name { display: flex; flex-direction: column; line-height: 1.15; }
+.brand .name { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .brand .name small { font-weight: 500; font-size: var(--fs-badge); color: var(--text3); letter-spacing: .2px; }
-.nav-toggle { margin-left: auto; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--text3); cursor: pointer; flex: none; }
+/* the rail toggle: Orion's standard icon button with the hamburger (decision 0043) */
+.nav-toggle { margin-left: auto; display: inline-grid; place-items: center; flex: none; width: var(--s4-size-icon-button); height: var(--s4-size-icon-button); padding: 0; border: 0;
+  border-radius: min(calc(var(--s4-size-icon-button) / 2), var(--s4-shape-control)); background: transparent; color: var(--text3); cursor: pointer;
+  transition: color var(--s4-motion-state); }
 .nav-toggle:hover, .nav-toggle:focus-visible { background-image: var(--state-hov); color: var(--text); }
-.nav-toggle .ic { transition: transform var(--s4-motion-bend); }
-/* #274 – collapsed menu: a 76px icon rail (never on a phone or the one-row narrow menu) */
+.nav-toggle:active { background-image: var(--state-press); }
+/* #274 – collapsed menu: one icon wide (Orion's rail width; never on a phone or the one-row narrow menu) */
 @media (min-width: 761px) {
-  .app.collapsed { grid-template-columns: 76px 1fr; }
-  .app.collapsed .nav { position: relative; z-index: 30; overflow: visible; align-items: stretch; padding-left: var(--s-3); padding-right: var(--s-3); }
-  .app.collapsed .brand { flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 10px; }
+  .app.collapsed { grid-template-columns: var(--s4-size-nav-rail) 1fr; }
+  .app.collapsed .nav { position: relative; z-index: 30; overflow: visible; align-items: stretch; padding-left: var(--_pad); padding-right: var(--_pad); }
+  .app.collapsed .brand { flex-direction: column; align-items: center; gap: var(--s-2); padding: 0 0 var(--s-2); }
   .app.collapsed .brand .name, .app.collapsed .nav .foot { display: none; }
-  .app.collapsed .nav-toggle { margin-left: 0; } .app.collapsed .nav-toggle .ic { transform: rotate(180deg); }
-  .app.collapsed .nav-h { height: 1px; margin: var(--s-2) var(--s-3); padding: 0; overflow: hidden; font-size: 0; background: var(--border); }
-  .app.collapsed .nav button.item { justify-content: center; gap: 0; padding: 8px 0; overflow: visible; }
+  .app.collapsed .nav-toggle { margin-left: 0; }
+  .app.collapsed .nav-h { height: var(--s-4); padding: 0; overflow: hidden; font-size: 0; }   /* Orion: a collapsed rail keeps the section's room, not its title */
+  .app.collapsed .nav button.item { justify-content: center; gap: 0; padding: 0; overflow: visible; }
   .app.collapsed .nav button.item .lbl { display: none; }
-  .app.collapsed .nav .count { position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; margin: 0; padding: 0 4px; border-radius: 8px; background: var(--badge-bg); color: var(--badge-fg); font-size: var(--fs-cap); line-height: 16px; justify-content: center; }
-  .app.collapsed .nav button.item.active .count { background: var(--badge-bg); color: var(--badge-fg); }
+  /* a count is Orion's badge on the icon's top-end corner (16 high, label-small, the badge role) */
+  .app.collapsed .nav .count, .app.collapsed .nav button.item.active .count { position: absolute; top: calc(var(--_ipad) + var(--s-3) + var(--s-1) / 2 - var(--s-4)); left: calc(var(--_ipad) + var(--s4-size-icon) - var(--s-3));
+    min-width: var(--s-4); height: var(--s-4); margin: 0; padding: 0 var(--s-1); border-radius: var(--r-pill); background: var(--badge-bg); color: var(--badge-fg);
+    font-size: var(--md-sys-typescale-label-small-size); font-weight: var(--md-sys-typescale-label-small-weight); line-height: var(--s-4); justify-content: center; }
   .app.collapsed .nav button.item::after { content: attr(data-tip); position: absolute; left: calc(100% + 12px); top: 50%; z-index: 60; transform: translateY(-50%); padding: 4px 10px; border-radius: var(--r-ctl); background: var(--tip-bg); border: 0; box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--tip-fg); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; }
   .app.collapsed .nav button.item:hover::after, .app.collapsed .nav button.item:focus-visible::after { opacity: 1; }
 }
-.nav-h { font-size: var(--fs-cap); text-transform: uppercase; letter-spacing: .08em; color: var(--text3); padding: 18px 12px 6px; margin: -3px 0; font-weight: 600; }
-.nav button.item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px; overflow: hidden;
-  border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--text2); font-size: var(--fs-base); text-align: left; cursor: pointer;
-  transition: color var(--s4-motion-state), background-color var(--s4-motion-state); }
-.nav button.item svg { width: 20px; height: 20px; opacity: .9; flex: none; }
-.nav button.item:not(.active):hover { background-image: var(--state-hov); color: var(--text); }
-/* active item: Orion's navigation selection (secondary-container, #62/v6.4 → Orion). Once measured, the fill is drawn by the sliding indicator instead (#50). */
-.nav button.item.active { color: var(--nav-active-fg); font-weight: 600; background: var(--nav-active); background-origin: border-box; box-shadow: var(--nav-active-shadow); }
-.nav.has-slide button.item.active { background: transparent; box-shadow: none; }
-.nav button.item.active svg { color: var(--nav-active-fg); opacity: 1; }
-.nav button.item.active svg [opacity] { opacity: .62; }
-.nav.has-slide::before { border-radius: var(--r-ctl); background: var(--nav-active); box-shadow: var(--nav-active-shadow); }
+/* section titles (Reconcile, Setup): Orion's rail titles – label-medium, on-surface-variant, as written (no capitals) */
+.nav-h { padding: var(--s-4) var(--_ipad) var(--s-1); overflow: hidden; white-space: nowrap; color: var(--text3);
+  font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height); letter-spacing: var(--md-sys-typescale-label-medium-tracking); font-weight: var(--md-sys-typescale-label-medium-weight); }
+/* items: Orion's rail rows (nav-row high, icon then label, label-large, on-surface-variant; hover is a state layer, the colour stays) */
+.nav button.item { position: relative; display: flex; align-items: center; gap: var(--s-3); flex: none; min-height: var(--_row); padding: 0 var(--_ipad); overflow: hidden;
+  border: 0; border-radius: min(calc(var(--_row) / 2), var(--s4-shape-nav-indicator)); background: transparent; color: var(--text3); text-align: left; cursor: pointer;
+  font-size: var(--md-sys-typescale-label-large-size); line-height: var(--md-sys-typescale-label-large-line-height); letter-spacing: var(--md-sys-typescale-label-large-tracking); font-weight: var(--md-sys-typescale-label-large-weight);
+  transition: color var(--s4-motion-state); }
+.nav button.item .lbl { flex: 1 1 auto; min-width: 0; }
+.nav button.item svg { width: var(--s4-size-icon); height: var(--s4-size-icon); flex: none; }
+.nav button.item:not(.active):hover { background-image: var(--state-hov); }
+.nav button.item:not(.active):active { background-image: var(--state-press); }
+.nav button.item:focus-visible { outline-offset: calc(-1 * var(--s4-focus-ring-width)); }
+/* the current destination: Orion's navigation selection (secondary-container, its ink, the emphasized label). Once measured, the fill is
+   drawn by the sliding indicator instead (#50), which moves on Ink like Orion's .s4-nav-pill. */
+.nav button.item.active { color: var(--nav-active-fg); font-weight: var(--md-sys-typescale-emphasized-label-large-weight); background: var(--nav-active); }
+.nav.has-slide button.item.active { background: transparent; }
+.nav button.item.active:hover { background-image: var(--state-hov); }
+.nav.has-slide::before { border-radius: min(calc(var(--_row) / 2), var(--s4-shape-nav-indicator)); background: var(--nav-active); }
 .nav .sp { flex: 1; }
-.nav .foot { font-size: var(--fs-xs); color: var(--text2); padding: 8px 10px; border-top: 1px solid var(--border); margin-top: 8px; }
+/* the save status: plain supporting text; a failed save is an error status (Orion's s4-status, data-tone="error") */
+.nav .foot { padding: var(--s-3) var(--_ipad) 0; color: var(--text3); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); }
+.nav .foot.c-bad { color: var(--text3); }
+.nav .foot .foot-status { margin-bottom: var(--s-1); }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
-.topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--border); background: var(--bar-bg); overflow-x: clip;
+/* top bar = Orion's small top app bar (class s4-top-app-bar): surface at rest, no line; React sets data-scrolled while the content is
+   scrolled and Orion's glass.css makes it docked glass (tint, blur, one device-pixel line on the content-facing edge, decisions 0064 / 0088;
+   solid with more contrast or reduced transparency). The app keeps its own wrapping flex row. */
+.topbar { display: flex; gap: var(--s-2) var(--s-3); align-items: center; flex-wrap: nowrap; block-size: auto; min-block-size: var(--s4-size-top-app-bar); padding: var(--s-2) var(--s-5); overflow-x: clip;
   position: relative; z-index: 20; } /* #212 – its own stacking context must sit above the page below, so the Month list and name tooltips opening downward aren't drawn under the cards */
 .topbar .grow { display: none; }
-.ttl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 180px; margin-right: 8px; } /* the title shrinks (its subtitle wraps) before the top-bar buttons drop to a second line */
-.ttl h1 { margin: 0; font-size: var(--fs-h1); font-weight: 600; letter-spacing: -.2px; }
-.ttl .sub { font-size: var(--fs-sm); color: var(--text2); line-height: 1.3; max-width: 60ch; } /* #61 – wraps instead of cutting off */
+/* QA (v9.26): the bar is one row at every desktop width (it wrapped at 1280 / 1366 once Backup showed its count, pushing every screen down).
+   The title gives way first (min-width, then an ellipsis); where Test Mode or Back also need room on a laptop, Export and Backup
+   drop their words and keep their icons (each has an aria-label). */
+.topbar > * { flex-shrink: 0; } .topbar > .ttl { flex-shrink: 1; }
+@media (max-width: 1440px) { .topbar:has(.test-badge, .back-btn) .btn .tb-lbl { display: none; } }
+.ttl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 120px; margin-right: var(--s-2); } /* the title shrinks (its subtitle wraps) before the top-bar buttons drop to a second line */
+.ttl h1 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-h1); line-height: var(--md-sys-typescale-title-large-line-height); font-weight: 600; letter-spacing: var(--md-sys-typescale-title-large-tracking); }
+/* the subtitle: Orion's app-bar subtitle (label-medium, on-surface-variant); #61 – wraps instead of cutting off */
+.ttl .sub { max-width: 60ch; color: var(--text2); font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height); letter-spacing: var(--md-sys-typescale-label-medium-tracking); font-weight: var(--md-sys-typescale-label-medium-weight); }
+/* actions on the end: Import is the one filled action (.btn.primary); Export and Backup are neutral elevated buttons (Orion 0085:
+   on-surface on the on-surface 10% fill, which .btn already is); theme, undo, redo and history are Orion's standard icon buttons */
+.topbar > .btn.subtle, .topbar .undobar .btn.icon { width: var(--s4-size-icon-button); min-width: var(--s4-size-icon-button); height: var(--s4-size-icon-button); min-height: var(--s4-size-icon-button); padding: 0;
+  border-radius: min(calc(var(--s4-size-icon-button) / 2), var(--s4-shape-control)); color: var(--text3); }
+.topbar > .btn.subtle:hover:not(:disabled), .topbar .undobar .btn.icon:hover:not(:disabled) { color: var(--text); }
 .content { flex: 1; overflow: auto; padding: 18px var(--s-5) 28px; min-height: 0; }
 .content.flush { padding: var(--s-4); overflow: hidden; } /* #273 – Transactions: two floating cards on the page background */
-.banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 9px var(--s-5); background: var(--banner-bg); color: var(--warn); border-bottom: 1px solid var(--border); font-size: var(--fs-ui); }
-.banner.backup { background: var(--banner-backup-bg); color: var(--text); }
-.banner.backup svg { color: var(--accent-text); flex: none; }
+/* banners = Orion's banner (class s4-banner + data-tone): a tinted rounded block inset under the top of the page, never a red slab.
+   Orion paints the fill and ink; the app only places it. Its actions are tonal buttons in the banner's own ink, "Later" a text button. */
+.banner { margin: var(--s-2) var(--s-5) 0; font-size: var(--fs-ui); }
+.banner > svg { flex: none; }
+.banner .btn, .banner .btn.primary { background: color-mix(in srgb, currentColor calc(var(--md-sys-state-dragged-state-layer-opacity) * 100%), transparent); color: inherit; font-weight: 600; }
+.banner .btn:hover:not(:disabled), .banner .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, currentColor calc(var(--md-sys-state-dragged-state-layer-opacity) * 100%), transparent); background-image: var(--state-hov); }
+.banner .btn.subtle, .banner .btn.subtle:hover:not(:disabled) { background-color: transparent; }
 .empty { text-align: center; padding: 60px 20px; color: var(--text2); }
 .empty h2 { color: var(--text); margin: 8px 0; }
 .back-btn { gap: 6px; padding-left: 9px; }
@@ -234,13 +279,13 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 :focus-visible { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: var(--s4-focus-ring-offset); }
 
 /* buttons: one shape – a round pill, filled (Orion: the 1px border stays transparent so sizes don't move), no shadow */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 14px; line-height: 1.2; white-space: nowrap; cursor: pointer;
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--s4-size-button); padding: 0 14px; line-height: 1.2; white-space: nowrap; cursor: pointer;
   border: 1px solid var(--btn-line); border-radius: var(--r-ctl); background: var(--btn-bg); box-shadow: none;
   transition: background-color var(--s4-motion-state), color var(--s4-motion-state); }
 .btn:hover:not(:disabled) { background-image: var(--state-hov); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.sm { min-height: 28px; padding: 0 11px; gap: 6px; font-size: var(--fs-sm); border-radius: var(--r-ctl); }
+.btn.sm { min-height: var(--s4-size-button-small); padding: 0 11px; gap: 6px; font-size: var(--fs-sm); border-radius: var(--r-ctl); }
 .btn.subtle, .btn.subtle:disabled { border-color: transparent; background: transparent; }
 .btn.subtle:hover:not(:disabled), .btn.icon:hover:not(:disabled), .btn.subtle:focus-visible { background-image: var(--state-hov); }
 .btn.subtle:active:not(:disabled), .btn.icon:active:not(:disabled) { background-image: var(--state-press); }
@@ -264,8 +309,8 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .btn .pill { min-width: 26px; margin: 0 2px 0 8px; background: var(--mute-bg); color: var(--text2); }
 .btn .pill + svg { margin-left: 4px; }
 .btn.due .pill { background: var(--btn-fg); color: var(--btn); }
-.nav .count { min-width: 24px; padding-left: 7px; padding-right: 7px; margin-left: auto; background: var(--mute-bg); color: var(--text2); }
-.nav button.item.active .count { background: var(--nav-count-on); color: var(--nav-active-fg); }
+.nav .count { min-width: 0; padding-left: 0; padding-right: 0; margin-left: auto; background: transparent; color: var(--text3); font-weight: var(--md-sys-typescale-label-medium-weight); } /* a row's count: Orion's trailing text (the collapsed rail shows it as a badge) */
+.nav button.item.active .count { background: transparent; color: var(--nav-active-fg); }
 button.lnk { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
 button.lnk:hover { color: var(--accent-text); }
 
@@ -352,6 +397,20 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 @media (prefers-reduced-motion: reduce) { .morph-in { animation: none; } .month-hint, .seg-tip { transition: none; } }
 .topbar .mainseg { flex: 0 0 auto; }
 .mainseg.has-slide::before { border-radius: var(--r-ctl); background: var(--seg-on); box-shadow: var(--seg-pill-shadow); }
+/* the company switcher = Orion's connected button group, the Ink Track (decisions 0059, 0082): one filled track, the options as words on it
+   (label-large, on-surface-variant; hover turns the word on-surface), the selection a neutral ink (on-surface over the track, opaque) that
+   slides on Ink with a calm-Ink copy trailing behind it; corners concentric with the track. Screens' own Show groups follow in phase 3. */
+.topbar .mainseg { --_gh: var(--s4-size-button-small); --_ink: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--s4-selection-neutral-opacity) * 100%), var(--seg-track));
+  gap: 0; padding: var(--s-1); border: 0; border-radius: calc(min(calc(var(--_gh) / 2), var(--s4-shape-control)) + var(--s-1)); }
+.topbar .mainseg .fchip { min-height: var(--_gh); padding: 0 calc(var(--_gh) * .3); border: 0; border-radius: min(calc(var(--_gh) / 2), var(--s4-shape-control)); color: var(--text3);
+  font-size: var(--md-sys-typescale-label-large-size); letter-spacing: var(--md-sys-typescale-label-large-tracking); font-weight: var(--md-sys-typescale-label-large-weight); }
+.topbar .mainseg .fchip:not(.on):hover { background-image: none; color: var(--text); }
+.topbar .mainseg .fchip.on { background: var(--_ink); color: var(--text); font-weight: var(--md-sys-typescale-label-large-weight); }
+.topbar .mainseg.has-slide .fchip.on { background: transparent; }
+.topbar .mainseg.has-slide::before, .topbar .mainseg.has-slide::after { border-radius: min(calc(var(--sh, 0px) / 2), var(--s4-shape-control)); background: var(--_ink); }
+.topbar .mainseg::after { content: ""; position: absolute; left: 0; top: 0; width: var(--sw, 0); height: var(--sh, 0); transform: translate(var(--sx, 0), var(--sy, 0)); opacity: 0; pointer-events: none; z-index: 0; }
+.topbar .mainseg.has-slide::after { opacity: 1; }
+.topbar .mainseg.slide-ready::after { transition: transform var(--s4-motion-ink-calm), width var(--s4-motion-ink-calm), height var(--s4-motion-ink-calm); }
 
 /* owner pills + Match / JE / Pay quick buttons on each row */
 .pp-row, .qs { display: inline-flex; gap: 3px; }
@@ -404,7 +463,7 @@ input[type=radio] { accent-color: var(--btn); width: 16px; height: 16px; margin:
 .date-cc.block { display: inline-flex; width: auto; align-items: center; } .date-cc.block > svg { margin-top: 0; }
 td.r .amt { margin: -3px -9px -3px 0; }
 .bigamt { font-size: var(--fs-big); font-weight: 600; letter-spacing: -.5px; }
-.bigamt .amt { padding: 2px 12px 2px 10px; border-radius: 11px; gap: 9px; }
+.bigamt .amt { padding: 2px 12px 2px 10px; border-radius: var(--r-ctl); gap: 9px; }
 .bigamt .amt .ci { width: .6em; height: .6em; }
 .bigamt .amt .psp { margin-left: -9px; }
 /* empty value placeholder (#62) */
@@ -976,8 +1035,6 @@ table.rules-t td { overflow-wrap: break-word; }
 
 /* undo / redo / history (v8) */
 .undobar { display: inline-flex; align-items: center; gap: 0; }
-.undobar .btn.icon { width: 34px; min-width: 34px; padding: 0; }
-.undobar .btn.hist { width: 30px; min-width: 30px; }
 .hist-menu { min-width: 340px; max-width: min(420px, calc(100vw - 16px)); }
 .hist-menu .hm-h { padding: 6px 10px 8px; font-weight: 600; font-size: var(--fs-ui); }
 .hist-menu .hm-h .faint { font-weight: 400; font-size: var(--fs-xs); }
@@ -1142,9 +1199,10 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
-  .app { grid-template-columns: 200px 1fr; } .nav { padding-left: var(--s-2); padding-right: var(--s-2); } .nav button.item { gap: var(--s-2); padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+  .app { grid-template-columns: 200px 1fr; } .nav { padding-left: var(--s-2); padding-right: var(--s-2); } .nav button.item { white-space: nowrap; }
   .brand { font-size: var(--fs-base); } /* the 16px name pushed the menu toggle out of the 200px column */
-  .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 160px; } /* Import stays on the first line */
+  .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 96px; } /* Import stays on the first line */
+  .banner { margin-left: var(--s-3); margin-right: var(--s-3); }
   .split { grid-template-columns: minmax(0, 1fr) 326px; }
   .ttl .sub { display: none; } /* #180 – the page subtitle wrapped to 3 lines; the page title says enough */
   .rec-tbl .desc { max-width: 260px; } .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
@@ -1183,19 +1241,21 @@ input.field-warn { border-color: var(--warn); } /* a GL account still to fill in
 .app.phone .nav { display: none; }
 .app.phone .topbar { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; } /* #161 – Backup stays on the first row */
 .app.phone .topbar .ttl { min-width: 0; flex: 1 1 auto; margin-right: 0; } /* the title takes the free space (no .grow spacer and its gap) */
-.app.phone .topbar .ttl h1 { font-size: var(--fs-h2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app.phone .topbar .ttl h1 { font-size: var(--fs-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app.phone .topbar .ttl .sub { display: none; }
 .topbar:has(.back-btn) .ttl .sub { display: none; }
 .ttl .sub.co-sub, .topbar:has(.back-btn) .ttl .sub.co-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* the company name is short: always shown under the title */ /* the Back button takes the subtitle's room, so Import stays on the first line */
-.app.phone .phone-note { display: block; margin: 12px 14px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--drop-bg); color: var(--text2); font-size: var(--fs-ui); }
+.app.phone .phone-note { display: flex; margin: 12px 14px 0; font-size: var(--fs-ui); } /* Orion's banner, info tone (s4-banner in App.tsx) */
+.app.phone .banner { margin-left: 14px; margin-right: 14px; }
 .app.phone .content { padding: 14px; }
-.test-badge { flex: none; cursor: default; font-family: inherit; border: 1px solid var(--warn); }
-button.test-badge { cursor: pointer; } button.test-badge:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.test-badge { flex: none; cursor: default; font-family: inherit; } /* Test Mode = Orion's status, warning tint (s4-status data-tone="warning"): filled, no outline */
+button.test-badge, .test-strip { min-height: var(--s-6); padding: 0 var(--s-2); border: 0; border-radius: var(--s4-shape-chip); background: var(--warn-bg); color: var(--warn-ink);
+  font-size: var(--md-sys-typescale-label-medium-size); font-weight: var(--md-sys-typescale-label-medium-weight); }
+button.test-badge { cursor: pointer; } button.test-badge:hover { background-image: var(--state-hov); }
 .test-strip { display: none; }
-.app.phone .test-strip { display: flex; justify-content: center; border-radius: 0; border-bottom: 1px solid var(--warn); padding: 3px 14px; font-size: var(--fs-xs); white-space: normal; }
+.app.phone .test-strip { display: flex; justify-content: center; align-items: center; margin: var(--s-2) 14px 0; padding: var(--s-1) var(--s-3); white-space: normal; }
 
 /* v9.9 – QA batch (#138–#152) */
-.banner.bad { background: var(--bad-bg); color: var(--bad); }
 .sel.need { border-color: var(--bad); }
 .grow-1 { flex: 1 1 0; min-width: 0; }
 .imp-backup { padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--warn-bg); color: var(--text); font-size: var(--fs-ui); }
