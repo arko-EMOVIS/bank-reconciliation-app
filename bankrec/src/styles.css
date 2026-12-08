@@ -724,6 +724,8 @@ table.t tr.st-matched td, table.t tr.st-netzero td, table.t tr.st-ignored td, ta
 table.t tr.st-matched .neg, table.t tr.st-netzero .neg { color: var(--text2); }
 table.t tr.entered > td .badge:not(.b-ok) { opacity: .85; }
 td.own-col, td.act-col, td.row-acts { white-space: nowrap; }
+/* v9.27: the last action button keeps ≥8px from the table pane's edge (the cell's end padding, never less) */
+table.rec-tbl td.act-col, table.rec-tbl th.act-col, .split table.rec-tbl td.act-col, .split table.rec-tbl th.act-col { padding-right: 10px; }
 td.row-acts { text-align: right; }
 
 /* ========== screens ========== */
@@ -890,8 +892,11 @@ table.t td .copycell.doc-cc:not(.block):not(.icon-only), .copycell.doc-cc { left
 /* Payments (#285): fixed column widths – the five SAP values first and widest, the bank description under the Text, the actions quiet at the end; never wider than the card */
 table.paytbl { table-layout: fixed; width: 100%; }
 table.paytbl td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
-.paytbl col.pc-date { width: 112px; } .paytbl col.pc-gl { width: 118px; } .paytbl col.pc-amt { width: 124px; } .paytbl col.pc-id { width: 148px; }
-.paytbl col.pc-doc { width: 226px; } .paytbl col.pc-doc2 { width: 238px; } .paytbl col.pc-act { width: 140px; }
+.paytbl col.pc-date { width: 112px; } .paytbl col.pc-gl { width: 118px; } .paytbl col.pc-amt { width: 140px; } .paytbl col.pc-id { width: 160px; }
+.paytbl col.pc-doc { width: 226px; } .paytbl col.pc-doc2 { width: 238px; } .paytbl col.pc-act { width: 148px; }
+/* QA #8 (v9.27): Date, Bank GL and Amount always show whole – their copy boxes never ellipsize (the columns are sized for them; Text takes what is left and may truncate) */
+.paytbl td:not(.pay-text) > .copycell { max-width: none; } .paytbl td:not(.pay-text) > .copycell > .v { overflow: visible; text-overflow: clip; }
+table.paytbl td.row-acts { padding-left: 2px; padding-right: 8px; }
 .pay-text { min-width: 0; }
 .pay-tx { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .pay-tx .grow { flex: 1; min-width: 0; }
@@ -1297,9 +1302,9 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
   /* #122 – 1366x768: Journal Entries and Payments tables fit without scrolling sideways */
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
-  .paytbl th .th-sort { white-space: normal; }
-  .paytbl col.pc-date { width: 100px; } .paytbl col.pc-gl { width: 108px; } .paytbl col.pc-amt { width: 108px; } .paytbl col.pc-id { width: 118px; }
-  .paytbl col.pc-doc { width: 196px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 142px; } .paytbl .doc-box { width: 176px; }
+  /* QA #8 (v9.27): at 1280 Date, Bank GL and Amount fit whole and the ID header stays on one line; SAP Document and the actions give the room back, Text takes the rest */
+  .paytbl col.pc-date { width: 110px; } .paytbl col.pc-gl { width: 112px; } .paytbl col.pc-amt { width: 136px; } .paytbl col.pc-id { width: 160px; }
+  .paytbl col.pc-doc { width: 180px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 136px; } .paytbl .doc-box { width: 160px; }
   .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; } /* #273 – the two cards keep a tighter gap so the table still fits without scrolling sideways */
   .tie-inputs { grid-template-columns: minmax(0, 1fr); } /* #230 – the two groups stack */
   .rec-tbl .desc { max-width: 232px; } .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */

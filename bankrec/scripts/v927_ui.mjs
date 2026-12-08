@@ -91,6 +91,28 @@ const vid = await p.locator('.pay-id input[type=text]').first().evaluate(el => {
 }).catch(() => null);
 if (vid) ok(vid.w <= vid.room, `#18 the "${vid.ph}" box: ${vid.w}px of text in ${vid.room}px`);
 
+// #8: Date, Bank GL and Amount show whole (no ellipsis), the ID header on one line; the Transactions Action column keeps 8px from the pane's edge
+const payWhole = () => p.evaluate(() => {
+  const t = document.querySelector('table.paytbl'); const cut = []; let n = 0;
+  for (const tr of t.querySelectorAll('tbody tr')) for (const i of [0, 2, 3]) { const td = tr.children[i]; const v = td?.querySelector('.copycell > .v'); if (!v) continue; n++;
+    const box = v.parentElement.getBoundingClientRect(), cell = td.getBoundingClientRect();
+    if (v.scrollWidth > v.clientWidth + 0.5 || box.left < cell.left - 0.5 || box.right > cell.right + 0.5) cut.push(v.textContent); }
+  const th = [...t.querySelectorAll('thead th')].find(h => /Customer ID/.test(h.textContent)); const lh = parseFloat(getComputedStyle(th).lineHeight) || 16;
+  const lab = th.querySelector('.th-sort') || th; const tops = []; const tw = document.createTreeWalker(lab, NodeFilter.SHOW_TEXT); for (let nd; (nd = tw.nextNode());) { if (!nd.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(nd); for (const x of r.getClientRects()) if (x.width > 1) tops.push(Math.round(x.top / 4)); } const lines = new Set(tops).size;
+  return { n, cut, lines };
+});
+const actGap = () => p.evaluate(() => { const pane = document.querySelector('.rec-tbl').closest('.tbl-wrap').getBoundingClientRect();
+  return Math.min(...[...document.querySelectorAll('.rec-tbl tbody tr td.act-col')].map(td => [...td.querySelectorAll('button')].pop()).filter(Boolean).map(b => pane.right - b.getBoundingClientRect().right)); });
+for (const w of [1280, 1366]) {
+  await p.setViewportSize({ width: w, height: w === 1280 ? 800 : 768 }); await p.waitForTimeout(300);
+  await go('Payments'); await p.waitForTimeout(300); const pw = await payWhole();
+  ok(pw.n >= 6 && !pw.cut.length, `#8 Payments at ${w}: Date, Bank GL and Amount whole in ${pw.n} cells${pw.cut.length ? ' – cut: ' + pw.cut.join(', ') : ''}`);
+  ok(pw.lines === 1, `Payments at ${w}: the "Vendor / Customer ID" header is on ${pw.lines} line(s)`);
+  await go('Transactions'); await p.waitForTimeout(300); const ag = await actGap();
+  ok(ag >= 8, `Transactions at ${w}: the last Action button is ${ag.toFixed(1)}px from the table pane's edge`);
+}
+await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300); await go('Payments'); await p.waitForTimeout(300);
+
 console.log('Month End');
 await go('Month End'); await p.waitForTimeout(300);
 const dt = await p.locator('input[type=date]').first().evaluate(el => { const a = getComputedStyle(el), f = getComputedStyle(document.querySelector('input[type=text]')); return { bg: a.backgroundColor === f.backgroundColor, line: a.borderTopColor, r: a.borderTopLeftRadius }; });
