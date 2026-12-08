@@ -23,8 +23,8 @@ await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await 
 const seg0 = await box('.mainseg[aria-label=Show]'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg[aria-label=Show]');
 ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);
 
-// icon button hover has a visible fill
-const bg = async () => p.locator('.topbar button[aria-label*="dark mode"], .topbar button[aria-label*="light mode"]').first().evaluate(e => getComputedStyle(e).backgroundColor);
+// icon button hover has a visible fill (since v9.25 an Orion state layer: a background-image over the fill, so both are read)
+const bg = async () => p.locator('.topbar button[aria-label*="dark mode"], .topbar button[aria-label*="light mode"]').first().evaluate(e => { const c = getComputedStyle(e); return c.backgroundImage === 'none' ? c.backgroundColor : c.backgroundImage; });
 const b0 = await bg(); await p.locator('.topbar button[aria-label*="mode"]').first().hover(); await p.waitForTimeout(300); const b1 = await bg();
 ok(b0 !== b1 && b1 !== 'rgba(0, 0, 0, 0)', `theme button hover fill (${b0} → ${b1})`);
 

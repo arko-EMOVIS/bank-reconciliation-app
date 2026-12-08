@@ -11,7 +11,7 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_B
 await p.waitForTimeout(500); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2000);
 await p.evaluate(() => document.fonts.ready);
 const f = await p.evaluate(() => ({ loaded: [...document.fonts].filter(x => x.family.replace(/"/g, '') === 'Inter' && x.status === 'loaded').map(x => x.weight), check: document.fonts.check('600 14px Inter') }));
-ok(f.loaded.length >= 2 && f.check, `Inter embedded and loaded (weights in use: ${f.loaded.join(', ')})`);
+ok((f.loaded.length >= 2 || f.loaded.some(w => /^\d+ \d+$/.test(w))) && f.check, `Inter embedded and loaded (weights in use: ${f.loaded.join(', ')})`); // Orion's variable Inter is one face ("100 900") since v9.25
 const amt = p.locator('tr.r .amt').first();
 const cs = await amt.evaluate(el => { const s = getComputedStyle(el); return { ff: s.fontFamily, fs: s.fontFeatureSettings, fv: s.fontVariantNumeric }; });
 ok(cs.ff.startsWith('Inter'), `amount font: ${cs.ff.split(',')[0]}`);
