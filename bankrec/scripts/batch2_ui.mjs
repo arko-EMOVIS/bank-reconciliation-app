@@ -56,7 +56,7 @@ ok(await p.locator('th.act-col').innerText() === 'Action', 'the action column is
 console.log('#266 copy boxes outside the copy areas: box on hover, no icon');
 const chip = p.locator('tbody tr.r .amt').first();
 const vis = async el => await el.locator('.ci').evaluate(e => getComputedStyle(e).display !== 'none');
-const bord = async el => await el.evaluate(e => getComputedStyle(e).borderTopColor);
+const bord = async el => await el.evaluate(e => { const c = getComputedStyle(e); return c.borderTopColor + ' ' + c.backgroundColor; }); // since v9.25 (Orion: filled) the box is a fill, not an outline
 await p.mouse.move(5, 5);
 const rest = await bord(chip);
 ok(!(await vis(chip)), 'the amount chip has no copy icon at rest');

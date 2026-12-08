@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { store } from './store';
 import { askHandOver, onHandOverRequest, takeLock } from './single';
+import './orion/orion.core.min.css'; // Orion 1.2.0 (vendored, see src/orion/README.md): layered, so styles.css wins
+import './orion/brand.css'; // the Emovis accent as Orion color roles (light + dark)
 import './styles.css';
 
 const root = createRoot(document.getElementById('root')!);

@@ -1,6 +1,6 @@
 import { APP_URL, P_SAMPLE, P_SCREENS, ensure, launchOpts } from './paths.mjs';
 // #78 – the segmented filter's sliding pill: while it moves, no pink is painted outside the pill's own box (light = dark).
-// #77 – in light mode the pill uses the same fill as the primary buttons.
+// #77 – in light mode the pill used the primary fill; since v9.25 (Orion 0082) it is the neutral selection (--seg-on).
 import { chromium } from 'playwright-core';
 const b = await chromium.launch(launchOpts()); let fail = 0;
 const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail++; };
@@ -41,8 +41,10 @@ for (const sc of ['light', 'dark']) {
   }
   ok(worst === 0, `${sc}: ${frames} frames while switching, pink pixels outside the pill: max ${worst}`);
   if (sc === 'light') {
-    const [pill, btn] = await Promise.all([seg.evaluate(el => getComputedStyle(el, '::before').backgroundColor), p.locator('.btn.primary').first().evaluate(el => getComputedStyle(el).backgroundColor)]);
-    ok(pill === btn, `light: pill ${pill} = primary button ${btn}`);
+    // v9.25 (Orion 0082): a connected group's selection is neutral, never the primary fill – the pill is the --seg-on token
+    const [pill, ref] = await Promise.all([seg.evaluate(el => getComputedStyle(el, '::before').backgroundColor), seg.evaluate(el => { const d = document.createElement('i'); d.style.background = 'var(--seg-on)'; el.append(d); const v = getComputedStyle(d).backgroundColor; d.remove(); return v; })]);
+    const btn = await p.locator('.btn.primary').first().evaluate(el => getComputedStyle(el).backgroundColor);
+    ok(pill === ref && pill !== btn, `light: pill ${pill} = the neutral selection (--seg-on), not the primary button ${btn}`);
   }
   await c.close();
 }
