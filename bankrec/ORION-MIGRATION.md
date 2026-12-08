@@ -25,7 +25,7 @@ next one starts.
 
 | # | Phase | What changes | Status |
 |---|---|---|---|
-| 1 | Foundations | Orion CSS and Inter in `src/orion/`, Emovis brand file, every app token repointed to Orion roles (color, type, shape, spacing, motion, status). No shadows, no blooms, glass only on floating chrome. No markup changes. | In progress (v9.25.0) |
+| 1 | Foundations | Orion CSS and Inter in `src/orion/`, Emovis brand file, every app token repointed to Orion roles (color, type, shape, spacing, motion, status). No shadows, no blooms, glass only on floating chrome. No markup changes. | Done (v9.25.0), waiting for the owner |
 | 2 | Shell | Side nav as an Orion rail (rows, hamburger, solid Import as the main action), top app bar (glass when scrolled), phone nav, banners as Orion banners, the Test Mode badge as a status. | Next |
 | 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, 12 corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track, copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | |
 | 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | |
