@@ -84,7 +84,7 @@ export function BackupBanner({ hasData, every, required = DEFAULT_BACKUP_REQUIRE
   return (
     <div className="banner backup s4-banner" data-tone="secondary" role="status">
       <Icon name="save" size={16} />
-      <span><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Save a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
+      <span className="banner-text"><b>{b.changes} changes since your {b.lastAt ? `last backup (${when(b.lastAt)})` : 'first import'}.</b> Save a backup – it holds all data and settings, and you can restore it in any version of the app. At {required} changes the app will ask for one before you can continue.</span>
       <button className="btn sm primary" onClick={() => store.downloadBackup()}>Save a Backup</button>
       <button className="btn sm subtle" onClick={() => store.snoozeBackup()}>Later</button>
     </div>

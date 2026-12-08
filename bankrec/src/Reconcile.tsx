@@ -1,5 +1,6 @@
 import { nav } from './history';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ATTENTION, PENDING_HINT, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
 import { store, useStore } from './store';
@@ -170,7 +171,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <span className="ml-auto" /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Transactions">
             <option value="">Everyone</option>{whoList.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
-          <input type="search" className="search" placeholder="Search description, amount, SAP Document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
+          <input type="search" className="search" placeholder="Search text, amount, document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
           {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s Open Items` : 'Open Items'}</button>
         </div>
@@ -184,7 +185,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <div className="quick">
             <Icon name="spark" size={14} />
             {ownerSugs.length > 0 && <button className="btn sm" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
-            {(sugCount > 0 || review) && <button className={`btn sm ${review ? '' : 'primary'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
+            {(sugCount > 0 || review) && <button className={`btn sm ${review ? 'on' : 'tonal'}`} aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {tickedRows.length === 1 && <span className="faint fs-12_5" data-testid="tick-hint">1 ticked – tick another to match them to one SAP Document <button className="lnk" onClick={() => setTicked([])}>Clear</button></span>}
             {!ownerSugs.length && unassigned > 0 && <span className="faint fs-12_5">{unassigned} not assigned to anyone yet</span>}
             <span className="keys" title="Keyboard shortcuts for the selected row"><Icon name="keyboard" size={16} />{(sel ? ownersFor(s, sel.txn.entity, sel.txn.responsible) : s.people).slice(0, 3).map((p, i) => <span className="kh" key={p}><kbd className="kbd">{i + 1}</kbd>{p}</span>)}<span className="kh"><kbd className="kbd wide">Enter <span className="ret">↵</span></kbd>Match</span><span className="kh"><kbd className="kbd">J</kbd>Journal Entry</span><span className="kh"><kbd className="kbd">P</kbd>Payment</span><span className="kh"><kbd className="kbd">N</kbd>Next</span></span>
@@ -385,7 +386,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
         <div className="ph-desc">{t.desc || t.type}</div>
         {subType(t) && <div className="faint fs-12">{subType(t)}</div>}
         <div className="grid ph-meta">
-          <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T to Emovis" /></label>
+          <label className="f">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} onBlur={() => { if (note !== t.note) store.setNote(t.id, note); }} placeholder="e.g. ADT, W/T" /></label>
           <label className="f">Owner<Select value={t.responsible} onChange={e => store.setResponsible(t.id, e.target.value)} aria-label="Owner"><option value="">Unassigned</option>{ownersFor(st, t.entity, t.responsible).map(p => <option key={p} value={p}>{p}</option>)}</Select></label>
         </div>
       </div>
@@ -470,14 +471,33 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
   const t = row.txn;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  // QA #2 (v9.27) – the menu is on document.body (like the Backup menu), so the detail pane's scroll box can't clip it; it hangs under the
+  // tile, right edges lined up, moved left/up only as far as needed to stay inside the window (8px margin)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const { list, cur, nm } = otherChoices(row, data, netSug);
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const place = () => {
+      const b = wrap.current?.getBoundingClientRect(), m = menu.current; if (!b || !m) return;
+      const w = m.offsetWidth, h = m.offsetHeight;
+      const left = Math.max(8, Math.min(b.right - w, innerWidth - 8 - w));
+      const below = b.bottom + 6, top = below + h > innerHeight - 8 ? Math.max(8, Math.min(b.top - 6 - h, innerHeight - 8 - h)) : below;
+      setPos({ left, top });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open, list.length]);
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); (wrap.current?.querySelector('.ptab-other') as HTMLElement | null)?.focus(); } };
-    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc);
-    setTimeout(() => (wrap.current?.querySelector('[role=menuitem]') as HTMLElement | null)?.focus(), 0);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+    // the pane scrolling moves the tile; the menu closes rather than float away from it
+    const scroll = (e: Event) => { if (!menu.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc); document.addEventListener('scroll', scroll, true);
+    setTimeout(() => (menu.current?.querySelector('[role=menuitem]') as HTMLElement | null)?.focus({ preventScroll: true }), 0);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); document.removeEventListener('scroll', scroll, true); };
   }, [open]);
   const choose = (v: OtherChoice) => {
     setOpen(false); onPick(); nav.patch({ mode: 'other' });
@@ -491,7 +511,7 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
   const move = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const items = [...(wrap.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]; const i = items.indexOf(document.activeElement as HTMLElement);
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]; const i = items.indexOf(document.activeElement as HTMLElement);
     items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
   };
   const curLabel = cur === 'netzero' ? 'Nets to $0' : cur === 'ignore' ? 'Ignored' : 'Other';
@@ -499,9 +519,9 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
     <div className="ptab-wrap" ref={wrap}>
       <button type="button" className={`ptab ptab-other ${on ? 'on' : ''} ${open ? 'open' : ''} ${cur ? 'flag' : ''}`} aria-haspopup="menu" aria-expanded={open} title="Nets to $0, record it next month, ignore, or remove a duplicate import" onClick={() => setOpen(o => !o)}>
         <Icon name="more" size={22} /><span>{curLabel} <span className="caret" aria-hidden>▾</span></span></button>
-      {open && <div className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move}>
+      {open && createPortal(<div ref={menu} className="ptab-menu" role="menu" aria-label="Other" onKeyDown={move} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}>
         {list.map(o => <button key={o.id} type="button" role="menuitem" className={o.id === cur ? 'on' : ''} onClick={() => choose(o.id)}><b>{o.label}</b><small>{bracketText(o.help)}</small></button>)}
-      </div>}
+      </div>, document.body)}
     </div>
   );
 }

@@ -167,7 +167,7 @@ function Welcome({ openImport, askRestore }: { openImport: () => void; askRestor
         <li>Optional: drop last month's <b>completed rec workbooks</b> to load them as history; any coding rules they suggest are listed for you to confirm.</li>
       </ol>
       <div className="row wrap">
-        <button className="btn primary desk-only" onClick={openImport}><Icon name="upload" /> Import Files</button>
+        <button className="btn desk-only" onClick={openImport}><Icon name="upload" /> Import Files</button>
         <button className="btn" onClick={() => ref.current?.click()}><Icon name="save" /> Restore from a Backup…</button>
         <input ref={ref} type="file" accept=".json,application/json" hidden data-testid="welcome-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
       </div>

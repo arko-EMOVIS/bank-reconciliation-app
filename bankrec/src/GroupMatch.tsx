@@ -82,7 +82,7 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
       <div className="pbody">
         <div className="gl-pane"><div className="gl-list-box col">
           <div className="row wrap">
-            <input className="gl-search" type="search" placeholder="Search SAP Document, text, amount, user…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
+            <input className="gl-search" type="search" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
             <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
           </div>
           <div className="gl-list" role="group" aria-label="SAP Documents" {...tl.list}>

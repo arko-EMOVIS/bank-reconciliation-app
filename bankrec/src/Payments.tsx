@@ -369,7 +369,7 @@ function PayeeCells({ t, r, desc, mark, parties, items, gl, amt, sapText, toast 
     <td className="r">{amt}</td>
     <td className="pay-id">
       <PayeeBox value={id} onChange={v => setId(v.replace(/\D/g, '').slice(0, 6))} onCommit={commitId} onEscape={() => setId(p.partyId)} items={items} onPick={pick} label="Vendor / Customer ID" mark={!!ruleOf} numeric
-        placeholder={`${p.kind === 'in' ? 'Customer' : 'Vendor'} ID`} copy={{ value: p.partyId, label: 'ID', onCopied: mark }} />
+        placeholder="ID" /* QA #18: the column header says Vendor / Customer ID; "Customer ID" didn't fit at 1280 */ copy={{ value: p.partyId, label: 'ID', onCopied: mark }} />
     </td>
   </>);
 }
