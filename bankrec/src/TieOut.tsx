@@ -19,13 +19,14 @@ export function parseBalance(raw: string): number | null {
 
 /** One Month End balance box. What is typed is kept as typed until it is saved: on leaving the box, Enter, before every save, and when the screen,
  *  company or month changes while the box still has unsaved text (#297 – before, leaving the screen without leaving the box lost it, and text
- *  that couldn't be read was silently blanked). Text that can't be read stays in the box with a red note and is not saved. Escape puts back the saved value. */
+ *  that couldn't be read was silently blanked). Text that can't be read stays in the box with a red note and is not saved. Escape puts back the value the box had when the cursor came into it. */
 function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean; feeds?: string }) {
   const [text, setText] = useState(fmtBal(value));
   const [bad, setBad] = useState(false);
   const draft = useRef<string | null>(null);   // typed and not saved yet
   const ref = useRef<HTMLInputElement>(null);
   const last = useRef({ value, onCommit }); last.current = { value, onCommit };
+  const start = useRef(value);   // the saved value when the cursor came into the box: what Escape puts back (a save while typing may have kept part of the text)
   useEffect(() => { if (draft.current === null) { setText(fmtBal(value)); setBad(false); } }, [value]);
   const commit = (quiet?: boolean) => {
     const d = draft.current; if (d === null) return;
@@ -42,8 +43,9 @@ function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?:
     <label className="f tie-in" htmlFor={id}><span className="tie-l">{label}</span>
       <input ref={ref} id={id} type="text" inputMode="decimal" value={text} placeholder="enter balance" aria-invalid={bad || undefined} className={bad ? 'bad' : undefined}
         onChange={e => { draft.current = e.target.value; setText(e.target.value); if (bad) setBad(false); }}
+        onFocus={() => { if (draft.current === null) start.current = last.current.value; }}   // text left unreadable keeps the value from before it
         onBlur={() => commit()}
-        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { draft.current = null; setBad(false); setText(fmtBal(last.current.value)); } }} />
+        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { draft.current = null; setBad(false); const v = start.current; setText(fmtBal(v)); if (v !== last.current.value) last.current.onCommit(v); } }} />
       {bad ? <span className="tie-h bad-t" role="alert" data-testid="tie-bad">Can't Read This Amount – type it like 1,234.56 (not saved)</span>
         : <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>}
       {feeds && <span className="tie-feeds">Used in: {feeds}</span>}
