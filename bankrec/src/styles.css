@@ -371,6 +371,7 @@ input.bad:focus, input[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1.5p
 input[type=search].gl-search { flex: 1; min-width: 140px; } /* Match tab search */
 label.f.f-row { flex-direction: row; align-items: center; gap: var(--s-2); } /* label beside its control (Settings) */
 input[type=search].search { width: clamp(260px, 21vw, 380px); padding: 7px 10px; } /* #84 */
+.filters input[type=search].search { flex: 1 1 172px; width: auto; min-width: 172px; max-width: 380px; } /* QA #31 (v9.29): the search gives way so Open Items stays on the filter row at 1280 / 1366 */
 select option, select optgroup { background-color: var(--pop-solid); color: var(--text); }
 /* a field's label: Orion's label role (label-medium, on-surface-variant) above the box */
 label.f { display: flex; flex-direction: column; gap: 4px; color: var(--field-label);
@@ -493,7 +494,7 @@ table.t tr:focus-within > :is(td, th) > input[type=checkbox], table.t:has(td > i
   transition: background-color var(--s4-motion-state), color var(--s4-motion-state); }
 .pp { padding: 2px 8px; border-radius: var(--s4-shape-chip); color: var(--text3); }
 .pp:hover { background-image: var(--state-hov); color: var(--text); }
-.pp.on, .pp.on:hover { background: var(--pick-on); border-color: transparent; color: var(--pick-on-fg); font-weight: 600; }
+.pp.on, .pp.on:hover { background: var(--pick-on); border-color: transparent; color: var(--pick-on-fg); } /* QA #11: same weight as at rest – a chip never changes size (Orion 0043) */
 .pp.hint { display: inline-flex; align-items: center; gap: 3px; color: var(--text); } /* #268 – a suggestion carries the double star (the star is the accent) */
 .pp.hint > svg { color: var(--accent-text); }
 .qb { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: var(--s4-shape-chip); color: var(--text2); }
@@ -624,6 +625,8 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: var(--fs-ui); } .kv .k { color: var(--text2); }
 .cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 18px; font-size: var(--fs-ui); align-items: baseline; } .cmp .k { color: var(--text2); } .cmp .num { text-align: left; } .cmp-row { display: contents; }
 .kv .sum { border-top: 1px solid var(--border2); padding-top: 6px; font-weight: 600; }
+.tie .kv > .num { display: flex; justify-content: flex-end; align-items: flex-start; } .tie .kv > .num > .amt, .tie .kv > .num > .amt-empty { margin-block: -3px; line-height: inherit; }
+/* QA #20 (v9.29): an amount sits on its label's baseline – the copy box's padding and edge (3px) hang above and below the row, so its digits start where the label's do and a total's rule stays one straight line */
 .tie .kv > .num { justify-self: end; } /* amounts line up on the right in every Month End card */
 .tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; } /* the total rule runs under the gap too */
 .sug { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--r); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--acc); }
@@ -745,17 +748,29 @@ td.row-acts { text-align: right; }
 .gm-rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-ui); }
 .gm-rows li { display: flex; align-items: center; gap: var(--s-2); min-width: 0; } .gm-rows .gm-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-var { white-space: nowrap; } @media (max-width: 1700px) { .rec-tbl .pm-var { display: none; } }
-.rec-tbl .desc { max-width: 260px; }
 .rec-tbl .badge { padding: 1px 7px; }
+/* QA #11 (v9.29): fixed column widths – assigning an owner, a suggestion star coming or going or a new status never moves a column.
+   Description takes what is left and truncates; owners, statuses and actions that outgrow their column wrap inside it. */
+table.rec-tbl { table-layout: fixed; }
+table.rec-tbl .desc { max-width: none; }
+.rec-tbl th.tick-col { width: 34px; } .rec-tbl th.date-col { width: 70px; } .rec-tbl th.amt-col { width: 120px; }
+.rec-tbl th.own-col { width: 112px; } .rec-tbl th.st-col { width: 120px; } .rec-tbl th.act-col { width: 140px; } .rec-tbl th.docs-col { width: 200px; }
+.rec-tbl td.own-col, .rec-tbl td.act-col, .rec-tbl td.st-col { white-space: normal; } .rec-tbl .pp-row, .rec-tbl .qs { flex-wrap: wrap; }
+.rec-tbl td.st-col { line-height: 1.9; } .rec-tbl td.st-col .badge { max-width: 100%; white-space: normal; }
 .panel { display: flex; flex-direction: column; gap: 14px; padding: var(--s-4); overflow: auto; overflow-x: hidden; background: var(--panel-bg); }
 .rside { padding: 0; gap: 0; }
 .ph { display: flex; flex-direction: column; gap: 4px; padding: 14px var(--s-4) var(--s-3); border-bottom: 1px solid var(--border); background: var(--card-bg); }
 .ph-desc { font-weight: 500; overflow-wrap: anywhere; }
+.ph > .row.jc-between { flex-wrap: wrap; row-gap: var(--s-2); } /* QA #5 (v9.29): Clear Selection moves under the count instead of running out of the pane */
 .ph-meta { grid-template-columns: 1fr 180px; gap: 10px; margin-top: 8px; }
 .pbody { display: flex; flex-direction: column; gap: var(--s-3); padding: 14px var(--s-4) var(--s-6); }
 .seg-help { font-size: var(--fs-sm); margin-top: -4px; }
 .sapline { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: var(--fs-ui); }
 .sapline:last-child { border-bottom: 0; }
+.sapline > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; } /* QA #17 (v9.29): a long SAP text moves under the document chip and takes the column's full width */
+/* QA #17: a section inside the detail pane is part of the pane (same fill), so it lines up with the pane's content instead of sitting 15px in;
+   the carried and duplicate sections keep their edge mark and padding */
+.rside .pbody > .sect:not(.carry):not(.dup-box), .rside .pbody > * > .sect:not(.carry):not(.dup-box) { padding-left: 0; padding-right: 0; }
 .pick { max-height: 200px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-xs); }
 .pick label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: var(--fs-ui); }
 .pick label:hover { background: var(--bg-hover); }
@@ -787,11 +802,12 @@ td.row-acts { text-align: right; }
 .gl-ck { color: var(--ok); display: grid; place-items: center; }
 .gl-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .gl-l1 { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.gl-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-text { flex: 1; min-width: 0; overflow-wrap: break-word; } /* QA #16 (v9.29): wraps between words, never cut */
 .gl-l1 .amt, .gl-l1 > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .gl-l2 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-xs); color: var(--text3); }
-.gl-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-meta { min-width: 0; } .gl-meta .mono { white-space: nowrap; } /* QA #16: the document number is never cut */
 .gl-l2 .badge { flex: none; }
+.gl-l2 { flex-wrap: wrap; row-gap: 3px; } /* QA #16: a badge that does not fit moves under the details */
 .gl-l2 .mono { color: var(--text2); }
 
 /* Journal Entries: list | one panel with the steps as an accordion that fits a 1080p screen (#97) */
@@ -841,6 +857,7 @@ td.row-acts { text-align: right; }
 .je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); }
 .je-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .je-line-h .grow { flex: 1; }
+.je-line-h > b { min-width: 3.4em; font-variant-numeric: tabular-nums; } /* QA #25 (v9.29): "Line 2" is as wide as "Line 1", so every line's Debit / Credit switch starts at the same x */
 .je-amt, label.f .je-amt { flex: 0 0 110px; width: 110px; min-width: 0; text-align: right; }
 .je-line-h label.f { flex: 0 0 auto; }
 .je-alloc { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-ui); }
@@ -850,6 +867,8 @@ td.row-acts { text-align: right; }
 .je-doc .doc-box { width: 280px; }
 .je-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .je-grid .span2 { grid-column: 1 / -1; }
+/* QA #10 (v9.29): a label that wraps ("WBS Element / Project # optional") never pushes its box below the box beside it – the boxes sit on the row's bottom line */
+.je-grid > label.f > input, .je-grid > label.f > .in-rule { margin-top: auto; }
 .je-copy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
 .je-copy > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .je-copy > .full { grid-column: 1 / -1; }
@@ -928,7 +947,7 @@ table.paytbl td.row-acts { padding-left: 2px; padding-right: 8px; }
 .in-copy { display: inline-flex; align-items: center; gap: 8px; }
 .in-copy.inset { position: relative; gap: 0; min-width: 0; }
 .in-copy.inset .tahead { flex: 1; min-width: 0; }
-.in-copy.inset input[type=text] { width: 100%; padding-right: 30px; }
+.in-copy.inset input[type=text] { width: 100%; padding-right: 30px; text-overflow: ellipsis; } /* QA #35 (v9.29): a long value ends in an ellipsis before the copy icon, never cut */
 /* QA #18 (v9.27): the Vendor ID box at 1280 – the cell's 5px padding (the ≤1500 rule lost to table.t td) and a tighter inset, so "Vendor ID" fits beside the copy button */
 table.paytbl td.pay-id { padding-left: 5px; padding-right: 5px; }
 table.paytbl td.pay-id .in-copy.inset input[type=text] { padding-left: 8px; padding-right: 28px; }
@@ -1053,7 +1072,7 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 .tie-complete .chk { align-items: flex-start; } .tie-complete .chk input { margin-top: 1px; }
 .tie-complete-sub { font-size: var(--fs-sm); padding-left: 26px; }
-.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 30rem)); justify-content: start; gap: var(--s-4); align-items: start; } /* #230 – cards stop growing, so a label and its amount stay close */
+.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 64rem; gap: var(--s-4); align-items: start; } /* #230 – the cards stop growing with the 64rem column the panels above and below use, so a label and its amount stay close; QA #20 (v9.29): the last card ends on the panels' right edge */
 .tie-note { font-size: var(--fs-xs); }
 .tie-items { gap: 10px; }
 .tie-items-h { margin: 4px 0 0; font-size: var(--fs-title); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
@@ -1116,7 +1135,7 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .co-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
 /* Rules / Unmatched export / Settings */
-.who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.who-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } /* QA #33 (v9.29): the person tiles share the whole row */
 .who { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 12px; overflow: hidden; border: 1px solid transparent; border-radius: var(--r); background: var(--well); cursor: pointer; text-align: left; }
 .who:hover { background-image: var(--state-hov); }
 .who span { font-size: var(--fs-sm); color: var(--text2); }
@@ -1307,20 +1326,20 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
 
 /* ========== smaller screens ========== */
 .only-narrow, .btn.only-narrow { display: none; }
-@media (min-width: 2000px) { .rec-tbl .desc { max-width: 480px; } .split { grid-template-columns: minmax(0, 1fr) 520px; } .rec-tbl td.r, .rec-tbl th.r { width: 1%; } }
+@media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 520px; } }
 @media (max-width: 2000px) { .split .hide-lg { display: none; } }
-@media (max-width: 1700px) { .rec-tbl .desc { max-width: 190px; } .split { grid-template-columns: minmax(0, 1fr) 390px; } }
+@media (max-width: 1700px) { .split { grid-template-columns: minmax(0, 1fr) 390px; } }
 @media (max-width: 1600px) { .split .hide-md { display: none; } }
 @media (max-width: 1500px) {
   /* #122 – 1366x768: Journal Entries and Payments tables fit without scrolling sideways */
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   /* QA #8 (v9.27): at 1280 Date, Bank GL and Amount fit whole and the ID header stays on one line; SAP Document and the actions give the room back, Text takes the rest */
-  .paytbl col.pc-date { width: 110px; } .paytbl col.pc-gl { width: 112px; } .paytbl col.pc-amt { width: 136px; } .paytbl col.pc-id { width: 160px; }
+  .paytbl col.pc-date { width: 104px; } .paytbl col.pc-gl { width: 96px; } .paytbl col.pc-amt { width: 120px; } .paytbl col.pc-id { width: 132px; } /* QA #35 (v9.29): Bank GL, Amount and ID fit their values, Text gets the rest */
   .paytbl col.pc-doc { width: 180px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 136px; } .paytbl .doc-box { width: 160px; }
   .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; } /* #273 – the two cards keep a tighter gap so the table still fits without scrolling sideways */
   .tie-inputs { grid-template-columns: minmax(0, 1fr); } /* #230 – the two groups stack */
-  .rec-tbl .desc { max-width: 232px; } .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
+  .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
@@ -1331,7 +1350,8 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
   .split { grid-template-columns: minmax(0, 1fr) 326px; }
   .ph-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem); } /* QA #18: the Note box gets the room for its placeholder; Owner keeps "Unassigned" */
   .ttl .sub { display: none; } /* #180 – the page subtitle wrapped to 3 lines; the page title says enough */
-  .rec-tbl .desc { max-width: 260px; } .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
+  .rec-tbl th.date-col { width: 62px; } .rec-tbl th.amt-col { width: 120px; } .rec-tbl th.own-col { width: 100px; } .rec-tbl th.st-col { width: 104px; } .rec-tbl th.act-col { width: 132px; }
+  .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
   .split table.rec-tbl th:not(.sortable), .split table.rec-tbl td, .rec-tbl th .th-sort { padding-left: 4px; padding-right: 4px; } .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 10px; }
   .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
   table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }

@@ -30,7 +30,7 @@ export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const blank = (entity?: string): Rule => ({ id: 'r_' + Math.random().toString(36).slice(2), pattern: '', keywords: [], match: 'any', entity, coding: { gl: '', text: '' }, uses: 0, source: 'user' });
   const needle = q.trim().toLowerCase();
   const rules = s.rules.filter(r => !needle || `${ruleLabel(r)} ${r.pattern} ${r.coding.gl} ${r.coding.text} ${r.coding.wbs ?? ''} ${r.coding.costCenter ?? ''} ${r.coding.assignment ?? ''} ${r.entity ?? ''}`.toLowerCase().includes(needle));
-  const groups = [{ code: '', title: 'All Companies' }, ...s.entities.map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
+  const groups = [{ code: '', title: 'All Companies' }, ...orderedEntities(s.entities, s.prefs.companyOrder).map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
     .map(g => ({ ...g, list: rules.filter(r => (g.code ? ruleCompanies(r).includes(g.code) : !ruleCompanies(r).length)) }));
   return (
     <div className="col gap-4 maxw-1250">
@@ -111,7 +111,7 @@ function PayRuleEditor({ rule, s, onClose, toast }: { rule: PayRule; s: Store; o
     <Modal title={isNew ? 'New Payment Rule' : 'Edit Payment Rule'} onClose={onClose} dirty={JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { store.upsertPayRule({ ...draft, payment: { ...r.payment, name: batch ? '' : r.payment.name.trim(), text: r.payment.text?.trim() || undefined, partyId: batch ? '' : r.payment.partyId.trim() } }); toast('Payment rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
-        <div className="f"><span>Companies</span><CompanyPicker entities={s.entities} value={ruleCompanies(r)} onChange={v => setR(x => withCompanies(x, v))} /></div>
+        <div className="f"><span>Companies</span><CompanyPicker entities={orderedEntities(s.entities, s.prefs.companyOrder)} value={ruleCompanies(r)} onChange={v => setR(x => withCompanies(x, v))} /></div>
         <label className="f">Direction<Select value={r.sign ?? ''} onChange={e => setR({ ...r, sign: (e.target.value || undefined) as PayRule['sign'] })}><option value="">Any</option><option value="debit">Withdrawal</option><option value="credit">Deposit</option></Select></label>
       </div>
       <label className="f"><span>When the Bank Description Contains <span className="faint">one phrase; numbers count</span></span>
@@ -157,7 +157,7 @@ function RuleEditor({ rule, s, onClose, toast }: { rule: Rule; s: Store; onClose
     <Modal title={isNew ? 'New Rule' : 'Edit Rule'} onClose={onClose} dirty={kw !== kw0 || JSON.stringify(r) !== JSON.stringify(rule) ? (isNew ? 'this new rule' : 'your changes to this rule') : false}
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={() => { const n = store.saveRule({ ...draft, name: r.name?.trim() || undefined, coding: { ...r.coding, gl: r.coding.gl.trim(), text: r.coding.text.trim() } }, isNew); toast(n ? `Rule saved – filled in ${n} transaction${n === 1 ? '' : 's'}` : 'Rule saved'); onClose(); }}>Save Rule</button></>}>
       <div className="grid g2">
-        <div className="f"><span>Companies</span><CompanyPicker entities={s.entities} value={ruleCompanies(r)} onChange={v => setR(x => withCompanies(x, v))} /></div>
+        <div className="f"><span>Companies</span><CompanyPicker entities={orderedEntities(s.entities, s.prefs.companyOrder)} value={ruleCompanies(r)} onChange={v => setR(x => withCompanies(x, v))} /></div>
         <label className="f"><span>Name <span className="faint">optional</span></span><input type="text" value={r.name ?? ''} onChange={e => setR({ ...r, name: e.target.value })} placeholder="e.g. Monthly internet" /></label>
       </div>
       <label className="f"><span>When the Bank Description Contains <span className="faint">words separated by commas, or one phrase; numbers count</span></span>
@@ -220,7 +220,7 @@ function FxSettings({ s, locked }: { s: Store; locked: boolean }) {
       <h4 className="m-1-0-0 fs-13">FX Loss / Gain Journal Entry</h4>
       <div className="muted fs-13">When a payment's bank amount differs from its SAP amount (a foreign-currency payment), the difference can be booked as an FX Loss or Gain. Set where it posts for each company; leave the FX Loss GL blank to switch it off. An FX entry has no tax jurisdiction, and a Cost Center or WBS Element is optional.</div>
       <div className="tbl-wrap"><table className="t"><thead><tr><th>Code</th><th>FX Loss GL</th><th>FX Gain GL <span className="faint">blank = same</span></th><th>Assignment</th><th>Cost Center</th><th>WBS Element</th><th>Text</th></tr></thead>
-        <tbody>{s.entities.map(e => (
+        <tbody>{orderedEntities(s.entities, s.prefs.companyOrder).map(e => (
           <tr key={e.code}><td><b>{e.code}</b></td><td>{gl(e, 'fxLossGL', 'FX Loss GL', '8 digits')}</td><td>{gl(e, 'fxGainGL', 'FX Gain GL', 'same as loss')}</td>
             <td>{txt(e, 'fxAssignment', 'FX Assignment', 'required')}</td><td>{txt(e, 'fxCostCenter', 'FX Cost Center', 'none', costObj)}</td><td>{txt(e, 'fxWbs', 'FX WBS Element', 'none', costObj)}</td><td>{txt(e, 'fxText', 'FX Text', 'FX Loss')}</td></tr>))}</tbody></table></div>
     </div>
@@ -263,7 +263,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const bk = useBackupState();
   const testMode = useTestMode();
   const restoreRef = useRef<HTMLInputElement>(null);
-  const { sorted: entSorted, th: entTh } = useSort(s.entities, { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
+  const { sorted: entSorted, th: entTh } = useSort(orderedEntities(s.entities, s.prefs.companyOrder), { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
   const [person, setPerson] = useState('');
   const [askDelete, setAskDelete] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -299,7 +299,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
             </tr>))}</tbody></table></div>
         <div className="row wrap" role="group" aria-label="Known Variances" data-testid="known-variances">
           <span className="muted fs-13" title="Show the Known Variances card on Month End for these companies (a standing, understood difference such as Unreported Details)">Known Variances on Month End</span>
-          {s.entities.map(e => <label key={e.code} className="chk"><input type="checkbox" checked={!!e.knownVariances} disabled={locked} onChange={ev => store.updateEntity(e.code, { knownVariances: ev.target.checked })} aria-label={`${e.code} known variances`} /> {e.code}</label>)}
+          {orderedEntities(s.entities, s.prefs.companyOrder).map(e => <label key={e.code} className="chk"><input type="checkbox" checked={!!e.knownVariances} disabled={locked} onChange={ev => store.updateEntity(e.code, { knownVariances: ev.target.checked })} aria-label={`${e.code} known variances`} /> {e.code}</label>)}
         </div>
         <FxSettings s={s} locked={locked} />
         {s.entities.some(e => (e.clears ? !e.outstandingGL : !e.bankGL)) && <div className="badge b-warn ws-normal p-2-3">Fill in the GL account for {s.entities.filter(e => (e.clears ? !e.outstandingGL : !e.bankGL)).map(e => e.code).join(', ')} so JEs can be built.</div>}
@@ -331,7 +331,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
                 store.setPrefs({ ownerCompanies: Object.keys(rest).length ? rest : undefined });
               };
               return (<div key={p} className="row wrap gap-2"><b className="fs-13 minw-80">{p}</b>
-                {s.entities.map(e => <button key={e.code} type="button" className={`fchip ${cur.includes(e.code) ? 'on' : ''}`} aria-pressed={cur.includes(e.code)} onClick={() => toggle(e.code)}>{e.code}</button>)}
+                {orderedEntities(s.entities, s.prefs.companyOrder).map(e => <button key={e.code} type="button" className={`fchip ${cur.includes(e.code) ? 'on' : ''}`} aria-pressed={cur.includes(e.code)} onClick={() => toggle(e.code)}>{e.code}</button>)}
                 {!s.prefs.ownerCompanies?.[p] && <span className="faint fs-12_5">All Companies</span>}</div>);
             })}
           </div>)}

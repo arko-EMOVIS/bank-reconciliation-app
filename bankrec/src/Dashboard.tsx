@@ -5,7 +5,7 @@ import { periodKey, recTxns } from './core/derive';
 import { closingAlert, tieOut, todayIso, type TieOut } from './core/tieout';
 import { clearingDays } from './core/clearing';
 import { Icon, Money, StackBar } from './ui';
-import { fmtDate, fmtLongDate, fmtMoney, monthLabel, periodOf } from './core/util';
+import { fmtDate, fmtLongDate, fmtMoney, monthLabel, periodOf, orderedEntities } from './core/util';
 
 type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number; pend: number; pendPay: number }; state: 'closed' | 'tied' | 'unflagged' | 'off' | 'open' | 'none'; exported?: string;
   /** #226 – items carried to next month (green, but shown in gray), lines still to be flagged (amber), carried-in lines still open (amber), known variance counted */
@@ -16,7 +16,7 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone 
   s: Store; ym: string; entity: string; setEntity: (e: string) => void; go: (v: string) => void; openTxn: (entity: string, id: string) => void; openImport: () => void; askRestore: (f: File) => void;
   openUnmatched: (person?: string) => void; exportRec: () => void; phone?: boolean;
 }) {
-  const cos = useMemo<Co[]>(() => s.entities.map(e => {
+  const cos = useMemo<Co[]>(() => orderedEntities(s.entities, s.prefs.companyOrder).map(e => {
     if (!recTxns(s, e.code, ym).length) return { e, open: { sort: 0, je: 0, pay: 0, clear: 0, clearDays: 0, pend: 0, pendPay: 0 }, state: 'none' as const };
     const d = computeEntity(s, e.code, ym);
     const t = tieOut(s, e.code, ym, d.rows);
