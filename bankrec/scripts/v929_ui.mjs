@@ -45,7 +45,9 @@ for (const [W, H] of [[1280, 800], [1366, 768]]) {
   const cols = () => p.evaluate(() => [...document.querySelectorAll('.rec-tbl thead th')].filter(t => t.offsetParent).map(t => Math.round(t.getBoundingClientRect().left * 2) / 2));
   const before = await cols();
   const row = p.locator('tr.r', { has: p.locator('.pp:not(.on)') }).first();
-  await row.locator('.pp').first().click(); await p.waitForTimeout(350);
+  if (await row.locator('.pp').first().isVisible()) await row.locator('.pp').first().click();
+  else { await row.locator('.desc').click(); await p.waitForTimeout(150); await p.keyboard.press('1'); }   // v9.31: Owner folded at this width (Orion 0083) – the number key assigns
+  await p.waitForTimeout(350);
   const after = await cols();
   ok(before.length > 5 && before.every((x, i) => Math.abs(x - after[i]) <= 0.5), `#11 no column moves when an owner is assigned (${before.join(',')} → ${after.join(',')})`);
   const side = await p.evaluate(() => { const w = document.querySelector('.split .tbl-wrap'); return w.scrollWidth - w.clientWidth; });
@@ -125,7 +127,7 @@ for (const [W, H] of [[1280, 800], [1366, 768]]) {
   await nav(p, 'Journal Entries');
   await p.locator('.je-tbl tbody tr.r', { hasText: sep[3].desc.slice(0, 12) }).first().locator('.desc').click(); await p.waitForTimeout(350);
   const je = await p.evaluate(() => {
-    const g = document.querySelector('.je-grid'); if (!g) return null; const labs = [...g.querySelectorAll(':scope > label.f')];
+    const g = document.querySelector('.je-grid'); if (!g) return null; const labs = [...g.querySelectorAll(':scope > .f')];   // v9.31: Orion text fields (div.f.s4-text-field)
     const cc = labs.find(l => /Cost Center/.test(l.textContent)).querySelector('input'), wbs = labs.find(l => /WBS Element/.test(l.textContent)).querySelector('input');
     const cs = getComputedStyle(wbs); const cv = document.createElement('canvas').getContext('2d'); cv.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     return { dy: wbs.getBoundingClientRect().top - cc.getBoundingClientRect().top, ph: wbs.placeholder, fits: Math.ceil(cv.measureText(wbs.placeholder).width) <= wbs.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
@@ -219,10 +221,10 @@ for (const [W, H] of [[1280, 800], [1366, 768]]) {
   await nav(p, 'Rules'); await p.getByRole('button', { name: 'New Rule' }).first().click(); await p.waitForTimeout(400);
   const dl = await p.evaluate(() => { const m = document.querySelector('.modal'); const bg = getComputedStyle(m).backgroundColor; const a = /\/\s*([\d.]+)\)$/.exec(bg)?.[1] ?? /rgba\([^)]*,\s*([\d.]+)\)$/.exec(bg)?.[1] ?? '1';
     const st = e => { const cs = getComputedStyle(e); return [cs.fontSize, cs.fontWeight, cs.color].join(' '); };
-    const co = [...m.querySelectorAll('.f')].find(x => /^Companies/.test(x.textContent)); const other = [...m.querySelectorAll('label.f')].find(x => /Offset GL/.test(x.textContent));
+    const co = [...m.querySelectorAll('.f')].find(x => /^Companies/.test(x.textContent))?.querySelector('.f-label'); const other = [...m.querySelectorAll('.f')].find(x => /^Offset GL/.test(x.textContent))?.querySelector(':scope > label');   // v9.31: the group's label and an Orion field's label
     return { a: +a, co: co && st(co), other: other && st(other) };
   });
-  ok(dl.a >= 0.95, `#13 the dialog's glass is ${dl.a} opaque, so the page does not read through`);
+  ok(dl.a >= 0.89, `#13 the panel's glass is ${dl.a} opaque (v9.31: Orion's modal glass, 90%), so the page does not read through`);
   ok(dl.co && dl.co === dl.other, `#30 "Companies" is styled like the other labels (${dl.co} | ${dl.other})`);
   await p.keyboard.press('Escape'); await p.waitForTimeout(250);
   // empty state: Orion's – centred, a title and what to do next

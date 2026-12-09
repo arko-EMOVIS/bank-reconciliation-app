@@ -23,7 +23,7 @@ const shot = async (n, el) => { if (!want(n)) return; await p.waitForTimeout(300
 const step = async (n, f) => { if (!want(n)) return; try { await f(); } catch (e) { console.log('  ✗', n, e.message.split('\n')[0]); } await p.keyboard.press('Escape').catch(() => {}); };
 const row = t => p.locator('tr[data-txn]', { hasText: t }).first();
 const panelTab = async n => { await p.locator('.panel .ptab', { hasText: n }).click(); await p.waitForTimeout(300); };
-const openTxn = async t => { await nav('Transactions'); await p.locator('tr', { hasText: t }).first().click(); await p.waitForTimeout(400); };
+const openTxn = async t => { await nav('Transactions'); await p.locator('tr', { hasText: t }).first().locator('.desc').click(); await p.waitForTimeout(400); };
 
 await step('285', async () => { await nav('Payments'); await shot('285-payments'); });
 await step('287', async () => { await nav('Payments'); await row('CORVAN 5454 ACH PAY').scrollIntoViewIfNeeded(); await shot('287-batch-row');
@@ -37,7 +37,7 @@ if (TAG === 'after') {
   await step('283', async () => { await nav('Payments'); await row('FEDERAL EXPRESS DEBIT').locator('td').first().locator('.copycell').hover(); await shot('283-payments-hover-date', p.locator('table.paytbl').first());
     await nav('Journal Entries'); await row('FEES FOR ACCOUNT').locator('.txt-cell .copycell').hover(); await shot('283-je-hover-text'); });
   await step('284', async () => { await nav('Payments'); await row('AMEX EPAYMENT').locator('.doc-cc').hover(); await shot('284-copy-sap-doc', p.locator('table.paytbl').first()); });
-  await step('280', async () => { await openTxn('FEES FOR ACCOUNT'); await panelTab('Journal Entry'); await p.locator('.panel').getByText('Remember This').click(); await p.waitForTimeout(300); await shot('280-remember-company'); });
+  await step('280', async () => { await openTxn('FEES FOR ACCOUNT'); await panelTab('Journal Entry'); await p.locator('.panel label.s4-checkbox', { hasText: 'Remember This' }).click(); /* v9.31: Orion's checkbox label (its touch target covers the words) */ await p.waitForTimeout(300); await shot('280-remember-company'); });
   await step('281', async () => { await nav('Rules'); await p.getByTestId('also-for').first().scrollIntoViewIfNeeded(); await shot('281-rules-list'); await p.locator('tr', { hasText: 'SETT-6017UOB' }).first().click(); await p.waitForTimeout(300); await shot('281-rule-editor'); });
   await step('282', async () => { await nav('Journal Entries'); await row('THE HARTFORD').click(); await p.waitForTimeout(300); const s1 = p.locator('.acc-h', { hasText: 'Fill In the Entry' }); if (await s1.getAttribute('aria-expanded') !== 'true') await s1.click(); await p.waitForTimeout(300); await shot('282-je-lines');
     await p.locator('.acc-h', { hasText: 'Copy It into SAP' }).click(); await p.waitForTimeout(300); await shot('282-je-copy'); });

@@ -5,7 +5,10 @@
 // and the dialog is never answered (sweep failed this way on 2026-12-01).
 export async function autoFlagAnyway(page) {
   await page.addInitScript(() => {
-    const answer = () => { const d = document.querySelector('[role=dialog][aria-label="Already in SAP?"]'); const b = d && [...d.querySelectorAll('button')].find(x => x.textContent?.trim() === 'Flag Anyway'); if (b) b.click(); };
+    // v9.31: the question is an Orion <dialog> named by its headline (aria-labelledby)
+    const answer = () => { const name = x => (x.getAttribute('aria-label') || document.getElementById(x.getAttribute('aria-labelledby') || '')?.textContent || '').trim();
+      const d = [...document.querySelectorAll('dialog[open], [role=dialog]')].find(x => name(x) === 'Already in SAP?');
+      const b = d && [...d.querySelectorAll('button')].find(x => x.textContent?.trim() === 'Flag Anyway'); if (b) b.click(); };
     new MutationObserver(answer).observe(document, { childList: true, subtree: true });
     setInterval(answer, 150); // a dialog rendered between observer callbacks is still answered
   });

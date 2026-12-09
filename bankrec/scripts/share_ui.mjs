@@ -22,7 +22,7 @@ ok(!!target, 'test data has a matched and an open transaction');
 await p.locator('.mainseg .fchip', { hasText: target.e }).click(); await p.waitForTimeout(300);
 const ym = target.open.date.slice(0, 7);
 await p.getByRole('combobox', { name: 'Month' }).click(); await p.locator('.sel-list li', { hasText: new Date(ym + '-15T12:00').toLocaleString('en-US', { month: 'short', year: 'numeric' }) }).click().catch(() => {}); await p.waitForTimeout(300);
-await p.locator('#row-' + target.open.id).click(); await p.waitForTimeout(300);
+await p.locator('#row-' + target.open.id + ' .desc').click(); // v9.31: the description (a click on the amount copies it) await p.waitForTimeout(300);
 await p.locator('.ptab', { hasText: 'Match' }).click(); await p.waitForTimeout(300);
 await p.getByLabel('Search SAP Documents').fill(doc.doc);
 await p.getByText('Show SAP Documents Matched Elsewhere').click(); await p.waitForTimeout(300);

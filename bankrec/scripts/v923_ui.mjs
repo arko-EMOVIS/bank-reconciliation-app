@@ -104,7 +104,7 @@ ok(await wire().count() === 1 && await p.locator('nav button[aria-current], nav 
 await nav('Transactions');
 const trow = p.locator('tr', { hasText: 'WIRE TRANSFER OUTGOI' }).first();
 ok(/Payment \+ FX Loss/.test(await trow.innerText()) && await trow.locator('.qb.on').count() === 2, 'Transactions: one status "Payment + FX Loss", JE and Pay both on');
-await trow.click(); await p.waitForTimeout(300);
+await trow.locator('.desc').click(); await p.waitForTimeout(300); // v9.31: the description (a click on the amount copies it)
 if (!/Payment/.test(await p.locator('.panel .ptab.on').innerText())) { await p.locator('.panel .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(200); }
 await p.locator('.panel .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(300); // the open Payment tab clicked again = unflag
 ok(!/Payment \+ FX/.test(await trow.innerText()) && /Partial Match/.test(await trow.innerText()), 'unflagging the payment takes the FX entry with it');
@@ -112,9 +112,9 @@ await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 ok(/Payment \+ FX Loss/.test(await trow.innerText()), 'one Undo brings the pair back');
 
 console.log('#280 / #281 rule companies');
-await p.locator('tr', { hasText: 'FEES FOR ACCOUNT' }).first().click(); await p.waitForTimeout(300);
+await p.locator('tr', { hasText: 'FEES FOR ACCOUNT' }).first().locator('.desc').click(); await p.waitForTimeout(300);
 await p.locator('.panel .ptab', { hasText: 'Journal Entry' }).click(); await p.waitForTimeout(200);
-await p.locator('.panel').getByText('Remember This').click(); await p.waitForTimeout(200);
+await p.locator('.panel label.s4-checkbox', { hasText: 'Remember This' }).click(); /* v9.31: Orion's checkbox label (its touch target covers the words) */ await p.waitForTimeout(200);
 const pick = p.locator('.panel').getByTestId('company-picker');
 ok(await pick.locator('button[aria-pressed=true]').allInnerTexts().then(a => a.join() === '1279'), 'a new rule from a transaction is for its company (1279)');
 await pick.getByRole('button', { name: '1391' }).click();
@@ -130,7 +130,7 @@ console.log('#282 Debit / Credit per line');
 await nav('Journal Entries'); await row('THE HARTFORD').click(); await p.waitForTimeout(300);
 ok(await p.getByTestId('je-dc').count() === 3, 'every line has Debit / Credit');
 ok(/Doesn't Add Up/.test(await p.getByTestId('je-alloc').innerText()), 'all on the default side the lines don\'t balance');
-await p.getByTestId('je-dc').first().getByRole('radio', { name: 'Debit' }).click(); await p.waitForTimeout(200);
+await p.getByTestId('je-dc').first().getByRole('button', { name: 'Debit' }).click(); await p.waitForTimeout(200);
 ok(/Balanced/.test(await p.getByTestId('je-alloc').innerText()), 'line 1 as a debit: 5,950.00 + 6,617.19 − 181.97 balances');
 await p.getByRole('button', { name: /Save Entry|Update Entry/ }).click(); await p.waitForTimeout(400);
 const prev = await p.locator('.je-prev tbody tr').allInnerTexts();
@@ -147,7 +147,7 @@ await undoBtn().click(); await p.waitForTimeout(300);
 ok(await p.getByLabel('Offset GL Account *').first().inputValue() === '', 'Undo empties it again');
 
 console.log('#289 payee search on the Transactions panel');
-await nav('Transactions'); await p.locator('tr', { hasText: 'BRIGHTPATH' }).first().click(); await p.waitForTimeout(300);
+await nav('Transactions'); await p.locator('tr', { hasText: 'BRIGHTPATH' }).first().locator('.desc').click(); await p.waitForTimeout(300);
 await p.locator('.panel .ptab', { hasText: 'Payment' }).click(); await p.waitForTimeout(200);
 const nm = p.locator('.panel').getByLabel('Vendor / Customer Name');
 await nm.fill('F'); await p.waitForTimeout(200);

@@ -48,10 +48,19 @@ export async function someState(p) {
   await row('HONDA').locator('.qb', { hasText: 'JE' }).click();
   await row('FEDERAL EXPRESS').locator('.qb', { hasText: 'Pay' }).click();
   await row('PEOPLE CENTER').locator('.qb', { hasText: 'Pay' }).click();
-  await row('RIPPLING PAYMENT PAYROLL').locator('.pp', { hasText: 'Steve' }).click();
+  await assignOwner(p, row('RIPPLING PAYMENT PAYROLL'), 'Steve');
   // accept three suggested matches, so Clearing and the matched views have something in them
   for (let i = 0; i < 3; i++) { await p.locator('tr.r.st-suggested').first().locator('.desc').click(); await p.keyboard.press('Enter'); await p.waitForTimeout(250); }
   await p.waitForTimeout(200);
+}
+/* v9.31 (Orion 0083): the Owner column folds away when the list is narrow (1366 and 1280 beside the panel); a row's owner is then set the
+   keyboard way – open the row, press the person's number key – which is the same assignment as the row's chip */
+export async function assignOwner(p, r, name) {
+  const chip = r.locator('.pp', { hasText: name });
+  if (await chip.isVisible()) { await chip.click(); return; }
+  await r.locator('.desc').click(); await p.waitForTimeout(150);
+  const key = (await p.locator('.keys .kh', { hasText: name }).first().locator('.kbd').innerText()).trim();
+  await p.keyboard.press(key); await p.waitForTimeout(150);
 }
 export const nav = async (p, n) => { await p.locator('nav').getByRole('button', { name: new RegExp('^' + n) }).click(); await p.waitForTimeout(250); };
 /** Computed styles of every visible element (and its ::before/::after) inside the clip / viewport, keyed by its DOM path. */

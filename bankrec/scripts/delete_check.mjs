@@ -14,17 +14,19 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_B
 await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2200);
 
 // sliding nav indicator follows the active item
-const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--sx'), y: e.style.getPropertyValue('--sy'), h: e.style.getPropertyValue('--sh') } : null; }, sel);
-const before = await box('nav.nav');
+// v9.31: Orion's sliding parts – the rail's .s4-nav-pill (--_y, --_h) and the Ink Track's .s4-button-group-ink (--_ix, --_iy, --_ih)
+const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--_ix'), y: e.style.getPropertyValue('--_y') || e.style.getPropertyValue('--_iy'), h: e.style.getPropertyValue('--_h') || e.style.getPropertyValue('--_ih') } : null; }, sel);
+const before = await box('nav.nav .s4-nav-pill');
 await p.locator('.nav button.item', { hasText: 'Month End' }).click(); await p.waitForTimeout(400);
-const after = await box('nav.nav');
+const after = await box('nav.nav .s4-nav-pill');
 ok(before && after && before.y !== after.y && after.h && /px$/.test(after.y), `nav pill moved (${before?.y} → ${after?.y})`);
 await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(400);
-const seg0 = await box('.mainseg[aria-label=Show]'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg[aria-label=Show]');
+const seg0 = await box('.mainseg[aria-label=Show] .s4-button-group-ink'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg[aria-label=Show] .s4-button-group-ink');
 ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);
 
 // icon button hover has a visible fill (since v9.25 an Orion state layer: a background-image over the fill, so both are read)
-const bg = async () => p.locator('.topbar button[aria-label*="dark mode"], .topbar button[aria-label*="light mode"]').first().evaluate(e => { const c = getComputedStyle(e); return c.backgroundImage === 'none' ? c.backgroundColor : c.backgroundImage; });
+// v9.31: Orion's icon button answers with its state layer (::before, at the hover opacity)
+const bg = async () => p.locator('.topbar button[aria-label*="dark mode"], .topbar button[aria-label*="light mode"]').first().evaluate(e => { const c = getComputedStyle(e, '::before'); return +c.opacity > 0 ? c.backgroundColor + ' @' + c.opacity : 'rgba(0, 0, 0, 0)'; });
 const b0 = await bg(); await p.locator('.topbar button[aria-label*="mode"]').first().hover(); await p.waitForTimeout(300); const b1 = await bg();
 ok(b0 !== b1 && b1 !== 'rgba(0, 0, 0, 0)', `theme button hover fill (${b0} → ${b1})`);
 
