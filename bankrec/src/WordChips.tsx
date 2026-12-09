@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Store } from './core/types';
 import { descTokens, phraseFromTokens, pickedTokens, shownDesc } from './core/rules';
-import { Select } from './ui';
+import { Select, Field } from './ui';
 
 /** #240 – the words of a bank description as buttons: click the ones the rule should look for. `onPick` gets the phrase / keywords built from them
  *  (words next to each other form one phrase, words apart become "all of these words"). With `contiguous` the clicked words always form one phrase
@@ -16,8 +16,8 @@ export function WordChips({ desc, value, onPick, contiguous }: { desc: string; v
     onPick(phraseFromTokens(tokens, next));
   };
   return (
-    <div className="word-chips" role="group" aria-label="Words in the bank description">
-      {tokens.map((w, i) => <button key={i} type="button" className={`word-chip ${picked.includes(i) ? 'on' : ''}`} aria-pressed={picked.includes(i)} onClick={() => toggle(i)}>{w}</button>)}
+    <div className="word-chips s4-chip-set" role="group" aria-label="Words in the bank description">
+      {tokens.map((w, i) => <button key={i} type="button" className={`word-chip s4-chip ${picked.includes(i) ? 'on' : ''}`} data-type="filter" aria-pressed={picked.includes(i)} onClick={() => toggle(i)}>{w}</button>)}
     </div>
   );
 }
@@ -37,8 +37,7 @@ export function DescWordPicker({ s, entity, value, onPick, contiguous }: { s: St
   if (!options.length) return null;
   return (
     <div className="col gap-2" data-testid="word-picker">
-      <label className="f"><span>Pick Words From a Bank Description <span className="faint">optional – click the words the rule should look for</span></span>
-        <Select value={desc} onChange={e => setDesc(e.target.value)} aria-label="Bank description to pick words from"><option value="">Choose a description…</option>{options.map(o => <option key={o} value={o}>{o.length > 70 ? o.slice(0, 70) + '…' : o}</option>)}</Select></label>
+      <Field label={<>Pick Words From a Bank Description <span className="faint">optional</span></>} hint="Click the words the rule should look for"><Select value={desc} onChange={e => setDesc(e.target.value)} aria-label="Bank description to pick words from"><option value="">Choose a description…</option>{options.map(o => <option key={o} value={o}>{o.length > 70 ? o.slice(0, 70) + '…' : o}</option>)}</Select></Field>
       {desc && <WordChips desc={desc} value={value} onPick={onPick} contiguous={contiguous} />}
     </div>
   );

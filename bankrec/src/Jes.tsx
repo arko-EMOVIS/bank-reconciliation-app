@@ -52,13 +52,13 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
           { id: 'fill', label: 'To Fill In', n: counts.fill, hint: 'GL, text or other details still missing' },
           { id: 'enter', label: 'To Enter in SAP', n: counts.enter, hint: 'Ready – copy it into SAP and type the SAP Document' },
           { id: 'posted', label: 'Posted', n: counts.posted, hint: 'SAP Document typed (Pending Match until the next GL import) or already matched in SAP' }]} />
-        {codable.length > 0 && <button className="btn primary sm" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); undoToast(toast)(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} /> Fill {codable.length} from Coding Rules</button>}
+        {codable.length > 0 && <button className="btn primary sm s4-button" data-variant="filled" data-size="xs" onClick={() => { store.applyRuleCodings(codable.map(r => r.txn.id)); undoToast(toast)(`Filled in ${codable.length} from your coding rules`); }}><Icon name="spark" size={14} /> Fill {codable.length} from Coding Rules</button>}
       </div>
-      {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm" onClick={() => setF('all')}>Show All</button></div>}
-      {!postingGL(ent) && <div className="badge b-warn ws-normal p-2-3">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
-      {!rows.length ? <div className="card empty p-40px"><h2>No Journal Entries to make</h2><div>On Transactions, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
+      {hiddenSel && <div className="hidden-note" role="status">This entry is hidden by the current filter <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => setF('all')}>Show All</button></div>}
+      {!postingGL(ent) && <div className="badge b-warn s4-banner ws-normal p-2-3" data-tone="warning">Company {ent.code} has no {ent.clears ? 'outstanding-bank' : 'bank'} GL yet – add it in Settings so JEs can be built.</div>}
+      {!rows.length ? <div className="card s4-card empty p-40px"><h2>No Journal Entries to make</h2><div>On Transactions, sort a transaction as “Journal Entry” and it shows up here.</div></div> : (
         <div className="je-split">
-          <div className="card as-start je-list"><div className="tbl-wrap"><table className="t je-tbl">
+          <div className="card s4-card as-start je-list"><div className="tbl-wrap"><table className="t s4-table je-tbl">
             <thead><tr>{th('date', 'Date')}{th('desc', 'Description', 'dcol')}{th('amt', 'Amount', 'r')}{th('gl', 'GL', 'lo-col lo-gl')}{th('text', 'Text', 'lo-col lo-text')}<th className="lo-col lo-entry">SAP Entry</th>{th('doc', 'SAP Document')}</tr></thead>
             <tbody>{ordered.map(r => {
               const t = r.txn;
@@ -68,20 +68,20 @@ export function Jes({ s, entity, ym, data, openTxn, toast, focusId }: { focusId?
                   tabIndex={t.id === selId ? 0 : -1} aria-selected={t.id === selId} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelId(t.id); } }}>
                   <td><DateCopy iso={t.date} short /></td>
                   <td className="dcol"><div className="desc">{t.desc || t.type}<small>{subType(t)}{t.payment && t.coding?.fx && <button type="button" className="lnk fx-for" data-testid="fx-for" title="Open the payment on Payments" onClick={e => { e.stopPropagation(); openOn('payments', t.id); }}>{subType(t) ? ' · ' : ''}for payment {t.payment.kind === 'out' ? 'to' : 'from'} {t.payment.name || 'the vendor'}</button>}</small></div></td>
-                  <td className="r"><Money c={jeAmt(r)} /></td>
-                  <td className="lo-col lo-gl">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}{isSplit(t.coding) && <span className="badge b-mute ml-6px" title={`Split over ${t.coding!.lines!.length} lines`}>+{t.coding!.lines!.length - 1}</span>}</td>
+                  <td className="r s4-num"><Money c={jeAmt(r)} /></td>
+                  <td className="lo-col lo-gl">{t.coding?.gl ? <span className={`chip ${glProblem(t.coding.gl) ? 'chip-bad' : ''}`} title={glProblem(t.coding.gl) || undefined}>{t.coding.gl}</span> : <span className="faint">—</span>}{isSplit(t.coding) && <span className="badge b-mute s4-status ml-6px" title={`Split over ${t.coding!.lines!.length} lines`}>+{t.coding!.lines!.length - 1}</span>}</td>
                   <td className="txt-cell lo-col lo-text">{je ? <CopyCell value={je[0].text} label="text" /> : <span className="faint">{t.coding?.text || '—'}</span>}{(() => { const ru = t.coding?.ruleId ? s.rules.find(x => x.id === t.coding!.ruleId) : undefined; return ru && <FromRule ruleId={ru.id} name={ru.name || ru.keywords?.join(' / ') || ru.pattern || 'amount only'} byHand={t.coding?.ruleByHand} />; })()}</td>
                   <td className="lo-col lo-entry">{je ? <CopyCell value={jeCopyText(t, ent)} label="the SAP entry" className="cc-btn" iconFirst title="Copy the SAP entry (Copy JE)" onCopied={() => { if (t.jeState !== 'posted') store.markJe([t.id], 'exported'); }}><span className="v">SAP</span></CopyCell>
                     : <span className="faint fs-12">fill in first</span>}</td>
                   <td>{je || t.jeDoc || r.status === 'matched' ? <DocCell r={r} toast={toast} /> : <span className="faint">—</span>}</td>
                 </tr>);
             })}
-              {!ordered.length && <tr><td colSpan={7}><div className="empty p-30px">Nothing {f === 'fill' ? 'to fill in' : f === 'enter' ? 'to enter in SAP' : 'posted'} yet.</div></td></tr>}</tbody></table></div></div>
+              {!ordered.length && <tr><td colSpan={7}><div className="empty s4-empty p-30px">Nothing {f === 'fill' ? 'to fill in' : f === 'enter' ? 'to enter in SAP' : 'posted'} yet.</div></td></tr>}</tbody></table></div></div>
           {sel ? (
-            <div className="card je-panel">
+            <div className="card s4-card je-panel">
               <div className="je-head">
                 <div className="row"><Badge status={sel.status} label={STATUS_LABEL[sel.status]} /><span className="muted">{fmtDate(sel.txn.date)}</span><span className="grow" />
-                  <button className="btn sm" onClick={next}>Next to Fill In <Icon name="next" size={14} /></button></div>
+                  <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={next}>Next to Fill In <Icon name="next" size={14} /></button></div>
                 <div className="je-head-l2"><span className="bigamt num"><Money c={sel.txn.cents} plus /></span><span className="je-head-desc" title={sel.txn.desc || sel.txn.type}>{sel.txn.desc || sel.txn.type}</span></div>
                 <div className="row wrap faint fs-12_5">{sel.txn.note && <span>Note: {sel.txn.note}</span>}
                   <button className="lnk" onClick={() => openTxn(sel.txn.id)}>Open in Transactions</button>

@@ -31,11 +31,16 @@ ok(await tog.getAttribute('aria-pressed') === 'true', 'clicking turns Test Mode 
 ok(await p.getByTestId('test-badge').isVisible(), 'the "Test Mode" badge shows in the top bar');
 ok(await count() === cnt0, 'switching it on is not a change (backup counter unchanged)');
 
+// assign an owner on row i: its chip, or – where the Owner column is folded (v9.31, Orion 0083) – open the row and press 1
+const own = async i => { const r = p.locator('tbody tr.r').nth(i), chip = r.locator('.pp:not(.on)').first();
+  if (await chip.isVisible().catch(() => false)) { await chip.click({ timeout: 1500 }).catch(() => {}); return; }
+  const cur = await r.locator('.pp.on').count() ? (await r.locator('.pp.on').first().textContent())?.trim() : '';
+  await r.locator('.desc').click({ timeout: 1500 }).catch(() => {}); await p.keyboard.press(cur === 'Arko' ? '2' : '1'); };   // the other person, as the chip not on
 // many changes: more than the "Require a Backup After" limit (30) – no popup, no pause
 await nav('Transactions'); await p.waitForTimeout(200);
 await p.locator('button.mainf:has-text("All")').click().catch(() => {}); await p.waitForTimeout(200);
 const rows = await p.locator('tbody tr.r').count();
-for (let i = 0; i < rows && await count() < 34; i++) { await p.locator('tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(80); }
+for (let i = 0; i < rows && await count() < 34; i++) { await own(i); await p.waitForTimeout(80); }
 const n = await count();
 ok(n >= 34, `made ${n} changes (more than the 30 that force a backup)`);
 ok(await p.getByRole('alertdialog').count() === 0, 'no "Time for a Backup" pause in Test Mode');
@@ -85,7 +90,7 @@ ok(await p.getByTestId('test-badge').count() === 0, 'turning it off removes the 
 await nav('Transactions'); await p.waitForTimeout(200);
 await p.locator('button.mainf:has-text("All")').click().catch(() => {}); await p.waitForTimeout(200);
 let asked = false;
-for (let i = 0; i < rows && !asked; i++) { await p.locator('tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(100); asked = await p.getByRole('alertdialog').count() > 0; }
+for (let i = 0; i < rows && !asked; i++) { await own(i); await p.waitForTimeout(100); asked = await p.getByRole('alertdialog').count() > 0; }
 ok(asked, 'with Test Mode off the forced backup pause is back');
 
 // phone: one-row top bar, the badge fits (same browser, so the imported month shows – with the Month box in the bar)

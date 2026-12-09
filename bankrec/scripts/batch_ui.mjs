@@ -26,7 +26,7 @@ const [jeTx, payTx, t3, t4] = target.rows;
 const tab = async name => { await p.locator('.ptab', { hasText: name }).click(); await p.waitForTimeout(200); const fa = p.getByRole('button', { name: 'Flag Anyway' }); if (await fa.count()) { await fa.click(); await p.waitForTimeout(300); } };
 
 console.log('#234 Journal Entry details: Transactions panel <-> Journal Entries screen');
-await p.locator('#row-' + jeTx.id).click(); await p.waitForTimeout(300);
+await p.locator('#row-' + jeTx.id + ' .desc').click(); // v9.31: the description, as a person opens a row (a click on the amount copies it) await p.waitForTimeout(300);
 await tab('Journal Entry');
 await p.getByLabel(/Offset GL/).fill('62270000'); await p.getByLabel(/^Text/).fill('Panel text'); await p.getByLabel(/^Text/).blur(); await p.waitForTimeout(300);
 await go('Journal Entries');
@@ -53,7 +53,7 @@ ok((await state()).rules.length === rulesBefore + 1, 'saving it adds a JE rule')
 
 console.log('#234 / #232 Payments');
 await go('Transactions');
-await p.locator('#row-' + payTx.id).click(); await p.waitForTimeout(300);
+await p.locator('#row-' + payTx.id + ' .desc').click(); await p.waitForTimeout(300);
 await tab('Payment');
 await p.getByLabel(/Vendor \/ Customer Name/).fill('Acme Test Co'); await p.getByLabel(/Vendor ID|Customer ID/).fill('123456'); await p.getByLabel(/Vendor ID|Customer ID/).blur(); await p.waitForTimeout(300);
 await go('Payments');

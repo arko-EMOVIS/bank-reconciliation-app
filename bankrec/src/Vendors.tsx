@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Party, Store } from './core/types';
 import { findParty, partyKey } from './core/parties';
 import { store } from './store';
-import { Icon, Modal, Select, useSort } from './ui';
+import { Icon, Modal, Select, useSort, Field, Box } from './ui';
 import { doUndo, type ToastFn } from './UndoBar';
 import { knownParties } from './Payments';
 
@@ -24,24 +24,24 @@ export function Vendors({ s, toast }: { s: Store; toast: ToastFn }) {
     <div className="col gap-4 maxw-1250">
       <div className="muted maxw-760">Save the vendors and customers you pay. When you type a name on a payment, the list suggests it and fills in the ID. A payment rule points to an entry here, so changing a name or ID once updates every rule that uses it.</div>
       <div className="row wrap">
-        <input type="search" className="search" placeholder="Search vendors and customers…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search vendors and customers" />
-        <button className="btn primary" onClick={() => setEdit({ party: 'vendor' })}><Icon name="users" size={14} /> Add Vendor / Customer</button>
+        <Box className="search search-f"><input type="search" className="search" placeholder="Search vendors and customers…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search vendors and customers" /></Box>
+        <button className="btn primary s4-button" data-variant="filled" onClick={() => setEdit({ party: 'vendor' })}><Icon name="users" size={14} /> Add Vendor / Customer</button>
         <span className="muted ml-auto">{list.length} saved</span>
       </div>
       {unsaved.length > 0 && !needle && (
         <div className="sug fd-row fw-wrap ai-center jc-between" data-testid="vendors-unsaved">
           <span><Icon name="spark" size={14} /> {unsaved.length} payee{unsaved.length === 1 ? '' : 's'} with an ID used on payments {unsaved.length === 1 ? 'isn\'t' : 'aren\'t'} saved here yet.</span>
-          <button className="btn primary sm" onClick={() => { store.saveParties(unsaved.map(p => ({ name: p.name, partyId: p.partyId, party: p.party }))); toast(`Saved ${unsaved.length} to Vendors & Customers`, { label: 'Undo', run: () => doUndo(toast) }); }}>Save {unsaved.length}</button>
+          <button className="btn primary sm s4-button" data-variant="filled" data-size="xs" onClick={() => { store.saveParties(unsaved.map(p => ({ name: p.name, partyId: p.partyId, party: p.party }))); toast(`Saved ${unsaved.length} to Vendors & Customers`, { label: 'Undo', run: () => doUndo(toast) }); }}>Save {unsaved.length}</button>
         </div>)}
-      <div className="card" data-testid="vendors-card">
+      <div className="card s4-card" data-testid="vendors-card">
         {sorted.length ? (
-          <div className="tbl-wrap"><table className="t vendors-t">
+          <div className="tbl-wrap"><table className="t s4-table vendors-t">
             <thead><tr>{th('name', 'Name')}{th('type', 'Type')}{th('id', 'Vendor / Customer ID')}{th('uses', 'Rules', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(p => (
-              <tr key={p.id} className="r" tabIndex={0} aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); setEdit(p); } }}>
+              <tr key={p.id} className="r s4-num" tabIndex={0} aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); setEdit(p); } }}>
                 <td>{p.name}</td><td className="muted">{p.party ? KIND[p.party] : '—'}</td><td className="mono">{p.partyId || <span className="faint">—</span>}</td>
-                <td className="r num">{uses(p)}</td>
-                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger" aria-label={`Delete ${p.name}`} onClick={() => { store.deleteParty(p.id); toast(`${p.name} removed – rules that used it keep their own copy`, { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
+                <td className="r num s4-num">{uses(p)}</td>
+                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger s4-button" data-variant="text" data-color="error" data-size="xs" aria-label={`Delete ${p.name}`} onClick={() => { store.deleteParty(p.id); toast(`${p.name} removed – rules that used it keep their own copy`, { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
               </tr>))}</tbody></table></div>
         ) : <div className="muted pad sec-empty">{needle ? 'Nothing matches.' : 'No vendors or customers saved yet. Add one, or save a payee from a payment – it is saved with its payment rule too.'}</div>}
       </div>
@@ -59,15 +59,15 @@ function PartyEditor({ init, s, onClose, toast }: { init: Partial<Party>; s: Sto
   const ruleN = init.id ? (s.payRules ?? []).filter(r => r.partyRef === init.id).length : 0;
   const ok = !!name.trim() && !clash;
   return (
-    <Modal title={isNew ? 'Add Vendor / Customer' : 'Edit Vendor / Customer'} onClose={onClose}
+    <Modal panel title={isNew ? 'Add Vendor / Customer' : 'Edit Vendor / Customer'} onClose={onClose}
       dirty={name !== (init.name ?? '') || pid !== (init.partyId ?? '') ? 'your changes' : false}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!ok} onClick={() => { store.saveParty({ id: init.id, name, partyId: pid, party: kind }); toast(isNew ? 'Saved to Vendors & Customers' : `Saved${ruleN ? ` – ${ruleN} payment rule${ruleN === 1 ? '' : 's'} updated` : ''}`); onClose(); }}>Save</button></>}>
-      <label className="f">Name *<input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FedEx" /></label>
+      footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={onClose}>Cancel</button>
+        <button className="btn primary s4-button" data-variant="filled" disabled={!ok} onClick={() => { store.saveParty({ id: init.id, name, partyId: pid, party: kind }); toast(isNew ? 'Saved to Vendors & Customers' : `Saved${ruleN ? ` – ${ruleN} payment rule${ruleN === 1 ? '' : 's'} updated` : ''}`); onClose(); }}>Save</button></>}>
+      <Field label="Name *"><input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FedEx" /></Field>
       {clash && <div className="err">“{clash.name}” is already saved{clash.partyId ? ` (ID ${clash.partyId})` : ''}.</div>}
       <div className="grid g2">
-        <label className="f">Type<Select value={kind} onChange={e => setKind(e.target.value as 'vendor' | 'customer')} aria-label="Type"><option value="vendor">Vendor</option><option value="customer">Customer</option></Select></label>
-        <label className="f"><span>Vendor / Customer ID <span className="faint">digits, max 6</span></span><input type="text" className="mono" inputMode="numeric" value={pid} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="e.g. 100234" /></label>
+        <Field label="Type"><Select value={kind} onChange={e => setKind(e.target.value as 'vendor' | 'customer')} aria-label="Type"><option value="vendor">Vendor</option><option value="customer">Customer</option></Select></Field>
+        <Field label={<>Vendor / Customer ID <span className="faint">digits, max 6</span></>}><input type="text" className="mono" inputMode="numeric" value={pid} onChange={e => setPid(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="e.g. 100234" /></Field>
       </div>
       {ruleN > 0 && <div className="faint fs-12_5">{ruleN} payment rule{ruleN === 1 ? '' : 's'} point{ruleN === 1 ? 's' : ''} to this entry; saving updates {ruleN === 1 ? 'it' : 'them'}.</div>}
     </Modal>

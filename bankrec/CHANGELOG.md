@@ -394,3 +394,14 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - **Orion's page checker**: app-side findings 79 → 5 (bare-element rules scoped under `body`; `transparent` written as `var(--clear)` so the minifier no longer emits `#0000`; the clipboard helper). Left: the app's glass on floating chrome (4 lines, a departure) and a false positive on ExcelJS's XML `writeText` method.
 - Check: `scripts/v930_ui.mjs` (added to `check:ui`). No existing check needed editing: none typed into a dialog's field without clicking it first.
 - package.json version 9.30.0.
+
+## v9.31 (2026-12-09) – Orion phase 6: native Orion
+- **Built from Orion**: buttons, chips, checkboxes, fields, menus, tooltips, snackbars, cards, statuses, empty states, the Ink Track, the nav rail and the top app bar now use Orion's own components and classes instead of hand-drawn copies; tables are Orion's data table (`orion.data.min.css` vendored unmodified). `styles.css` 1542 → 915 lines: only the app's own elements and commented departures are left.
+- **Dark mode neutral**: `data-gray="cool"` removed (it tinted dark mode blue, Orion #17).
+- **Forms are floating task panels** (New / Edit Rule, payment rules, Add / Edit Vendor / Customer, Import, Export Unmatched Items, the data choice); dialogs only ask questions with named answers. Lists opened inside a panel are placed in it so they stay clickable.
+- **Rules and Payees**: New Rule / Add Vendor / Customer is the one filled button; Import steps down to neutral there.
+- **Transactions**: Description takes the remaining width; SAP Documents and Owner fold away when the table is narrow (Owner set with the number keys or in the open row).
+- **Glass** comes from Orion's classes (the month hint is an Orion tooltip); custom glass only on the collapsed rail's hover label.
+- Fixes on the way: the rail keeps its layout while it opens and closes (no mid-motion jumps); the Payments ID commits on blur; focus returns to the opener after Escape in panels.
+- Checks updated to assert Orion's look where a custom look was removed (no functional assertion dropped). Orion defects found are listed in `ORION-MIGRATION.md`.
+- package.json version 9.31.0.

@@ -4,7 +4,7 @@ import { descKey } from './core/normalize';
 import { shownDesc } from './core/rules';
 import { WordChips } from './WordChips';
 import { fmtMoney } from './core/util';
-import { CompanyPicker } from './ui';
+import { CompanyPicker, Field } from './ui';
 import { useStore } from './store';
 import type { RuleOpts } from './core/rules';
 
@@ -24,7 +24,7 @@ export function useRemember(t: BankTxn, entName: string, kind: 'je' | 'pay', /**
   const blank = !pattern.trim();
   const opts: RememberOpts = { companies: scope, usePattern: pattern, useAmount: useAmt || blank || split };
   const check = (what: ReactNode): ReactNode => (
-    <label className="chk"><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} /> <span><b>Remember This</b> – {what}</span></label>
+    <label className="chk s4-checkbox"><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} /><span className="s4-checkbox-box" /> <span><b>Remember This</b> – {what}</span></label>
   );
   return { on, setOn, opts, check, fields: on ? <RememberFields t={t} entName={entName} kind={kind} scope={scope} setScope={setScope} pattern={pattern} setPattern={setPattern} useAmt={useAmt} setUseAmt={setUseAmt} split={split} /> : null };
 }
@@ -38,11 +38,11 @@ export function RememberFields({ t, entName, kind, scope, setScope, pattern, set
   void entName;
   return (
     <div className="col gap-2 pl-26px" data-testid={`remember-${kind}`}>
-      <label className="f">When the Bank Description Contains<input type="text" value={pattern} onChange={e => setPattern(kind === 'pay' ? shownDesc(e.target.value) : e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></label>
+      <Field label="When the Bank Description Contains"><input type="text" value={pattern} onChange={e => setPattern(kind === 'pay' ? shownDesc(e.target.value) : e.target.value.toUpperCase())} className="mono" placeholder="(blank description – uses the amount)" /></Field>
       {t.desc && <WordChips desc={t.desc} value={{ pattern }} onPick={m => setPattern(m.pattern)} contiguous />}
-      {blank && <div className="badge b-warn ws-normal">This bank line has no description yet – the rule will only match this exact amount.</div>}
+      {blank && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">This bank line has no description yet – the rule will only match this exact amount.</div>}
       <div className="row wrap gap-2"><span className="muted fs-13">For</span><CompanyPicker entities={entities} value={scope} onChange={setScope} label="Scope" /></div>
-      <label className="chk"><input type="checkbox" checked={useAmt || blank || !!split} disabled={blank || split} onChange={e => setUseAmt(e.target.checked)} /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
+      <label className="chk s4-checkbox"><input type="checkbox" checked={useAmt || blank || !!split} disabled={blank || split} onChange={e => setUseAmt(e.target.checked)} /><span className="s4-checkbox-box" /> Only When the Amount Is {fmtMoney(Math.abs(t.cents))}</label>
       {split && <span className="faint fs-12">A rule with several lines only applies at this exact amount.</span>}
     </div>
   );

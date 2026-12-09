@@ -5,7 +5,7 @@ import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
 import { closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
 import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
-import { Icon, Modal, Money, useSort, DateCopy, bracketText, scrollBehavior } from './ui';
+import { Icon, Modal, Money, useSort, DateCopy, bracketText, scrollBehavior, Box } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
@@ -61,8 +61,8 @@ const Line = ({ k, v, sum, strong, sign, onClick, n }: { k: string; v?: number; 
 );
 
 function Check({ d, ok, bad }: { d?: number; ok: string; bad: string }) {
-  if (d === undefined) return <span className="badge b-mute">Enter the Balance</span>;
-  return d === 0 ? <span className="badge b-ok"><Icon name="check" size={12} /> {ok}</span> : <span className="badge b-bad">{bad} <Money c={d} /></span>;
+  if (d === undefined) return <span className="badge b-mute s4-status">Enter the Balance</span>;
+  return d === 0 ? <span className="badge b-ok s4-status" data-tone="success"><Icon name="check" size={12} /> {ok}</span> : <span className="badge b-bad s4-status" data-tone="error">{bad} <Money c={d} /></span>;
 }
 
 /** which reconciling-item list is open, per company and month – kept while you jump to a transaction and come back */
@@ -102,13 +102,13 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       <div className="row wrap jc-between gap-3">
         <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
         <span className="row wrap gap-2">
-          {alert && <span className={`badge ${alert.bad ? 'b-bad' : 'b-warn'}`} data-testid="closing-alert">{alert.text}</span>}
+          {alert && <span className={`badge s4-status ${alert.bad ? 'b-bad' : 'b-warn'}`} data-tone={alert.bad ? 'error' : 'warning'} data-testid="closing-alert">{alert.text}</span>}
           <ClosingDay s={s} entity={entity} ym={ym} close={t.close} />
         </span>
       </div>
 
-      <div className="card pad col tie-bal">
-        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 p-1-3 badge ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`}>{bracketText(t.label)}</span></div>
+      <div className="card s4-card pad col tie-bal">
+        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 badge s4-status ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} data-tone={t.state === 'ok' ? 'success' : t.state === 'bad' ? 'error' : undefined}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
           <div className="tie-grp" role="group" aria-label="From the Bank Statement"><h4>From the Bank Statement</h4><div className="tie-grp-in">
           <MoneyInput key={key + 'tie-begin'} id="tie-begin" feeds="Bank Statement" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
@@ -123,9 +123,9 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.prevEnd !== undefined && (
           <div className="row wrap fs-13 tie-cont" data-testid="continuity">
             <span className="muted">Last Month's Ending Balance ({monthLabel(t.prevYm)}, as of {fmtDate(addDays(t.start, -1))})</span><b><Money c={t.prevEnd} /></b>
-            {t.contDiff === undefined ? <span className="badge b-mute">Used as This Month's Beginning Balance</span>
-              : t.contDiff === 0 ? <span className="badge b-ok"><Icon name="check" size={12} /> Matches Beginning Balance</span>
-                : <span className="badge b-bad">Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
+            {t.contDiff === undefined ? <span className="badge b-mute s4-status">Used as This Month's Beginning Balance</span>
+              : t.contDiff === 0 ? <span className="badge b-ok s4-status" data-tone="success"><Icon name="check" size={12} /> Matches Beginning Balance</span>
+                : <span className="badge b-bad s4-status" data-tone="error">Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
           </div>
         )}
         {glTotal !== undefined && (bookSuggest === undefined ? t.clears && t.sapBank === undefined : t.sapBank !== bookSuggest) && (
@@ -134,14 +134,14 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
             {t.clears ? <><span>The {t.ent.outstandingGL || 'outstanding GL'} SAP Documents through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b>
               {bookSuggest === undefined ? <> – enter the SAP Cleared Bank Balance first: the SAP Bank Balance is both together.</>
                 : <>; with the cleared balance that is <b><Money c={bookSuggest} /></b></>}</span>
-              {bookSuggest !== undefined && <button className="btn sm" onClick={() => set({ sapBankCents: bookSuggest })}>Use as SAP Bank Balance</button>}</>
+              {bookSuggest !== undefined && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => set({ sapBankCents: bookSuggest })}>Use as SAP Bank Balance</button>}</>
               : <><span>The SAP Documents imported through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b></span>
-                <button className="btn sm" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP Bank Balance</button></>}
+                <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP Bank Balance</button></>}
           </div>
         )}
         <div className={`tie-complete ${t.complete ? 'on' : ''}`}>
-          <label className="chk"><input type="checkbox" checked={t.complete} disabled={!t.txnCount}
-            onChange={e => set({ stmtComplete: e.target.checked && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })} />
+          <label className="chk s4-checkbox"><input type="checkbox" checked={t.complete} disabled={!t.txnCount}
+            onChange={e => set({ stmtComplete: e.target.checked && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })} /><span className="s4-checkbox-box" />
             <span><b>The full {monthLabel(ym)} statement is in</b> – no more transactions to come{last ? ` after ${last}` : ''}</span></label>
           <span className="faint tie-complete-sub">{t.completeLost
             ? <span className="warn-t">More transactions came in after you confirmed. Check the ending balance, then confirm again.</span>
@@ -152,7 +152,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
 
       <div className="tie-checks">
-        <div className="card pad col">
+        <div className="card s4-card pad col">
           <div className="row jc-between"><h3>Bank Statement</h3><Check d={t.bankCheck} ok="Ties" bad="Off by" /></div>
           <div className="kv">
             <Line k="Beginning Balance" v={t.begin} />
@@ -165,7 +165,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         </div>
 
         {t.clears ? (
-          <div className="card pad col">
+          <div className="card s4-card pad col">
             <div className="row jc-between"><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="Ties" bad="Off by" /></div>
             <div className="kv">
               <Line k="Bank Ending Balance" v={t.bankEnd} />
@@ -181,7 +181,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
           </div>
         ) : null}
 
-        <div className="card pad col">
+        <div className="card s4-card pad col">
           <div className="row jc-between"><h3>{t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'}</h3><Check d={t.diffBook} ok="Ties" bad="Off by" /></div>
           <div className="kv">
             <Line k="Bank Ending Balance" v={t.bankEnd} />
@@ -234,13 +234,13 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
   return (
     <div className="row wrap gap-2 tie-close" data-testid="closing-day">
       <label className="row gap-2" htmlFor="tie-close"><span className="fw-600">Closing Day:</span><span>{fmtLongDate(close)}</span></label>
-      <input id="tie-close" type="date" className="tie-date" value={close} min={range.min} max={range.max} aria-label="Closing Day"
+      <Box className="tie-date"><input id="tie-close" type="date" className="tie-date" value={close} min={range.min} max={range.max} aria-label="Closing Day"
         title="The last date whose Bank Transactions belong to this month's rec"
-        onChange={e => { const v = e.target.value; if (v && v >= range.min && v <= range.max) change(v); }} />
+        onChange={e => { const v = e.target.value; if (v && v >= range.min && v <= range.max) change(v); }} /></Box>
       {!isEnd && <button className="lnk fs-13" onClick={() => change(undefined)}>Reset to Last Day</button>}
       {ask && (
         <Modal title="Change the Closing Day?" onClose={() => setAsk(null)}
-          footer={<><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" onClick={() => { store.setClosingDay(entity, ym, ask.day); setAsk(null); }}>Change Closing Day</button></>}>
+          footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary s4-button" data-variant="filled" onClick={() => { store.setClosingDay(entity, ym, ask.day); setAsk(null); }}>Change Closing Day</button></>}>
           <div className="col gap-2">
             <div>Closing day {fmtLongDate(close)} → <b>{fmtLongDate(ask.day ?? monthEnd(ym))}</b></div>
             {ask.text.map((x, i) => <div key={i}>{/Beginning Balance/.test(x) ? bracketText(x) : `${x} – their matches and JEs go with them.`}</div>)}
@@ -261,26 +261,26 @@ function KnownCard({ items, cents, off, open, toggle, set, optionOff }: { option
     set([...items, { id: `k${Date.now().toString(36)}${items.length}`, label: label.trim(), cents: c }]); setLabel(''); setAmt(''); setBad(false);
   };
   return (
-    <div className="card" id="tie-known">
+    <div className="card s4-card" id="tie-known">
       <button className="tie-head" onClick={toggle} aria-expanded={open}>
         <span className="row tie-head-row"><b>Known Variances</b><span className="faint">{items.length}</span><span className="grow" /><Money c={cents} /><span className={`tie-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
         {open && <span className="faint tie-sub">Standing differences you know about and accept (for example Unreported Details). They count toward the tie-out and show in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance – the same number as "Off by".</span>}
       </button>
       {open && (
         <div className="col gap-2 pad">
-          {optionOff && <div className="badge b-warn ws-normal">Known Variances is turned off for this company in Settings. What is entered here still counts.</div>}
+          {optionOff && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">Known Variances is turned off for this company in Settings. What is entered here still counts.</div>}
           {items.length ? (
-            <div className="tbl-wrap"><table className="t"><thead><tr><th>Description</th><th className="r">Amount</th><th /></tr></thead>
+            <div className="tbl-wrap"><table className="t s4-table"><thead><tr><th>Description</th><th className="r s4-num">Amount</th><th /></tr></thead>
               <tbody>{items.map(k => (
-                <tr key={k.id}><td className="dcol"><div className="desc">{k.label}</div></td><td className="r"><Money c={k.cents} /></td>
-                  <td className="r"><button className="btn sm" aria-label={`Remove ${k.label}`} onClick={() => set(items.filter(x => x.id !== k.id))}>Remove</button></td></tr>))}</tbody></table></div>
+                <tr key={k.id}><td className="dcol"><div className="desc">{k.label}</div></td><td className="r s4-num"><Money c={k.cents} /></td>
+                  <td className="r s4-num"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" aria-label={`Remove ${k.label}`} onClick={() => set(items.filter(x => x.id !== k.id))}>Remove</button></td></tr>))}</tbody></table></div>
           ) : <div className="muted">None.</div>}
           <div className="row wrap gap-2">
-            <input type="text" aria-label="Known Variance Description" placeholder="Description (e.g. Unreported Details)" value={label} onChange={e => setLabel(e.target.value)} />
-            <input type="text" inputMode="decimal" aria-label="Known Variance Amount" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') add(parseMoney(amt)); }} />
-            <button className="btn sm primary" onClick={() => add(parseMoney(amt))}>Add Known Variance</button>
-            {off !== undefined && off !== 0 && <button className="btn sm" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
+            <Box><input type="text" aria-label="Known Variance Description" placeholder="Description (e.g. Unreported Details)" value={label} onChange={e => setLabel(e.target.value)} /></Box>
+            <Box><input type="text" inputMode="decimal" aria-label="Known Variance Amount" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') add(parseMoney(amt)); }} /></Box>
+            <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => add(parseMoney(amt))}>Add Known Variance</button>
+            {off !== undefined && off !== 0 && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
           </div>
           {bad && <div className="warn-t fs-13">Enter a description and a non-zero amount.</div>}
         </div>
@@ -294,7 +294,7 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note, extra =
   const total = items.reduce((a, x) => a + x.cents, 0);   // `extra` rows are listed, never added (already counted elsewhere)
   const { sorted, th } = useSort([...items, ...extra], { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
   return (
-    <div className="card" id={`tie-${id}`}>
+    <div className="card s4-card" id={`tie-${id}`}>
       <button className="tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
         <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}{extra.length ? ` + ${extra.length} Partial Match` : ''}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
         {isOpen && <span className="faint tie-sub">{sub}</span>}
@@ -302,11 +302,11 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note, extra =
       </button>
       {isOpen && (<>
         {items.length || extra.length ? (
-          <div className="tbl-wrap"><table className="t"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
+          <div className="tbl-wrap"><table className="t s4-table"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
             <tbody>{sorted.map(x => (
               <tr key={x.id + x.date} className={openTxn ? 'r' : ''} onClick={openTxn ? () => openTxn(x.id) : undefined}>
                 <td><DateCopy iso={x.date} /></td><td className="dcol"><div className="desc">{x.desc}</div></td><td className="mono">{x.doc}</td>
-                <td className="muted nw">{x.extra ?? x.note}</td><td className="r"><Money c={x.cents} /></td></tr>))}</tbody></table></div>
+                <td className="muted nw">{x.extra ?? x.note}</td><td className="r s4-num"><Money c={x.cents} /></td></tr>))}</tbody></table></div>
         ) : <div className="pad muted">None.</div>}
       </>)}
     </div>

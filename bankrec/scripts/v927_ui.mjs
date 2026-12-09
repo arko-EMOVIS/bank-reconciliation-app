@@ -54,7 +54,7 @@ const m = await p.evaluate(() => {
 ok(m.left >= 8 && m.right <= m.W - 8 && m.top >= 0 && m.bottom <= m.H, `the menu is inside the window (${Math.round(m.left)}–${Math.round(m.right)} of ${m.W})`);
 ok(m.inBody && !m.clipped, 'the menu is on document.body, so no pane clips it');
 ok(m.firsts.length >= 3 && m.firsts.every(Boolean), `every item's first letter shows (${m.firsts.length} items)`);
-ok(m.alpha >= .85, `the menu's glass is ${m.alpha} opaque (Orion's modal tint), so the tiles don't read through`);
+ok(m.alpha >= .74, `the menu's glass is ${m.alpha} opaque (v9.31: Orion's own float glass, 75%), so the tiles don't read through`);
 await p.locator('.ptab-menu').screenshot({ path: P_SCREENS + 'v927-other-menu.png' });
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 ok(await p.locator('.ptab-menu').count() === 0 && await p.evaluate(() => document.activeElement?.classList.contains('ptab-other')), 'Escape closes it and puts focus back on Other');
@@ -115,7 +115,8 @@ await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(30
 
 console.log('Month End');
 await go('Month End'); await p.waitForTimeout(300);
-const dt = await p.locator('input[type=date]').first().evaluate(el => { const a = getComputedStyle(el), f = getComputedStyle(document.querySelector('input[type=text]')); return { bg: a.backgroundColor === f.backgroundColor, line: a.borderTopColor, r: a.borderTopLeftRadius }; });
+// v9.31: the date input sits in an Orion text field like the text boxes; the field's box (::before) carries the fill, line and corner
+const dt = await p.locator('input[type=date]').first().evaluate(el => { const box = x => { const fld = x.closest('.s4-text-field'); return fld ? getComputedStyle(fld, '::before') : getComputedStyle(x); }; const a = box(el), f = box(document.querySelector('.s4-text-field > input[type=text]') ?? document.querySelector('input[type=text]')); return { bg: a.backgroundColor === f.backgroundColor, line: a.borderTopStyle === 'none' || a.borderTopWidth === '0px' ? 'transparent' : a.borderTopColor, r: a.borderTopLeftRadius }; });
 ok(dt.bg && /0\)$|transparent/.test(dt.line) && dt.r === '8px', `#21 the Closing Day picker is an Orion field (filled like the text boxes, no outline, ${dt.r} corner)`);
 const empty = await p.locator('.amt-empty').first().evaluate(el => { const s = getComputedStyle(el); return { style: s.borderTopStyle, w: s.borderTopWidth, bg: s.backgroundColor }; });
 ok(empty.style !== 'dashed' && empty.w === '0px' && !/, 0\)$|transparent/.test(empty.bg), `#23 an empty amount is a quiet filled placeholder (border ${empty.w} ${empty.style}, ${empty.bg})`);
