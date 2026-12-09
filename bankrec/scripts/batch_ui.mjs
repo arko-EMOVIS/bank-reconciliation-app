@@ -94,7 +94,9 @@ ok(await p.locator('.tie-grp').count() === 2, 'the balances are in two groups (b
 const lab = await p.locator('label.tie-in').first().boundingBox(), inp = await p.locator('label.tie-in input').first().boundingBox();
 ok(inp.y > lab.y && Math.abs(inp.x - lab.x) < 2, 'each box sits directly under its own label');
 const card = await p.locator('.tie-checks .card').first().boundingBox();
-ok(card.width <= 30 * 16 + 4, `a tie-out card is at most 30rem wide (${Math.round(card.width)}px at 1920)`);
+// v9.32 (owner review): Month End uses the window – the 30rem cap is gone; the three check cards share the row instead
+const row3 = await p.locator('.tie-checks').boundingBox(), nCards = await p.locator('.tie-checks > .card').count();
+ok(card.width <= row3.width / nCards + 4 && card.width >= row3.width / nCards - 40, `a tie-out card takes its share of the row (${Math.round(card.width)} of ${Math.round(row3.width)}px at 1920)`);
 await p.screenshot({ path: P_SCREENS + 'month-end-1920.png', fullPage: true });
 ok(!errs.length, 'no page errors ' + errs.join('; '));
 await b.close();

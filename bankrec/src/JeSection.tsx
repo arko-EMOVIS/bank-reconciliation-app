@@ -29,14 +29,15 @@ export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: strin
     onDone?.();
   };
   const state = !dirty && saved ? 'saved' : dirty && !d ? 'remove' : dirty ? 'save' : 'idle';
-  // Orion 0049: the pen ("Change the number") never puts the cursor in the box; the box's holder takes the focus (so it isn't lost
-  // with the pen) and the person's own click or Tab goes into the field
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (focus) box.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // v9.32 (owner: "can't type in the SAP Document box"): the pen ("Change the number") is the person's own click on a control whose one
+  // job is to edit this number, so the cursor goes into the box with it, as Orion 0087 does for a search button. v9.30 handed focus to
+  // the box's holder instead (a reading of 0049), so typing after the pen went nowhere – on Transactions the digits even set owners.
+  const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focus) { const el = inp.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={box} className="posted-doc" tabIndex={focus ? -1 : undefined} onClick={e => e.stopPropagation()}>
+    <div className="posted-doc" onClick={e => e.stopPropagation()}>
       <span className={`doc-box s4-text-field ${state}`}>
-        <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
+        <input ref={inp} type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
         {(state === 'save' || state === 'remove') && <button type="button" className={`doc-save s4-button ${state}`} data-size="xs" data-variant={state === 'remove' ? 'text' : 'filled'} data-color={state === 'remove' ? 'error' : undefined} onMouseDown={e => e.preventDefault()} onClick={commit} title={d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document'} aria-label={state === 'remove' ? 'Remove' : 'Save'}>
           {state === 'remove' ? 'Remove' : <>Save <span className="ret" aria-hidden>↵</span></>}
         </button>}

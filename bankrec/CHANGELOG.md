@@ -405,3 +405,16 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - Fixes on the way: the rail keeps its layout while it opens and closes (no mid-motion jumps); the Payments ID commits on blur; focus returns to the opener after Escape in panels.
 - Checks updated to assert Orion's look where a custom look was removed (no functional assertion dropped). Orion defects found are listed in `ORION-MIGRATION.md`.
 - package.json version 9.31.0.
+
+## v9.32 (2026-12-09) – Orion phase 7: owner review polish
+- **Typing into SAP Document boxes (bug)**: two causes. The pen ("Change the number") put the focus on the box's holder instead of the box since v9.30, so typed digits went nowhere (on Transactions they set owners); it now puts the cursor in the box. And since v9.31 the box is an Orion field whose input fills only the middle of it, with nothing making the rest clickable (Orion's `text-field.js` is not loaded) – the row and the box stop the click from bubbling, so a click on the box's padding focused nothing. `main.tsx` now gives every Orion field its whole box as the hit area.
+- **Field focus**: a clicked field shows Orion's quiet hairline inside its box, a tabbed one the focus ring round its box; the bare input no longer draws a square ring over its neighbours.
+- **Month picker**: hover does nothing; the neighbouring months show only while the wheel turns and fade out after it stops (the wheel is still said in the tooltip).
+- **Selected JE / Pay and other toggles** are a neutral selection, not a black slab. **Checkboxes** are clear squares with a line.
+- **Payments**: on wide screens the bank description has its own sortable column; quieter rule marking (the Rule chip, no pink fill).
+- **Month End** uses the window width (balances and checks side by side on 1900px+), no repeated "Closing Day" date, helper text on one or two lines; the reconciling-items tables give Description the room and always show Amount, no sideways scroll.
+- **Rules**: long keywords wrap inside their cell; Rules and Payees use the full width. **Detail pane Payment**: no gray box round Vendor / ID.
+- **Dashboard**: the month's progress bar is back (an Orion meter; Orion's card had squeezed it to nothing). The history since v9.24 was checked for other lost elements: none.
+- Calm pass: one helper-text style (`.screen-hint`), Journal Entries headers on one line, the Clearing header start-aligned.
+- Check: `scripts/v932_ui.mjs` (added to `check:ui`); `month_dd_ui.mjs` updated for the wheel-only hint.
+- package.json version 9.32.0.

@@ -51,7 +51,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
         <div className="grow" />
         <div className="col gap-1 minw-200">
           <span className="muted fs-12_5">{entered} of {days.length} entered</span>
-          <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={days.length} aria-valuenow={entered}><i className="seg-ok" style={{ width: `${(entered / days.length) * 100}%` }} /></div>
+          <div className="bar s4-meter" role="progressbar" aria-label="Posting dates entered" aria-valuemin={0} aria-valuemax={days.length} aria-valuenow={entered}><div className="s4-meter-track"><i className="s4-meter-fill seg-ok" data-zero={entered ? undefined : ''} style={{ '--value': +((entered / days.length) * 100).toFixed(3) } as React.CSSProperties} /></div></div>
         </div>
       </div>
       {unmatched > 0 && <div className="faint fs-12_5">{unmatched} Bank Transaction{unmatched === 1 ? ' isn’t' : 's aren’t'} matched to SAP yet – {unmatched === 1 ? 'it gets' : 'they get'} a clearing line once matched.</div>}
