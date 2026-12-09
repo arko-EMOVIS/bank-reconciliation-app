@@ -31,6 +31,7 @@ next one starts.
 | 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | Done (v9.28.0 Journal Entries, v9.29.0 the rest) – see below |
 | 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | Done (v9.30.0) – see below |
 | 6 | Native Orion | The app reads as built from scratch with Orion: Orion's own components (data table with `.s4-table-sort` and folding columns, top app bar title and actions, nav rail motion, tooltips, toggles, task panels) replace the tailored looks; `styles.css` keeps only the app's own elements and commented departures. Dark mode neutral (no `data-gray`). | Done (v9.31.0) – see below |
+| 7 | Owner review polish | The owner's review of v9.31 at 1920 / 2560: typing into SAP Document boxes fixed (pen focus, whole-field hit area), field focus marks concentric with the field, month hint only while the wheel turns, neutral toggles, clear checkbox squares, Payments' description column, Month End and the reconciling items using the window, keyword chips wrapping, the Dashboard meter restored, a calm pass. | Done (v9.32.0) – see below |
 
 ## Open questions for the owner
 
@@ -151,3 +152,27 @@ the departures below, each commented. One more Orion file is vendored unmodified
 2. `.s4-top-app-bar > *` sets `color: on-surface`, which overrides a filled `.s4-button` placed straight in the bar (2.66:1); it works only
    inside `.s4-app-bar-actions`.
 3. The collapsed rail's section titles shrink to 16px only once settled, so the items jump when the rail starts to expand (a mid-motion snap).
+
+## Phase 7 status (done: v9.32.0, owner review polish)
+
+Owner's review of v9.31 on 1920x1080 and 2560x1440 (twelve items). What changed is in `CHANGELOG.md` and `NOTES.md` (Styling rules →
+Owner review polish); `scripts/v932_ui.mjs` holds the checks, starting with typing into every SAP Document box.
+
+### Departures added (each commented in `styles.css`)
+
+- Toggle buttons (`.s4-button[data-toggle]`) draw their pressed state as the neutral selection (0070 / 0082 / 0085) instead of Orion's
+  inverse surface (neutral) or secondary container (tonal).
+- Checkboxes draw the Soft Square checkbox.css describes (Orion issue #8).
+- `main.tsx` does two jobs of Orion's scripts the app does not load: `data-s4-focus` (core.js) and the whole field as the hit area
+  (text-field.js), the latter in the capture phase since app rows stop click bubbling (Orion issue #12 covers the focus part).
+- Month End lays the balances card and the checks side by side only from 1900px of content (a container query), otherwise stacked full width.
+
+### Orion defects found (to log on `4RK0S4H4/Orion`, label `from-app`)
+
+4. A toggle `.s4-button[data-toggle][aria-pressed="true"]` with `data-color="neutral"` draws the inverse surface (a black slab beside the
+   accent) and a tonal toggle the secondary container; neither is the neutral selection decisions 0070 / 0082 / 0085 ask for.
+5. `.s4-text-field` puts its control in one grid column; without `text-field.js` a click on the field's padding or label row focuses
+   nothing, and nothing in the CSS says so (a React app does not load the script). A CSS-only fallback (the control stretched over the
+   box, or a documented requirement) would avoid the dead area.
+6. `.s4-card` is a centred flex column, so an app element that is both a card and a row (a header with a title and a meter) collapses its
+   flexible child to zero width and centres the rest; worth a note in the card README or a `data-layout="row"` variant.
