@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BankTxn, Coding, CodingLine, Entity, Rule, Store } from './core/types';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
 import { store, useStore } from './store';
-import { Badge, CopyCell, DateTextCopy, FromRule, Icon, Money, PART_MIN, PartCopy, Suggest, copyText, goView } from './ui';
+import { Badge, CopyCell, DateTextCopy, FromRule, Icon, Money, PART_MIN, PartCopy, Suggest, copyText, goView, Field, FieldCtx, InkGroup } from './ui';
 import { codingFromRule, ruleFor, ruleForCompany } from './core/rules';
 import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, lineSide, needsCostObject, postingGL, sameFor, sapDoc, withLines } from './core/je';
 import { doUndo, undoToast, type ToastFn } from './UndoBar';
@@ -35,9 +35,9 @@ export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: strin
   useEffect(() => { if (focus) box.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={box} className="posted-doc" tabIndex={focus ? -1 : undefined} onClick={e => e.stopPropagation()}>
-      <span className={`doc-box ${state}`}>
+      <span className={`doc-box s4-text-field ${state}`}>
         <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
-        {(state === 'save' || state === 'remove') && <button type="button" className={`doc-save ${state}`} onMouseDown={e => e.preventDefault()} onClick={commit} title={d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document'} aria-label={state === 'remove' ? 'Remove' : 'Save'}>
+        {(state === 'save' || state === 'remove') && <button type="button" className={`doc-save s4-button ${state}`} data-size="xs" data-variant={state === 'remove' ? 'text' : 'filled'} data-color={state === 'remove' ? 'error' : undefined} onMouseDown={e => e.preventDefault()} onClick={commit} title={d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document'} aria-label={state === 'remove' ? 'Remove' : 'Save'}>
           {state === 'remove' ? 'Remove' : <>Save <span className="ret" aria-hidden>↵</span></>}
         </button>}
       </span>
@@ -54,7 +54,7 @@ export function DocList({ docs, tone, label }: { docs: string[]; tone: 'ok' | 'd
   const [open, setOpen] = useState(false);
   return (
     <span className="doc-list" data-testid="doc-list">
-      <button type="button" className={`badge b-${tone} doc-n`} aria-expanded={open} title={open ? 'Hide the SAP Documents' : 'Show the SAP Documents'} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>
+      <button type="button" className={`badge b-${tone} doc-n s4-status`} data-tone={tone === 'ok' ? 'success' : tone === 'diff' ? 'error' : undefined} aria-expanded={open} title={open ? 'Hide the SAP Documents' : 'Show the SAP Documents'} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>
         {docs.length} SAP Documents · {label}<span className={`acc-chev ${open ? 'up' : ''}`}><Icon name="chev" size={12} /></span></button>
       {open && <span className="doc-grid" onClick={e => e.stopPropagation()}>{docs.map(d => <DocNo key={d} doc={d} />)}</span>}
     </span>
@@ -72,16 +72,16 @@ export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: Toa
   useEffect(() => { if (wasEdit.current && !edit && (!document.activeElement || document.activeElement === document.body)) pen.current?.focus({ preventScroll: true }); wasEdit.current = edit; }, [edit]);
   const docs = r.docs;
   if (r.status === 'matched') return docs.length > 1 ? <DocList docs={docs} tone="ok" label="Matched" />
-    : <span className="badge b-ok doc-chip" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'}<span className="dc-sep">·</span>Matched</span>;
+    : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'}<span className="dc-sep">·</span>Matched</span>;
   const shown = t.coding?.fx && t.payment && r.sapLines.length ? r.sapLines.map(l => l.doc) : [];
   return (
     <span className="doc-cell">
-      {shown.length > 0 && (shown.length > 1 ? <DocList docs={shown} tone="ok" label={payTab ? 'Matched' : 'Payment'} /> : <span className="badge b-ok doc-chip" data-testid="pair-doc" title="The payment's SAP Document">{<DocNo doc={shown[0]} />}<span className="dc-sep">·</span>{payTab ? 'Matched' : 'Payment'}</span>)}
+      {shown.length > 0 && (shown.length > 1 ? <DocList docs={shown} tone="ok" label={payTab ? 'Matched' : 'Payment'} /> : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="pair-doc" title="The payment's SAP Document">{<DocNo doc={shown[0]} />}<span className="dc-sep">·</span>{payTab ? 'Matched' : 'Payment'}</span>)}
       {r.status === 'diff' && docs.length > 0 && <span className="row gap-1 no-wrap">{docs.length > 2 ? <DocList docs={docs} tone="diff" label="Partial Match" /> : <>{docs.map(d => <span key={d} className="chip doc-chip">{<DocNo doc={d} />}</span>)}<Badge status="diff" label="Partial Match" /></>}</span>}
       {r.status === 'diff' && extra}
       {r.status !== 'diff' && !noBox && !(payTab && shown.length) && (r.pending && !edit
         ? <span className="doc-pending" data-testid="pending-match" title={`${PENDING_MATCH} – ${PENDING_HINT}`}><CopyCell value={t.jeDoc || docs[0] || ''} label="SAP Document" mono className="doc-cc" title={`${PENDING_MATCH} – copy ${t.jeDoc || docs[0]}`} />
-            <button ref={pen} type="button" className="btn subtle icon doc-edit" aria-label={`Change SAP Document ${t.jeDoc || docs.join(', ')} (${PENDING_MATCH})`} title="Change the number" onClick={e => { e.stopPropagation(); setEdit(true); }}><Icon name="pen" size={13} /></button></span>
+            <button ref={pen} type="button" className="btn subtle icon doc-edit s4-icon-button" aria-label={`Change SAP Document ${t.jeDoc || docs.join(', ')} (${PENDING_MATCH})`} title="Change the number" onClick={e => { e.stopPropagation(); setEdit(true); }}><Icon name="pen" size={13} /></button></span>
         : <SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} focus={edit} onDone={() => setEdit(false)} />)}
     </span>
   );
@@ -116,11 +116,11 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding;
   const opt = (req: boolean) => (req ? <span title="One of Cost Center / WBS Element is required for this GL">*</span> : <span className="faint">optional</span>);
   return (
     <div className={`je-grid ${mark ? 'from-rule' : ''}`} onKeyDown={e => { if (e.key === 'Enter' && onEnter && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); onEnter(); } }}>
-      <label className="f">Offset GL Account *<input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} />{gp && <span className="err">{gp}</span>}</label>
-      <label className="f"><span>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
-      <label className="f span2">Text *<span className="in-rule"><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={`${tp ? 'bad' : ''} ${mark ? 'has-chip' : ''}`} />{mark}</span>{tp && <span className="err">{tp}</span>}</label>
-      <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
-      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder={`e.g. ${t.entity}-…`} aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <Field label="Offset GL Account *" error={(gp) ? gp : undefined}><input type="text" inputMode="numeric" value={c.gl} onChange={e => set('gl', e.target.value.replace(/\D/g, '').slice(0, 8))} onBlur={onBlur} placeholder="e.g. 62270000" aria-invalid={!!gp} className={gp ? 'bad' : ''} /></Field>
+      <Field label={<>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</>} error={(ap) ? ap : undefined}><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} /></Field>
+      <Field label="Text *" className="span2 in-rule" error={tp || undefined} trailing={mark}><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={`${tp ? 'bad' : ''} ${mark ? 'has-chip' : ''}`} /></Field>
+      <Field label={<>Cost Center {opt(need)}</>} error={(op) ? op : undefined}><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} /></Field>
+      <Field label={<>WBS Element / Project # {opt(need)}</>}><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder={`e.g. ${t.entity}-…`} aria-invalid={!!op} className={op ? 'bad' : ''} /></Field>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );
@@ -133,8 +133,8 @@ export function JeTable({ t, ent }: { t: BankTxn; ent: Entity }) {
   const has = (k: 'taxJurisdiction' | 'assignment' | 'costCenter' | 'wbs') => je.some(l => l[k]);
   const ln = je.length >= PART_MIN;   // #296 – line numbers for Copy Part
   return (
-    <div className="je-prev-wrap"><table className="je-prev"><thead><tr>{ln && <th className="ln" title="Line">#</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th className="wide2">Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th className="wide2">WBS Element</th>}</tr></thead>
-      <tbody>{je.map((l, i) => <tr key={i}>{ln && <td className="ln faint">{i + 1}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td className="wide2">{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono wide2">{l.wbs}</td>}</tr>)}</tbody></table></div>
+    <div className="je-prev-wrap"><table className="je-prev"><thead><tr>{ln && <th className="ln" title="Line">#</th>}<th className="drcr-h" title="Not pasted – pick it by hand in SAP">Debit / Credit</th><th>GL</th><th className="r s4-num">Amount</th>{has('taxJurisdiction') && <th title="Tax Jurisdiction">Tax Jur.</th>}{has('assignment') && <th>Assignment</th>}<th className="wide2">Text</th><th>Company Code</th>{has('costCenter') && <th>Cost Center</th>}{has('wbs') && <th className="wide2">WBS Element</th>}</tr></thead>
+      <tbody>{je.map((l, i) => <tr key={i}>{ln && <td className="ln faint">{i + 1}</td>}<td><span className={`drcr ${l.side === 'Dr' ? 'dr' : 'cr'}`}>{l.side === 'Dr' ? 'Debit' : 'Credit'}</span></td><td className="mono nw">{l.gl}</td><td className="r num s4-num">{(l.cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>{has('taxJurisdiction') && <td className="mono nw">{l.taxJurisdiction}</td>}{has('assignment') && <td>{l.assignment}</td>}<td className="wide2">{l.text}</td><td className="mono">{l.company}</td>{has('costCenter') && <td className="mono">{l.costCenter}</td>}{has('wbs') && <td className="mono wide2">{l.wbs}</td>}</tr>)}</tbody></table></div>
   );
 }
 
@@ -178,7 +178,7 @@ function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; d
   return (
     <div className="sug p-7px-10px" data-testid="rule-differs">
       <span className="fs-13"><Icon name="spark" size={13} /> Your rule “{ruleName(rule)}” fits this description, but its amount is {fmtMoney(Math.abs(rule.amountCents ?? 0))} and this line is {fmtMoney(amt)} – check it.</span>
-      <div className="row wrap"><button className="btn sm" onClick={() => toast(store.updateRuleAmount(rule.id, amt))}>Update Rule to {fmtMoney(amt)}</button></div>
+      <div className="row wrap"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => toast(store.updateRuleAmount(rule.id, amt))}>Update Rule to {fmtMoney(amt)}</button></div>
     </div>
   );
 }
@@ -187,7 +187,8 @@ function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; d
 function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: number) => void; label: string }) {
   const [v, setV] = useState(cents ? (cents / 100).toFixed(2) : '');
   useEffect(() => { const n = Math.round((parseFloat(v.replace(/,/g, '')) || 0) * 100); if (n !== cents) setV(cents ? (cents / 100).toFixed(2) : ''); }, [cents]); // eslint-disable-line react-hooks/exhaustive-deps  // changed from outside (Use Remaining): show it
-  return <input type="text" inputMode="decimal" className="je-amt num" value={v} placeholder="0.00" aria-label={label}
+  const fid = useContext(FieldCtx);
+  return <input id={fid ?? undefined} type="text" inputMode="decimal" className="je-amt num" value={v} placeholder="0.00" aria-label={label}
     onChange={e => { const x = e.target.value.replace(/[^\d.,]/g, ''); setV(x); onChange(Math.round((parseFloat(x.replace(/,/g, '')) || 0) * 100)); }}
     onBlur={() => setV(cents ? (cents / 100).toFixed(2) : '')} />;
 }
@@ -195,9 +196,7 @@ function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: nu
 /** #282 – Debit / Credit for one offset line (like SAP's D/C column). The default is the other side of the bank line. */
 function DcSwitch({ side, line, onChange }: { side: 'Dr' | 'Cr'; line: number; onChange: (s: 'Dr' | 'Cr') => void }) {
   return (
-    <span className="dc-switch" role="radiogroup" aria-label={`Debit or Credit for line ${line}`} data-testid="je-dc">
-      {(['Dr', 'Cr'] as const).map(x => <button key={x} type="button" role="radio" aria-checked={side === x} className={`${side === x ? 'on' : ''} ${x === 'Dr' ? 'dr' : 'cr'}`} onClick={() => onChange(x)}>{x === 'Dr' ? 'Debit' : 'Credit'}</button>)}
-    </span>
+    <InkGroup className="dc-switch" label={`Debit or Credit for line ${line}`} testId="je-dc" value={side} onChange={onChange} options={[{ id: 'Dr', label: 'Debit', className: 'dr' }, { id: 'Cr', label: 'Credit', className: 'cr' }]} />
   );
 }
 
@@ -219,7 +218,7 @@ export function ApplyRule({ t, diffCents, toast, label = 'Apply a Rule…' }: { 
   return open
     ? <Suggest className="apply-rule" testId="apply-rule" autoFocus openOnFocus max={12} minList={420} value={q} onChange={setQ} items={items} ariaLabel="Apply a Rule" placeholder="Search your rules – name, GL or text" empty="No rule matches"
         onPick={i => apply(i.key)} onCommit={() => { setOpen(false); setQ(''); }} onEscape={() => { setOpen(false); setQ(''); }} />
-    : <button type="button" className="btn sm" data-testid="apply-rule-btn" title="Fill this entry in from one of your rules, this time only – the rule doesn't change" onClick={() => setOpen(true)}><Icon name="spark" size={14} /> {label}</button>;
+    : <button type="button" className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" data-testid="apply-rule-btn" title="Fill this entry in from one of your rules, this time only – the rule doesn't change" onClick={() => setOpen(true)}><Icon name="spark" size={14} /> {label}</button>;
 }
 
 /** Journal Entries panel: fill in → copy into SAP (with the SAP Document box at the bottom, #256), two steps. Saving opens step 2; copying keeps it open
@@ -285,10 +284,10 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
   return (
     <div className="je-acc keep-copy">
       {(diff !== undefined || (t.coding && !t.coding.fx && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim()) || missingGL) && <div className="je-warns">
-        {t.coding?.fx && <div className="badge b-info ws-normal" data-testid="fx-badge">FX {t.coding.fx === 'loss' ? 'Loss' : 'Gain'} – books the difference between what the bank paid and what SAP recorded. No tax jurisdiction; Cost Center / WBS Element optional.</div>}
+        {t.coding?.fx && <div className="badge b-info s4-banner ws-normal" data-tone="info" data-testid="fx-badge">FX {t.coding.fx === 'loss' ? 'Loss' : 'Gain'} – books the difference between what the bank paid and what SAP recorded. No tax jurisdiction; Cost Center / WBS Element optional.</div>}
         {diff !== undefined && <div className="muted fs-13">Books the difference of <Money c={diff} /> (bank vs. matched SAP Documents).</div>}
-        {t.coding && !t.coding.fx && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn ws-normal">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
-        {missingGL && <div className="badge b-warn ws-normal">Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
+        {t.coding && !t.coding.fx && isTaxGL(t.coding.gl) && !ent.taxJurisdiction?.trim() && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">No Tax Jurisdiction is set for company {ent.code} (Settings → Companies & GL Accounts); it will paste blank.</div>}
+        {missingGL && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">Set the {ent.clears ? 'outstanding bank' : 'bank'} GL for {ent.code} in Settings before copying.</div>}
       </div>}
 
       <AccStep n={1} title="Fill In the Entry" done={ready && !dirty} open={step === 1} onOpen={() => open(1)} summary={sum}>
@@ -302,11 +301,10 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
                   <div className="je-line-h">
                     <b>Line {i + 1}</b>
                     <DcSwitch side={lineSide(l, signed)} line={i + 1} onChange={side => setLine(i, { same: sameFor(side, signed) })} />
-                    <label className="f f-row">Amount <AmountBox cents={l.cents} label={`Amount for line ${i + 1}`} onChange={n => setLine(i, { cents: n })} />
-                      {tried && !(l.cents > 0) && <span className="err">Enter an amount</span>}</label>
+                    <Field label="Amount" className="f-row" error={tried && !(l.cents > 0) ? 'Enter an amount' : undefined}><AmountBox cents={l.cents} label={`Amount for line ${i + 1}`} onChange={n => setLine(i, { cents: n })} /></Field>
                     <span className="grow" />
-                    {left !== 0 && <button className="btn sm" disabled={l.cents + (l.same ? -left : left) <= 0} title="Put the amount that is still left on this line" onClick={() => { setLine(i, { cents: l.cents + (l.same ? -left : left) }); }}>Use Remaining</button>}
-                    <button className="btn subtle sm danger" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)}><Icon name="x" size={14} /> Remove</button>
+                    {left !== 0 && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" disabled={l.cents + (l.same ? -left : left) <= 0} title="Put the amount that is still left on this line" onClick={() => { setLine(i, { cents: l.cents + (l.same ? -left : left) }); }}>Use Remaining</button>}
+                    <button className="btn subtle sm danger s4-button" data-variant="text" data-color="error" data-size="xs" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)}><Icon name="x" size={14} /> Remove</button>
                   </div>
                   <JeFields c={lineCoding(l)} set={(k, v) => setLine(i, { [k]: v } as Partial<CodingLine>)} t={t} showErrors={tried} onBlur={persist} onEnter={save} />
                 </div>))}
@@ -316,35 +314,35 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
                 <span>{left === 0 ? <b>Balanced ✓</b> : <><b>Doesn't Add Up</b> · {left > 0 ? 'Left to Allocate' : 'Over by'} <b className="num">{fmtMoney(Math.abs(left))}</b></>}</span>
               </div>
             </div>)}
-        {!c.fx && <div className="row wrap"><button className="btn sm" data-testid="je-add-line" onClick={addLine}><Icon name="plus" size={14} /> Add Line</button>
+        {!c.fx && <div className="row wrap"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" data-testid="je-add-line" onClick={addLine}><Icon name="plus" size={14} /> Add Line</button>
           <ApplyRule t={t} diffCents={diff ?? c.diffCents} toast={toast} />
           {!split && <span className="faint fs-12">Split this entry over more than one GL (each line has its own amount, side and coding).</span>}</div>}
         {rem.fields}
         <div className="acc-foot">
           {rem.check(split ? 'use these lines automatically next time (this exact amount only)' : 'use it automatically next time')}
           <span className="grow" />
-          {t.coding && <button className="btn subtle danger sm" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); undoToast(toast)('Details cleared'); }}>Clear Details</button>}
-          <button className="btn primary" onClick={save} disabled={wasReady.current && ready && !dirty && !rem.on}>{wasReady.current && ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
+          {t.coding && <button className="btn subtle danger sm s4-button" data-variant="text" data-color="error" data-size="xs" onClick={() => { store.setCoding(t.id, undefined); setC(blankCoding(t)); setStep(1); undoToast(toast)('Details cleared'); }}>Clear Details</button>}
+          <button className="btn primary s4-button" data-variant="filled" onClick={save} disabled={wasReady.current && ready && !dirty && !rem.on}>{wasReady.current && ready ? 'Update Entry' : 'Save Entry'} <Icon name="next" size={14} /></button>
         </div>
-        {split && tried && issues && <div className="badge b-warn ws-normal" role="status">{issues}</div>}
+        {split && tried && issues && <div className="badge b-warn s4-banner ws-normal" data-tone="warning" role="status">{issues}</div>}
       </AccStep>
 
       <AccStep n={2} wide title="Copy It into SAP" done={copied} locked={!ready} open={step === 2 && ready} onOpen={() => open(2)} summary={t.jeDoc ? `SAP Document ${t.jeDoc}` : copied ? 'Copied' : undefined}>
-        {dirty ? <div className="badge b-warn ws-normal">You changed the details – press “Update Entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
+        {dirty ? <div className="badge b-warn s4-banner ws-normal" data-tone="warning">You changed the details – press “Update Entry” first.</div> : <JeCopyBoxes t={t} ent={ent} />}
         <div className="acc-foot">
           <span className="faint acc-note" title="The SAP entry pastes in the order shown (GL, Amount, Tax Jurisdiction, Assignment, Text, Company Code, Cost Center, WBS Element) – no date, no header. Debit/Credit isn't pasted.">Pastes without date or header. In SAP pick Debit or Credit for each line as shown.</span>
           <span className="grow" />
-          <button className="btn primary" disabled={dirty || missingGL} title="Copy the SAP entry" aria-label="Copy SAP Entry" onClick={() => void copyEntry()}><Icon name="copy" size={14} /> SAP</button>
+          <button className="btn primary s4-button" data-variant="filled" disabled={dirty || missingGL} title="Copy the SAP entry" aria-label="Copy SAP Entry" onClick={() => void copyEntry()}><Icon name="copy" size={14} /> SAP</button>
         </div>
         {/* #256 – always there under the SAP Entry: just type the SAP Document, no step to open */}
-        <div className="je-doc" data-testid="je-doc"><label className="f">SAP Document<SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} help /></label></div>
+        <div className="je-doc" data-testid="je-doc"><div className="f"><span className="f-label">SAP Document</span><SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} help /></div></div>
       </AccStep>
 
       {t.jeDoc && ready && (
         <div className="je-done">
           <span><Icon name="check" size={14} /> Posted – SAP Document {t.jeDoc} matches on the next GL import.</span>
           <span className="grow" />
-          <button className="btn primary sm" onClick={onNext}>Next to Fill In <Icon name="next" size={14} /></button>
+          <button className="btn primary sm s4-button" data-variant="filled" data-size="xs" onClick={onNext}>Next to Fill In <Icon name="next" size={14} /></button>
         </div>
       )}
     </div>
@@ -385,8 +383,8 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: ToastFn; ent
   // #259 – a split entry is edited on the Journal Entries screen only (a rule can't hold it, and saving single fields here would drop the other lines)
   if (isSplit(t.coding)) return (
     <div className="col je-quick gap-10px" data-testid="je-split-note">
-      <div className="badge b-info ws-normal">Split over {t.coding!.lines!.length} lines: {t.coding!.lines!.map(l => `${l.gl} ${fmtMoney(l.cents)}`).join(' · ')}</div>
-      <button className="btn sm as-start" onClick={() => goView('jes')}>Edit the Lines on Journal Entries</button>
+      <div className="badge b-info s4-banner ws-normal" data-tone="info">Split over {t.coding!.lines!.length} lines: {t.coding!.lines!.map(l => `${l.gl} ${fmtMoney(l.cents)}`).join(' · ')}</div>
+      <button className="btn sm as-start s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => goView('jes')}>Edit the Lines on Journal Entries</button>
     </div>);
   return (
     <div className="col je-quick gap-10px">
@@ -394,7 +392,7 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: ToastFn; ent
         {rule && !touched ? <RuleNote rule={rule} t={t} differs={row.ruleDiffers} tail=" – change anything you like." toast={toast} />
           : <div className="row jc-between gap-2"><span className="faint fs-12">Details – optional, fill in now or later</span><ApplyRule t={t} diffCents={t.coding?.diffCents} toast={toast} /></div>}
         <JeFields c={c} set={set} t={t} onBlur={persist} onEnter={persist} mark={applied && <FromRule name={ruleName(applied)} ruleId={applied.id} byHand={t.coding?.ruleByHand} />} />
-        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready as-start">Ready to Copy on Journal Entries</span>}
+        {codingComplete(t.coding, t.cents) && <span className="badge b-je_ready s4-status as-start" data-tone="info">Ready to Copy on Journal Entries</span>}
       </div>
       {any && (
         <div className="col gap-2">
@@ -402,7 +400,7 @@ export function JeQuick({ row, toast, entName }: { row: Row; toast: ToastFn; ent
           <div className="row wrap">
             {rem.check('use it automatically next time')}
             <span className="grow" />
-            {rem.on && <button className="btn primary sm" onMouseDown={e => e.preventDefault() /* the box you leave saves the details and may shift the layout – keep the click on this button */} onClick={saveRule}>Save Journal Entry Rule</button>}
+            {rem.on && <button className="btn primary sm s4-button" data-variant="filled" data-size="xs" onMouseDown={e => e.preventDefault() /* the box you leave saves the details and may shift the layout – keep the click on this button */} onClick={saveRule}>Save Journal Entry Rule</button>}
           </div>
         </div>)}
     </div>

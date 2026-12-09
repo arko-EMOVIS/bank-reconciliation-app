@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { matchGroups, type Row } from './core/derive';
 import { store, useStore } from './store';
 import { useTickList } from './tickList';
-import { Icon, Money, PartialBadge } from './ui';
+import { Icon, Money, PartialBadge, Box } from './ui';
 import type { SapItem } from './core/types';
 import { daysBetween, fmtDate, parseMoney } from './core/util';
 
@@ -71,8 +71,8 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
   return (
     <div className="panel rside" aria-label="Match several Bank Transactions" data-testid="group-match">
       <div className="ph">
-        <div className="row jc-between"><div className="row"><span className="badge b-info">{rows.length} Bank Transactions Selected</span></div>
-          <button className="btn sm" onClick={onClear}><Icon name="x" size={14} /> Clear Selection</button></div>
+        <div className="row jc-between"><div className="row"><span className="badge b-info s4-status" data-tone="info">{rows.length} Bank Transactions Selected</span></div>
+          <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={onClear}><Icon name="x" size={14} /> Clear Selection</button></div>
         <div className="bigamt num"><Money c={bankTotal} plus /></div>
         <div className="faint fs-12">Together – the SAP Documents you attach have to add up to this.</div>
         <ul className="gm-rows">
@@ -82,8 +82,8 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
       <div className="pbody">
         <div className="gl-pane"><div className="gl-list-box col">
           <div className="row wrap">
-            <input className="gl-search" type="search" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" />
-            <label className="chk fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /> Show SAP Documents Matched Elsewhere</label>
+            <Box className="gl-search search-f"><input className="gl-search" type="search" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search SAP Documents" /></Box>
+            <label className="chk s4-checkbox fs-12_5"><input type="checkbox" checked={showUsed} onChange={e => setShowUsed(e.target.checked)} /><span className="s4-checkbox-box" /> Show SAP Documents Matched Elsewhere</label>
           </div>
           <div className="gl-list" role="group" aria-label="SAP Documents" {...tl.list}>
             {list.slice(0, limit).map(x => {
@@ -91,28 +91,28 @@ export function GroupMatch({ rows, entity, toast, onClear }: { rows: Row[]; enti
               return (
                 <label key={x.id} className={`gl-row ${isMine ? 'mine' : ''}`}>
                   {isMine ? <span className="gl-ck" title="Already matched to a ticked transaction"><Icon name="check" size={14} /></span>
-                    : <input type="checkbox" {...tl.box(x.id)} aria-label={`Select ${x.doc}`} title="Shift-click or Shift+↓ ticks a range, Ctrl+A ticks all, Escape clears" />}
+                    : <span className="s4-checkbox tick"><input type="checkbox" {...tl.box(x.id)} aria-label={`Select ${x.doc}`} title="Shift-click or Shift+↓ ticks a range, Ctrl+A ticks all, Escape clears" /><span className="s4-checkbox-box" /></span>}
                   <span className="gl-main">
                     <span className="gl-l1"><span className="gl-text">{x.text || x.header || <span className="faint">No text</span>}</span><Money c={x.cents} /></span>
                     <span className="gl-l2">
                       <span className="gl-meta"><span className="mono">{x.doc}</span> · {fmtDate(x.date)}{x.user ? ` · ${x.user}` : ''}</span>
-                      {isMine && <span className="badge b-ok">Matched Here</span>}
+                      {isMine && <span className="badge b-ok s4-status" data-tone="success">Matched Here</span>}
                       {isPartial && <PartialBadge variance={partial.get(x.id)} group />}
-                      {!isPartial && usedElsewhere.has(x.id) && !isMine && <span className="badge b-mute" title="Already matched to another Bank Transaction. Tick it to add the selected ones to that match.">On Another Transaction</span>}
+                      {!isPartial && usedElsewhere.has(x.id) && !isMine && <span className="badge b-mute s4-status" title="Already matched to another Bank Transaction. Tick it to add the selected ones to that match.">On Another Transaction</span>}
                     </span>
                   </span>
                 </label>
               );
             })}
             {!list.length && <div className="pad muted">No open SAP Documents{q ? ' match that search' : ''}.</div>}
-            {list.length > limit && <button className="btn sm m-2" onClick={() => setLimit(l => l + 150)}>Show {Math.min(150, list.length - limit)} More of {list.length - limit}</button>}
+            {list.length > limit && <button className="btn sm m-2 s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => setLimit(l => l + 150)}>Show {Math.min(150, list.length - limit)} More of {list.length - limit}</button>}
           </div>
           <div className="row wrap jc-between">
             <span className="muted fs-13" data-testid="gm-sum">
               {pick.length || hasAttached ? <>Together {rows.length} Bank Transactions <Money c={sim.bankCents} /> · {sim.n} SAP Document{sim.n === 1 ? '' : 's'} <Money c={sim.sapCents} /> <b className={sim.diff === 0 ? 'c-ok' : 'c-warn'}>{sim.diff === 0 ? '✓ ties' : <>off by <Money c={sim.diff} /></>}</b></>
                 : 'Tick the SAP Document(s) that cover all of them.'}
             </span>
-            <button className="btn primary sm" disabled={!pick.length} onClick={attach}>Attach {pick.length || ''}</button>
+            <button className="btn primary sm s4-button" data-variant="filled" data-size="xs" disabled={!pick.length} onClick={attach}>Attach {pick.length || ''}</button>
           </div>
           {pick.length > 0 && sim.diff !== 0 && <div className="faint fs-12_5">It doesn't tie yet – attaching it anyway shows Partial Match (not matched yet) until the rest is added.</div>}
         </div></div>

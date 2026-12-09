@@ -5,7 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText, useFocusGuard, onCopyFail, scrollBehavior } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useNavPill, Layer, layerOpen, bracketText, useFocusGuard, onCopyFail, scrollBehavior } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
@@ -96,7 +96,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exportAsk, setExportAsk] = useState<string[] | null>(null);
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   // #91 – jumping to another screen from a row or link remembers where you were; "Back" returns there (screen, company, month, row, scroll)
   const [back, setBack] = useState<{ view: View; entity: string; ym: string; scroll: number; txnId?: string }[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -105,8 +105,19 @@ export default function App() {
   const pendingScroll = useRef<number | null>(null);
   // #274 – collapsed left menu (icon rail): a view setting kept in this browser only (no backup-counter change)
   const [navCollapsed, setNavCollapsedRaw] = useState(() => { try { return localStorage.getItem('br-nav-collapsed') === '1'; } catch { return false; } });
-  const toggleNav = () => setNavCollapsedRaw(v => { try { localStorage.setItem('br-nav-collapsed', v ? '0' : '1'); } catch { /* storage unavailable */ } return !v; });
-  useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0') + (navCollapsed ? 'c' : ''));
+  /* Orion's nav-rail.js holds data-s4-moving while the rail's edge moves (issue 70 / round 0067): the contents keep the expanded
+     layout, clipped by the edge, and fade instead of snapping. orion.js is not loaded, so the app does the same. */
+  const holdRail = () => {
+    const rail = document.querySelector<HTMLElement>('nav.s4-nav-rail'); if (!rail) return;
+    const ms = Math.max(...getComputedStyle(rail).transitionDuration.split(',').map(d => (parseFloat(d) || 0) * 1000));
+    if (!ms) return;
+    rail.setAttribute('data-s4-moving', '');
+    const done = () => { rail.removeAttribute('data-s4-moving'); rail.removeEventListener('transitionend', end); clearTimeout(t); };
+    const end = (e: TransitionEvent) => { if (e.target === rail && /^(width|inline-size)$/.test(e.propertyName)) done(); };
+    rail.addEventListener('transitionend', end); const t = setTimeout(done, ms + 120);
+  };
+  const toggleNav = () => { holdRail(); setNavCollapsedRaw(v => { try { localStorage.setItem('br-nav-collapsed', v ? '0' : '1'); } catch { /* storage unavailable */ } return !v; }); };
+  useNavPill(navRef, view + (ready ? '1' : '0') + (navCollapsed ? 'c' : ''));
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
   const toast = useToast();
   useEffect(() => onCopyFail(m => toast.show(m)), []); // eslint-disable-line react-hooks/exhaustive-deps -- Orion 0073: a refused copy is said
@@ -167,7 +178,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const el = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || document.querySelector('.scrim')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || layerOpen()) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(toast.show); }
       else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(toast.show); }
@@ -191,7 +202,7 @@ export default function App() {
   // #247 – "Edit Rule" links elsewhere in the app ask for a screen by name (kept above the early returns: hook order)
   const jumpRef = useRef<(v: View) => void>(() => {});
   useEffect(() => { const h = (e: Event) => { const v = (e as CustomEvent<string>).detail as View; if (v in TITLES) jumpRef.current(v); }; window.addEventListener('br-view', h); return () => window.removeEventListener('br-view', h); }, []);
-  if (!ready) return <div className="empty app-loading" role="status">Loading…</div>; // Orion's loading state: a quiet message where the app will be, no spinner
+  if (!ready) return <div className="empty s4-empty app-loading" role="status">Loading…</div>; // Orion's loading state: a quiet message where the app will be, no spinner
   if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
   // #214 – this company has nothing in the selected month: say so (the month stays selected)
@@ -233,8 +244,11 @@ export default function App() {
     catch (e) { toast.show(`Export failed: ${String((e as Error).message || e)}`); }
     finally { setBusy(false); }
   };
+  /* called as a function, not <NavItem>: a component defined in the render is a new type each render, so React would re-mount the items and cut their motion */
   const NavItem = ({ v, icon, count }: { v: View; icon: string; count?: number }) => (
-    <button className={`item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined} data-tip={TITLES[v]} aria-label={navCollapsed ? `${TITLES[v]}${count ? ` (${count})` : ''}` : undefined}><Icon name={icon} /><span className="lbl">{TITLES[v]}</span>{count ? <span className="count">{count}</span> : null}</button>
+    <button type="button" className={`item s4-nav-item ${view === v ? 'active' : ''}`} onClick={() => goNav(v)} aria-current={view === v ? 'page' : undefined} data-tip={TITLES[v]} aria-label={navCollapsed ? `${TITLES[v]}${count ? ` (${count})` : ''}` : undefined}>
+      <span className="s4-nav-indicator"><Icon name={icon} />{count ? <span className="s4-badge nav-badge" aria-hidden="true">{count}</span> : null}</span>
+      <span className="lbl s4-nav-label">{TITLES[v]}</span>{count ? <span className="count nav-count">{count}</span> : null}</button>
   );
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
@@ -242,34 +256,38 @@ export default function App() {
     <div className={`app${phone ? ' phone' : navCollapsed ? ' collapsed' : ''}`}>
       {/* Orion 0084: the first Tab stop skips the menu; Enter focuses main and leaves the address alone */}
       <a className="s4-skip-link" href="#main" data-testid="skip-link" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus({ preventScroll: true }); }}>Skip to Content</a>
-      <nav ref={navRef} className="nav slider" aria-label="Main">
-        <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span>
-          <button type="button" className="nav-toggle" onClick={toggleNav} aria-expanded={!navCollapsed} aria-label={navCollapsed ? 'Expand Menu' : 'Collapse Menu'} title={navCollapsed ? 'Expand Menu' : 'Collapse Menu'}><Icon name="menu" size={20} /></button></div>
-        <NavItem v="dashboard" icon="dash" />
-        <div className="nav-h">Reconcile</div>
-        <NavItem v="reconcile" icon="list" count={attention || undefined} />
-        <NavItem v="ledger" icon="book" />
-        <NavItem v="jes" icon="je" count={jeCount || undefined} />
-        <NavItem v="payments" icon="pay" count={payCount || undefined} />
-        <NavItem v="clearing" icon="clear" />
-        <NavItem v="tieout" icon="scale" />
-        <div className="nav-h">Setup</div>
-        <NavItem v="rules" icon="rules" />
-        <NavItem v="vendors" icon="users" />
-        <NavItem v="settings" icon="gear" />
-        <div className="sp" />
-        <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? <span className="s4-status foot-status" data-tone="error" data-dot>Last changes NOT saved</span> : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
+      <nav className="nav s4-nav-rail" aria-label="Main" data-expanded={navCollapsed ? undefined : ''}>
+        <div className="s4-nav-rail-header">
+          <button type="button" className="nav-toggle s4-icon-button" data-rail-toggle="" onClick={toggleNav} aria-expanded={!navCollapsed} aria-label={navCollapsed ? 'Expand Menu' : 'Collapse Menu'} title={navCollapsed ? 'Expand Menu' : 'Collapse Menu'}><Icon name="menu" /></button>
+          <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
+        </div>
+        <div ref={navRef} className="s4-nav-rail-items">
+          <span className="s4-nav-pill" aria-hidden="true" />
+          {NavItem({ v: 'dashboard', icon: 'dash' })}
+          <div className="nav-h s4-nav-rail-title">Reconcile</div>
+          {NavItem({ v: 'reconcile', icon: 'list', count: attention || undefined })}
+          {NavItem({ v: 'ledger', icon: 'book' })}
+          {NavItem({ v: 'jes', icon: 'je', count: jeCount || undefined })}
+          {NavItem({ v: 'payments', icon: 'pay', count: payCount || undefined })}
+          {NavItem({ v: 'clearing', icon: 'clear' })}
+          {NavItem({ v: 'tieout', icon: 'scale' })}
+          <div className="nav-h s4-nav-rail-title">Setup</div>
+          {NavItem({ v: 'rules', icon: 'rules' })}
+          {NavItem({ v: 'vendors', icon: 'users' })}
+          {NavItem({ v: 'settings', icon: 'gear' })}
+        </div>
+        <div className={`foot s4-nav-rail-footer ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? <span className="s4-status foot-status" data-tone="error" data-dot>Last changes NOT saved</span> : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
       </nav>
       <main id="main" className="main" tabIndex={-1}>
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
-        {sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved.</span> <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
-        {sv.failed && !sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}).</span> <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
-        {sv.needsPermission && !sv.error && <div className="banner s4-banner" data-tone="warning"><span className="banner-text">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect.</span> <button className="btn sm" onClick={() => void store.reconnect()}>Reconnect</button></div>}
-        {sv.needsPermission && sv.error && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only.</span> <button className="btn sm primary" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => location.reload()}>Reload</button></div>}
+        {sv.failed && !sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}).</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
+        {sv.needsPermission && !sv.error && <div className="banner s4-banner" data-tone="warning"><span className="banner-text">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect.</span> <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && sv.error && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
         {sv.backupFailed && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</span></div>}
         <div className="topbar s4-top-app-bar" data-scrolled={barScrolled ? '' : undefined}>
-          {back.length > 0 && !phone && <button className="btn sm back-btn" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
-          <div className="ttl"><h1>{TITLES[view]}</h1>{PER_ENTITY.includes(view) && !phone
+          {back.length > 0 && !phone && <button className="btn sm back-btn s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={goBack} title="Back to where you were (Alt+←)"><Icon name="back" size={15} /> {TITLES[back[back.length - 1].view]}</button>}
+          <div className="ttl s4-app-bar-title-group"><h1 className="s4-app-bar-title">{TITLES[view]}</h1>{PER_ENTITY.includes(view) && !phone
             ? <span className="sub co-sub"><MorphName name={s.entities.find(e => e.code === entity)?.name ?? ''} idx={ordered.findIndex(e => e.code === entity)} /></span>
             : <span className="sub hide-sm">{SUB[view]}</span>}</div>
           {PER_ENTITY.includes(view) && (
@@ -285,7 +303,7 @@ export default function App() {
               wheelLock.current = true; setTimeout(() => { wheelLock.current = false; }, 220); setYm(monthOpts[n]);
             }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
               {monthOpts.length > 1 && !phone && (
-                <span className="month-hint" aria-hidden="true">
+                <span className="month-hint s4-tooltip" aria-hidden="true">
                   {[-2, -1, 0, 1, 2].filter(d => monthOpts[monthOpts.indexOf(ym) + d]).map(d => <span key={d} className={`mh d${Math.abs(d)}`}>{d === -1 ? '▴ ' : ''}{monthLabel(monthOpts[monthOpts.indexOf(ym) + d])}{d === 1 ? ' ▾' : ''}</span>)}
                   <span className="mh-cap">Scroll to change month</span>
                 </span>
@@ -293,26 +311,30 @@ export default function App() {
             </span>
           )}
           <span className="grow" />
+          <div className="tb-actions s4-app-bar-actions">
           {!phone && <UndoBar toast={toast.show} />}
           {testMode && !phone && <button type="button" className="badge b-warn test-badge s4-status" data-tone="warning" data-testid="test-badge" title="Test Mode is on: backup reminders are off. Click to open the setting." onClick={() => jump('settings')}>Test Mode</button>}
-          <button className="btn subtle" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
+          <button className="btn subtle s4-icon-button" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
-          {!phone && <button className="btn" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> <span className="tb-lbl">Export</span></button>}
-          {!phone && <button className="btn primary" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>}
+          {!phone && <button className="btn s4-button" data-variant="elevated" data-color="neutral" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> <span className="tb-lbl">Export</span></button>}
+          {!phone && (view === 'rules' || view === 'vendors' /* decision (b), Orion 0070/0085: the screen's own add action is the one filled button */
+            ? <button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
+            : <button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>)}
+          </div>
         </div>
         {phone && testMode && <div className="test-strip badge b-warn s4-status" data-tone="warning" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note s4-banner" data-tone="info">Overview only on a phone. Open this on a computer to reconcile.</div>}
         <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${view === 'reconcile' ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
           {view === 'dashboard' && <Dashboard phone={phone} s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
-          {noMonthData && <div className="empty" data-testid="no-month-data"><h2>No Data for {monthLabel(ym)} in {entity}</h2><p>{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
+          {noMonthData && <div className="empty s4-empty" data-testid="no-month-data"><h2 className="s4-empty-title">No Data for {monthLabel(ym)} in {entity}</h2><p className="s4-empty-text">{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
-          {view === 'reconcile' && !data && <div className="empty"><h2>No data yet</h2><button className="btn" onClick={() => setImportOpen(true)}>Import Files</button></div>}
+          {view === 'reconcile' && !data && <div className="empty s4-empty"><h2 className="s4-empty-title">No data yet</h2><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
           {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} focus={payFocus} />}
           {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
           {view === 'tieout' && data && !noMonthData && <TieOutView s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} />}
-          {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty">Import a bank export first.</div>}
+          {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty s4-empty">Import a bank export first.</div>}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
           {view === 'vendors' && <Vendors s={s} toast={toast.show} />}
           {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
@@ -322,15 +344,15 @@ export default function App() {
         onDone={(e, month) => { setImportOpen(false); if (e) setEntity(e); if (month) setYm(month); setView('reconcile'); }}
         onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
       <UnmatchConfirm toast={toast.show} />
-      {sv.stopped && <div className="scrim" role="presentation"><div className="modal block-modal" role="alertdialog" aria-modal="true" aria-labelledby="stop-t">
-        <header><h2 id="stop-t">Opened in Another Tab</h2></header>
-        <div className="body">{sv.handedUnsaved
+      {sv.stopped && <Layer kind="dialog" alert labelledBy="stop-t" className="block-modal">
+        <h2 className="s4-dialog-headline" id="stop-t">Opened in Another Tab</h2>
+        <div className="body s4-dialog-content">{sv.handedUnsaved
           ? <><p>Bank Reconciliation is now open in another tab, but <b>the last changes made in this tab were NOT saved</b>{sv.failed ? ` (${sv.failed})` : ''} – the other tab has older data. Download a backup from this tab before you reload.</p></>
           : <p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p>}</div>
-        <footer>{sv.handedUnsaved && <button className="btn" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn ${sv.handedUnsaved ? '' : 'primary'}`} onClick={() => location.reload()}>Reload</button></footer></div></div>}
+        <footer className="s4-dialog-actions">{sv.handedUnsaved && <button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn s4-button ${sv.handedUnsaved ? '' : 'primary'}`} data-variant={sv.handedUnsaved ? 'elevated' : 'filled'} data-color={sv.handedUnsaved ? 'neutral' : undefined} onClick={() => location.reload()}>Reload</button></footer></Layer>}
       {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
       {exportAsk && <Modal title="Month End Doesn't Tie Out – Export Anyway?" onClose={() => setExportAsk(null)}
-        footer={<><button className="btn" autoFocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary" onClick={() => void doExport(true)}>Export Anyway</button></>}>
+        footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" data-autofocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary s4-button" data-variant="filled" onClick={() => void doExport(true)}>Export Anyway</button></>}>
         <div className="col gap-2" data-testid="export-ask">{exportAsk.map((x, i) => <div key={i}>{bracketText(x)}</div>)}
           <div className="faint fs-13">The workbook's Month End sheet shows this status, so it's clear it didn't tie when exported.</div></div>
       </Modal>}

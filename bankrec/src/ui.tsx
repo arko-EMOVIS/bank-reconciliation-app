@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CHIP_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
@@ -8,9 +8,11 @@ import { SOLAR, SOLAR_BOLD } from './icons';
 /** Solar icons: Bold Duotone (#250), plain Bold at small sizes (#263: 14px and under – rows, chips, copy boxes – where the duotone glyph reads as a solid blob).
  *  New icons: add them to scripts/mkicons.cjs and run `npm run icons`. */
 export const SMALL_ICON = 14;
-export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
-  const body = (size <= SMALL_ICON ? SOLAR_BOLD[name] : undefined) ?? SOLAR[name] ?? '';
-  return <svg className="ic" width={size} height={size} viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: body }} />;
+/** Orion's icon (`.s4-icon`): without a size it takes the size the Orion component around it sets (a button, a field, a menu item);
+ *  with one, that size. */
+export const Icon = ({ name, size }: { name: string; size?: number }) => {
+  const body = ((size ?? 18) <= SMALL_ICON ? SOLAR_BOLD[name] : undefined) ?? SOLAR[name] ?? '';
+  return <svg className="ic s4-icon" viewBox="0 0 24 24" aria-hidden style={size ? { ['--s4-icon-size' as string]: `${size}px` } : undefined} dangerouslySetInnerHTML={{ __html: body }} />;
 };
 
 export const goView = (v: string) => window.dispatchEvent(new CustomEvent('br-view', { detail: v }));
@@ -28,16 +30,24 @@ export const FromRule = ({ name, ruleId, hint, byHand }: { name?: string; ruleId
     : <span className="rule-chip" data-testid="from-suggestion" title={hint ?? 'Suggested'} aria-label={hint ?? 'Suggested'}><Icon name="spark" size={12} /></span>
 );
 
-/** statuses shown as a suggestion (#189): solid pink with the stars icon */
+/** statuses shown as a suggestion (#189): an ordinary neutral status with the stars icon */
 const SUG_STATUS: string[] = ['suggested', 'near', 'pay_suggested'];
+/** Orion's status tones (decision 0065): warning for the state that needs action now, error for a broken one, success / info for plain
+ *  facts, no tone (neutral) for the usual and finished states. */
+const TONE: Record<string, string | undefined> = {
+  unsorted: 'warning', matched: 'success', netzero: 'success', diff: 'error',
+  needs_coding: 'info', coding_suggested: 'info', je_ready: 'info', je_exported: 'info', je_posted: 'info', pay_ready: 'info', pay_posted: 'info',
+  ok: 'success', info: 'info', warn: 'warning', bad: 'error', pur: 'secondary',
+};
+export const statusTone = (status: string) => TONE[status];
 export const Badge = ({ status, label, title }: { status: Status | string; label?: string; title?: string }) => (
-  <span className={`badge b-${status}`} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" size={12} />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
+  <span className={`badge b-${status} s4-status`} data-tone={TONE[status]} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
 );
 
 /** #233 – matched but not tying: "Partial Match", with the variance (bank − SAP, the group's total for a group) inline where there is room
  *  (`.pm-var` is hidden on narrow screens) and always in the tooltip. */
 export const PartialBadge = ({ variance, group }: { variance?: number; group?: boolean }) => (
-  <span className="badge b-diff" data-testid="partial-badge" title={variance === undefined ? 'Matched, but the amounts do not tie' : `Partial Match – ${group ? "the group's " : ''}bank minus SAP is ${bracketText(fmtMoney(variance))}`}>
+  <span className="badge b-diff s4-status" data-tone="error" data-testid="partial-badge" title={variance === undefined ? 'Matched, but the amounts do not tie' : `Partial Match – ${group ? "the group's " : ''}bank minus SAP is ${bracketText(fmtMoney(variance))}`}>
     Partial Match{variance !== undefined && <span className="pm-var"> · {bracketText(fmtMoney(variance))}</span>}
   </span>
 );
@@ -121,54 +131,100 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', e => {
 
 const modalStack: symbol[] = [];
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+/** True while a dialog or modal panel is open (shortcuts that act on the page behind wait). */
+export const layerOpen = () => !!document.querySelector('dialog.modal[open]');
 
-/** Shared dialog. `dirty` = what would be lost if it closed by accident (e.g. "the queued files"): a backdrop click then does
- *  nothing and Escape asks "Discard …?" first (#176). Tab stays inside the dialog and focus returns to where it was on close (#184). */
-export function Modal({ title, onClose, children, footer, wide, dirty }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; dirty?: string | false }) {
-  const [ask, setAsk] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+/** The one native modal layer: Orion's dialog (`.s4-dialog`, a question with named answers) or Orion's floating task panel
+ *  (`.s4-bottom-sheet`, centred from 600 wide, a bottom card with a grabber on a phone). Opened with showModal(), so the browser
+ *  gives it the top layer, the scrim (::backdrop), the inert page and Orion's modal glass (90% desktop, 96% phone; `:modal`).
+ *  Focus (Orion 0049): never a field. A button marked data-autofocus, else Import's drop zone, else the layer itself.
+ *  Escape: the app's own handling (dirty forms ask first), so the browser's own close is always cancelled.
+ *  `onClose` undefined = persistent (a tap outside and Escape do nothing: blocking notices). */
+/** where a floating list opens: inside the open modal <dialog> it belongs to (the rest of the page is inert under a modal dialog), else the body */
+export const layerHost = (el: Element | null | undefined): Element => el?.closest('dialog[open]') ?? document.body;
+
+export function Layer({ kind, label, labelledBy, describedBy, onClose, dirty, onDirtyEscape, className = '', children, testId, alert }: {
+  kind: 'dialog' | 'panel'; label?: string; labelledBy?: string; describedBy?: string; onClose?: () => void; dirty?: string | false; onDirtyEscape?: () => void;
+  className?: string; children: ReactNode; testId?: string; /** role="alertdialog": a notice the app cannot go on without */ alert?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
   const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
   const closeRef = useRef(onClose); closeRef.current = onClose;
-  useEffect(() => {
+  const dirtyEsc = useRef(onDirtyEscape); dirtyEsc.current = onDirtyEscape;
+  useLayoutEffect(() => {
+    const d = ref.current; if (!d) return;
     const id = Symbol('modal'); modalStack.push(id);
     let back = document.activeElement as HTMLElement | null;
-    if (back && ref.current?.contains(back)) back = prevFocus; // a button inside took focus on mount (autoFocus): the opener is the one before it
+    if (back && d.contains(back)) back = prevFocus;
+    try { if (!d.open) d.showModal(); } catch { d.setAttribute('open', ''); }
+    (d.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? d.querySelector<HTMLElement>('.drop') ?? d).focus({ preventScroll: true });
     const h = (e: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== id) return;
-      if (e.key === 'Escape') { if (e.defaultPrevented) return; if (dirtyRef.current) setAsk(a => !a); else closeRef.current(); return; }
-      if (e.key !== 'Tab' || !ref.current) return;
-      const els = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(x => x.offsetParent !== null || x === document.activeElement);
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        e.preventDefault();   // the app decides (a dirty form asks first); the browser's own close request is cancelled
+        if (dirtyRef.current) dirtyEsc.current?.(); else closeRef.current?.();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const els = Array.from(d.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(x => x.offsetParent !== null || x === document.activeElement);
       if (!els.length) { e.preventDefault(); return; }
       const first = els[0], last = els[els.length - 1], cur = document.activeElement;
-      if (!ref.current.contains(cur)) { e.preventDefault(); first.focus(); }
+      if (!d.contains(cur) || cur === d) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
       else if (e.shiftKey && cur === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', h);
-    // Orion 0049: opening never puts the cursor in a field. A button the dialog names (autoFocus) keeps its focus; else Import's drop zone
-    // (a button, not a field); else the dialog box itself (tabindex -1, ringed only for keyboard users), so Tab goes to its first control.
-    if (ref.current && !ref.current.contains(document.activeElement)) (ref.current.querySelector<HTMLElement>('.body .drop') ?? ref.current).focus({ preventScroll: true });
-    // focus goes back to what opened it; when that is gone (a deleted row, a menu that closed) to the next dialog or main, never <body> (Orion 0065 / 0069)
-    return () => { window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1); if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true }); if (!document.activeElement || document.activeElement === document.body || ref.current?.contains(document.activeElement)) setTimeout(land, 0); };
+    return () => {
+      window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1);
+      try { if (d.open) d.close(); } catch { /* already gone */ }   // a modal <dialog> makes the page inert: close it first, or focus cannot go back
+      if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true });
+      if (!document.activeElement || document.activeElement === document.body || d.contains(document.activeElement)) setTimeout(land, 0);
+    };
   }, []);
-  // #241 – rendered on document.body: inside a glass card (backdrop-filter) a position:fixed dialog is sized to that card, not the screen, and was cut off
+  // a tap on the scrim (outside the layer's box) closes it, unless something would be lost (Orion: a tap outside puts it away)
+  const down = useRef(false);
+  const outside = (e: React.MouseEvent) => { const r = ref.current!.getBoundingClientRect(); return e.target === ref.current && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
   return createPortal(
-    <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget && !dirty) onClose(); }}>
-      <div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
-        <div className="body">{children}</div>
-        {ask && <div className="row wrap pad jc-between" role="alertdialog" aria-label="Discard changes?"><span>Discard {dirty}?</span>
-          <span className="row"><button className="btn" autoFocus onClick={() => setAsk(false)}>Keep Editing</button><button className="btn danger-fill" onClick={onClose}>Discard</button></span></div>}
-        {footer && <footer>{footer}</footer>}
-      </div>
-    </div>, document.body);
+    <dialog ref={ref} className={`modal ${kind === 'dialog' ? 's4-dialog' : 's4-bottom-sheet'} ${className}`} data-placement={kind === 'panel' ? 'center' : undefined}
+      data-persistent={onClose ? undefined : ''} role={alert ? 'alertdialog' : undefined} aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy} aria-describedby={describedBy} tabIndex={-1} data-testid={testId}
+      onCancel={e => e.preventDefault()}
+      onMouseDown={e => { down.current = outside(e); }} onClick={e => { if (down.current && outside(e) && !dirtyRef.current) closeRef.current?.(); down.current = false; }}>
+      {children}
+    </dialog>, document.body);
+}
+
+/** Shared dialog / task panel. `panel` = a form (Orion 0064: forms are floating task panels, Save / Cancel, a Close button in the header);
+ *  without it, a question dialog (a headline, a few lines, two or three named answers in `footer`).
+ *  `dirty` = what would be lost if it closed by accident (e.g. "the queued files"): a tap outside then does nothing and Escape asks
+ *  "Discard …?" first (#176). Tab stays inside and focus returns to where it was on close (#184). */
+export function Modal({ title, onClose, children, footer, wide, dirty, panel, testId }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; dirty?: string | false; panel?: boolean; testId?: string }) {
+  const [ask, setAsk] = useState(false);
+  const hid = useId();
+  const discard = ask && <div className="row wrap jc-between modal-ask" role="alertdialog" aria-label="Discard changes?"><span>Discard {dirty}?</span>
+    <span className="row"><button className="btn s4-button" data-variant="tonal" data-color="neutral" data-autofocus onClick={() => setAsk(false)}>Keep Editing</button><button className="btn danger-fill s4-button" data-variant="tonal" data-color="error" onClick={onClose}>Discard</button></span></div>;
+  if (!panel) return (
+    <Layer kind="dialog" labelledBy={hid} onClose={onClose} dirty={dirty} onDirtyEscape={() => setAsk(a => !a)} testId={testId}>
+      <h2 className="s4-dialog-headline" id={hid}>{title}</h2>
+      <div className="body s4-dialog-content">{children}</div>
+      {discard}
+      {footer && <footer className="s4-dialog-actions">{footer}</footer>}
+    </Layer>);
+  return (
+    <Layer kind="panel" labelledBy={hid} onClose={onClose} dirty={dirty} onDirtyEscape={() => setAsk(a => !a)} className={wide ? 'wide' : ''} testId={testId}>
+      <header className="s4-sheet-header"><h2 className="s4-sheet-title" id={hid}>{title}</h2><button className="s4-icon-button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
+      <div className="body s4-sheet-content">{children}</div>
+      {discard}
+      {footer && <footer className="s4-sheet-actions">{footer}</footer>}
+    </Layer>);
 }
 
 export function useToast() {
   const [msg, setMsg] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = (text: string, action?: { label: string; run: () => void }) => { setMsg({ text, action }); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), action ? 6500 : 3800); };
-  const node = msg ? <div className={`toast ${msg.action ? 'has-act' : ''}`} role="status"><span>{msg.text}</span>{msg.action && <button className="toast-act" onClick={() => { const a = msg.action!; setMsg(null); a.run(); }}>{msg.action.label}</button>}</div> : null;
+  // Orion's snackbar (glass, rises into place near the bottom); its action is a text button
+  const node = msg ? <div className="s4-snackbar-host"><div className={`toast s4-snackbar ${msg.action ? 'has-act' : ''}`} role="status"><span className="s4-snackbar-text">{msg.text}</span>{msg.action && <button className="toast-act s4-button s4-snackbar-action" data-variant="text" onClick={() => { const a = msg.action!; setMsg(null); a.run(); }}>{msg.action.label}</button>}</div></div> : null;
   return { show, node };
 }
 
@@ -230,9 +286,33 @@ export function DateCopy({ iso, short }: { iso: string; short?: boolean }) {
   return <CopyCell value={v} label="date" className="date-cc" title={`Copy ${v}`}>{short ? <span className="v">{`${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`}</span> : undefined}</CopyCell>;
 }
 
+/* ---------- fields: Orion's text field ----------
+ * One look for every box you type in or pick from: `.s4-text-field` (the quiet filled box, the field corner, no outline; the label above
+ * it; hover lifts the fill; a click shows the quiet accent hairline and the keyboard the focus ring; an error keeps the fill and turns
+ * the label and message error-coloured). The control is a direct child of the field. `Field` draws a labelled field around one
+ * control; a box without a label is `Box`. Select and Suggest put their control straight into the field around them (FieldCtx). */
+export const FieldCtx = createContext<string | null>(null);
+export function Field({ label, children, className = '', error, hint, testId, trailing, title }: {
+  label?: ReactNode; children: ReactNode; className?: string; error?: string | false; hint?: ReactNode; testId?: string; /** an app element at the box's end (the Rule chip, a copy button, Save) */ trailing?: ReactNode; title?: string;
+}) {
+  const id = useId();
+  const kids = Children.map(children, c => (isValidElement(c) && typeof c.type === 'string' && ['input', 'textarea', 'select'].includes(c.type) ? cloneElement(c as ReactElement<{ id?: string }>, { id: (c.props as { id?: string }).id ?? id }) : c));
+  return (
+    <div className={`f s4-text-field ${className}`} data-error={error || undefined} data-testid={testId} title={title}>
+      {label !== undefined && <label htmlFor={id}>{label}</label>}
+      <FieldCtx.Provider value={id}>{kids}</FieldCtx.Provider>
+      {trailing ? <span className="field-end">{trailing}</span> : null}
+      {(error || hint) && <div className={`s4-text-field-supporting ${error ? 'err' : ''}`}>{error || hint}</div>}
+    </div>
+  );
+}
+/** A box without a label (in a table, a filter row): the same Orion text field. */
+export const Box = ({ children, className = '', trailing }: { children: ReactNode; className?: string; trailing?: ReactNode }) => <Field className={`box ${className}`} trailing={trailing}>{children}</Field>;
+
 /* ---------- themed dropdown ----------
- * Drop-in for <select> with <option> children. Desktop: a custom, fully keyboard-accessible listbox that matches the app theme.
- * Touch devices (coarse pointer): the native <select>, because the phone's own picker is the better experience there. */
+ * Drop-in for <select> with <option> children, drawn as Orion's select: a text field whose box is a button with the chevron, opening
+ * Orion's glass menu (`.s4-menu`, items `.s4-menu-item`, the chosen one checked). Fully keyboard-accessible listbox.
+ * Touch devices (coarse pointer): the native <select> in the same box, because the phone's own picker is the better experience there. */
 interface SelectProps { value: string | number; onChange: (e: { target: { value: string } }) => void; children?: ReactNode; 'aria-label'?: string; className?: string; disabled?: boolean }
 const useCoarse = () => {
   const q = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
@@ -240,16 +320,20 @@ const useCoarse = () => {
   useEffect(() => { if (!q) return; const f = () => setC(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f); }, [q]);
   return c;
 };
+const Chevron = () => <svg className="sel-c s4-icon s4-text-field-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export function Select(props: SelectProps) {
   const coarse = useCoarse();
+  const fid = useContext(FieldCtx);
   const opts = Children.toArray(props.children).filter((c): c is ReactElement<{ value?: string; children?: ReactNode }> => isValidElement(c)).map(c => {
     const label = Children.toArray(c.props.children).join('');
     return { value: c.props.value !== undefined ? String(c.props.value) : label, label };
   });
-  if (coarse) return <select className={props.className} value={props.value} disabled={props.disabled} aria-label={props['aria-label']} onChange={props.onChange as never}>{props.children}</select>;
-  return <ThemedSelect {...props} opts={opts} />;
+  const inner = coarse
+    ? <><select id={fid ?? undefined} className={props.className} value={props.value} disabled={props.disabled} aria-label={props['aria-label']} onChange={props.onChange as never}>{props.children}</select><Chevron /></>
+    : <ThemedSelect {...props} opts={opts} id={fid ?? undefined} />;
+  return fid ? inner : <span className="sel-field s4-text-field">{inner}</span>;
 }
-function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: { value: string; label: string }[] }) {
+function ThemedSelect({ value, onChange, opts, id: fid, ...rest }: SelectProps & { opts: { value: string; label: string }[]; id?: string }) {
   const id = useId();
   const btn = useRef<HTMLButtonElement>(null); const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false); const [act, setAct] = useState(0); const [pos, setPos] = useState({ left: 0, top: 0, width: 0, maxH: 300, up: false });
@@ -259,8 +343,9 @@ function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: 
   const pick = (i: number) => { setOpen(false); btn.current?.focus(); if (opts[i] && opts[i].value !== String(value)) onChange({ target: { value: opts[i].value } }); };
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
-    const r = btn.current.getBoundingClientRect(); const below = innerHeight - r.bottom - 12; const above = r.top - 12; const up = below < 180 && above > below;
-    setPos({ left: r.left, top: up ? r.top : r.bottom, width: Math.max(r.width, 160), maxH: Math.min(320, up ? above : below), up });
+    const box = (btn.current.closest('.s4-text-field') ?? btn.current).getBoundingClientRect();
+    const below = innerHeight - box.bottom - 12; const above = box.top - 12; const up = below < 180 && above > below;
+    setPos({ left: box.left, top: up ? box.top : box.bottom, width: Math.max(box.width, 160), maxH: Math.min(320, up ? above : below), up });
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -291,18 +376,18 @@ function ThemedSelect({ value, onChange, opts, ...rest }: SelectProps & { opts: 
   };
   return (
     <>
-      <button ref={btn} type="button" className={`sel ${rest.className ?? ''}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={rest['aria-label']}
+      <button ref={btn} id={fid} type="button" className={`sel s4-text-field-select ${rest.className ?? ''}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={rest['aria-label']}
         aria-activedescendant={open ? `${id}-${act}` : undefined} disabled={rest.disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
         <span className="sel-v">{opts[cur]?.label ?? ''}</span>
-        <svg className="sel-c" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+      <Chevron />
       {open && createPortal(
-        <ul ref={list} id={id} role="listbox" aria-label={rest['aria-label']} className="sel-list" style={{ left: pos.left, minWidth: pos.width, maxHeight: pos.maxH, ...(pos.up ? { bottom: innerHeight - pos.top + 4 } : { top: pos.top + 4 }) }}>
+        <ul ref={list} id={id} role="listbox" aria-label={rest['aria-label']} className="sel-list s4-menu" data-open="" style={{ left: pos.left, minWidth: pos.width, maxWidth: 'none', maxHeight: pos.maxH, ...(pos.up ? { bottom: innerHeight - pos.top + 4 } : { top: pos.top + 4 }) }}>
           {opts.map((o, i) => (
-            <li key={o.value + i} id={`${id}-${i}`} role="option" aria-selected={o.value === String(value)} className={`${i === act ? 'act' : ''} ${o.value === String(value) ? 'on' : ''}`}
-              onMouseMove={() => setAct(i)} onMouseDown={e => e.preventDefault()} onClick={() => pick(i)}>{o.label}{o.value === String(value) && <Icon name="check" size={14} />}</li>
+            <li key={o.value + i} id={`${id}-${i}`} role="option" aria-selected={o.value === String(value)} className={`s4-menu-item ${i === act ? 'act' : ''} ${o.value === String(value) ? 'on' : ''}`}
+              onMouseMove={() => setAct(i)} onMouseDown={e => e.preventDefault()} onClick={() => pick(i)}><span className="s4-menu-item-text">{o.label}</span>{o.value === String(value) && <span className="s4-menu-item-trailing"><Icon name="check" size={16} /></span>}</li>
           ))}
-        </ul>, document.body)}
+        </ul>, layerHost(btn.current))}
     </>
   );
 }
@@ -332,13 +417,13 @@ export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, 
     if (initial?.k === k || o.dir !== (initial?.k === k ? initial.dir : 1)) return initial?.k === k ? { k, dir: (o.dir * -1) as 1 | -1 } : initial; // third click: back to the default order
     return { k, dir: (o.dir * -1) as 1 | -1 };
   });
-  const th = (k: string, label: ReactNode, className = '', extra?: { title?: string }) => {
+  const th = (k: string, label: ReactNode, className = '', extra?: { title?: string; priority?: number }) => {
     const on = s?.k === k;
     return (
-      <th key={k} className={`${className} sortable ${on ? 'sorted' : ''}`} aria-sort={on ? (s!.dir === 1 ? 'ascending' : 'descending') : 'none'} title={extra?.title}>
-        <button type="button" className="th-sort" onClick={() => click(k)}>
+      <th key={k} className={`${className} sortable ${on ? 'sorted' : ''}`} aria-sort={on ? (s!.dir === 1 ? 'ascending' : 'descending') : 'none'} title={extra?.title} data-priority={extra?.priority}>
+        <button type="button" className="th-sort s4-table-sort" onClick={() => click(k)}>
           <span>{label}</span>
-          <svg className="sort-ic" viewBox="0 0 24 24" aria-hidden="true">{on
+          <svg className="sort-ic s4-icon" viewBox="0 0 24 24" aria-hidden="true">{on
             ? <path d={s!.dir === 1 ? 'M7 14l5-5 5 5' : 'M7 10l5 5 5-5'} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
             : <path d="M8 10l4-4 4 4M8 14l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />}</svg>
         </button>
@@ -348,41 +433,78 @@ export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, 
   return { sorted, th, sort: s, reset: () => setS(initial) };
 }
 
-/** Sliding selection pill: measures the active child of `ref` and publishes its box as --sx/--sy/--sw/--sh, so CSS can slide one indicator between options.
- *  `slide-ready` is added only after the first measurement, so nothing animates in from 0 on load. */
-export function useSlider(ref: RefObject<HTMLElement | null>, activeSel: string, key: unknown) {
+/** Orion's sliding navigation highlight (`.s4-nav-pill`, what nav-bar.js does): placed over the current `.s4-nav-item` in `ref`
+ *  as --_y/--_h; `data-animate` only once it has been placed, so nothing slides in from 0 on load. A size change moves it without sliding. */
+export function useNavPill(ref: RefObject<HTMLElement | null>, key: unknown) {
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
-    const place = () => {
-      const a = el.querySelector<HTMLElement>(activeSel);
-      if (!a) { el.classList.remove('has-slide'); return; }
-      const r = a.getBoundingClientRect(), b = el.getBoundingClientRect();
-      el.style.setProperty('--sx', r.left - b.left - el.clientLeft + el.scrollLeft + 'px'); el.style.setProperty('--sy', r.top - b.top - el.clientTop + el.scrollTop + 'px');
-      el.style.setProperty('--sw', r.width + 'px'); el.style.setProperty('--sh', r.height + 'px');
-      el.classList.add('has-slide');
+    const pill = el.querySelector<HTMLElement>(':scope > .s4-nav-pill'); if (!pill) return;
+    const place = (animate: boolean) => {
+      const a = el.querySelector<HTMLElement>(':scope > .s4-nav-item[aria-current="page"]');
+      if (!a) return;
+      if (animate && pill.dataset.placed) pill.setAttribute('data-animate', ''); else pill.removeAttribute('data-animate');
+      pill.style.setProperty('--_y', a.offsetTop + 'px'); pill.style.setProperty('--_h', a.offsetHeight + 'px');
+      pill.dataset.placed = '1';
     };
-    // a size change (counts loading, fonts, window resize) moves the pill without sliding; only picking another option slides it (#93)
-    const jump = () => { const was = el.classList.contains('slide-ready'); el.classList.remove('slide-ready'); place(); if (was) { void el.offsetWidth; el.classList.add('slide-ready'); } };
-    place();
-    const raf = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('slide-ready')));
+    place(true);
+    const jump = () => place(false);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(jump) : null; ro?.observe(el);
     if (document.fonts?.status === 'loading') void document.fonts.ready.then(jump);
-    window.addEventListener('resize', jump);
-    return () => { cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener('resize', jump); };
-  }, [ref, activeSel, key]);
+    return () => ro?.disconnect();
+  }, [ref, key]);
 }
 
-/** The segmented filter used across the app (Reconcile, General Ledger, Journal Entries, Payments): one sliding pill, a count per option. */
+/** Orion's Ink Track (connected button group, decisions 0059 / 0082): React does what button-group.js would – one ink pill
+ *  (`.s4-button-group-ink`, two copies: Ink in front, calm Ink trailing) placed over the pressed option, `data-s4-ink` on the group,
+ *  `data-animate` once it has been placed so nothing slides in from 0 on load. A size change moves it without sliding. */
+export function useInk(ref: RefObject<HTMLElement | null>, key: unknown) {
+  useLayoutEffect(() => {
+    const g = ref.current; if (!g) return;
+    const ink = g.querySelector<HTMLElement>(':scope > .s4-button-group-ink'); if (!ink) return;
+    const place = (animate: boolean) => {
+      const b = g.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
+      if (!b || !b.offsetWidth) { g.removeAttribute('data-s4-ink'); ink.hidden = true; return; }
+      g.setAttribute('data-s4-ink', ''); ink.hidden = false;
+      const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect();
+      if (animate && ink.dataset.placed) ink.setAttribute('data-animate', ''); else ink.removeAttribute('data-animate');
+      ink.style.setProperty('--_ix', br.left - gr.left - g.clientLeft + 'px'); ink.style.setProperty('--_iy', br.top - gr.top - g.clientTop + 'px');
+      ink.style.setProperty('--_iw', br.width + 'px'); ink.style.setProperty('--_ih', br.height + 'px');
+      ink.dataset.placed = '1';
+    };
+    place(true);
+    const jump = () => place(false);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(jump) : null; ro?.observe(g);
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(jump);
+    window.addEventListener('resize', jump);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', jump); };
+  }, [ref, key]);
+}
+
+/** A connected button group that sets one value (the Ink Track): options are `.s4-button`s with aria-pressed. */
+export function InkGroup<T extends string>({ value, onChange, options, label, className = '', testId, size = 'xs' }: {
+  value: T; onChange: (v: T) => void; options: { id: T; label: ReactNode; title?: string; className?: string }[]; label: string; className?: string; testId?: string; size?: 'xs' | 's';
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useInk(ref, value);
+  return <div ref={ref} className={`s4-button-group ${className}`} data-connected="" data-select="single" data-fit="content" role="group" aria-label={label} data-testid={testId}>
+    <span className="s4-button-group-ink" aria-hidden="true" />
+    {options.map(o => <button key={o.id} type="button" className={`s4-button ${o.className ?? ''} ${value === o.id ? 'on' : ''}`} data-size={size} aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}>{o.label}</button>)}
+  </div>;
+}
+
+/** The segmented filter used across the app (Reconcile, General Ledger, Journal Entries, Payments, the company switcher): Orion's
+ *  Ink Track with a count per option. An option's `tip` shows at once under it as Orion's tooltip (the browser's own waits). */
 export function SegFilter<T extends string>({ value, onChange, options, label = 'Show' }: { value: T; onChange: (v: T) => void; options: { id: T; label: string; n?: number; hint?: string; tip?: string }[]; label?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useSlider(ref, '.fchip.on', value);
-  // an option's `tip` shows at once under its button (the browser's own tooltip waits); a sibling element, so the button's box stays its own
-  const [tip, setTip] = useState<{ text: string; x: number; on: boolean }>({ text: '', x: 0, on: false });
-  const show = (el: HTMLElement, text?: string) => { if (text) setTip({ text, x: el.offsetLeft + el.offsetWidth / 2, on: true }); };
-  return <span ref={ref} className="mainseg slider" role="group" aria-label={label}>{options.map(o => <button key={o.id} type="button" title={o.hint}
-    className={`fchip mainf ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}
-    onMouseEnter={e => show(e.currentTarget, o.tip)} onFocus={e => show(e.currentTarget, o.tip)} onMouseLeave={() => setTip(t => ({ ...t, on: false }))} onBlur={() => setTip(t => ({ ...t, on: false }))}>{o.label}{o.n !== undefined && <span className="n">{o.n}</span>}</button>)}
-    <span className={`seg-tip ${tip.on ? 'on' : ''}`} style={{ left: tip.x }} aria-hidden="true">{tip.text}</span></span>;
+  useInk(ref, value);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; on: boolean }>({ text: '', x: 0, y: 0, on: false });
+  const show = (el: HTMLElement, text?: string) => { if (!text) return; const r = el.getBoundingClientRect(); setTip({ text, x: r.left + r.width / 2, y: r.bottom + 8, on: true }); };
+  return <span ref={ref} className="mainseg s4-button-group" data-connected="" data-select="single" data-fit="content" role="group" aria-label={label}>
+    <span className="s4-button-group-ink" aria-hidden="true" />
+    {options.map(o => <button key={o.id} type="button" title={o.hint} data-size="xs" aria-pressed={value === o.id}
+      className={`fchip mainf s4-button ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}
+      onMouseEnter={e => show(e.currentTarget, o.tip)} onFocus={e => show(e.currentTarget, o.tip)} onMouseLeave={() => setTip(t => ({ ...t, on: false }))} onBlur={() => setTip(t => ({ ...t, on: false }))}>{o.label}{o.n !== undefined && <span className="n">{o.n}</span>}</button>)}
+    {createPortal(<span className={`seg-tip s4-tooltip ${tip.on ? 'on' : ''}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</span>, document.body)}</span>;
 }
 
 /** A company name that changes in place: the leading words it shares with the previous name stay still, only the rest animates in
@@ -401,7 +523,7 @@ export function MorphName({ name, idx = 0 }: { name: string; idx?: number }) {
 /** A card whose header folds it open and closed (Payments sections). */
 export function FoldCard({ title, sub, open, onToggle, children, right }: { title: ReactNode; sub?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; right?: ReactNode }) {
   return (
-    <div className={`card fold ${open ? 'open' : ''}`}>
+    <div className={`card fold s4-card ${open ? 'open' : ''}`}>
       <div className="fold-head">
         <button type="button" className="fold-tog" aria-expanded={open} onClick={onToggle}>
           <span className={`fold-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span>
@@ -441,7 +563,7 @@ export function DescTip() {
     return () => { clearTimeout(timer); document.removeEventListener('mouseover', over); document.removeEventListener('scroll', hide, true); window.removeEventListener('blur', hide); document.removeEventListener('mousedown', hide); };
   }, []);
   if (!tip) return null;
-  return createPortal(<div className={`desc-tip ${tip.up ? 'up' : ''}`} role="tooltip" style={{ left: tip.x, ...(tip.up ? { bottom: innerHeight - tip.y } : { top: tip.y }) }}><div>{tip.main}</div>{tip.sub && <small>{tip.sub}</small>}</div>, document.body);
+  return createPortal(<div className={`desc-tip s4-tooltip ${tip.up ? 'up' : ''}`} role="tooltip" style={{ left: tip.x, ...(tip.up ? { bottom: innerHeight - tip.y } : { top: tip.y }) }}><div>{tip.main}</div>{tip.sub && <small>{tip.sub}</small>}</div>, document.body);
 }
 
 /** #280 / #281 – which companies a rule is for: "All Companies" or any set of company codes (toggle chips, the people-per-company look).
@@ -450,9 +572,9 @@ export function CompanyPicker({ entities, value, onChange, label = 'Companies' }
   const all = !value.length;
   const toggle = (code: string) => onChange(entities.map(e => e.code).filter(c => (c === code ? !value.includes(c) : value.includes(c))));
   return (
-    <span className="row wrap gap-1 co-pick" role="group" aria-label={label} data-testid="company-picker">
-      <button type="button" className={`fchip ${all ? 'on' : ''}`} aria-pressed={all} title="The rule works for every company" onClick={() => onChange([])}>All Companies</button>
-      {entities.map(e => <button key={e.code} type="button" className={`fchip ${value.includes(e.code) ? 'on' : ''}`} aria-pressed={value.includes(e.code)} title={e.name} onClick={() => toggle(e.code)}>{e.code}</button>)}
+    <span className="co-pick s4-chip-set" role="group" aria-label={label} data-testid="company-picker">
+      <button type="button" className={`fchip s4-chip ${all ? 'on' : ''}`} data-type="filter" aria-pressed={all} title="The rule works for every company" onClick={() => onChange([])}>All Companies</button>
+      {entities.map(e => <button key={e.code} type="button" className={`fchip s4-chip ${value.includes(e.code) ? 'on' : ''}`} data-type="filter" aria-pressed={value.includes(e.code)} title={e.name} onClick={() => toggle(e.code)}>{e.code}</button>)}
     </span>
   );
 }
@@ -497,9 +619,13 @@ export function Suggest({ value, onChange, items, onPick, onCommit, onEscape, pl
   useEffect(() => { setAct(-1); }, [value]);
   const pick = (i: SuggestItem) => { onPick(i); setOpen(false); setAct(-1); };
   const below = box ? window.innerHeight - box.bottom > Math.min(320, list.length * 44 + 16) || box.top < 320 : true;
-  return (
-    <span className={`tahead ${className}`} data-testid={testId}>
-      <input ref={ref} type="text" role="combobox" className={inputClass} aria-label={ariaLabel} aria-expanded={show} aria-controls={id} aria-autocomplete="list" autoComplete="off" spellCheck={false}
+  // the input is a direct child of an Orion text field: the Field around it, or its own box
+  const fid = useContext(FieldCtx);
+  // (a plain function, not a component: a component made in the render is a new type each time, and React would re-mount the input)
+  const wrap = (children: ReactNode) => (fid ? <>{children}</> : <span className={`tahead s4-text-field ${className}`} data-testid={testId}>{children}</span>);
+  return wrap(
+    <>
+      <input ref={ref} id={fid ?? undefined} data-testid={fid ? testId : undefined} type="text" role="combobox" className={`tahead-in ${inputClass ?? ''}`} aria-label={ariaLabel} aria-expanded={show} aria-controls={id} aria-autocomplete="list" autoComplete="off" spellCheck={false}
         aria-activedescendant={show && act >= 0 ? `${id}-${act}` : undefined} value={value} placeholder={placeholder} autoFocus={autoFocus} inputMode={inputMode}
         onChange={e => { onChange(e.target.value); setOpen(true); }} onFocus={() => { if (openOnFocus) setOpen(true); }} onClick={() => { if (openOnFocus) setOpen(true); }}
         onBlur={() => { setOpen(false); onCommit?.(); }}
@@ -510,15 +636,15 @@ export function Suggest({ value, onChange, items, onPick, onCommit, onEscape, pl
           else if (e.key === 'Tab' && show && act >= 0 && list[act]) pick(list[act]);
         }} />
       {show && box && createPortal(
-        <ul id={id} role="listbox" aria-label={ariaLabel} className={`tahead-list ${below ? '' : 'up'}`} data-testid={testId ? testId + '-list' : undefined}
-          style={{ left: box.left, width: Math.max(box.width, minList ?? 240), ...(below ? { top: box.bottom + 4 } : { bottom: window.innerHeight - box.top + 4 }) }}
+        <ul id={id} role="listbox" aria-label={ariaLabel} className={`tahead-list s4-menu ${below ? '' : 'up'}`} data-open="" data-testid={testId ? testId + '-list' : undefined}
+          style={{ left: box.left, width: Math.max(box.width, minList ?? 240), maxWidth: 'none', ...(below ? { top: box.bottom + 4 } : { bottom: window.innerHeight - box.top + 4 }) }}
           onMouseDown={e => e.preventDefault() /* keep focus in the box, so a click picks instead of blurring first */}>
           {list.length ? list.map((it, i) => (
-            <li key={it.key} id={`${id}-${i}`} role="option" aria-selected={i === act} className={i === act ? 'on' : ''} onMouseEnter={() => setAct(i)} onClick={() => pick(it)}>
-              <span className="sl">{marked(it.label, q)}</span>{it.sub && <span className="ss">{marked(it.sub, q)}</span>}
-            </li>)) : <li className="none" aria-disabled="true">{empty}</li>}
-        </ul>, document.body)}
-    </span>
+            <li key={it.key} id={`${id}-${i}`} role="option" aria-selected={i === act} className={`s4-menu-item ${i === act ? 'on act' : ''}`} onMouseEnter={() => setAct(i)} onClick={() => pick(it)}>
+              <span className="sl">{marked(it.label, q)}</span>{it.sub && <span className="ss s4-menu-item-trailing">{marked(it.sub, q)}</span>}
+            </li>)) : <li className="none s4-menu-item" aria-disabled="true">{empty}</li>}
+        </ul>, layerHost(ref.current))}
+    </>
   );
 }
 
@@ -570,7 +696,7 @@ export function PartCopy({ n, rows, onCopied }: { n: number; rows: (from: number
         to
         <Select aria-label="Last line to copy" value={to} onChange={e => { const v = +e.target.value; setTo(v); if (from > v) setFrom(v); }}>{nums.map(i => <option key={i} value={i}>{i}</option>)}</Select>
       </span>
-      <button type="button" className={`btn sm ${flash ? 'done' : ''} ${bad ? 'failed' : ''}`} data-testid="part-copy-btn" onClick={go} title={bad ? COPY_FAIL : undefined}><Icon name={bad ? 'x' : flash ? 'check' : 'copy'} size={14} /> {flash ? `Copied Lines ${last}` : bad ? 'Couldn\u2019t Copy' : `Copy Lines ${from}–${to}`}</button>
+      <button type="button" className={`btn sm s4-button ${flash ? 'done' : ''} ${bad ? 'failed' : ''}`} data-variant="elevated" data-color={bad ? 'error' : 'neutral'} data-size="xs" data-testid="part-copy-btn" onClick={go} title={bad ? COPY_FAIL : undefined}><Icon name={bad ? 'x' : flash ? 'check' : 'copy'} size={14} /> {flash ? `Copied Lines ${last}` : bad ? 'Couldn\u2019t Copy' : `Copy Lines ${from}–${to}`}</button>
       <span className="faint fs-12 part-help">For when SAP drops the lower lines of a long paste – copies just these lines, no header.</span>
     </div>
   );

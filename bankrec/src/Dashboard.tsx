@@ -4,7 +4,7 @@ import { computeEntity, type EntityData } from './compute';
 import { periodKey, recTxns } from './core/derive';
 import { closingAlert, tieOut, todayIso, type TieOut } from './core/tieout';
 import { clearingDays } from './core/clearing';
-import { Icon, Money, StackBar } from './ui';
+import { Icon, Money, StackBar, statusTone } from './ui';
 import { fmtDate, fmtLongDate, fmtMoney, monthLabel, periodOf, orderedEntities } from './core/util';
 
 type Co = { e: Entity; d?: EntityData; t?: TieOut; bank?: number; bankAsOf?: string; book?: number; diff?: number; open: { sort: number; je: number; pay: number; clear: number; clearDays: number; pend: number; pendPay: number }; state: 'closed' | 'tied' | 'unflagged' | 'off' | 'open' | 'none'; exported?: string;
@@ -47,14 +47,14 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone 
   }), [s, ym]);
   if (!s.bank.length) return <Welcome openImport={openImport} askRestore={askRestore} />;
   const active = cos.filter(c => c.state !== 'none');
-  if (!active.length) return <div className="empty"><h2>Nothing in {monthLabel(ym)}</h2><div>Pick another month at the top, or import this month's bank export.</div></div>;
+  if (!active.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">Nothing in {monthLabel(ym)}</h2><div className="s4-empty-text">Pick another month at the top, or import this month's bank export.</div></div>;
   const closed = active.filter(c => c.state === 'closed').length;
   const withCarry = active.filter(c => c.state === 'closed' && c.carry).length, needFlag = active.filter(c => c.state === 'unflagged').length;
   const open = (code: string, v: string) => { setEntity(code); go(v); };
 
   return (
     <div className="col dash gap-18px">
-      <div className="dash-head card pad">
+      <div className="dash-head card s4-card pad">
         <div><div className="k">{monthLabel(ym)} Month End</div><div className="big">{closed} of {active.length} {active.length === 1 ? 'company' : 'companies'} reconciled{withCarry ? ` (${withCarry} with carry-over)` : ''}{needFlag ? ` · ${needFlag} ${needFlag === 1 ? 'needs' : 'need'} flagging` : ''}</div>{cos.length > active.length && <div className="sub faint">{cos.length - active.length} more with no data this month</div>}</div>
         <StackBar parts={[{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: needFlag, cls: 'seg-warn', title: 'Items not flagged yet' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }]} />
       </div>
@@ -86,10 +86,10 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
   const none = c.state === 'none';
   const id = `co-${e.code}`;
   return (
-    <div className={`card co-card st-${c.state}${more ? ' more' : ''}`}>
+    <div className={`card s4-card co-card st-${c.state}${more ? ' more' : ''}`}>
       <div className="co-top">
         <div><div className="co-name">{e.name}</div><div className="faint co-code">{e.code} · {e.currency}</div></div>
-        <span className={`badge ${st.cls}`}>{c.state === 'closed' && <Icon name="check" size={12} />} {c.state === 'open' ? progressText(c) : c.state === 'unflagged' ? `${c.unflag?.n ?? 0} Not Flagged Yet` : st.label}</span>
+        <span className={`badge s4-status ${st.cls}`} data-tone={statusTone(st.cls.slice(2))}>{c.state === 'closed' && <Icon name="check" />} {c.state === 'open' ? progressText(c) : c.state === 'unflagged' ? `${c.unflag?.n ?? 0} Not Flagged Yet` : st.label}</span>
       </div>
       {!none && t && <CloseNotes t={t} aged={c.aged} ym={ym} />}
       {none ? <div className="muted fs-13">No Bank Transactions imported for {monthLabel(ym)}.</div> : (<>
@@ -132,7 +132,7 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
             <div className="co-row"><span>SAP Documents Not Matched Yet ({t.sapOpen.length}){t.sapPartial.length > 0 && <span className="faint"> + {t.sapPartial.length} Partial Match</span>}</span><Money c={t.sapOpenCents} /></div>
           </>}
           <div className="co-row"><span>Rec Exported</span><span>{c.exported ? fmtDate(c.exported.slice(0, 10)) : 'not yet'}</span></div>
-          <div className="co-actions"><button className="btn sm" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
+          <div className="co-actions"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => open(e.code, 'reconcile')}>Transactions <Icon name="next" size={14} /></button><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => open(e.code, 'tieout')}>Month End <Icon name="next" size={14} /></button></div>
         </div>}
       </>)}
     </div>
@@ -146,10 +146,10 @@ function CloseNotes({ t, aged, ym }: { t: TieOut; aged?: { from: string; n: numb
   if (!alert && t.closeIsMonthEnd && !t.contDiff && !old.length) return null;
   return (
     <div className="row wrap gap-1 co-close" data-testid="co-close">
-      {!t.closeIsMonthEnd && <span className="badge b-mute">Closing Day {fmtLongDate(t.close).replace(/, \d{4}$/, '')}</span>}
-      {alert && <span className={`badge ws-normal ${alert.bad ? 'b-bad' : 'b-warn'}`}>{alert.text}</span>}
-      {old.map(a => <span key={a.from} className="badge ws-normal b-warn" data-testid="co-aged">{a.n} Item{a.n === 1 ? '' : 's'} From {monthLabel(a.from).split(' ')[0]} Still Open</span>)}
-      {!!t.contDiff && <span className="badge ws-normal b-bad">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
+      {!t.closeIsMonthEnd && <span className="badge b-mute s4-status">Closing Day {fmtLongDate(t.close).replace(/, \d{4}$/, '')}</span>}
+      {alert && <span className={`badge ws-normal s4-status ${alert.bad ? 'b-bad' : 'b-warn'}`} data-tone={alert.bad ? 'error' : 'warning'}>{alert.text}</span>}
+      {old.map(a => <span key={a.from} className="badge ws-normal b-warn s4-status" data-tone="warning" data-testid="co-aged">{a.n} Item{a.n === 1 ? '' : 's'} From {monthLabel(a.from).split(' ')[0]} Still Open</span>)}
+      {!!t.contDiff && <span className="badge ws-normal b-bad s4-status" data-tone="error">Beginning Balance Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
     </div>
   );
 }
@@ -157,7 +157,7 @@ function CloseNotes({ t, aged, ym }: { t: TieOut; aged?: { from: string; n: numb
 function Welcome({ openImport, askRestore }: { openImport: () => void; askRestore: (f: File) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <div className="empty maxw-640 mx-auto ta-left">
+    <div className="empty s4-empty maxw-640 mx-auto ta-left">
       <h2 className="fs-24">Welcome to Bank Reconciliation</h2>
       <p className="phone-only">On a phone you can restore a backup file to see the overview. Importing and reconciling need a computer.</p>
       <p className="desk-only">Everything stays on this computer. Start by bringing in the month's data:</p>
@@ -167,8 +167,8 @@ function Welcome({ openImport, askRestore }: { openImport: () => void; askRestor
         <li>Optional: drop last month's <b>completed rec workbooks</b> to load them as history; any coding rules they suggest are listed for you to confirm.</li>
       </ol>
       <div className="row wrap">
-        <button className="btn desk-only" onClick={openImport}><Icon name="upload" /> Import Files</button>
-        <button className="btn" onClick={() => ref.current?.click()}><Icon name="save" /> Restore from a Backup…</button>
+        <button className="btn desk-only s4-button" data-variant="elevated" data-color="neutral" onClick={openImport}><Icon name="upload" /> Import Files</button>
+        <button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => ref.current?.click()}><Icon name="save" /> Restore from a Backup…</button>
         <input ref={ref} type="file" accept=".json,application/json" hidden data-testid="welcome-restore" onChange={e => { const f = e.target.files?.[0]; if (f) askRestore(f); e.target.value = ''; }} />
       </div>
       <p className="faint fs-13 desk-only">Picking up where you left off on another computer or browser? Restore your latest backup file – it brings back all data, matches, notes and settings.</p>
