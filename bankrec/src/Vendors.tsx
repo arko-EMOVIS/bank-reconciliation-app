@@ -21,7 +21,7 @@ export function Vendors({ s, toast }: { s: Store; toast: ToastFn }) {
   // payees typed on payments before the directory existed (or never saved): one click adds them all
   const unsaved = useMemo(() => [...knownParties(s).values()].filter(p => p.name.trim() && p.partyId.trim() && !findParty(list, p.name)), [s]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="col gap-4 maxw-1250">
+    <div className="col gap-4">
       <div className="muted maxw-760">Save the vendors and customers you pay. When you type a name on a payment, the list suggests it and fills in the ID. A payment rule points to an entry here, so changing a name or ID once updates every rule that uses it.</div>
       <div className="row wrap">
         <Box className="search search-f"><input type="search" className="search" placeholder="Search vendors and customers…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search vendors and customers" /></Box>

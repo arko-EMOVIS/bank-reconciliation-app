@@ -228,9 +228,20 @@ export function useToast() {
   return { show, node };
 }
 
-export function StackBar({ parts }: { parts: { n: number; cls: string; title: string }[] }) {
+/** A share of a whole as Orion's segmented meter (`.s4-meter[data-segmented]`, decision 0063): one fill per part, one after another; a
+ *  "seg-mute" part is the empty track. v9.32: restores the Dashboard's progress bar (v9.31 laid the head out as an Orion card column, which
+ *  squeezed the old bar to nothing). Fills take each part's status colour; meter.js isn't loaded, so --from / --value are set here. */
+export function StackBar({ parts, label, testId }: { parts: { n: number; cls: string; title: string }[]; label?: string; testId?: string }) {
   const total = parts.reduce((a, p) => a + p.n, 0) || 1;
-  return <div className="bar" role="img" aria-label={parts.map(p => `${p.title}: ${p.n}`).join(', ')}>{parts.filter(p => p.n > 0).map((p, i) => <i key={i} className={p.cls} style={{ width: `${(p.n / total) * 100}%` }} title={`${p.title}: ${p.n}`} />)}</div>;
+  const shown = parts.filter(p => p.n > 0 && p.cls !== 'seg-mute');
+  let from = 0;
+  return (
+    <div className="bar s4-meter" data-segmented="" data-testid={testId} role="img" aria-label={(label ? label + ': ' : '') + parts.map(p => `${p.title}: ${p.n}`).join(', ')}>
+      <div className="s4-meter-track">{shown.map((p, i) => {
+        const v = (p.n / total) * 100, f = from; from += v;
+        return <i key={i} className={`s4-meter-fill ${p.cls}`} data-first={i === 0 ? '' : undefined} data-last={i === shown.length - 1 && from >= 99.99 ? '' : undefined} title={`${p.title}: ${p.n}`} style={{ '--from': +f.toFixed(3), '--value': +v.toFixed(3) } as React.CSSProperties} />;
+      })}</div>
+    </div>);
 }
 
 /* ---------- the clipboard (Orion 0073) ----------
@@ -313,7 +324,7 @@ export const Box = ({ children, className = '', trailing }: { children: ReactNod
  * Drop-in for <select> with <option> children, drawn as Orion's select: a text field whose box is a button with the chevron, opening
  * Orion's glass menu (`.s4-menu`, items `.s4-menu-item`, the chosen one checked). Fully keyboard-accessible listbox.
  * Touch devices (coarse pointer): the native <select> in the same box, because the phone's own picker is the better experience there. */
-interface SelectProps { value: string | number; onChange: (e: { target: { value: string } }) => void; children?: ReactNode; 'aria-label'?: string; className?: string; disabled?: boolean }
+interface SelectProps { value: string | number; onChange: (e: { target: { value: string } }) => void; children?: ReactNode; 'aria-label'?: string; className?: string; disabled?: boolean; title?: string; /** aria-description: a quiet hint for screen readers */ description?: string }
 const useCoarse = () => {
   const q = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
   const [c, setC] = useState(!!q?.matches);
@@ -329,7 +340,7 @@ export function Select(props: SelectProps) {
     return { value: c.props.value !== undefined ? String(c.props.value) : label, label };
   });
   const inner = coarse
-    ? <><select id={fid ?? undefined} className={props.className} value={props.value} disabled={props.disabled} aria-label={props['aria-label']} onChange={props.onChange as never}>{props.children}</select><Chevron /></>
+    ? <><select id={fid ?? undefined} className={props.className} value={props.value} disabled={props.disabled} aria-label={props['aria-label']} title={props.title} aria-description={props.description} onChange={props.onChange as never}>{props.children}</select><Chevron /></>
     : <ThemedSelect {...props} opts={opts} id={fid ?? undefined} />;
   return fid ? inner : <span className="sel-field s4-text-field">{inner}</span>;
 }
@@ -376,7 +387,7 @@ function ThemedSelect({ value, onChange, opts, id: fid, ...rest }: SelectProps &
   };
   return (
     <>
-      <button ref={btn} id={fid} type="button" className={`sel s4-text-field-select ${rest.className ?? ''}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={rest['aria-label']}
+      <button ref={btn} id={fid} type="button" className={`sel s4-text-field-select ${rest.className ?? ''}`} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-label={rest['aria-label']} title={rest.title} aria-description={rest.description}
         aria-activedescendant={open ? `${id}-${act}` : undefined} disabled={rest.disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}>
         <span className="sel-v">{opts[cur]?.label ?? ''}</span>
       </button>

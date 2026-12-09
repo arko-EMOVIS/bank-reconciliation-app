@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BankTxn, Entity, Payment, Store } from './core/types';
 import type { EntityData } from './compute';
 import { PENDING_HINT, PENDING_MATCH, type Row } from './core/derive';
@@ -220,7 +220,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast, focus }: { s: St
           { id: 'all', label: 'All', n: all.length, hint: 'Every payment this month – entered ones at the bottom' },
           { id: 'open', label: 'To Enter', n: nOpen, hint: 'No SAP Document yet' },
           { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP Document saved, or already matched in SAP' }]} />
-        <span className="muted fs-13">Hover a value and click to copy it into SAP, then type the SAP Document. It matches itself on the next GL import.</span>
+        <span className="screen-hint">Hover a value and click to copy it into SAP, then type the SAP Document. It matches itself on the next GL import.</span>
       </div>
       {suggested.length > 0 && (
         <div className="sug fd-row fw-wrap ai-center jc-between">
@@ -235,18 +235,29 @@ export function Payments({ s, entity, ym, data, openTxn, toast, focus }: { s: St
 }
 
 const SAY: Record<PayF, string> = { all: '', open: ' to enter', done: ' entered' };
+/** the table's own width from which the bank description gets its own column (v9.32) */
+const PAY_WIDE = 1440;
 
 function PaySection({ kind, f, all, list, ent, ym, parties, items, toast, openTxn, open, onToggle }: { kind: 'out' | 'in'; f: PayF; all: Row[]; list: Row[]; ent: Entity; ym: string; parties: Map<string, Payment>; items: SuggestItem[]; toast: ToastFn; openTxn: (id: string) => void; open: boolean; onToggle: () => void }) {
-  const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), text: r => payText(r.txn.payment!).toLowerCase(), id: r => r.txn.payment!.partyId, doc: r => r.docs[0] }, { k: 'date', dir: 1 });
+  const { sorted, th } = useSort(list, { date: r => r.txn.date, amt: r => Math.abs(r.txn.cents), text: r => payText(r.txn.payment!).toLowerCase(), id: r => r.txn.payment!.partyId, doc: r => r.docs[0], desc: r => (r.txn.desc || r.txn.type).toLowerCase() }, { k: 'date', dir: 1 });
   const toEnter = all.filter(r => !isEntered(r));
+  // v9.32 (owner review): with room (1080p / 1440p screens) the bank description gets its own column after the SAP values; in a narrower
+  // window it folds back under the Text as a secondary line (Orion 0083: a low-priority column folds away, its value stays on the row)
+  const wrap = useRef<HTMLDivElement>(null); const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const el = wrap.current; if (!el) return;
+    const fit = () => setWide(el.clientWidth >= PAY_WIDE); fit();
+    const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, [list.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <FoldCard open={open} onToggle={onToggle} title={kind === 'out' ? 'Outgoing Payments' : 'Incoming Payments'}
       sub={<>{toEnter.length} to enter · <Money c={toEnter.reduce((a, r) => a + r.txn.cents, 0)} copy={false} />{all.length > toEnter.length && <> · {all.length - toEnter.length} entered</>}</>}>
-      {list.length ? <div className="tbl-wrap"><table className="t s4-table paytbl">
-        {/* #285 – the five values that go into SAP first and widest; the bank description sits under the Text; fixed widths, so nothing scrolls sideways */}
-        <colgroup><col className="pc-date" /><col className="pc-text" /><col className="pc-gl" /><col className="pc-amt" /><col className="pc-id" /><col className="pc-doc" /><col className="pc-act" /></colgroup>
-        <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('doc', 'SAP Document')}<th aria-label="Actions" /></tr></thead>
-        <tbody>{enteredLast(sorted).map(r => <PayRow key={r.txn.id} r={r} ent={ent} parties={parties} items={items} toast={toast} openTxn={openTxn} />)}</tbody></table></div>
+      {list.length ? <div className="tbl-wrap" ref={wrap}><table className={`t s4-table paytbl ${wide ? 'wide' : ''}`}>
+        {/* #285 – the five values that go into SAP first; fixed widths, so nothing scrolls sideways. v9.32: the bank description has its own
+            column after the SAP Document when there is room, else a line under the Text */}
+        <colgroup><col className="pc-date" /><col className="pc-text" /><col className="pc-gl" /><col className="pc-amt" /><col className="pc-id" /><col className="pc-doc" />{wide && <col className="pc-desc" />}<col className="pc-act" /></colgroup>
+        <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('doc', 'SAP Document')}{wide && th('desc', 'Bank Description', 'pay-desc-col')}<th aria-label="Actions" /></tr></thead>
+        <tbody>{enteredLast(sorted).map(r => <PayRow key={r.txn.id} r={r} ent={ent} parties={parties} items={items} toast={toast} openTxn={openTxn} wide={wide} />)}</tbody></table></div>
         : <div className="muted pad sec-empty">No {kind === 'out' ? 'outgoing' : 'incoming'} payments{SAY[f]} for {monthLabel(ym)}.</div>}
     </FoldCard>
   );
@@ -294,7 +305,7 @@ function BatchSection({ list, ent, openTxn, toast, open, onToggle }: { list: Row
   );
 }
 
-function PayRow({ r, ent, parties, items, toast, openTxn }: { r: Row; ent: Entity; parties: Map<string, Payment>; items: SuggestItem[]; toast: ToastFn; openTxn: (id: string) => void }) {
+function PayRow({ r, ent, parties, items, toast, openTxn, wide }: { r: Row; ent: Entity; parties: Map<string, Payment>; items: SuggestItem[]; toast: ToastFn; openTxn: (id: string) => void; wide?: boolean }) {
   const t = r.txn;
   const done = isEntered(r);
   const rem = useRemember(t, ent.name, 'pay');
@@ -308,10 +319,11 @@ function PayRow({ r, ent, parties, items, toast, openTxn }: { r: Row; ent: Entit
   return (<>
     <tr data-txn={t.id} className={done ? 'entered' : ''}>
       <td><CopyCell value={payDate(postingDate(t, store.state.meta))} label="date" onCopied={mark} /></td>
-      <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} r={r} desc={desc} mark={mark} parties={parties} items={items} sapText={sapText} toast={toast}
+      <PayeeCells key={t.id + (t.payment?.text ?? '') + t.payment?.name + t.payment?.partyId} t={t} r={r} desc={desc} mark={mark} parties={parties} items={items} sapText={sapText} toast={toast} wide={wide}
         gl={<CopyCell value={postingGL(ent)} label="bank GL" onCopied={mark} mono />} amt={<CopyCell value={payAmount(t.cents)} label="amount" onCopied={mark} />} />
       <td className="pay-doc"><DocCell r={r} toast={toast} extra={fxBlock} payTab />
         {t.coding?.fx && <button type="button" className="badge b-je_ready fx-link s4-status" data-tone="info" data-testid="fx-link" title="This payment has an FX entry for the exchange-rate difference – open it on Journal Entries" onClick={() => openOn('jes', t.id)}><Icon name="link" size={12} /> FX {t.coding.fx === 'loss' ? 'Loss' : 'Gain'} {fmtMoney(Math.abs(t.coding.diffCents ?? 0))} → JE</button>}</td>
+      {wide && <td className="pay-desc-col"><PayDesc t={t} r={r} desc={desc} sapText={sapText} toast={toast} /></td>}
       <td className="row-acts"><span className="icon-acts">
         {/* fixed slots, so the icons line up from row to row */}
         {!done ? <button className="btn subtle icon s4-icon-button" title="To JE – not a payment, it needs a Journal Entry instead" aria-label="To JE" onClick={() => { store.markForJe([t.id]); undoToast(toast)('Moved to Journal Entries'); }}><Icon name="je" size={16} /></button> : <span className="act-gap" aria-hidden />}
@@ -319,7 +331,7 @@ function PayRow({ r, ent, parties, items, toast, openTxn }: { r: Row; ent: Entit
         <button className="btn subtle icon s4-icon-button" title="Remember This – save a Payment Rule from this line" aria-label="Remember This" aria-pressed={rem.on} onClick={() => rem.setOn(!rem.on)}><Icon name="spark" size={16} /></button>
         <button className="btn subtle icon s4-icon-button" title={`Show Row – open it on the Transactions tab (${desc})`} aria-label="Show Row" onClick={() => openTxn(t.id)}><Icon name="next" size={16} /></button></span></td>
     </tr>
-    {rem.on && <tr className="pay-rem" data-testid="pay-remember"><td colSpan={7}><div className="rem-card">
+    {rem.on && <tr className="pay-rem" data-testid="pay-remember"><td colSpan={wide ? 8 : 7}><div className="rem-card">
       <div className="rem-head"><Icon name="spark" size={16} /><b>Remember This</b><span className="faint fs-12_5">fill in this payee automatically next time</span></div>
       <div className="rem-body">{rem.fields}</div>
       <div className="rem-foot"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => rem.setOn(false)}>Cancel</button><button className="btn primary sm s4-button" data-variant="filled" data-size="xs" onClick={() => savePayRule(t, rem, toast)}>Save Payment Rule</button></div>
@@ -327,8 +339,21 @@ function PayRow({ r, ent, parties, items, toast, openTxn }: { r: Row; ent: Entit
   </>);
 }
 
-/** Text (with the bank description under it) · Bank GL · Amount · ID, in that order; the text and ID can be typed into, with the payees as suggestions (#289). */
-function PayeeCells({ t, r, desc, mark, parties, items, gl, amt, sapText, toast }: { t: BankTxn; r: Row; desc: string; mark: () => void; parties: Map<string, Payment>; items: SuggestItem[]; gl: React.ReactNode; amt: React.ReactNode; /** the text of the SAP line(s) this payment is matched to – set only for a matched row */ sapText?: string; toast: ToastFn }) {
+/** The bank description of a payment row (its own column when there is room, else under the Text), with "No Payee" and its fix (#257). */
+function PayDesc({ t, r, desc, sapText, toast }: { t: BankTxn; r: Row; desc: string; sapText?: string; toast: ToastFn }) {
+  const p = t.payment!, multi = r.sapLines.length > 1;
+  return (
+    <span className="pay-sub" title={subType(t) ? `${desc} – ${subType(t)}` : desc}>
+      {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text; several SAP Documents look like a batch (#287) */
+        <span className="no-payee" data-testid="no-payee"><span className="badge b-warn s4-status" data-tone="warning" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
+          {multi ? (p.kind === 'out' && <button type="button" className="lnk" onClick={() => setBatch(t, true, toast)}>Batch Payment?</button>)
+            : nameFrom(sapText) && <button type="button" className="lnk use-sap" title="Save the name from the matched SAP text as the payee" onClick={() => { store.setPayment(t.id, { ...p, name: nameFrom(sapText) }); undoToast(toast)(`Payee set to ${nameFrom(sapText)}`); }}>Use “{nameFrom(sapText)}”</button>}</span>)}
+      <span className="pay-desc">{desc}</span>
+    </span>);
+}
+
+/** Text (with the bank description under it in a narrow window) · Bank GL · Amount · ID, in that order; the text and ID can be typed into, with the payees as suggestions (#289). */
+function PayeeCells({ t, r, desc, mark, parties, items, gl, amt, sapText, toast, wide }: { t: BankTxn; r: Row; desc: string; mark: () => void; parties: Map<string, Payment>; items: SuggestItem[]; gl: React.ReactNode; amt: React.ReactNode; /** the text of the SAP line(s) this payment is matched to – set only for a matched row */ sapText?: string; toast: ToastFn; /** the description has its own column */ wide?: boolean }) {
   const p = t.payment!;
   const ruleOf = p.ruleId ? store.state.payRules?.find(x => x.id === p.ruleId) : undefined; // #247
   const shown = payText(p) || prefix(p);
@@ -347,7 +372,6 @@ function PayeeCells({ t, r, desc, mark, parties, items, gl, amt, sapText, toast 
   const commitId = () => { if (id.trim() !== p.partyId) store.setPayment(t.id, { ...p, partyId: id.trim() }); };
   // #289 – picking a payee (from the Text or the ID box) sets the name, the ID and the text "Payment to NAME"
   const pick = (i: SuggestItem) => { const k = parties.get(i.label.toLowerCase()); store.setPayment(t.id, { ...p, name: i.label, partyId: k?.partyId ?? '', party: k?.party ?? p.party, text: undefined }); };
-  const multi = r.sapLines.length > 1;
   return (<>
     <td className="pay-text">
       <span className="pay-tx">
@@ -355,13 +379,7 @@ function PayeeCells({ t, r, desc, mark, parties, items, gl, amt, sapText, toast 
           copy={{ value: payText(p), label: 'text', onCopied: mark }} className="grow" />
         {ruleOf && <FromRule name={ruleOf.name || ruleOf.pattern || 'amount only'} ruleId={ruleOf.id} />}
       </span>
-      <span className="pay-sub" title={subType(t) ? `${desc} – ${subType(t)}` : desc}>
-        {sapText !== undefined && !p.batch && !p.name.trim() && (/* #257 – a matched payment without a payee: say so, and offer the name from the matched SAP text; several SAP Documents look like a batch (#287) */
-          <span className="no-payee" data-testid="no-payee"><span className="badge b-warn s4-status" data-tone="warning" title="This payment is matched to SAP, but no payee is saved on it">No Payee</span>
-            {multi ? (p.kind === 'out' && <button type="button" className="lnk" onClick={() => setBatch(t, true, toast)}>Batch Payment?</button>)
-              : nameFrom(sapText) && <button type="button" className="lnk use-sap" title="Save the name from the matched SAP text as the payee" onClick={() => { store.setPayment(t.id, { ...p, name: nameFrom(sapText) }); undoToast(toast)(`Payee set to ${nameFrom(sapText)}`); }}>Use “{nameFrom(sapText)}”</button>}</span>)}
-        <span className="pay-desc">{desc}</span>
-      </span>
+      {!wide && <PayDesc t={t} r={r} desc={desc} sapText={sapText} toast={toast} />}
     </td>
     <td>{gl}</td>
     <td className="r s4-num">{amt}</td>

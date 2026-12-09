@@ -107,6 +107,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         </span>
       </div>
 
+      <div className="tie-top">
       <div className="card s4-card pad col tie-bal">
         <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 badge s4-status ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} data-tone={t.state === 'ok' ? 'success' : t.state === 'bad' ? 'error' : undefined}>{bracketText(t.label)}</span></div>
         <div className="tie-inputs">
@@ -197,9 +198,10 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
           {t.clears && <div className="faint tie-note">Optional second check.</div>}
         </div>
       </div>
+      </div>
 
       <div className="col tie-items">
-        <h3 className="tie-items-h">Reconciling Items <span className="faint">click a list to open it, click a Bank Transaction to see it on Transactions</span></h3>
+        <h3 className="tie-items-h">Reconciling Items <span className="screen-hint">click a list to open it, click a Bank Transaction to see it on Transactions</span></h3>
         <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
         <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions Not in SAP Yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
@@ -233,7 +235,7 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
   };
   return (
     <div className="row wrap gap-2 tie-close" data-testid="closing-day">
-      <label className="row gap-2" htmlFor="tie-close"><span className="fw-600">Closing Day:</span><span>{fmtLongDate(close)}</span></label>
+      <label className="row gap-2" htmlFor="tie-close" title={fmtLongDate(close)}><span className="fw-600">Closing Day:</span></label>
       <Box className="tie-date"><input id="tie-close" type="date" className="tie-date" value={close} min={range.min} max={range.max} aria-label="Closing Day"
         title="The last date whose Bank Transactions belong to this month's rec"
         onChange={e => { const v = e.target.value; if (v && v >= range.min && v <= range.max) change(v); }} /></Box>
@@ -302,11 +304,14 @@ function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note, extra =
       </button>
       {isOpen && (<>
         {items.length || extra.length ? (
-          <div className="tbl-wrap"><table className="t s4-table"><thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
+          <div className="tbl-wrap"><table className="t s4-table tie-tbl">
+            {/* v9.32 (owner review): fixed columns – the Amount always whole, the Description the most room, the Note wraps in its own share */}
+            <colgroup><col className="tc-date" /><col /><col className="tc-doc" /><col className="tc-note" /><col className="tc-amt" /></colgroup>
+            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
             <tbody>{sorted.map(x => (
               <tr key={x.id + x.date} className={openTxn ? 'r' : ''} onClick={openTxn ? () => openTxn(x.id) : undefined}>
-                <td><DateCopy iso={x.date} /></td><td className="dcol"><div className="desc">{x.desc}</div></td><td className="mono">{x.doc}</td>
-                <td className="muted nw">{x.extra ?? x.note}</td><td className="r s4-num"><Money c={x.cents} /></td></tr>))}</tbody></table></div>
+                <td><DateCopy iso={x.date} /></td><td className="tc-desc"><div className="desc" title={x.desc}>{x.desc}</div></td><td className="mono">{x.doc}</td>
+                <td className="muted tc-note">{x.extra ?? x.note}</td><td className="r s4-num"><Money c={x.cents} /></td></tr>))}</tbody></table></div>
         ) : <div className="pad muted">None.</div>}
       </>)}
     </div>

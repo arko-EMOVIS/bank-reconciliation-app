@@ -88,6 +88,8 @@ body table, body input, body select { font-variant-numeric: normal; }
 .num { white-space: nowrap; }
 .mono { font-family: var(--mono); } .mono:not(input) { font-size: var(--fs-sm); }
 .muted { color: var(--text2); } .faint { color: var(--text3); }
+/* v9.32: an instruction beside a screen's controls or a heading – quiet (on-surface-variant, body-small), never competing with the content */
+.screen-hint { color: var(--text3); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); font-weight: 400; }
 .neg { color: var(--text); } .pos { color: var(--ok); } .warn-t { color: var(--warn); }
 .brk { font-feature-settings: "ss01", "cv09", "case"; }   /* #102 / #125: brackets of negative amounts centred on the digits */
 svg.ic { flex: none; }
@@ -95,11 +97,17 @@ svg.ic { flex: none; }
 hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
 .pad { padding: var(--s-4); }
 .row { display: flex; gap: 10px; align-items: center; } .row.wrap { flex-wrap: wrap; } .col { display: flex; flex-direction: column; gap: 10px; }
+/* An Orion card is a centred column; a card that is also .row stays a start-aligned row (Clearing's header had its title floating mid-card) */
+.s4-card.row { flex-direction: row; align-items: center; text-align: start; }
 .grid { display: grid; gap: 14px; } .grid > * { min-width: 0; }
 .g2 { grid-template-columns: 1fr 1fr; }
 button.lnk { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
 button.lnk:hover { color: var(--accent-text); }
 :focus-visible { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: var(--s4-focus-ring-offset); }
+/* v9.32: the control inside an Orion text field never draws its own ring – the field's box does (a quiet hairline after a click, the focus
+   ring round the box after a key: data-s4-focus, main.tsx). The rule above drew a square ring round the bare input, offset from the box and
+   over its neighbours (owner review, the detail pane's search). Orion issue #12: the field's marks need core.js's data-s4-focus. */
+.s4-text-field > :is(input, select, textarea, .s4-text-field-select):focus-visible { outline: none; }
 /* Orion round 0061: boxes that take focus only to hold the place ring only for keyboard users (data-s4-input, set in main.tsx) */
 :is(.modal, .main, .posted-doc)[tabindex="-1"]:focus { outline: none; }
 :root[data-s4-input="key"] :is(.modal, .main, .posted-doc)[tabindex="-1"]:focus { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: calc(-1 * var(--s4-focus-ring-width)); }
@@ -162,23 +170,30 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
 .s4-empty > div { max-width: 46ch; }
 .back-btn .ic { margin-inline-start: calc(-1 * var(--s-1)); }
 
-/* the month picker: a select with a hover hint listing the months around it (hover + wheel steps the month); the hint is an Orion tooltip */
+/* the month picker: a select; the mouse wheel over it steps the month. v9.32 (owner review): hover alone shows nothing – the months around
+   the current one (an Orion tooltip) show only while the wheel turns (.wheeling, set by App) and fade out shortly after it stops (Follow in,
+   State out). The hint that the wheel works is the button's title and aria-description. */
 .monthpick { display: inline-flex; position: relative; }
-.month-hint { position: absolute; z-index: 60; top: calc(100% + 8px); left: 50%; translate: -50% calc(-1 * var(--app-travel-follow)); display: flex; flex-direction: column; align-items: center; gap: 1px;
-  min-width: 132px; padding: var(--s-2) var(--s-3) 6px; opacity: 0; pointer-events: none; white-space: nowrap;
+.month-hint { position: absolute; z-index: 60; top: calc(100% + var(--s-2)); left: 50%; translate: -50% calc(-1 * var(--app-travel-follow)); display: flex; flex-direction: column; align-items: center; gap: var(--s4-space-hairline);
+  min-width: 112px; padding: var(--s-2) var(--s-3); opacity: 0; pointer-events: none; white-space: nowrap;
   transition: opacity var(--s4-motion-state), translate var(--s4-motion-state); }
-.monthpick:hover .month-hint { opacity: 1; translate: -50% 0; transition-delay: var(--app-hover-delay); }
+.monthpick.wheeling .month-hint { opacity: 1; translate: -50% 0; }
 .monthpick:has([aria-expanded="true"]) .month-hint { display: none; }
-.mh { font-size: var(--fs-sm); line-height: 1.6; }
-.mh.d0 { font-weight: 700; padding: 0 10px; border-radius: var(--r-ctl); background: var(--bg-sel); }
+.mh { font-size: var(--fs-sm); line-height: var(--md-sys-typescale-body-small-line-height); padding: var(--s4-space-hairline) var(--s-3); border-radius: var(--r-ctl); }
+.mh.d0 { font-weight: 600; background: var(--bg-sel); }
 .mh.d1, .mh.d2 { color: var(--text3); }
-.mh-cap { margin-top: 4px; font-size: var(--fs-xs); color: var(--text3); }
 
 /* ========== Orion components placed in the app ========== */
 /* buttons: the Backup button's count, key caps on a button */
 .s4-button .pill { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; margin-inline-start: var(--s-1);
   border-radius: var(--r-pill); background: color-mix(in srgb, currentColor 14%, transparent); font-size: var(--fs-badge); font-weight: 700; line-height: 1; }
 .only-narrow { display: none; }
+/* v9.32 (owner review): a toggle button (JE / Pay in a row, Review Suggestions, Lock, Test Mode) is a neutral selection, Orion 0070 /
+   0082 / 0085 – at rest the neutral tonal fill (as Match beside it), pressed the neutral selection layer over it with the heavier label and
+   the toggle's selected corner. Orion's own rules draw a pressed neutral toggle as the inverse surface (a black slab beside the pink
+   accent) and a tonal one as the secondary colour – Orion defect, reported with v9.32 (no issue number yet). */
+.s4-button[data-toggle] { --_bg: var(--md-sys-color-surface-container-highest); --_fg: var(--md-sys-color-on-surface); }
+.s4-button[data-toggle][aria-pressed="true"] { --_bg: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--s4-selection-neutral-opacity) * 100% + 6%), var(--md-sys-color-surface-container-highest)); --_fg: var(--md-sys-color-on-surface); --_weight: 600; }
 /* text fields: Orion's (.s4-text-field). The app adds a group label (.f-label: a field label above something that is not a box), the
    app's own element at a box's end (.field-end: the Rule chip, Clear, Save), and widths */
 .f-label { color: var(--md-sys-color-on-surface-variant); font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height);
@@ -210,6 +225,13 @@ table.t td > .box:is(.w-130, .w-160, .w-210) { width: 100%; min-width: 6.5rem; }
    on some browsers (the app's Shift-click ranges) and makes automation click the label. The app lays it over the box. */
 .s4-checkbox > input, .s4-radio > input { inset-block: 0; inset-inline-start: 0; width: var(--_layer, var(--s4-size-icon-button)); height: 100%; z-index: 1; pointer-events: auto; cursor: pointer; }   /* over the box; the words stay the label's */
 .s4-checkbox > input:disabled, .s4-radio > input:disabled { cursor: default; }
+/* v9.32 (owner review: "gray filled discs that read as disabled radios"; QA #22). Orion issue #8 (round checkbox): checkbox.css's own comment
+   describes the Soft Square – a 6dp-cornered box with a 1.5dp line, the primary fill when ticked – but the rule draws a filled circle in
+   the control gray (decision 0023), which beside the app's radios reads as a disabled radio. The app draws the Soft Square its comment
+   describes: an empty box is a clear square with a line in the control colour (3:1, decision 0044), ticked is Orion's primary fill and mark. */
+.s4-checkbox-box { border-radius: var(--md-sys-shape-corner-extra-small); background: var(--clear); box-shadow: inset 0 0 0 2px var(--_fill); }
+.s4-checkbox:has(> input:is(:checked, :indeterminate)) > .s4-checkbox-box { background: var(--_fill); box-shadow: none; }
+.s4-checkbox:has(> input:disabled) > .s4-checkbox-box { box-shadow: inset 0 0 0 2px var(--dis-fg); }
 .chk { cursor: pointer; }
 /* Orion 0063: in a table an empty resting box is a quiet dot until its row is hovered or focused, or anything is ticked */
 table.t .s4-checkbox-box { transition: scale var(--s4-motion-ink); }
@@ -376,6 +398,9 @@ b > .amt .psp { display: none; }
 .chip-bad { background: var(--bad-tint); }
 .sug-fill { background: var(--well); }
 .kw-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* Long keywords wrap inside their cell; a wrapped chip keeps a medium corner, never a squashed pill. */
+.kw-chips { max-width: 100%; }
+.kw-chips .chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; min-width: 0; border-radius: var(--r-md); }
 /* key caps */
 .kbd { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 20px; height: 20px; padding: 0 6px; vertical-align: middle; border-radius: var(--r-xs); background: var(--mute-bg); color: var(--text); }
 .kbd .ret { font-size: var(--fs-cap); color: var(--text2); font-weight: 500; }
@@ -389,9 +414,11 @@ span.rule-chip { cursor: help; }
 .txt-cell .rule-chip { margin-left: var(--s-2); }
 .txt-cell:has(.rule-chip) { white-space: nowrap; }
 /* progress bars, Debit / Credit marks, dots */
-.bar { height: 8px; border-radius: var(--r-pill); background: var(--mute-bg); overflow: hidden; display: flex; }
-.bar > i { display: block; height: 100%; }
+.bar:not(.s4-meter) { height: 8px; border-radius: var(--r-pill); background: var(--mute-bg); overflow: hidden; display: flex; }
+.bar:not(.s4-meter) > i { display: block; height: 100%; }
 .seg-ok { background: var(--sb-ok); } .seg-pur { background: var(--sb-je); } .seg-bad { background: var(--sb-bad); } .seg-warn { background: var(--sb-sort); } .seg-mute { background: var(--mute-bg); }
+/* Orion's segmented meter (StackBar): each fill takes its part's status colour */
+.s4-meter-fill.seg-ok { --_fill: var(--sb-ok); } .s4-meter-fill.seg-pur { --_fill: var(--sb-je); } .s4-meter-fill.seg-bad { --_fill: var(--sb-bad); } .s4-meter-fill.seg-warn { --_fill: var(--sb-sort); }
 .drcr { display: inline-block; min-width: 46px; text-align: center; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-badge); font-weight: 600; }
 .drcr.dr { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--accent-ink); }
 .drcr.cr { background: color-mix(in srgb, var(--text3) 20%, transparent); color: var(--text2); }
@@ -503,6 +530,8 @@ table.rec-tbl .st-col { padding-inline-start: var(--s-4); }
 .je-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 33vw, 640px); gap: 14px; align-items: start; }
 .je-split > .je-panel { position: sticky; top: 0; padding: 0; display: flex; flex-direction: column; }
 .je-tbl td.dcol { min-width: 150px; }
+/* v9.32 calm pass: the list's headers stay on one line */
+.je-tbl th { white-space: nowrap; }
 .je-tbl .doc-box { width: 192px; }
 .txt-cell .copycell { max-width: 220px; }
 /* QA #3, Orion 0083: the list folds its low-priority columns when its own box is too narrow (Text, then GL, then SAP Entry) */
@@ -551,8 +580,11 @@ table.rec-tbl .st-col { padding-inline-start: var(--s-4); }
 .je-copy > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .je-copy > .full { grid-column: 1 / -1; }
 .je-copy .k { font-size: var(--fs-badge); color: var(--text2); }
-.je-opt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--well); opacity: .55; transition: opacity var(--s4-motion-state); }
-.je-opt:focus-within, .je-opt.has { opacity: 1; }
+/* v9.32 (owner review): the optional details sit straight on the pane – no filled box round the fields (a box in a box on the same tone),
+   and never faded (an empty box read as disabled). Name and ID share a row. */
+.je-opt { display: flex; flex-direction: column; gap: var(--s-2); }
+.je-opt.payee-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 16rem); gap: var(--s-2) var(--s-3); align-items: start; }
+.je-opt.payee-box > :not(.s4-text-field) { grid-column: 1 / -1; }
 /* the SAP entry preview (QA #6): every line one row, drawn as a grid that wraps onto a second band when the panel is narrow */
 .je-prev-wrap { flex: 1; min-width: 0; }
 .je-prev-wrap .je-prev { --_col: 5.4em; display: block; width: 100%; font-size: var(--fs-sm); }
@@ -586,16 +618,27 @@ table.t td .copycell.doc-cc:not(.block):not(.icon-only), .copycell.doc-cc { left
 .doc-grid { display: flex; flex-wrap: wrap; gap: 0 var(--s-1); max-width: 260px; }
 .doc-grid .copycell.doc-cc { font-size: var(--fs-sm); }
 
-/* Payments (#285): fixed columns – the five SAP values first, the bank description under the Text, the actions quiet at the end */
+/* Payments (#285): fixed columns – the five SAP values first, the actions quiet at the end. v9.32 (owner review: the Text cell stacked a
+   tinted box and the bank description, squished): the SAP Text is a clean field across its column (copy button inside its end, the Rule
+   chip after it – the chip, not a pink fill, says a rule wrote it); the bank description has its own column after the SAP Document
+   (.wide, from a 1440px table: 1080p and 1440p screens), else a quiet line under the Text with room to breathe. */
 table.paytbl { table-layout: fixed; width: 100%; }
 .paytbl col.pc-date { width: 112px; } .paytbl col.pc-gl { width: 118px; } .paytbl col.pc-amt { width: 140px; } .paytbl col.pc-id { width: 160px; }
 .paytbl col.pc-doc { width: 226px; } .paytbl col.pc-doc2 { width: 238px; } .paytbl col.pc-act { width: 168px; }
+.paytbl.wide col.pc-text { width: 21%; }   /* a plain percentage: clamp() with a percentage did not hold on this fixed-layout column (Text and Bank Description split the room evenly at 2560) */
 .paytbl td:not(.pay-text) > .copycell { max-width: none; } .paytbl td:not(.pay-text) > .copycell > .v { overflow: visible; text-overflow: clip; }
 .pay-text { min-width: 0; }
 .pay-tx { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.pay-tx > .in-copy.inset { flex: 1 1 auto; width: 100%; }
 .pay-tx .grow { flex: 1; min-width: 0; }
-.pay-sub { display: flex; align-items: center; gap: var(--s-2); min-width: 0; margin-top: 3px; padding-left: 2px; color: var(--text3); font-size: var(--fs-sm); line-height: 1.35; }
+.in-copy.inset > .tahead.s4-text-field { flex: 1 1 auto; width: 100%; }
+.paytbl .s4-text-field:has(> input.from-rule) { --_bg: var(--md-sys-color-surface-container-highest); }
+@media (hover: hover) { .paytbl .s4-text-field:has(> input.from-rule):hover { --_bg: var(--md-sys-color-surface-container-high); } }
+.paytbl .s4-text-field:has(> input.from-rule:focus) { --_bg: var(--md-sys-color-surface-container-high); }
+.pay-sub { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-2); min-width: 0; margin-top: var(--s-1); color: var(--text2); font-size: var(--fs-sm); line-height: var(--md-sys-typescale-body-small-line-height); }
 .pay-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paytbl td.pay-desc-col .pay-sub { margin-top: 0; font-size: var(--fs-ui); line-height: var(--md-sys-typescale-body-medium-line-height); }
+.paytbl td.pay-desc-col .pay-desc { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .no-payee { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; white-space: nowrap; }
 .no-payee .lnk { color: var(--text2); max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .pay-desc-cell .desc-1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -661,14 +704,20 @@ table.sheet tr.tot td { font-weight: 600; border-bottom: 0; }
 .tie-close { align-items: center; font-size: var(--fs-ui); }
 .co-close { margin-top: calc(-1 * var(--s-1)); }
 .tie-cont { gap: var(--s-2); align-items: center; }
-.tie-bal, .tie-items { max-width: 64rem; }
-.tie-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: var(--s-4) var(--s-6); align-items: start; }
-.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--well); }
+/* v9.32 (owner review: Month End used half of a 1080p screen): the screen fills the window. The balances card and the check cards share
+   .tie-top – stacked, the checks three across (1080p); side by side in one row once the screen is wide enough for both (1440p). The
+   balance groups are headed columns on the card (no filled box inside the card), their boxes as wide as their hints. */
+.tie { container-type: inline-size; }
+.tie-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+@container (min-width: 1900px) { .tie-top { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } .tie-top > .tie-checks { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
+.tie-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--s-4) var(--s-8); align-items: start; }
+.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .tie-grp > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
-.tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); }
-label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; max-width: 100%; min-width: 0; }
+.tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); }
+label.f.tie-in { display: flex; flex-direction: column; gap: 2px; flex: 1 1 13rem; width: auto; max-width: 22rem; min-width: 0; }
 .tie-in .tie-l { font-weight: 500; color: var(--text); font-size: var(--fs-ui); }
 .tie-in .tie-h { font-size: var(--fs-xs); min-width: 0; }
+:root[data-s4-focus="key"] .tie-in input:focus { box-shadow: 0 0 0 var(--s4-focus-ring-width) var(--focus-ring); }   /* the keyboard's ring (Orion's field) */
 .tie-in .bad-t { color: var(--bad); font-weight: 500; }
 .tie-in .tie-feeds { font-size: var(--fs-xs); color: var(--text3); }
 /* the balance box: drawn like Orion's text field from its tokens (the tie-out sheet's label, box, hint and "Used in" line are one element) */
@@ -686,7 +735,12 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 .tie-complete .chk { align-items: flex-start; }
 .tie-complete-sub { font-size: var(--fs-sm); padding-left: 28px; }
-.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 64rem; gap: var(--s-4); align-items: start; }
+.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s-4); align-items: start; }
+/* the reconciling-item tables (owner review: the list scrolled sideways, Description was cut to ten letters, Amount clipped) */
+table.tie-tbl { table-layout: fixed; }
+.tie-tbl col.tc-date { width: 128px; } .tie-tbl col.tc-doc { width: 136px; } .tie-tbl col.tc-note { width: 34%; } .tie-tbl col.tc-amt { width: 152px; }
+.tie-tbl td.tc-note { white-space: normal; overflow-wrap: break-word; }
+.tie-tbl td.tc-desc .desc { max-width: 100%; }
 .tie-note { font-size: var(--fs-xs); }
 .tie-items { gap: 10px; }
 .tie-items-h { margin: 4px 0 0; font-size: var(--fs-title); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
@@ -699,12 +753,12 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .tie .tie-head:hover { background: var(--hov); }
 
 /* Dashboard: company cards, four to a row; each card is a subgrid of the dashboard grid so their rows line up (QA #12) */
-.dash-head { display: flex; align-items: center; gap: var(--s-6); flex-wrap: wrap; }
+.dash-head { display: flex; flex-direction: row; align-items: center; gap: var(--s-3) var(--s-8); flex-wrap: wrap; }   /* row: Orion's card is a column (v9.31 centred the head and lost the bar) */
 .dash-head > div:first-child { flex: none; }
 .dash-head .k { font-size: var(--fs-sm); color: var(--text2); font-weight: 600; }
 .dash-head .big { font-size: var(--fs-stat); font-weight: 700; margin-top: 2px; }
 .dash-head .sub { font-size: var(--fs-sm); margin-top: 2px; }
-.dash-head .bar { flex: 1; min-width: 200px; height: 10px; }
+.dash-head .bar { flex: 1 1 320px; min-width: 200px; }
 .dash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
 .co-card { display: grid; grid-row: span 8; grid-template-rows: subgrid; row-gap: var(--s-3); align-content: start; padding: var(--s-4); }
 .co-card > .co-top { grid-row: 1; } .co-card > .co-close { grid-row: 2; } .co-card > .co-hero, .co-card > .muted { grid-row: 3; } .co-card > .co-figs { grid-row: 4; }
@@ -729,7 +783,7 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .co-close .s4-status.ws-normal { display: block; width: 100%; border-radius: var(--r-sm); padding: var(--s-1) var(--s-2); line-height: 1.35; }
 .co-figs .amt { font-size: var(--fs-h2); font-weight: 600; padding: 3px 10px; }
 .co-figs .ok-t { color: var(--ok); font-size: var(--fs-h2); font-weight: 600; } .co-figs .bad-t .amt { color: var(--bad); }
-.co-prog { display: flex; flex-direction: column; gap: 6px; } .co-prog .bar { height: 7px; }
+.co-prog { display: flex; flex-direction: column; gap: 6px; }
 .co-todo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .todo { all: unset; box-sizing: border-box; border: 0 solid var(--clear); cursor: pointer; padding: 4px 10px; border-radius: var(--r-ctl); background: var(--well); font-size: var(--fs-sm); color: var(--text2); transition: background-color var(--s4-motion-state); }
 .todo b { color: var(--text); font-weight: 700; } .todo:not(.zero) b { color: var(--accent-text); }
@@ -870,7 +924,6 @@ dialog.modal[open] { animation: vin var(--s4-motion-reveal-content); }   /* Orio
   .paytbl col.pc-date { width: 104px; } .paytbl col.pc-gl { width: 100px; } .paytbl col.pc-amt { width: 120px; } .paytbl col.pc-id { width: 136px; }
   .paytbl col.pc-doc { width: 180px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 152px; } .paytbl .doc-box { width: 160px; }
   .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; }
-  .tie-inputs { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: a 1280x800 window */

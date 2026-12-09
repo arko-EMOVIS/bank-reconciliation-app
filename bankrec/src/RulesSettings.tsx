@@ -33,7 +33,7 @@ export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
   const groups = [{ code: '', title: 'All Companies' }, ...orderedEntities(s.entities, s.prefs.companyOrder).map(e => ({ code: e.code, title: `${e.code} · ${e.name}` }))]
     .map(g => ({ ...g, list: rules.filter(r => (g.code ? ruleCompanies(r).includes(g.code) : !ruleCompanies(r).length)) }));
   return (
-    <div className="col gap-4 maxw-1250">
+    <div className="col gap-4">
       <div className="muted maxw-760">When a Bank Transaction has no SAP entry, a rule fills in its Journal Entry for you. Rules are grouped by company (a rule for several companies is listed under each of them); a company's own rule wins over one for several or all companies. Add your own with keywords from the bank description, or tick “Remember This” when you make a Journal Entry.</div>
       <div className="row wrap">
         <Box className="search search-f"><input type="search" className="search" placeholder="Search rules…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search rules" /></Box>

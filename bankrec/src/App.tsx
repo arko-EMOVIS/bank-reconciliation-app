@@ -81,6 +81,7 @@ export default function App() {
   if (lastView.current !== view) { switchDir.current = Math.sign(NAV_ORDER.indexOf(view) - NAV_ORDER.indexOf(lastView.current)); lastView.current = view; }
   const [entity, setEntity] = useState<string>('');
   const wheelLock = useRef(false);
+  const [wheeling, setWheeling] = useState(false); const wheelOff = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [ym, setYm] = useState<string>('');
   const [importOpen, setImportOpen] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
@@ -295,17 +296,19 @@ export default function App() {
           )}
           {view === 'dashboard' && ents.length > 1 && <span className="muted hide-sm">All Companies</span>}
           {allMonths.length > 0 && view !== 'rules' && view !== 'vendors' && view !== 'settings' && (
-            <span className="monthpick" onWheel={e => {
+            <span className={`monthpick ${wheeling ? 'wheeling' : ''}`} onWheel={e => {
               // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
-              if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY || wheelLock.current) return;
+              if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY) return;
+              // v9.32: the neighbouring months show only while the wheel turns, and fade out shortly after it stops (hover alone shows nothing)
+              setWheeling(true); clearTimeout(wheelOff.current); wheelOff.current = setTimeout(() => setWheeling(false), 900);
+              if (wheelLock.current) return;
               const i = monthOpts.indexOf(ym), n = i + (e.deltaY > 0 ? 1 : -1);
               if (i < 0 || n < 0 || n >= monthOpts.length) return;
               wheelLock.current = true; setTimeout(() => { wheelLock.current = false; }, 220); setYm(monthOpts[n]);
-            }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
+            }}><Select value={ym} onChange={e => setYm(e.target.value)} aria-label="Month" title="Month – click for the list, or scroll the mouse wheel over it to step through the months" description="Scroll the mouse wheel over it to change the month">{monthOpts.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
               {monthOpts.length > 1 && !phone && (
                 <span className="month-hint s4-tooltip" aria-hidden="true">
-                  {[-2, -1, 0, 1, 2].filter(d => monthOpts[monthOpts.indexOf(ym) + d]).map(d => <span key={d} className={`mh d${Math.abs(d)}`}>{d === -1 ? '▴ ' : ''}{monthLabel(monthOpts[monthOpts.indexOf(ym) + d])}{d === 1 ? ' ▾' : ''}</span>)}
-                  <span className="mh-cap">Scroll to change month</span>
+                  {[-2, -1, 0, 1, 2].filter(d => monthOpts[monthOpts.indexOf(ym) + d]).map(d => <span key={d} className={`mh d${Math.abs(d)}`}>{monthLabel(monthOpts[monthOpts.indexOf(ym) + d])}</span>)}
                 </span>
               )}
             </span>
