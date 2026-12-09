@@ -28,7 +28,7 @@ next one starts.
 | 1 | Foundations | Orion CSS and Inter in `src/orion/`, Emovis brand file, every app token repointed to Orion roles (color, type, shape, spacing, motion, status). No shadows, no blooms, glass only on floating chrome. No markup changes. | Done (v9.25.0) |
 | 2 | Shell | Side nav as an Orion rail (rows, hamburger, section titles, counts as trailing text / badges), top app bar (glass when scrolled; Import stays there as the one filled action), the phone note as an Orion banner (the phone has no bottom nav), banners as Orion banners, the Test Mode badge as a status. Plus the owner's brand dials. | Done (v9.26.0), waiting for the owner |
 | 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, the field corner: 8 with firm corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track (the company switcher already is, v9.26), copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | Done (v9.27.0), waiting for the owner |
-| 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | Partly done (v9.28.0): Journal Entries only – see below |
+| 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | Done (v9.28.0 Journal Entries, v9.29.0 the rest) – see below |
 | 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | |
 
 ## Open questions for the owner
@@ -42,23 +42,43 @@ next one starts.
   stars, not a pink tint. (4) Menus that hold sentences use Orion's modal tint (90%) instead of the menu's 75%. Each is noted in
   `styles.css` and listed as an Orion gap.
 
-## Phase 4 status (v9.28.0, partly done)
+## Phase 4 status (done: v9.28.0 Journal Entries, v9.29.0 the rest)
 
-Cut short to save usage (owner, 2026-12-08). Done in v9.28: the Journal Entries screen – priority columns that fold (Orion 0083),
-the SAP entry preview as a wrapping grid, the step summary that wraps. QA items from issue #303:
+v9.28 did the Journal Entries screen; v9.29 the other screens, surfaces, tables, lists, dialogs and empty states. QA items from issue #303:
 
-- **Fixed (v9.28):** #3 (JE SAP Document column out of view at 1366), #6 (JE "Copy It into SAP" preview clipped / values touching),
-  #9 (collapsed step-1 summary cut to 1–2 characters), #32 (JE table Text clipped). Asserted by `scripts/v928_ui.mjs`.
-- **Still open (next phase 4 batch):** #5 (group-selection "Clear Selection" overflows), #7 (Clearing sheet: Text cut, spacer columns,
-  double rules), #8 rest + #35 (Payments Text copy box cut without an ellipsis; Vendor ID placeholder under the copy icon),
-  #10 (WBS label wraps, box 17px lower; 1391 example on 1279), #11 (Transactions owner / amount columns move 14px when an owner is
-  assigned), #12 (Dashboard pill wraps; Bank Balance rows don't line up across cards), #13 (dialogs see-through), #16 (SAP Document
-  list name and number cut), #17 (Matched panel: narrow text column, indented block), #19 (Dashboard card coloured top border),
-  #20 (Month End check cards: baseline and right edge), #24 (Company Order ignored by Dashboard, Rules and Settings tables),
-  #25 (split JE: line 2's Debit / Credit switch 3px off), #28 (dark-mode wedge at the detail pane's corner – to verify),
-  #31 (Transactions "Open Items" wraps at 1280 / 1366), #33 (Export Unmatched Items tiles fill ~60%).
-- **Still open, phase 4 scope:** panes and cards as Orion panes (no coloured top borders), the other tables (Transactions, GL,
-  Payments, Clearing, Month End, Settings) as flat bands with `.s4-num` figures, inset lists, dialogs (modal glass legible over busy
-  content), empty states, and the screen-by-screen spacing / type / one-accent-per-job pass.
-- **For the owner (later decision, not yet listed in full):** which dialogs are forms that Orion 0064 would move to panels or pages
-  (at least New Rule / Edit Rule, Add Vendor, Import, Export Unmatched Items) – to be listed when the dialogs are done.
+- **Fixed (v9.28):** #3, #6, #9, #32 – asserted by `scripts/v928_ui.mjs`.
+- **Fixed (v9.29):** #5 (Clear Selection), #7 (Clearing sheet), #8 rest + #35 (Payments Text ellipsis, ID placeholder), #10 (WBS label and
+  placeholder), #11 (Transactions columns), #12 (Dashboard pill and rows), #13 (dialogs see-through), #16 (SAP Document list), #17 (Matched
+  section), #19 (card top line), #20 (Month End baseline and edge), #24 (Company Order), #25 (split JE switches), #30 (Companies label style),
+  #31 (Open Items row), #33 (Export tiles) – asserted by `scripts/v929_ui.mjs`.
+- **Verified, not reproduced:** #28 (dark-mode wedge at the detail pane's corner): 2x crops of every corner in dark, scrolled and not, show
+  the page's surface outside the curve (`qa28-*.png` in the phase 4 screenshots). Worth a look on the owner's real screen.
+- **Left for phase 5:** #30's focus part (the Name box is focused when New Rule opens, Orion 0049), motion, Escape / focus return, states.
+
+### Departures recorded in v9.29 (for the owner)
+
+- **Dialog tint 96% at every size** (Orion: 90% on desktop, 96% on a phone, decision 0064). The app's dialogs open over dense tables and pink
+  tiles; at 90% their rows read through the words (QA #13). Scrim stays Orion's (16% light / 32% dark).
+- **Clearing sheet** no longer draws the empty columns SAP's entry screen skips. The copied text still has them (it pastes into the right
+  SAP columns); only the preview drops them.
+- **Dashboard cards in a row share their row heights** (subgrid), so opening one card's details makes its neighbours as tall.
+- **Transactions placeholder** "Search…" (was "Search text, amount, document…", now its tooltip): the long one pushed Open Items onto its own row.
+
+### Dialogs that Orion 0064 would move to panels or pages (a later owner decision)
+
+Orion 0064: a dialog only asks a question the app cannot go on without, with two or three named answers; forms go in place, to a panel or a
+page. The app's dialogs, sorted:
+
+- **Questions – stay dialogs:** Month End Doesn't Tie Out – Export Anyway? (App), Already in SAP? (Reconcile), Undo the clearing as well?
+  (Unmatch), Change the Closing Day? (Month End), Remove … ? (Settings, people), the unsaved-data / backup-required / stopped-saving blocks
+  (Backup, Safety, App), Restore from a Backup (Backup: replace or not).
+- **Forms – Orion would make them panels or pages:** New Rule / Edit Rule and New / Edit Payment Rule (RulesSettings: a long form – a page
+  or a task panel), Add / Edit Vendor / Customer (Vendors: a task panel), Import (ImportDialog: a floating task panel; Confirm Import and
+  Import Summary are its later steps), Export Unmatched Items (Unmatched: pick a scope and a person, then export – a task panel or in place
+  on Transactions), the data-choice screen on a new copy (Safety: a page on first run).
+
+### Still open after phase 4
+
+- The top bar's Import stays filled on screens that have their own filled action (Rules → New Rule, Payees → Add Vendor / Customer): Orion
+  0070 would step one of them down. A small decision for the owner.
+- Transactions at 1280: with fixed columns the Description column is about 150px (was up to 190); the full text shows on hover.
