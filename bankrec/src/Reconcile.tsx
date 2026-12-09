@@ -497,7 +497,9 @@ function OtherMenu({ row, data, toast, onNext, netSug, on, onPick }: { row: Row;
     const scroll = (e: Event) => { if (!menu.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', away); document.addEventListener('keydown', esc); document.addEventListener('scroll', scroll, true);
     setTimeout(() => (menu.current?.querySelector('[role=menuitem]') as HTMLElement | null)?.focus({ preventScroll: true }), 0);
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); document.removeEventListener('scroll', scroll, true); };
+    // a choice that closed the menu leaves focus on the Other tile (Orion 0065), unless what it did took the focus somewhere
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); document.removeEventListener('scroll', scroll, true);
+      if (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement)) (wrap.current?.querySelector('.ptab-other') as HTMLElement | null)?.focus({ preventScroll: true }); };
   }, [open]);
   const choose = (v: OtherChoice) => {
     setOpen(false); onPick(); nav.patch({ mode: 'other' });

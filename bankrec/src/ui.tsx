@@ -45,12 +45,14 @@ export const PartialBadge = ({ variance, group }: { variance?: number; group?: b
 /** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,
  *  so the colour and the icon go back together. Returns [copied look on, show the ✓, start]. */
 const COPIED_MS = 600, FADE_MS = 140;
-function useCopied(): [boolean, boolean, () => void] {
-  const [phase, setPhase] = useState<'' | 'on' | 'out'>('');
+/** [copied (green), show the ✓, start, couldn't copy (shown three times as long, so it is seen), mark it failed] */
+function useCopied(): [boolean, boolean, () => void, boolean, () => void] {
+  const [phase, setPhase] = useState<'' | 'on' | 'out' | 'fail'>('');
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
   const start = () => { clearTimeout(t.current); setPhase('on'); t.current = setTimeout(() => { setPhase('out'); t.current = setTimeout(() => setPhase(''), FADE_MS); }, COPIED_MS); };
-  return [phase === 'on', phase !== '', start];
+  const failed = () => { clearTimeout(t.current); setPhase('fail'); t.current = setTimeout(() => setPhase(''), COPIED_MS * 3); };
+  return [phase === 'on', phase === 'on' || phase === 'out', start, phase === 'fail', failed];
 }
 
 /** "(1,234.56)" with the two brackets dropped a touch (.brk) so the comma no longer stands out next to them (#102). */
@@ -64,22 +66,58 @@ export function bracketText(t: string | undefined): ReactNode {
 
 /** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
 export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {
-  const [done, tick, flash] = useCopied();
+  const [done, tick, flash, bad, failed] = useCopied();
   const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
   if (!copy || c === undefined) return <span className={`${cls} ${bold ? 'fw-600' : ''}`}>{bracketed(text)}</span>;
-  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); }); };
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); else failed(); }); };
   // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
   const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     // a span (not a <button>) so it can sit inside rows, labels and buttons; it copies and does nothing else
-    <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''} ${bold ? 'fw-600' : ''}`} title={done ? 'Copied' : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
+    <span role="button" tabIndex={0} className={`${cls} amt ${done ? 'done' : ''} ${bad ? 'failed' : ''} ${bold ? 'fw-600' : ''}`} title={done ? 'Copied' : bad ? COPY_FAIL : `Click to copy ${value}`} aria-label={`${text} – copy ${value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR[tick ? 'check' : 'copy'] }} />
+      <svg className="ci" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SOLAR[bad ? 'x' : tick ? 'check' : 'copy'] }} />
       <span className="v">{bracketed(text)}</span>{c >= 0 && !plus && <span className="psp" aria-hidden="true">)</span>}
     </span>
   );
 }
+
+/** scrollIntoView's behavior: smooth, or instant under reduced motion (a script's smooth scroll ignores the CSS setting) */
+export const scrollBehavior = (): ScrollBehavior => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
+/* ---------- focus never on <body> (Orion 0065 / 0069 / 0076) ---------- */
+/** Where focus lands when what had it is gone: the topmost open dialog, else main (tabindex -1, ringed only for keyboard users). */
+export function land() {
+  if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return;
+  const dlg = [...document.querySelectorAll<HTMLElement>('.modal')].pop();
+  (dlg ?? document.getElementById('main'))?.focus({ preventScroll: true });
+}
+const ANY_FOCUSABLE = 'a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]';
+/** Mounted once in App: when the element that had focus is removed, disabled or hidden by a flow (a row matched or deleted, a menu
+ *  item that closed its menu, Undo, a screen change from a button inside it), focus lands (see land) instead of staying on <body>.
+ *  A click on empty space (focus on <body> by the person's own choice) is left alone. */
+export function useFocusGuard() {
+  useEffect(() => {
+    let last: HTMLElement | null = null, queued = false;
+    const fin = (e: FocusEvent) => { last = e.target instanceof HTMLElement ? e.target : null; };
+    const down = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.(ANY_FOCUSABLE)) last = null; };
+    const check = () => {
+      queued = false;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const l = last; if (!l) return;
+      if (!l.isConnected || l.matches(':disabled') || !l.getClientRects().length) { last = null; land(); }
+    };
+    const mo = new MutationObserver(() => { if (!queued) { queued = true; setTimeout(check, 0); } });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
+    document.addEventListener('focusin', fin); document.addEventListener('pointerdown', down, true);
+    return () => { mo.disconnect(); document.removeEventListener('focusin', fin); document.removeEventListener('pointerdown', down, true); };
+  }, []);
+}
+
+/** What had focus before the current element (a dialog that focuses its own button on mount still returns focus to its opener). */
+let prevFocus: HTMLElement | null = null, curFocus: HTMLElement | null = null;
+if (typeof document !== 'undefined') document.addEventListener('focusin', e => { if (e.target !== curFocus) { prevFocus = curFocus; curFocus = e.target instanceof HTMLElement ? e.target : null; } }, true);
 
 const modalStack: symbol[] = [];
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -93,7 +131,8 @@ export function Modal({ title, onClose, children, footer, wide, dirty }: { title
   const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     const id = Symbol('modal'); modalStack.push(id);
-    const back = document.activeElement as HTMLElement | null;
+    let back = document.activeElement as HTMLElement | null;
+    if (back && ref.current?.contains(back)) back = prevFocus; // a button inside took focus on mount (autoFocus): the opener is the one before it
     const h = (e: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== id) return;
       if (e.key === 'Escape') { if (e.defaultPrevented) return; if (dirtyRef.current) setAsk(a => !a); else closeRef.current(); return; }
@@ -106,13 +145,16 @@ export function Modal({ title, onClose, children, footer, wide, dirty }: { title
       else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', h);
-    if (ref.current && !ref.current.contains(document.activeElement)) (ref.current.querySelector<HTMLElement>('.body input,.body textarea,.body select,.body .drop') ?? ref.current.querySelector<HTMLElement>('footer .primary,footer button'))?.focus();
-    return () => { window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1); if (back && document.contains(back)) back.focus(); };
+    // Orion 0049: opening never puts the cursor in a field. A button the dialog names (autoFocus) keeps its focus; else Import's drop zone
+    // (a button, not a field); else the dialog box itself (tabindex -1, ringed only for keyboard users), so Tab goes to its first control.
+    if (ref.current && !ref.current.contains(document.activeElement)) (ref.current.querySelector<HTMLElement>('.body .drop') ?? ref.current).focus({ preventScroll: true });
+    // focus goes back to what opened it; when that is gone (a deleted row, a menu that closed) to the next dialog or main, never <body> (Orion 0065 / 0069)
+    return () => { window.removeEventListener('keydown', h); const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1); if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true }); if (!document.activeElement || document.activeElement === document.body || ref.current?.contains(document.activeElement)) setTimeout(land, 0); };
   }, []);
   // #241 – rendered on document.body: inside a glass card (backdrop-filter) a position:fixed dialog is sized to that card, not the screen, and was cut off
   return createPortal(
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget && !dirty) onClose(); }}>
-      <div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <header><h2>{title}</h2><button className="btn subtle" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
         <div className="body">{children}</div>
         {ask && <div className="row wrap pad jc-between" role="alertdialog" aria-label="Discard changes?"><span>Discard {dirty}?</span>
@@ -135,30 +177,49 @@ export function StackBar({ parts }: { parts: { n: number; cls: string; title: st
   return <div className="bar" role="img" aria-label={parts.map(p => `${p.title}: ${p.n}`).join(', ')}>{parts.filter(p => p.n > 0).map((p, i) => <i key={i} className={p.cls} style={{ width: `${(p.n / total) * 100}%` }} title={`${p.title}: ${p.n}`} />)}</div>;
 }
 
-/** Copy text to the clipboard (works from a file:// page too). */
-export async function copyText(text: string): Promise<boolean> {
-  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch { /* fall back */ }
-  const ta = document.createElement('textarea');
-  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select();
-  let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
-  ta.remove(); return ok;
+/* ---------- the clipboard (Orion 0073) ----------
+ * Every copy in the app goes through copyText: it never throws or rejects, falls back to the old copy command (a file:// page, an
+ * older browser), and says when the browser refused – the copy box shows "Couldn't copy" (never a ✓) and a toast tells the person
+ * to copy it themselves. Callers that toast their own message on failure pass { quiet: true }. */
+declare global { interface Window { /** index.html: the one call of the browser's clipboard writer (Orion 0073) */ brClipboardWrite?: (text: string) => Promise<void> } }
+export const COPY_FAIL = 'Couldn\u2019t copy – select the text and copy it yourself';
+const copyFailListeners = new Set<(m: string) => void>();
+/** App shows the "couldn't copy" toast; returns the unsubscribe. */
+export const onCopyFail = (f: (m: string) => void) => { copyFailListeners.add(f); return () => { copyFailListeners.delete(f); }; };
+export async function copyText(text: string, opts: { quiet?: boolean } = {}): Promise<boolean> {
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext && window.brClipboardWrite) { await window.brClipboardWrite(text); ok = true; } } catch { /* fall back below */ }
+  if (!ok) {
+    let ta: HTMLTextAreaElement | null = null;
+    const had = document.activeElement as HTMLElement | null;
+    try {
+      ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true'); ta.tabIndex = -1; ta.className = 'copy-scratch';
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand('copy');
+    } catch { ok = false; }
+    ta?.remove();
+    if (had && had !== document.body && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true }); // the scratch box took focus: give it back
+  }
+  if (!ok && !opts.quiet) copyFailListeners.forEach(f => { try { f(COPY_FAIL); } catch { /* a message is a courtesy */ } });
+  return ok;
 }
 
 /* ---------- copy boxes ----------
  * One look for every copyable value: in tables it reads as plain text and shows its box and copy icon on hover;
  * elsewhere (JE copy step, panels) the box is always shown. A copy flashes green briefly, then the box goes back to normal. */
 export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block, iconFirst }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean; iconFirst?: boolean }) {
-  const [flash, tick, start] = useCopied();
+  const [flash, tick, start, bad, failed] = useCopied();
   if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
     e.preventDefault(); e.stopPropagation();
-    void copyText(value).then(ok => { if (!ok) return; start(); onCopied?.(); });
+    void copyText(value).then(ok => { if (!ok) { failed(); return; } start(); onCopied?.(); });
   };
+  const ic = bad ? 'x' : tick ? 'check' : 'copy';
   return (
-    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
+    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${bad ? 'failed' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={bad ? COPY_FAIL : title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
       onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
-      {iconFirst && <Icon name={tick ? 'check' : 'copy'} size={13} />}{iconOnly ? null : children ?? <span className="v">{value}</span>}{!iconFirst && <Icon name={tick ? 'check' : 'copy'} size={13} />}
+      {iconFirst && <Icon name={ic} size={13} />}{iconOnly ? null : children ?? <span className="v">{value}</span>}{!iconFirst && <Icon name={ic} size={13} />}
     </span>
   );
 }
@@ -492,12 +553,12 @@ export const PART_MIN = 6;
 export function PartCopy({ n, rows, onCopied }: { n: number; rows: (from: number, to: number) => string; onCopied?: (from: number, to: number) => void }) {
   const [from, setFrom] = useState(n > 10 ? 11 : Math.floor(n / 2) + 1);
   const [to, setTo] = useState(n);
-  const [flash, , start] = useCopied();
+  const [flash, , start, bad, failed] = useCopied();
   const [last, setLast] = useState('');
   if (n < PART_MIN) return null;
   const nums = Array.from({ length: n }, (_, i) => i + 1);
   const go = () => void copyText(rows(from, to)).then(ok => {
-    if (!ok) return;
+    if (!ok) { failed(); return; }
     setLast(`${from}–${to}`); start(); onCopied?.(from, to);
     if (to < n) { setFrom(to + 1); setTo(n); }   // next: the rest
   });
@@ -509,7 +570,7 @@ export function PartCopy({ n, rows, onCopied }: { n: number; rows: (from: number
         to
         <Select aria-label="Last line to copy" value={to} onChange={e => { const v = +e.target.value; setTo(v); if (from > v) setFrom(v); }}>{nums.map(i => <option key={i} value={i}>{i}</option>)}</Select>
       </span>
-      <button type="button" className={`btn sm ${flash ? 'done' : ''}`} data-testid="part-copy-btn" onClick={go}><Icon name={flash ? 'check' : 'copy'} size={14} /> {flash ? `Copied Lines ${last}` : `Copy Lines ${from}–${to}`}</button>
+      <button type="button" className={`btn sm ${flash ? 'done' : ''} ${bad ? 'failed' : ''}`} data-testid="part-copy-btn" onClick={go} title={bad ? COPY_FAIL : undefined}><Icon name={bad ? 'x' : flash ? 'check' : 'copy'} size={14} /> {flash ? `Copied Lines ${last}` : bad ? 'Couldn\u2019t Copy' : `Copy Lines ${from}–${to}`}</button>
       <span className="faint fs-12 part-help">For when SAP drops the lower lines of a long paste – copies just these lines, no header.</span>
     </div>
   );

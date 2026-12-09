@@ -63,7 +63,7 @@ function PartyEditor({ init, s, onClose, toast }: { init: Partial<Party>; s: Sto
       dirty={name !== (init.name ?? '') || pid !== (init.partyId ?? '') ? 'your changes' : false}
       footer={<><button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => { store.saveParty({ id: init.id, name, partyId: pid, party: kind }); toast(isNew ? 'Saved to Vendors & Customers' : `Saved${ruleN ? ` – ${ruleN} payment rule${ruleN === 1 ? '' : 's'} updated` : ''}`); onClose(); }}>Save</button></>}>
-      <label className="f">Name *<input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FedEx" autoFocus /></label>
+      <label className="f">Name *<input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FedEx" /></label>
       {clash && <div className="err">“{clash.name}” is already saved{clash.partyId ? ` (ID ${clash.partyId})` : ''}.</div>}
       <div className="grid g2">
         <label className="f">Type<Select value={kind} onChange={e => setKind(e.target.value as 'vendor' | 'customer')} aria-label="Type"><option value="vendor">Vendor</option><option value="customer">Customer</option></Select></label>

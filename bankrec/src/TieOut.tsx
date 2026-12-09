@@ -5,7 +5,7 @@ import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
 import { closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
 import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
-import { Icon, Modal, Money, useSort, DateCopy, bracketText } from './ui';
+import { Icon, Modal, Money, useSort, DateCopy, bracketText, scrollBehavior } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
@@ -92,7 +92,7 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
   const afterRows = useMemo(() => data.rows.filter(r => r.after).map(r => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents: r.txn.cents, note: r.txn.note })), [data.rows]);
   const toggle = (k: string) => {
     setOpen(o => (o === k ? null : k));
-    setTimeout(() => document.getElementById(`tie-${k}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+    setTimeout(() => document.getElementById(`tie-${k}`)?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }), 0);
   };
   const asOf = t.asOf ? fmtDate(t.asOf) : fmtDate(monthEnd(ym));
   const last = t.lastTxnDate ? fmtDate(t.lastTxnDate) : '';
