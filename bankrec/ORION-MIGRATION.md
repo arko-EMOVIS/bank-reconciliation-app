@@ -16,7 +16,7 @@ next one starts.
   `4RK0S4H4/Orion` (label `from-app`). Workarounds go in `styles.css` with a comment linking the issue.
 - **React owns the DOM.** `orion.js` is not loaded, because it rewires markup that React renders. Behaviours Orion's script
   would add (glass on scroll, dialogs that pop, menus, snackbars) are done in React with Orion's classes, tokens and
-  motion patterns. Whether to load parts of `orion.js` later is a phase 5 question.
+  motion patterns. Phase 5 kept it that way: focus, Escape, the skip link, the clipboard helper and the motion patterns are done in React and CSS (`orion.js` would rewire React's markup).
 - **Accent:** Emovis `#ce0057` as the Orion seed (brand file `src/orion/brand.css`, variant auto). Surfaces neutral. One
   accent fill per job on a screen (decisions 0068, 0070, 0085).
 - Labels stay as they are (Title Case already). A label change still has to be made in `exporters.ts` and in the checks too.
@@ -29,7 +29,7 @@ next one starts.
 | 2 | Shell | Side nav as an Orion rail (rows, hamburger, section titles, counts as trailing text / badges), top app bar (glass when scrolled; Import stays there as the one filled action), the phone note as an Orion banner (the phone has no bottom nav), banners as Orion banners, the Test Mode badge as a status. Plus the owner's brand dials. | Done (v9.26.0), waiting for the owner |
 | 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, the field corner: 8 with firm corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track (the company switcher already is, v9.26), copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | Done (v9.27.0), waiting for the owner |
 | 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | Done (v9.28.0 Journal Entries, v9.29.0 the rest) – see below |
-| 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | |
+| 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | Done (v9.30.0) – see below |
 
 ## Open questions for the owner
 
@@ -82,3 +82,32 @@ page. The app's dialogs, sorted:
 - The top bar's Import stays filled on screens that have their own filled action (Rules → New Rule, Payees → Add Vendor / Customer): Orion
   0070 would step one of them down. A small decision for the owner.
 - Transactions at 1280: with fixed columns the Description column is about 150px (was up to 190); the full text shows on hover.
+
+## Phase 5 status (done: v9.30.0)
+
+- **Focus (0049)**: dialogs focus their own box, never a field (QA #30's focus part is fixed). Kept as the person's own act: Apply a Rule's
+  search (their click on the button opens a search, 0087) and Import's drop zone (a button, so Ctrl+V pastes a file).
+- **Escape and focus return (0065, 0073, 0076)**, **skip link (0084)**, **clipboard (0073)**, **motion (0046)**, **loading state** – details
+  in `NOTES.md` → Behaviour. Asserted by `scripts/v930_ui.mjs`.
+- **Phone pass at 390x844**, light and dark: the overview has no sideways overflow; the phone note and the card banners read whole.
+- **Orion's page checker** on `dist/index.html`: app-side findings 79 → 5. Left, both for the owner / Orion:
+  - The app's own glass on floating chrome (dialogs, menus, lists, toasts, tooltips, the collapsed rail's hint) uses `backdrop-filter`
+    with Orion's glass tokens instead of `class="s4-glass"`: Orion's `.s4-glass` also turns the surfaces inside it into tints (fields and
+    wells in dialogs would change) and turns nested glass solid. A recorded departure; adopting `.s4-glass` would be its own small round.
+  - A false positive: the checker reads ExcelJS's own XML `writeText` method in the bundle as a direct clipboard call (to log on Orion).
+
+### Departures recorded in v9.30 (for the owner)
+
+- **Phone dialogs** pop (rise 16px and fade) at the bottom of the screen like a sheet, full width with top corners only; Orion 0064's
+  inset card (16px from the edges, bottom corners too, grabber, swipe down) is not built – the phone only shows the overview.
+- **A focus guard** (`useFocusGuard`) lands focus on main whenever a flow removes what had it – Orion asks each flow to release focus to
+  a sensible place (`S4.util.release`); the guard is the app-wide net for React re-renders.
+
+### Still open for the owner after phase 5
+
+- **Transactions Description width at 1280** (#303 item 36): with fixed columns the Description column is about 150px (was up to 190);
+  the full text shows on hover.
+- **Two filled buttons on Rules and Payees**: the top bar's Import stays filled beside New Rule / Add Vendor / Customer (Orion 0070 would
+  step one of them down).
+- **Forms in dialogs**: New / Edit Rule, payment rules, Add / Edit Vendor / Customer, Import, Export Unmatched Items and the data choice are
+  forms in dialogs; Orion 0064 would make them task panels or pages (list above).
