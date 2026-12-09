@@ -159,6 +159,37 @@ for (const [W, H] of [[1280, 800], [1366, 768]]) {
   ok(who.n >= 2 && who.gap <= 1, `#33 the ${who.n} person tiles fill the row (${who.gap.toFixed(1)}px left over)`);
   await c.close();
 }
+
+// ---------- chunk 3: Dashboard cards and the Clearing sheet ----------
+for (const [W, H] of [[1280, 800], [1366, 768], [1920, 1080]]) {
+  console.log(`${W}x${H} – Dashboard, Clearing`);
+  const { c, p } = await open(W, H);
+  await nav(p, 'Dashboard');
+  const d = await p.evaluate(() => {
+    const cards = [...document.querySelectorAll('.co-card')]; const top = Math.min(...cards.map(x => x.getBoundingClientRect().top));
+    const row = cards.filter(x => Math.abs(x.getBoundingClientRect().top - top) < 2);
+    const spread = sel => { const ys = row.map(x => x.querySelector(sel)?.getBoundingClientRect().top).filter(y => y !== undefined); return ys.length ? Math.max(...ys) - Math.min(...ys) : 0; };
+    const layout = new Set(row.map(x => { const k = x.querySelector('.co-figs .k').getBoundingClientRect(), a = x.querySelector('.co-figs .amt, .co-figs .amt-empty').getBoundingClientRect(); return Math.abs(k.top - a.top) < 6 ? 'beside' : 'stacked'; }));
+    const borders = cards.map(x => { const cs = getComputedStyle(x); return parseFloat(cs.borderTopWidth) <= 1 && cs.borderTopColor === cs.borderLeftColor; });
+    const pills = [...document.querySelectorAll('.co-close .badge')].map(b => { const cs = getComputedStyle(b); return { multi: b.getBoundingClientRect().height > 26, r: parseFloat(cs.borderTopLeftRadius), w: b.getBoundingClientRect().width, pw: b.parentElement.getBoundingClientRect().width }; });
+    return { n: row.length, rows: ['.co-hero', '.co-figs', '.co-prog', '.co-todo', '.co-toggle'].map(spread), layout: [...layout], borders: borders.every(Boolean), badPill: pills.filter(x => x.multi && (x.r > 12 || x.w < x.pw - 1)).length };
+  });
+  ok(d.n >= 2 && d.rows.every(x => x <= 0.5), `#12 the cards' parts line up across a row of ${d.n} cards (spread ${d.rows.map(x => x.toFixed(1)).join('/')})`);
+  ok(d.layout.length === 1, `#12 every card lays its balances out the same way (${d.layout.join(', ')})`);
+  ok(d.borders, '#19 no card has a coloured top line (the badge says the status)');
+  ok(d.badPill === 0, '#12 a closing-day alert that wraps is a full-width block, not a pill');
+  await nav(p, 'Transactions'); await month(p, 'Aug 2026'); await nav(p, 'Clearing');
+  const cl = await p.evaluate(() => {
+    const w = document.querySelector('.clr-sheet'); if (!w) return null;
+    const gaps = [...w.querySelectorAll('.gap')].filter(e => e.getBoundingClientRect().width > 0).length;
+    const cut = [...w.querySelectorAll('td, th')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 20));
+    const rules = [...w.querySelectorAll('td, th')].filter(e => parseFloat(getComputedStyle(e).borderRightWidth) > 0 || parseFloat(getComputedStyle(e).borderLeftWidth) > 0).length;
+    return { side: w.scrollWidth - w.clientWidth, gaps, cut, rules };
+  });
+  ok(cl && cl.side <= 0 && !cl.cut.length, `#7 the Clearing sheet does not scroll sideways and cuts no cell (${cl?.side})` + (cl?.cut.length ? ': ' + cl.cut.join(', ') : ''));
+  ok(cl && cl.gaps === 0 && cl.rules === 0, `#7 no empty spacer columns and no vertical rules (${cl?.gaps} spacers, ${cl?.rules} ruled cells)`);
+  await c.close();
+}
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await b.close();
 console.log(fail ? `\n${fail} v9.29 check(s) FAILED` : '\nall v9.29 checks passed');

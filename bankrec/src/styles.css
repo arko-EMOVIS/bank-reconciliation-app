@@ -1029,12 +1029,15 @@ span.rule-chip { cursor: help; }
 .clr-day .cc-btn { flex: none; }
 .clr-day .d { display: flex; flex-direction: column; min-width: 0; } .clr-day .d small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clr-day small { font-weight: 400; color: var(--text3); font-size: var(--fs-badge); }
 .clr-day .st { display: grid; place-items: center; color: var(--ok); }
-.clr-sheet { border: 1px solid var(--border); border-radius: var(--r-xs); }
+.clr-sheet { border: 0; border-radius: 0; }
 table.sheet th.r { text-align: right; }
 table.sheet td, table.sheet th { padding: 6px 10px; }
-table.sheet .gap { width: 14px; min-width: 14px; padding: 0; background: var(--drop-bg); }
-table.sheet .docc { color: var(--text3); border-right: 2px solid var(--border); white-space: nowrap; }
-table.sheet tr.tot td { font-weight: 600; border-top: 2px solid var(--border2); }
+/* QA #7 (v9.29): the columns SAP's entry screen skips are not drawn (no shaded spacers, no double rules): the copy button still pastes into the right SAP columns.
+   The sheet is an Orion table – flat bands, label-style header – and Text wraps between words instead of being cut. */
+table.sheet .gap { display: none; }
+table.sheet .docc { color: var(--text3); white-space: nowrap; }
+.clr-sheet table.sheet td.nowrap { white-space: normal; overflow-wrap: break-word; }
+table.sheet tr.tot td { font-weight: 600; border-top: 1px solid var(--border2); border-bottom: 0; }
 .clr-foot { display: flex; flex-direction: column; gap: var(--s-3); }
 .clr-copy, .clr-enter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .clr-copy { justify-content: space-between; }
@@ -1093,8 +1096,13 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .dash-head .sub { font-size: var(--fs-sm); margin-top: 2px; }
 .dash-head .bar { flex: 1; min-width: 200px; height: 10px; }
 .dash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
-.co-card { display: flex; flex-direction: column; gap: var(--s-3); padding: 18px; border-top: 3px solid var(--border2); }
-.co-card.st-closed { border-top-color: var(--ok-bar); } .co-card.st-off { border-top-color: var(--bad-bar); } .co-card.st-tied { border-top-color: var(--accent-bar); } .co-card.st-open, .co-card.st-unflagged { border-top-color: var(--warn-bar); }
+/* Orion phase 4 (v9.29): the company cards are Orion cards – filled, no coloured top line (QA #19: the status is the badge's word and tint).
+   Their rows line up across the cards in a row (QA #12): each card is a subgrid of the dashboard grid, one track per part, so a card without
+   closing-day notes leaves that track empty instead of moving everything under it up. */
+.co-card { display: grid; grid-row: span 8; grid-template-rows: subgrid; row-gap: var(--s-3); align-content: start; padding: var(--s-4); } /* no container-type here: containment would turn the subgrid off */
+.co-card > .co-top { grid-row: 1; } .co-card > .co-close { grid-row: 2; } .co-card > .co-hero, .co-card > .muted { grid-row: 3; } .co-card > .co-figs { grid-row: 4; }
+.co-card > .co-prog { grid-row: 5; } .co-card > .co-todo { grid-row: 6; } .co-card > .co-toggle { grid-row: 7; } .co-card > .co-more { grid-row: 8; }
+.co-card > * { min-width: 0; align-self: start; } .co-card:not(.more) { padding-bottom: var(--s-1); } /* the empty details track still adds one row gap */
 .co-card.st-none { opacity: .7; }
 .co-card h3 { font-size: var(--fs-h2); }
 .co-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -1109,9 +1117,14 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .co-diff .amt { font-size: var(--fs-big); font-weight: 700; padding: 3px 10px; }
 .co-diff.faint { font-size: var(--fs-big); color: var(--text3); font-weight: 500; }
 /* label left / value right, so the vital numbers fit at a glance */
-.co-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
-.co-figs > div { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 2px; min-width: 0; }
-.co-figs .sub { flex-basis: 100%; margin-top: -2px; font-size: var(--fs-sm); color: var(--text3); }
+.co-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; container-type: inline-size; }
+/* QA #12 (v9.29): every card lays a balance out the same way – label and amount on one line with the note under them, or (cards under 17rem) all three stacked */
+.co-figs > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); row-gap: 2px; min-width: 0; }
+.co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: end; }
+.co-figs .sub { grid-column: 1 / -1; margin-top: -2px; font-size: var(--fs-sm); color: var(--text3); }
+@container (max-width: 17rem) { .co-figs > div { grid-template-columns: minmax(0, 1fr); } .co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: start; } .co-figs > div > .amt { --_px: 10px; margin-left: calc(-1px - var(--_px)); } } /* stacked, the digits line up with the label (QA #14) */
+/* QA #12: a closing-day alert is too long for a pill on a card – it is a full-width status block in its tint, so wrapping is part of its shape */
+.co-close .badge.ws-normal { display: block; width: 100%; border-radius: var(--r-sm); padding: var(--s-1) var(--s-2); line-height: 1.35; }
 .co-figs .amt { font-size: var(--fs-h2); font-weight: 600; padding: 3px 10px; }
 .co-figs .ok-t { color: var(--ok); font-size: var(--fs-h2); font-weight: 600; } .co-figs .bad-t .amt { color: var(--bad); border-color: var(--bad); }
 .co-prog { display: flex; flex-direction: column; gap: 6px; } .co-prog .bar { height: 7px; }
