@@ -103,7 +103,8 @@ const ends = await p.locator('tbody tr.r td:nth-child(3) .amt').evaluateAll(els 
 ok(Math.max(...ends) - Math.min(...ends) < 0.6, `last digit of every amount lines up (spread ${(Math.max(...ends) - Math.min(...ends)).toFixed(2)}px)`);
 // buttons: no inset highlight, consistent heights
 const bs = await p.evaluate(() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { h: e.getBoundingClientRect().height, sh: c.boxShadow, bc: c.borderTopColor }; }; return { imp: g('.topbar .btn.primary'), bk: g('.topbar .btn:not(.primary):not(.subtle)') }; });
-ok(!/inset/.test(bs.imp.sh), 'Import: no inset glass edge (backlight is a pseudo-element now)');
+// v9.31+: Orion's .s4-button always lists an inset outline ring, transparent on a filled button – only a visible one counts
+ok(!bs.imp.sh.split(/,(?![^(]*\))/).some(x => /inset/.test(x) && !/rgba\([^)]*,\s*0\)/.test(x)), 'Import: no visible inset glass edge (backlight is a pseudo-element now)');
 ok(Math.abs(bs.imp.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.imp.h} / ${bs.bk.h})`);
 await p.screenshot({ path: O + `m-topbar-${sc}.png`, clip: { x: 640, y: 0, width: 800, height: 72 } });
 // #158 – Settings → People: remove a person (not the current user; asks first when they own rows; undoable)

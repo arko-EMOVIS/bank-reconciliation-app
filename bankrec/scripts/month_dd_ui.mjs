@@ -31,7 +31,10 @@ for (const [w, h, name] of [[1280, 800, 'desktop'], [390, 844, 'phone']]) for (c
   if (name === 'desktop') {
     await p.addStyleTag({ content: '.month-hint, .seg-tip { pointer-events: auto !important; }' }); // so elementFromPoint can see them
     await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(500);
-    await p.locator('.monthpick').hover(); await p.waitForTimeout(700);
+    await p.locator('.monthpick').hover(); await p.waitForTimeout(300);
+    // v9.32: the months around show only while the wheel turns (hover alone shows nothing)
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector('.month-hint')).opacity) === '0', `${name}/${theme}: hovering alone shows no month list`);
+    await p.mouse.wheel(0, -120); await p.waitForTimeout(350);
     ok(await covered('.month-hint') === 0, `${name}/${theme}: month hover list is not covered by the page`);
     await p.screenshot({ path: `${P_SCREENS}month-hint-${name}-${theme}.png` });
     await p.mouse.move(600, 600);
