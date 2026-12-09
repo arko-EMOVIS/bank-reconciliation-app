@@ -190,6 +190,47 @@ for (const [W, H] of [[1280, 800], [1366, 768], [1920, 1080]]) {
   ok(cl && cl.gaps === 0 && cl.rules === 0, `#7 no empty spacer columns and no vertical rules (${cl?.gaps} spacers, ${cl?.rules} ruled cells)`);
   await c.close();
 }
+
+// ---------- chunk 4: tables, lists, dialogs, empty states ----------
+for (const [W, H] of [[1280, 800], [1366, 768]]) {
+  console.log(`${W}x${H} – tables, lists, dialogs, empty states`);
+  const { c, p } = await open(W, H, 'light', json2);
+  await nav(p, 'Transactions'); await company(p, '1279');
+  for (const v of ['Transactions', 'General Ledger', 'Journal Entries', 'Payments', 'Month End', 'Rules', 'Payees', 'Settings']) {
+    await nav(p, v);
+    const t = await p.evaluate(() => {
+      const wraps = [...document.querySelectorAll('.tbl-wrap, .paytbl, table.t')].filter(e => e.offsetParent);
+      const side = wraps.map(w => w.scrollWidth - w.clientWidth).reduce((a, b) => Math.max(a, b), 0);
+      const ths = [...document.querySelectorAll('table.t thead th')].filter(e => e.offsetParent);
+      const heavy = ths.filter(th => +getComputedStyle(th).fontWeight > 500).length;
+      const foot = [...document.querySelectorAll('table.t tfoot td')].filter(td => { const bg = getComputedStyle(td).backgroundColor; return !/rgba\(0, 0, 0, 0\)|transparent/.test(bg); }).length;
+      const nums = [...document.querySelectorAll('table.t td.r')].filter(td => td.offsetParent && getComputedStyle(td).fontVariantNumeric !== 'tabular-nums').length;
+      return { side, n: ths.length, heavy, foot, nums, page: document.scrollingElement.scrollWidth - innerWidth };
+    });
+    ok(t.side <= 0 && t.page <= 0 && !t.heavy && !t.foot && !t.nums, `${v}: tables do not scroll sideways (${t.side}), label-style headers (${t.heavy} heavy of ${t.n}), flat totals, tabular figures`);
+  }
+  // the SAP Document list: Orion segmented list rows
+  await nav(p, 'Transactions'); await p.locator('tr.r').first().locator('.desc').click(); await p.waitForTimeout(350);
+  const gl = await p.evaluate(() => { const rows = [...document.querySelectorAll('.gl-row')].slice(0, 4); const r = rows.map(x => x.getBoundingClientRect()); const cs = rows.map(x => getComputedStyle(x));
+    return { lines: cs.filter(x => parseFloat(x.borderBottomWidth) > 0).length, round: cs.every(x => parseFloat(x.borderTopLeftRadius) > 0), gap: r.length > 1 ? r[1].top - r[0].bottom : 0, outline: parseFloat(getComputedStyle(document.querySelector('.gl-list')).borderTopWidth) };
+  });
+  ok(!gl.lines && gl.round && gl.gap >= 2 && !gl.outline, `the SAP Document list is Orion's segmented list (rows rounded, ${gl.gap.toFixed(1)}px apart, no lines or outline)`);
+  // dialogs: legible (#13), Companies label like the others (#30)
+  await nav(p, 'Rules'); await p.getByRole('button', { name: 'New Rule' }).first().click(); await p.waitForTimeout(400);
+  const dl = await p.evaluate(() => { const m = document.querySelector('.modal'); const bg = getComputedStyle(m).backgroundColor; const a = /\/\s*([\d.]+)\)$/.exec(bg)?.[1] ?? /rgba\([^)]*,\s*([\d.]+)\)$/.exec(bg)?.[1] ?? '1';
+    const st = e => { const cs = getComputedStyle(e); return [cs.fontSize, cs.fontWeight, cs.color].join(' '); };
+    const co = [...m.querySelectorAll('.f')].find(x => /^Companies/.test(x.textContent)); const other = [...m.querySelectorAll('label.f')].find(x => /Offset GL/.test(x.textContent));
+    return { a: +a, co: co && st(co), other: other && st(other) };
+  });
+  ok(dl.a >= 0.95, `#13 the dialog's glass is ${dl.a} opaque, so the page does not read through`);
+  ok(dl.co && dl.co === dl.other, `#30 "Companies" is styled like the other labels (${dl.co} | ${dl.other})`);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  // empty state: Orion's – centred, a title and what to do next
+  await nav(p, 'Transactions'); await p.locator('.filters input[type=search]').fill('zzzz-no-such'); await p.waitForTimeout(350);
+  const em = await p.evaluate(() => { const e = [...document.querySelectorAll('.empty')].find(x => x.offsetParent); if (!e) return null; const cs = getComputedStyle(e); return { d: cs.display, ji: cs.justifyItems, ta: cs.textAlign }; });
+  ok(em && em.d === 'grid' && em.ji === 'center' && em.ta === 'center', `the empty state is Orion's (centred grid: ${em ? em.d + ' ' + em.ji : 'none'})`);
+  await c.close();
+}
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await b.close();
 console.log(fail ? `\n${fail} v9.29 check(s) FAILED` : '\nall v9.29 checks passed');
