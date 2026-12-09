@@ -296,6 +296,10 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .banner .btn:hover:not(:disabled), .banner .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, currentColor calc(var(--md-sys-state-dragged-state-layer-opacity) * 100%), transparent); background-image: var(--state-hov); }
 .banner .btn.subtle, .banner .btn.subtle:hover:not(:disabled) { background-color: transparent; }
 .empty { display: grid; justify-items: center; gap: var(--s-2); text-align: center; padding: var(--s-12) var(--s-4); color: var(--text3); font-size: var(--fs-ui); line-height: 1.45; } /* Orion's empty state: centred where the content would be, what is missing and what to do next */
+.empty.app-loading { min-block-size: 100dvh; align-content: center; padding-block: 0; color: var(--text2); } /* the first moment, before the saved data is read: quiet, centred on the page */
+/* Orion 0084: the skip link is Orion's (.s4-skip-link, an inverse pill above the top-left corner until it has focus); the app's own link
+   colours must not reach it */
+a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-sys-color-inverse-on-surface); text-decoration: none; }
 .empty h2 { color: var(--text); margin: 0; font-size: var(--fs-h2); font-weight: 600; } .empty > div { max-width: 46ch; }
 .back-btn { gap: 6px; padding-left: 9px; }
 .hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-md); background: var(--hov-neutral); font-size: var(--fs-ui); } /* #108 */

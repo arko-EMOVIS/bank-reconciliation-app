@@ -191,7 +191,7 @@ export default function App() {
   // #247 – "Edit Rule" links elsewhere in the app ask for a screen by name (kept above the early returns: hook order)
   const jumpRef = useRef<(v: View) => void>(() => {});
   useEffect(() => { const h = (e: Event) => { const v = (e as CustomEvent<string>).detail as View; if (v in TITLES) jumpRef.current(v); }; window.addEventListener('br-view', h); return () => window.removeEventListener('br-view', h); }, []);
-  if (!ready) return <div className="empty">Loading…</div>;
+  if (!ready) return <div className="empty app-loading" role="status">Loading…</div>; // Orion's loading state: a quiet message where the app will be, no spinner
   if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
   // #214 – this company has nothing in the selected month: say so (the month stays selected)

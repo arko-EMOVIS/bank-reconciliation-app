@@ -35,6 +35,23 @@ const active = p => p.evaluate(() => { const a = document.activeElement; return 
 const onBody = p => p.evaluate(() => !document.activeElement || document.activeElement === document.body);
 const isField = p => p.evaluate(() => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); });
 
+// ---------- 0. the skip link (0084) ----------
+console.log('Skip link (0084)');
+{
+  const { c, p } = await open();
+  await p.keyboard.press('Tab');
+  const sk = await p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return { cls: a.className, text: a.textContent, top: r.top, left: r.left, h: r.height }; });
+  ok(sk.cls.includes('s4-skip-link') && sk.text === 'Skip to Content', `the first Tab stop is "Skip to Content" (${sk.text || sk.cls})`);
+  ok(sk.top >= 0 && sk.left >= 0 && sk.h >= 28, `focused, it shows in the top-left corner (${Math.round(sk.left)},${Math.round(sk.top)}, ${Math.round(sk.h)}px high)`);
+  const url = p.url();
+  await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.activeElement?.id === 'main'), `Enter puts focus on main (${await active(p)})`);
+  ok(p.url() === url, 'the address does not change');
+  const hidden = await p.evaluate(() => document.querySelector('.s4-skip-link').getBoundingClientRect().bottom <= 0);
+  ok(hidden, 'without focus the skip link is out of sight');
+  await c.close();
+}
+
 // ---------- 1. focus: nothing puts the cursor in a field when it opens ----------
 console.log('Focus when things open (0049)');
 {
