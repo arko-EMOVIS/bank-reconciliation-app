@@ -73,10 +73,12 @@
   --glass-edge: inset 0 0 0 1px var(--s4-glass-edge-line);   /* Orion issue #7 (https://github.com/4RK0S4H4/Orion/issues/7): Orion's device-pixel width (--_hair) is private, so the app's floating glass draws 1 CSS px */
   --pop-bg: var(--glass-bg);                                      /* drop-down lists, type-ahead lists, hover hints */
   /* menus with sentences in them (the Other menu, Backup, history) open over busy content (the pink tiles, rows): Orion's modal tint (90%),
-     so nothing reads through the words (QA #2). Orion issue: its menus are 75% glass whatever they hold – logged as an Orion gap. */
+     so nothing reads through the words (QA #2). Orion issue #10 (https://github.com/4RK0S4H4/Orion/issues/10): its menus are 75% glass whatever they hold, so they read see-through over busy content. */
   --menu-bg: color-mix(in srgb, var(--s4-glass-tint-float) calc(var(--s4-glass-tint-opacity-modal) * 100%), transparent);
   --pop-solid: var(--md-sys-color-surface-container);             /* <option>s (cannot be glass) */
-  --modal-bg: color-mix(in srgb, var(--md-sys-color-surface-container-high) calc(var(--s4-glass-tint-opacity-modal) * 100%), transparent);
+  /* QA #13 (v9.29): dialogs and panels use Orion's phone modal tint (96%) at every size, not the desktop 90%: the app's dialogs open over
+     dense tables and pink tiles, and at 90% their rows read through the dialog's words. Recorded in ORION-MIGRATION.md. */
+  --modal-bg: color-mix(in srgb, var(--md-sys-color-surface-container-high) calc(var(--s4-glass-tint-opacity-modal-phone) * 100%), transparent);
   --scrim: color-mix(in srgb, var(--md-sys-color-scrim) calc(var(--s4-scrim-opacity) * 100%), transparent);
   --toast-bg: color-mix(in srgb, var(--md-sys-color-surface-container-high) calc(var(--s4-glass-tint-opacity-float) * 100%), transparent);   /* Orion's snackbar: surface glass */
   --toast-fg: var(--md-sys-color-on-surface);   /* text on glass is on-surface */
@@ -125,7 +127,7 @@
   --fill: var(--md-sys-color-secondary-container); --fill2: var(--md-sys-color-secondary-container); --soft-fill: var(--fill2);   /* on / hover tints */
   --soft-ring: transparent;   /* was the outline of on states: Orion is filled */
   --tile-on: var(--bg-sel); --tile-on-fg: var(--md-sys-color-on-surface);   /* the Match / JE / Payment / Other tile that is open: a neutral selection (Orion 0070 / 0082: the navigation holds the one accent selection) */
-  --chip-on: var(--md-sys-color-secondary-container); --chip-on-fg: var(--md-sys-color-on-secondary-container);   /* a pressed filter chip: M3's selected filter chip (secondary-container). Not Orion's primary fill: Settings shows a grid of eight pressed company chips, and eight accent fills on one card broke the one-accent-job rule (0070) – logged as an Orion gap */
+  --chip-on: var(--md-sys-color-secondary-container); --chip-on-fg: var(--md-sys-color-on-secondary-container);   /* a pressed filter chip: M3's selected filter chip (secondary-container). Not Orion's primary fill: Settings shows a grid of eight pressed company chips, and eight accent fills on one card broke the one-accent-job rule (0070) – Orion issue #9 (https://github.com/4RK0S4H4/Orion/issues/9): a loud selected filter chip */
   --pick-on: var(--bg-sel); --pick-on-fg: var(--md-sys-color-on-surface);   /* a value picked in a row (owner, Match / JE / Pay) or a tile list: neutral, so twenty rows never paint twenty accent fills */
   --btn-tonal: var(--md-sys-color-secondary-container); --btn-tonal-fg: var(--md-sys-color-on-secondary-container);   /* Orion's tonal button */
   --btn-neutral-tonal: var(--md-sys-color-surface-container-highest);   /* Orion 0085: a neutral tonal button */
@@ -177,7 +179,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 svg, img { display: revert; max-width: revert; }
 h1, h2, h3, h4, h5, h6, p, li, dt, dd, th, td, caption, label, summary, legend { overflow-wrap: normal; }
 /* tabular figures on numbers only (QA #27, v9.27): on a whole table they spaced out the hyphens in words ("Pre - authorized").
-   Orion's base layer sets them on every table, input and select – logged as an Orion gap – so the app turns them off there first. */
+   Orion issue #11 (https://github.com/4RK0S4H4/Orion/issues/11): its base layer sets them on every table, input and select, so the app turns them off there first. */
 table, input, select { font-variant-numeric: normal; }
 .num, .mono, td.r, th.r, input.mono, input[inputmode=decimal], input[inputmode=numeric], .copycell, .chip, .kbd, .badge { font-variant-numeric: tabular-nums; }
 .num { white-space: nowrap; }
@@ -293,8 +295,8 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 .banner .btn, .banner .btn.primary { background: color-mix(in srgb, currentColor calc(var(--md-sys-state-dragged-state-layer-opacity) * 100%), transparent); color: inherit; font-weight: 600; }
 .banner .btn:hover:not(:disabled), .banner .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, currentColor calc(var(--md-sys-state-dragged-state-layer-opacity) * 100%), transparent); background-image: var(--state-hov); }
 .banner .btn.subtle, .banner .btn.subtle:hover:not(:disabled) { background-color: transparent; }
-.empty { text-align: center; padding: 60px 20px; color: var(--text2); }
-.empty h2 { color: var(--text); margin: 8px 0; }
+.empty { display: grid; justify-items: center; gap: var(--s-2); text-align: center; padding: var(--s-12) var(--s-4); color: var(--text3); font-size: var(--fs-ui); line-height: 1.45; } /* Orion's empty state: centred where the content would be, what is missing and what to do next */
+.empty h2 { color: var(--text); margin: 0; font-size: var(--fs-h2); font-weight: 600; } .empty > div { max-width: 46ch; }
 .back-btn { gap: 6px; padding-left: 9px; }
 .hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-md); background: var(--hov-neutral); font-size: var(--fs-ui); } /* #108 */
 
@@ -350,7 +352,7 @@ button.lnk:hover { color: var(--accent-text); }
 /* text fields = Orion's filled text field (v9.27): surface-container-highest, the field corner (8 with firm corners), no outline at rest.
    Hover and focus lift the fill one step (surface-container-high); focus is Orion's quiet accent hairline drawn inside the box (Orion
    shows its ring instead for keyboard focus, told apart by core.js's data-s4-focus; without orion.js Chromium matches :focus-visible on
-   every text-field click, so the app keeps the hairline for both). An error (aria-invalid / .bad) keeps the normal fill: its message (and the focus marks) take the
+   every text-field click, so the app keeps the hairline for both – Orion issue #12 (https://github.com/4RK0S4H4/Orion/issues/12): the focus ring needs core.js). An error (aria-invalid / .bad) keeps the normal fill: its message (and the focus marks) take the
    error colour, never a red box. Placeholders are on-surface-variant at 85% (Orion 0044, 4.5:1 on the fill). Native date inputs (QA #21)
    are the same field. */
 select, input[type=text], input[type=search], input[type=number], input[type=date], textarea {
@@ -371,9 +373,10 @@ input.bad:focus, input[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1.5p
 input[type=search].gl-search { flex: 1; min-width: 140px; } /* Match tab search */
 label.f.f-row { flex-direction: row; align-items: center; gap: var(--s-2); } /* label beside its control (Settings) */
 input[type=search].search { width: clamp(260px, 21vw, 380px); padding: 7px 10px; } /* #84 */
+.filters input[type=search].search { flex: 1 1 172px; width: auto; min-width: 172px; max-width: 380px; } /* QA #31 (v9.29): the search gives way so Open Items stays on the filter row at 1280 / 1366 */
 select option, select optgroup { background-color: var(--pop-solid); color: var(--text); }
 /* a field's label: Orion's label role (label-medium, on-surface-variant) above the box */
-label.f { display: flex; flex-direction: column; gap: 4px; color: var(--field-label);
+label.f, div.f:not(.locked-f) { display: flex; flex-direction: column; gap: 4px; color: var(--field-label); /* QA #30 (v9.29): a group's label ("Companies" on New Rule) is styled like every other field label */
   font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height); letter-spacing: var(--md-sys-typescale-label-medium-tracking); font-weight: var(--md-sys-typescale-label-medium-weight); }
 label.f:has(> [aria-invalid="true"], > input.bad) { color: var(--bad); }
 .card-h { justify-content: space-between; } /* a card title with a control on the right */
@@ -397,7 +400,7 @@ td button.sel { width: 100%; }
 /* checkboxes (#75/#85, v9.27 QA #22): Orion's filled checkbox – no outline, the control colour when empty (3:1), the accent fill with
    Orion's thin tick when ticked; the box answers a hover itself (a touch larger, a darker fill; no halo). Drawn as a SOFT SQUARE
    (corner 4), not Orion's circle (decision 0023): beside the app's round radios and round row pills the circles read as radio buttons
-   (QA #22) – logged as an Orion gap. Keyboard focus gets the focus ring, a click none. */
+   (QA #22) – Orion issue #8 (https://github.com/4RK0S4H4/Orion/issues/8): the round checkbox. Keyboard focus gets the focus ring, a click none. */
 input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; display: inline-grid; place-items: center; vertical-align: middle; cursor: pointer;
   background: var(--check-bg); border: 0; border-radius: var(--r-xs); transition: background-color var(--s4-motion-state), transform var(--s4-motion-ink); backface-visibility: hidden; }
 input[type=checkbox]::after { content: ""; width: 14px; height: 14px; background: var(--btn-fg); transform: scale(.6); opacity: 0;
@@ -493,7 +496,7 @@ table.t tr:focus-within > :is(td, th) > input[type=checkbox], table.t:has(td > i
   transition: background-color var(--s4-motion-state), color var(--s4-motion-state); }
 .pp { padding: 2px 8px; border-radius: var(--s4-shape-chip); color: var(--text3); }
 .pp:hover { background-image: var(--state-hov); color: var(--text); }
-.pp.on, .pp.on:hover { background: var(--pick-on); border-color: transparent; color: var(--pick-on-fg); font-weight: 600; }
+.pp.on, .pp.on:hover { background: var(--pick-on); border-color: transparent; color: var(--pick-on-fg); } /* QA #11: same weight as at rest – a chip never changes size (Orion 0043) */
 .pp.hint { display: inline-flex; align-items: center; gap: 3px; color: var(--text); } /* #268 – a suggestion carries the double star (the star is the accent) */
 .pp.hint > svg { color: var(--accent-text); }
 .qb { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: var(--s4-shape-chip); color: var(--text2); }
@@ -624,6 +627,8 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: var(--fs-ui); } .kv .k { color: var(--text2); }
 .cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 18px; font-size: var(--fs-ui); align-items: baseline; } .cmp .k { color: var(--text2); } .cmp .num { text-align: left; } .cmp-row { display: contents; }
 .kv .sum { border-top: 1px solid var(--border2); padding-top: 6px; font-weight: 600; }
+.tie .kv > .num { display: flex; justify-content: flex-end; align-items: flex-start; } .tie .kv > .num > .amt, .tie .kv > .num > .amt-empty { margin-block: -3px; line-height: inherit; }
+/* QA #20 (v9.29): an amount sits on its label's baseline – the copy box's padding and edge (3px) hang above and below the row, so its digits start where the label's do and a total's rule stays one straight line */
 .tie .kv > .num { justify-self: end; } /* amounts line up on the right in every Month End card */
 .tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; } /* the total rule runs under the gap too */
 .sug { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--r); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--acc); }
@@ -689,18 +694,21 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 /* ========== tables ========== */
 .tbl-wrap { overflow: auto; }
 table.t { width: 100%; border-collapse: collapse; }
-table.t th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; text-align: left; font-size: var(--fs-xs); font-weight: 600; color: var(--text2); white-space: nowrap;
+/* Orion phase 4 (v9.29): every table is Orion's data table – flat bands on the pane's own fill, a label-style header (label-medium,
+   on-surface-variant), one divider line between rows, figures right-aligned in tabular digits, a neutral selected row, no sideways scroll */
+table.t th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; text-align: left; font-size: var(--fs-xs); font-weight: var(--md-sys-typescale-label-medium-weight); color: var(--text3); white-space: nowrap;
   background: var(--th-bg); border-bottom: 1px solid var(--border); }
 table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: var(--fs-base); }
 /* #126 – one text size in table cells: every value (text, dates, amounts, GL numbers, SAP Document chips) at 14px, sub-lines 12px (.desc small),
    headers 12px, status badges 12px (Orion label-medium). Controls (buttons, owner pills) keep their own size. */
 table.t td .mono, table.t td.mono, table.t td .chip { font-size: inherit; }
 table.t tr.r { cursor: pointer; } table.t tr.r:hover td { background: var(--bg-hover); }
+table.t tbody tr:last-child > td { border-bottom: 0; } /* the pane's edge ends the table: no line under the last row */
 /* #242 – the keyboard focus ring of a row sits inside the row: the default ring outside it was cut off by the table's scroll box, which looked like a box around one cell */
 table.t tr.r:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 table.t tr.sel td { background: var(--row-sel); } /* #103 – selected row: neutral, the status bar stays */
 table.t td.r, table.t th.r { text-align: right; }
-table.t tfoot td { border-top: 2px solid var(--border2); background: var(--drop-bg); }
+table.t tfoot td { border-top: 1px solid var(--border2); border-bottom: 0; font-weight: 600; } /* a totals row: one line above, no band (Orion's table foot) */
 table.t tfoot td.gl-foot { padding: var(--s-2) 10px; font-weight: 600; } /* General Ledger totals row */
 .desc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desc small { display: block; color: var(--text3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; }
@@ -745,18 +753,30 @@ td.row-acts { text-align: right; }
 .gm-rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-ui); }
 .gm-rows li { display: flex; align-items: center; gap: var(--s-2); min-width: 0; } .gm-rows .gm-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-var { white-space: nowrap; } @media (max-width: 1700px) { .rec-tbl .pm-var { display: none; } }
-.rec-tbl .desc { max-width: 260px; }
 .rec-tbl .badge { padding: 1px 7px; }
+/* QA #11 (v9.29): fixed column widths – assigning an owner, a suggestion star coming or going or a new status never moves a column.
+   Description takes what is left and truncates; owners, statuses and actions that outgrow their column wrap inside it. */
+table.rec-tbl { table-layout: fixed; }
+table.rec-tbl .desc { max-width: none; }
+.rec-tbl th.tick-col { width: 34px; } .rec-tbl th.date-col { width: 70px; } .rec-tbl th.amt-col { width: 120px; }
+.rec-tbl th.own-col { width: 112px; } .rec-tbl th.st-col { width: 120px; } .rec-tbl th.act-col { width: 140px; } .rec-tbl th.docs-col { width: 200px; }
+.rec-tbl td.own-col, .rec-tbl td.act-col, .rec-tbl td.st-col { white-space: normal; } .rec-tbl .pp-row, .rec-tbl .qs { flex-wrap: wrap; }
+.rec-tbl td.st-col { line-height: 1.9; } .rec-tbl td.st-col .badge { max-width: 100%; white-space: normal; }
 .panel { display: flex; flex-direction: column; gap: 14px; padding: var(--s-4); overflow: auto; overflow-x: hidden; background: var(--panel-bg); }
 .rside { padding: 0; gap: 0; }
 .ph { display: flex; flex-direction: column; gap: 4px; padding: 14px var(--s-4) var(--s-3); border-bottom: 1px solid var(--border); background: var(--card-bg); }
 .ph-desc { font-weight: 500; overflow-wrap: anywhere; }
+.ph > .row.jc-between { flex-wrap: wrap; row-gap: var(--s-2); } /* QA #5 (v9.29): Clear Selection moves under the count instead of running out of the pane */
 .ph-meta { grid-template-columns: 1fr 180px; gap: 10px; margin-top: 8px; }
 .pbody { display: flex; flex-direction: column; gap: var(--s-3); padding: 14px var(--s-4) var(--s-6); }
 .seg-help { font-size: var(--fs-sm); margin-top: -4px; }
-.sapline { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: var(--fs-ui); }
+.sapline { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-ui); }
 .sapline:last-child { border-bottom: 0; }
-.pick { max-height: 200px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-xs); }
+.sapline > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; } /* QA #17 (v9.29): a long SAP text moves under the document chip and takes the column's full width */
+/* QA #17: a section inside the detail pane is part of the pane (same fill), so it lines up with the pane's content instead of sitting 15px in;
+   the carried and duplicate sections keep their edge mark and padding */
+.rside .pbody > .sect:not(.carry):not(.dup-box), .rside .pbody > * > .sect:not(.carry):not(.dup-box) { padding-left: 0; padding-right: 0; }
+.pick { max-height: 200px; overflow: auto; border: 1px solid transparent; border-radius: var(--r-md); background: var(--well); }
 .pick label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: var(--fs-ui); }
 .pick label:hover { background: var(--bg-hover); }
 /* how to resolve this transaction: Match / Journal Entry / Payment / Other tiles */
@@ -778,20 +798,22 @@ td.row-acts { text-align: right; }
 /* SAP Documents list (#81): text and amount on one line, muted details below, checkbox centred */
 .gl-pane { display: flex; flex-direction: column; gap: 14px; }
 .gl-top { display: flex; flex-direction: column; gap: 10px; }
-.gl-list { border: 1px solid var(--border); border-radius: var(--r-md); overflow: clip; }
-.gl-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: 9px var(--s-3); border-bottom: 1px solid var(--border); cursor: pointer; }
-.gl-row:last-child { border-bottom: 0; } .gl-row:hover { background: var(--bg-hover); }
+.gl-list { display: flex; flex-direction: column; gap: 2px; } /* Orion phase 4 (v9.29): the SAP Document list is Orion's segmented list – each row its own filled, rounded box, 2px apart (no outline, no row lines) */
+.gl-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: 9px var(--s-3); border-radius: var(--r-sm); background: var(--tile-bg); cursor: pointer; transition: background-color var(--s4-motion-state); }
+.gl-row:first-child { border-top-left-radius: var(--r-md); border-top-right-radius: var(--r-md); } .gl-row:last-child { border-bottom-left-radius: var(--r-md); border-bottom-right-radius: var(--r-md); }
+.gl-row:hover { background-image: var(--state-hov); } /* a state layer over the row's fill */
 .gl-row.mine { background: var(--ok-bg); } .gl-row.sugg { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--acc); }
 .gl-row.other { opacity: .55; cursor: default; }
 .gl-row input[type=checkbox], .gl-row .gl-ck { margin: 0; align-self: center; }
 .gl-ck { color: var(--ok); display: grid; place-items: center; }
 .gl-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .gl-l1 { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.gl-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-text { flex: 1; min-width: 0; overflow-wrap: break-word; } /* QA #16 (v9.29): wraps between words, never cut */
 .gl-l1 .amt, .gl-l1 > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .gl-l2 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-xs); color: var(--text3); }
-.gl-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-meta { min-width: 0; } .gl-meta .mono { white-space: nowrap; } /* QA #16: the document number is never cut */
 .gl-l2 .badge { flex: none; }
+.gl-l2 { flex-wrap: wrap; row-gap: 3px; } /* QA #16: a badge that does not fit moves under the details */
 .gl-l2 .mono { color: var(--text2); }
 
 /* Journal Entries: list | one panel with the steps as an accordion that fits a 1080p screen (#97) */
@@ -838,9 +860,10 @@ td.row-acts { text-align: right; }
 .acc-b .je-grid { gap: 8px 12px; }
 .je-done { display: flex; align-items: center; gap: 10px; margin: 2px 18px 16px; padding: 10px 14px; border-radius: var(--r-md); background: var(--ok-bg); color: var(--ok); font-size: var(--fs-ui); }
 .je-done .grow { flex: 1; }
-.je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); }
+.je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid transparent; border-radius: var(--r-md); background: var(--well); } /* v9.29: filled, not outlined (Orion 0023) */
 .je-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .je-line-h .grow { flex: 1; }
+.je-line-h > b { min-width: 3.4em; font-variant-numeric: tabular-nums; } /* QA #25 (v9.29): "Line 2" is as wide as "Line 1", so every line's Debit / Credit switch starts at the same x */
 .je-amt, label.f .je-amt { flex: 0 0 110px; width: 110px; min-width: 0; text-align: right; }
 .je-line-h label.f { flex: 0 0 auto; }
 .je-alloc { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-ui); }
@@ -850,11 +873,13 @@ td.row-acts { text-align: right; }
 .je-doc .doc-box { width: 280px; }
 .je-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .je-grid .span2 { grid-column: 1 / -1; }
+/* QA #10 (v9.29): a label that wraps ("WBS Element / Project # optional") never pushes its box below the box beside it – the boxes sit on the row's bottom line */
+.je-grid > label.f > input, .je-grid > label.f > .in-rule { margin-top: auto; }
 .je-copy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
 .je-copy > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .je-copy > .full { grid-column: 1 / -1; }
 .je-copy .k { font-size: var(--fs-badge); color: var(--text2); }
-.je-opt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--border2); border-radius: var(--r-md); opacity: .55; transition: opacity var(--s4-motion-state); }
+.je-opt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--r-md); background: var(--well); opacity: .55; transition: opacity var(--s4-motion-state); }
 .je-opt:focus-within, .je-opt.has { opacity: 1; }
 /* the SAP entry preview (QA #6, v9.28). Each line is one row (checks count them), drawn as a grid: the header and every line share one
    column template that wraps onto a second band when the panel is narrow, so every label sits over its value, nothing is clipped,
@@ -928,7 +953,7 @@ table.paytbl td.row-acts { padding-left: 2px; padding-right: 8px; }
 .in-copy { display: inline-flex; align-items: center; gap: 8px; }
 .in-copy.inset { position: relative; gap: 0; min-width: 0; }
 .in-copy.inset .tahead { flex: 1; min-width: 0; }
-.in-copy.inset input[type=text] { width: 100%; padding-right: 30px; }
+.in-copy.inset input[type=text] { width: 100%; padding-right: 30px; text-overflow: ellipsis; } /* QA #35 (v9.29): a long value ends in an ellipsis before the copy icon, never cut */
 /* QA #18 (v9.27): the Vendor ID box at 1280 – the cell's 5px padding (the ≤1500 rule lost to table.t td) and a tighter inset, so "Vendor ID" fits beside the copy button */
 table.paytbl td.pay-id { padding-left: 5px; padding-right: 5px; }
 table.paytbl td.pay-id .in-copy.inset input[type=text] { padding-left: 8px; padding-right: 28px; }
@@ -1010,12 +1035,15 @@ span.rule-chip { cursor: help; }
 .clr-day .cc-btn { flex: none; }
 .clr-day .d { display: flex; flex-direction: column; min-width: 0; } .clr-day .d small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clr-day small { font-weight: 400; color: var(--text3); font-size: var(--fs-badge); }
 .clr-day .st { display: grid; place-items: center; color: var(--ok); }
-.clr-sheet { border: 1px solid var(--border); border-radius: var(--r-xs); }
+.clr-sheet { border: 0; border-radius: 0; }
 table.sheet th.r { text-align: right; }
 table.sheet td, table.sheet th { padding: 6px 10px; }
-table.sheet .gap { width: 14px; min-width: 14px; padding: 0; background: var(--drop-bg); }
-table.sheet .docc { color: var(--text3); border-right: 2px solid var(--border); white-space: nowrap; }
-table.sheet tr.tot td { font-weight: 600; border-top: 2px solid var(--border2); }
+/* QA #7 (v9.29): the columns SAP's entry screen skips are not drawn (no shaded spacers, no double rules): the copy button still pastes into the right SAP columns.
+   The sheet is an Orion table – flat bands, label-style header – and Text wraps between words instead of being cut. */
+table.sheet .gap { display: none; }
+table.sheet .docc { color: var(--text3); white-space: nowrap; }
+.clr-sheet table.sheet td.nowrap { white-space: normal; overflow-wrap: break-word; }
+table.sheet tr.tot td { font-weight: 600; border-top: 1px solid var(--border2); border-bottom: 0; }
 .clr-foot { display: flex; flex-direction: column; gap: var(--s-3); }
 .clr-copy, .clr-enter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .clr-copy { justify-content: space-between; }
@@ -1036,7 +1064,7 @@ label.f.clr-doc { width: 200px; flex: none; }
 /* #230 – the balances sit in two groups (from the bank statement, from SAP); each label is directly above its own box and the hint under it, so a box can't be read as belonging to the next label */
 .tie-bal, .tie-items { max-width: 64rem; }
 .tie-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: var(--s-4) var(--s-6); align-items: start; }
-.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); }
+.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); border: 1px solid transparent; border-radius: var(--r-md); background: var(--well); } /* Orion phase 4 (v9.29): a group is a filled box inside the card, never outlined (decision 0023) */
 .tie-grp > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
 .tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); }
 label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; max-width: 100%; min-width: 0; }
@@ -1053,7 +1081,7 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 .tie-complete .chk { align-items: flex-start; } .tie-complete .chk input { margin-top: 1px; }
 .tie-complete-sub { font-size: var(--fs-sm); padding-left: 26px; }
-.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 30rem)); justify-content: start; gap: var(--s-4); align-items: start; } /* #230 – cards stop growing, so a label and its amount stay close */
+.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 64rem; gap: var(--s-4); align-items: start; } /* #230 – the cards stop growing with the 64rem column the panels above and below use, so a label and its amount stay close; QA #20 (v9.29): the last card ends on the panels' right edge */
 .tie-note { font-size: var(--fs-xs); }
 .tie-items { gap: 10px; }
 .tie-items-h { margin: 4px 0 0; font-size: var(--fs-title); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
@@ -1074,8 +1102,13 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .dash-head .sub { font-size: var(--fs-sm); margin-top: 2px; }
 .dash-head .bar { flex: 1; min-width: 200px; height: 10px; }
 .dash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
-.co-card { display: flex; flex-direction: column; gap: var(--s-3); padding: 18px; border-top: 3px solid var(--border2); }
-.co-card.st-closed { border-top-color: var(--ok-bar); } .co-card.st-off { border-top-color: var(--bad-bar); } .co-card.st-tied { border-top-color: var(--accent-bar); } .co-card.st-open, .co-card.st-unflagged { border-top-color: var(--warn-bar); }
+/* Orion phase 4 (v9.29): the company cards are Orion cards – filled, no coloured top line (QA #19: the status is the badge's word and tint).
+   Their rows line up across the cards in a row (QA #12): each card is a subgrid of the dashboard grid, one track per part, so a card without
+   closing-day notes leaves that track empty instead of moving everything under it up. */
+.co-card { display: grid; grid-row: span 8; grid-template-rows: subgrid; row-gap: var(--s-3); align-content: start; padding: var(--s-4); } /* no container-type here: containment would turn the subgrid off */
+.co-card > .co-top { grid-row: 1; } .co-card > .co-close { grid-row: 2; } .co-card > .co-hero, .co-card > .muted { grid-row: 3; } .co-card > .co-figs { grid-row: 4; }
+.co-card > .co-prog { grid-row: 5; } .co-card > .co-todo { grid-row: 6; } .co-card > .co-toggle { grid-row: 7; } .co-card > .co-more { grid-row: 8; }
+.co-card > * { min-width: 0; align-self: start; } .co-card:not(.more) { padding-bottom: var(--s-1); } /* the empty details track still adds one row gap */
 .co-card.st-none { opacity: .7; }
 .co-card h3 { font-size: var(--fs-h2); }
 .co-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -1090,9 +1123,14 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .co-diff .amt { font-size: var(--fs-big); font-weight: 700; padding: 3px 10px; }
 .co-diff.faint { font-size: var(--fs-big); color: var(--text3); font-weight: 500; }
 /* label left / value right, so the vital numbers fit at a glance */
-.co-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
-.co-figs > div { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; row-gap: 2px; min-width: 0; }
-.co-figs .sub { flex-basis: 100%; margin-top: -2px; font-size: var(--fs-sm); color: var(--text3); }
+.co-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; container-type: inline-size; }
+/* QA #12 (v9.29): every card lays a balance out the same way – label and amount on one line with the note under them, or (cards under 17rem) all three stacked */
+.co-figs > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); row-gap: 2px; min-width: 0; }
+.co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: end; }
+.co-figs .sub { grid-column: 1 / -1; margin-top: -2px; font-size: var(--fs-sm); color: var(--text3); }
+@container (max-width: 17rem) { .co-figs > div { grid-template-columns: minmax(0, 1fr); } .co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: start; } .co-figs > div > .amt { --_px: 10px; margin-left: calc(-1px - var(--_px)); } } /* stacked, the digits line up with the label (QA #14) */
+/* QA #12: a closing-day alert is too long for a pill on a card – it is a full-width status block in its tint, so wrapping is part of its shape */
+.co-close .badge.ws-normal { display: block; width: 100%; border-radius: var(--r-sm); padding: var(--s-1) var(--s-2); line-height: 1.35; }
 .co-figs .amt { font-size: var(--fs-h2); font-weight: 600; padding: 3px 10px; }
 .co-figs .ok-t { color: var(--ok); font-size: var(--fs-h2); font-weight: 600; } .co-figs .bad-t .amt { color: var(--bad); border-color: var(--bad); }
 .co-prog { display: flex; flex-direction: column; gap: 6px; } .co-prog .bar { height: 7px; }
@@ -1116,7 +1154,7 @@ label.f.tie-in { display: flex; flex-direction: column; gap: 2px; width: 13rem; 
 .co-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
 /* Rules / Unmatched export / Settings */
-.who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.who-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } /* QA #33 (v9.29): the person tiles share the whole row */
 .who { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 12px; overflow: hidden; border: 1px solid transparent; border-radius: var(--r); background: var(--well); cursor: pointer; text-align: left; }
 .who:hover { background-image: var(--state-hov); }
 .who span { font-size: var(--fs-sm); color: var(--text2); }
@@ -1144,7 +1182,7 @@ table.rules-t td { overflow-wrap: break-word; }
 
 /* Backup: changes since the last backup (Backup menu + "Time for a Backup") */
 .changes { display: flex; flex-direction: column; gap: 2px; }
-.block-modal .changes { max-width: none; max-height: 40vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r-md); padding: 4px; }
+.block-modal .changes { max-width: none; max-height: 40vh; overflow-y: auto; border: 1px solid transparent; border-radius: var(--r-md); background: var(--well); padding: 4px; }
 .changes-empty { font-size: var(--fs-sm); padding: 2px 6px 6px; }
 .changes summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border-radius: var(--r-ctl); cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: 500; }
 .changes summary::-webkit-details-marker { display: none; }
@@ -1307,20 +1345,21 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
 
 /* ========== smaller screens ========== */
 .only-narrow, .btn.only-narrow { display: none; }
-@media (min-width: 2000px) { .rec-tbl .desc { max-width: 480px; } .split { grid-template-columns: minmax(0, 1fr) 520px; } .rec-tbl td.r, .rec-tbl th.r { width: 1%; } }
+@media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 520px; } }
 @media (max-width: 2000px) { .split .hide-lg { display: none; } }
-@media (max-width: 1700px) { .rec-tbl .desc { max-width: 190px; } .split { grid-template-columns: minmax(0, 1fr) 390px; } }
+@media (max-width: 1700px) { .split { grid-template-columns: minmax(0, 1fr) 390px; } }
 @media (max-width: 1600px) { .split .hide-md { display: none; } }
 @media (max-width: 1500px) {
   /* #122 – 1366x768: Journal Entries and Payments tables fit without scrolling sideways */
   .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
   .paytbl td, .paytbl th:not(.sortable), .paytbl th .th-sort { padding-left: 5px; padding-right: 5px; }
   /* QA #8 (v9.27): at 1280 Date, Bank GL and Amount fit whole and the ID header stays on one line; SAP Document and the actions give the room back, Text takes the rest */
-  .paytbl col.pc-date { width: 110px; } .paytbl col.pc-gl { width: 112px; } .paytbl col.pc-amt { width: 136px; } .paytbl col.pc-id { width: 160px; }
+  .paytbl col.pc-date { width: 104px; } .paytbl col.pc-gl { width: 96px; } .paytbl col.pc-amt { width: 120px; } .paytbl col.pc-id { width: 132px; } /* QA #35 (v9.29): Bank GL, Amount and ID fit their values, Text gets the rest */
   .paytbl col.pc-doc { width: 180px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 136px; } .paytbl .doc-box { width: 160px; }
   .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; } /* #273 – the two cards keep a tighter gap so the table still fits without scrolling sideways */
   .tie-inputs { grid-template-columns: minmax(0, 1fr); } /* #230 – the two groups stack */
-  .rec-tbl .desc { max-width: 232px; } .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
+  .rec-tbl th.date-col { width: 64px; } .rec-tbl th.amt-col { width: 116px; } .rec-tbl th.own-col { width: 100px; } .rec-tbl th.st-col { width: 106px; } /* QA #11: 1366 – the description keeps its room */
+  .split table.rec-tbl td, .split table.rec-tbl th .th-sort, .split table.rec-tbl th:not(.sortable) { padding-left: 5px; padding-right: 5px; } .split table.rec-tbl td.tick-col, .split table.rec-tbl th.tick-col { padding: 0 0 0 10px; } /* #231 – room for the tick box column */
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: 1920x1200 at 150% Windows scaling = a 1280x800 window. Tables fit without scrolling sideways. */
@@ -1331,7 +1370,8 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
   .split { grid-template-columns: minmax(0, 1fr) 326px; }
   .ph-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem); } /* QA #18: the Note box gets the room for its placeholder; Owner keeps "Unassigned" */
   .ttl .sub { display: none; } /* #180 – the page subtitle wrapped to 3 lines; the page title says enough */
-  .rec-tbl .desc { max-width: 260px; } .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
+  .rec-tbl th.date-col { width: 62px; } .rec-tbl th.amt-col { width: 120px; } .rec-tbl th.own-col { width: 100px; } .rec-tbl th.st-col { width: 104px; } .rec-tbl th.act-col { width: 132px; }
+  .rec-tbl .pp-row, .rec-tbl .qs { gap: 2px; } .rec-tbl .pp, .rec-tbl .qb { padding-left: 5px; padding-right: 5px; } /* #180 – narrower Owner and Sort columns leave room for the description */
   .split table.rec-tbl th:not(.sortable), .split table.rec-tbl td, .rec-tbl th .th-sort { padding-left: 4px; padding-right: 4px; } .rec-tbl td:first-child, .rec-tbl th:first-child .th-sort { padding-left: 10px; }
   .split table.t th:not(.sortable), .split table.t td { padding-left: 6px; padding-right: 6px; }
   table.sheet td, table.sheet th { padding-left: 8px; padding-right: 8px; }

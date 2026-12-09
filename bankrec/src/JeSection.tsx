@@ -113,7 +113,7 @@ function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding;
       <label className="f"><span>Assignment {need || c.fx ? '*' : <span className="faint">optional</span>}</span><input type="text" value={c.assignment ?? ''} onChange={e => set('assignment', e.target.value)} onBlur={onBlur} aria-invalid={!!ap} className={ap ? 'bad' : ''} />{ap && <span className="err">{ap}</span>}</label>
       <label className="f span2">Text *<span className="in-rule"><input type="text" value={c.text} onChange={e => set('text', e.target.value)} onBlur={onBlur} placeholder="e.g. Ameriflex Funding" aria-invalid={!!tp} className={`${tp ? 'bad' : ''} ${mark ? 'has-chip' : ''}`} />{mark}</span>{tp && <span className="err">{tp}</span>}</label>
       <label className="f"><span>Cost Center {opt(need)}</span><input type="text" value={c.costCenter ?? ''} onChange={e => set('costCenter', costObj(e.target.value))} onBlur={onBlur} aria-invalid={!!op} className={op ? 'bad' : ''} />{op && <span className="err">{op}</span>}</label>
-      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder="1391-182472-992" aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
+      <label className="f"><span>WBS Element / Project # {opt(need)}</span><input type="text" value={c.wbs ?? ''} onChange={e => set('wbs', costObj(e.target.value))} onBlur={onBlur} placeholder={`e.g. ${t.entity}-…`} aria-invalid={!!op} className={op ? 'bad' : ''} /></label>
       {need && !op && <span className="faint span2 fs-11_5 mt-n1">This GL needs a Cost Center or a WBS Element (one of the two, not both).</span>}
     </div>
   );

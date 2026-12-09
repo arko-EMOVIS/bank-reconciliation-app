@@ -171,7 +171,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <span className="ml-auto" /><Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Transactions">
             <option value="">Everyone</option>{whoList.map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option>
           </Select>
-          <input type="search" className="search" placeholder="Search text, amount, document…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
+          <input type="search" className="search" placeholder="Search…" title="Search text, amount or SAP Document" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
           {q && <button className="btn sm" onClick={() => setQ('')}>Clear Search</button>}
           <button className="btn sm" onClick={() => openUnmatched(who && who !== '-' ? who : undefined)} title="Excel list of what's still open – everyone's or one person's (e.g. send Steve his)"><Icon name="down" size={14} /> {who && who !== '-' ? `${who}'s Open Items` : 'Open Items'}</button>
         </div>
@@ -193,7 +193,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef} {...tl.list}>
           <table className="t rec-tbl">
-            <thead><tr><th className="tick-col"><input type="checkbox" {...tl.all} aria-label="Select All Transactions" title="Tick every transaction shown (Ctrl+A); Escape clears the ticks" /></th>{th('date', 'Date')}{th('desc', 'Description')}{th('amt', 'Amount', 'r')}{th('owner', 'Owner')}{th('status', 'Status', 'st-col')}<th className="act-col">Action</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg')}</tr></thead>
+            <thead><tr><th className="tick-col"><input type="checkbox" {...tl.all} aria-label="Select All Transactions" title="Tick every transaction shown (Ctrl+A); Escape clears the ticks" /></th>{th('date', 'Date', 'date-col')}{th('desc', 'Description')}{th('amt', 'Amount', 'r amt-col')}{th('owner', 'Owner', 'own-col')}{th('status', 'Status', 'st-col')}<th className="act-col">Action</th>{th('docs', 'SAP Documents', 'hide-sm hide-md hide-lg docs-col')}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} r={r} tick={tl.box(r.txn.id)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={8}><div className="empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
