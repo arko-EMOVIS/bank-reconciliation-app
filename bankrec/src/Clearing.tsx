@@ -111,9 +111,9 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                 <span className="faint clr-help" title="Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.">Debit/Credit is left blank – pick it in SAP.</span>
               </div>
               {day.pending.length > 0
-                ? <button className={`btn ${copied ? '' : 'primary'}`} onClick={() => void copyText(tsv).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
+                ? <button className={`btn ${copied ? '' : 'primary'}`} onClick={() => void copyText(tsv, { quiet: true }).then(ok => { setCopied(ok); toast(ok ? `Copied ${lines.length} lines – paste them into SAP` : 'Copy was blocked – select the table and copy it instead'); })}>
                     <Icon name="copy" /> {copied ? 'Copied – Copy Again' : 'Copy for SAP'}</button>
-                : <button className="btn" onClick={() => void copyText(tsv).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy Again</button>}
+                : <button className="btn" onClick={() => void copyText(tsv, { quiet: true }).then(ok => toast(ok ? 'Copied again' : 'Copy was blocked'))}><Icon name="copy" /> Copy Again</button>}
             </div>
 
             <PartCopy key={day.key} n={lines.length} rows={(a, b) => clearingTsv(lines.slice(a - 1, b))} onCopied={(a, b) => toast(`Copied lines ${a}–${b} of ${lines.length} – paste them into SAP`)} />

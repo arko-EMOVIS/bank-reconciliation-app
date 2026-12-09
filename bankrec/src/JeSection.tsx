@@ -29,10 +29,14 @@ export function SapDocBox({ id, jeDoc, toast, help, focus, onDone }: { id: strin
     onDone?.();
   };
   const state = !dirty && saved ? 'saved' : dirty && !d ? 'remove' : dirty ? 'save' : 'idle';
+  // Orion 0049: the pen ("Change the number") never puts the cursor in the box; the box's holder takes the focus (so it isn't lost
+  // with the pen) and the person's own click or Tab goes into the field
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) box.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="posted-doc" onClick={e => e.stopPropagation()}>
+    <div ref={box} className="posted-doc" tabIndex={focus ? -1 : undefined} onClick={e => e.stopPropagation()}>
       <span className={`doc-box ${state}`}>
-        <input type="text" inputMode="numeric" className="mono" value={v} autoFocus={focus} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
+        <input type="text" inputMode="numeric" className="mono" value={v} onChange={e => setV(sapDoc(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setV(saved); onDone?.(); } }} placeholder="SAP Document #" aria-label="SAP Document" />
         {(state === 'save' || state === 'remove') && <button type="button" className={`doc-save ${state}`} onMouseDown={e => e.preventDefault()} onClick={commit} title={d ? 'Save the SAP Document (Enter)' : 'Remove the SAP Document'} aria-label={state === 'remove' ? 'Remove' : 'Save'}>
           {state === 'remove' ? 'Remove' : <>Save <span className="ret" aria-hidden>↵</span></>}
         </button>}
@@ -63,6 +67,9 @@ export function DocList({ docs, tone, label }: { docs: string[]; tone: 'ok' | 'd
 export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: ToastFn; noBox?: boolean; extra?: ReactNode; /** #290 – on Payments the pair's payment document reads "Matched" (the FX entry is typed on Journal Entries) */ payTab?: boolean }) {
   const t = r.txn;
   const [edit, setEdit] = useState(false);
+  // the box closed (Escape, or saved and still pending): focus goes back to the pen that opened it (Orion 0065)
+  const pen = useRef<HTMLButtonElement>(null), wasEdit = useRef(false);
+  useEffect(() => { if (wasEdit.current && !edit && (!document.activeElement || document.activeElement === document.body)) pen.current?.focus({ preventScroll: true }); wasEdit.current = edit; }, [edit]);
   const docs = r.docs;
   if (r.status === 'matched') return docs.length > 1 ? <DocList docs={docs} tone="ok" label="Matched" />
     : <span className="badge b-ok doc-chip" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'}<span className="dc-sep">·</span>Matched</span>;
@@ -74,7 +81,7 @@ export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: Toa
       {r.status === 'diff' && extra}
       {r.status !== 'diff' && !noBox && !(payTab && shown.length) && (r.pending && !edit
         ? <span className="doc-pending" data-testid="pending-match" title={`${PENDING_MATCH} – ${PENDING_HINT}`}><CopyCell value={t.jeDoc || docs[0] || ''} label="SAP Document" mono className="doc-cc" title={`${PENDING_MATCH} – copy ${t.jeDoc || docs[0]}`} />
-            <button type="button" className="btn subtle icon doc-edit" aria-label={`Change SAP Document ${t.jeDoc || docs.join(', ')} (${PENDING_MATCH})`} title="Change the number" onClick={e => { e.stopPropagation(); setEdit(true); }}><Icon name="pen" size={13} /></button></span>
+            <button ref={pen} type="button" className="btn subtle icon doc-edit" aria-label={`Change SAP Document ${t.jeDoc || docs.join(', ')} (${PENDING_MATCH})`} title="Change the number" onClick={e => { e.stopPropagation(); setEdit(true); }}><Icon name="pen" size={13} /></button></span>
         : <SapDocBox key={t.id + (t.jeDoc ?? '')} id={t.id} jeDoc={t.jeDoc} toast={toast} focus={edit} onDone={() => setEdit(false)} />)}
     </span>
   );
@@ -267,7 +274,7 @@ export function JeSection({ row, store: st, ent, diff, toast, onNext }: { row: R
     undoToast(toast)(wasRemember ? `Ready to copy – rule saved${n ? `, filled in ${n} other transaction${n === 1 ? '' : 's'}` : ' for next month'}` : 'Ready to copy');
   }
   const copyEntry = async () => {
-    if (!(await copyText(jeCopyText(t, ent)))) { toast('Could not copy – click the SAP entry box instead'); return; }
+    if (!(await copyText(jeCopyText(t, ent), { quiet: true }))) { toast('Could not copy – click the SAP entry box instead'); return; }
     if (!posted) store.markJe([t.id], 'exported');
     toast('SAP entry copied – paste it into SAP'); // #256 – the step stays open: the Debit / Credit column is needed while keying it in
   };

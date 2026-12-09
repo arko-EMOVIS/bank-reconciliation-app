@@ -10,7 +10,7 @@
    - Orion's fixed rules: filled (no outlined controls), no shadows, glass only on what floats (menus, pop-overs, dialogs, toasts, tooltips),
      content solid, anything clickable round.
    - One definition per control type (button, field, chip, pill, copy box, card, menu, dialog, table). Variants are modifiers on that rule.
-   - No !important (the only one left is the reduced-motion override).
+   - No !important (reduced motion is handled by Orion's pattern tokens and the app's travel tokens, see motion).
    Orion issue #4 (https://github.com/4RK0S4H4/Orion/issues/4): Orion's page checker also lints Orion's own CSS inlined in dist/index.html,
      so read only its findings for the app's rules.
    Orion issue #6 (https://github.com/4RK0S4H4/Orion/issues/6): Orion has no tokens-only bundle, so the app loads orion.core.min.css (tokens,
@@ -303,6 +303,10 @@ hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 1
 /* ========== controls ========== */
 /* focus: inputs get a slightly brighter fill and a neutral border; keyboard focus on everything else is a thin neutral outline (#49) */
 :focus-visible { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: var(--s4-focus-ring-offset); }
+/* Orion round 0061: boxes that take focus only to hold the place (a dialog box, main, the SAP Document box after its pen) ring only for
+   keyboard users (data-s4-input, set in main.tsx), drawn inside so a scroll box never cuts it */
+:is(.modal, .main, .posted-doc)[tabindex="-1"]:focus { outline: none; }
+:root[data-s4-input="key"] :is(.modal, .main, .posted-doc)[tabindex="-1"]:focus { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: calc(-1 * var(--s4-focus-ring-width)); }
 
 /* buttons = Orion's buttons (v9.27, phase 3), drawn on the app's .btn (React owns it; s4-button's touch-target ::after and toggle rules would
    fight the app's own modifiers). Label-large, the control corner (clamped to half the height), filled, no shadow, the 1px border kept
@@ -468,25 +472,22 @@ table.t tr:focus-within > :is(td, th) > input[type=checkbox], table.t:has(td > i
 .mainseg.has-slide::after { opacity: 1; }
 .mainseg.slide-ready::after { transition: transform var(--s4-motion-ink-calm), width var(--s4-motion-ink-calm), height var(--s4-motion-ink-calm); }
 /* company switcher: instant name tooltip, name label that morphs, month hover hint (#203 follow-ups) */
-.mainseg > .seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, -3px); padding: var(--s-1) var(--s-2); border-radius: var(--s4-shape-tooltip); white-space: nowrap;
+.mainseg > .seg-tip { position: absolute; z-index: 80; top: calc(100% + 12px); transform: translate(-50%, calc(-1 * var(--app-travel-tip))); padding: var(--s-1) var(--s-2); border-radius: var(--s4-shape-tooltip); white-space: nowrap;
   background: var(--tip-bg); color: var(--tip-fg); border: 0; box-shadow: var(--glass-edge); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity var(--s4-motion-state), transform var(--s4-motion-state); }
 .mainseg > .seg-tip.on { opacity: 1; transform: translate(-50%, 0); }
 .morph { white-space: nowrap; }
 .sub.co-sub { font-weight: 600; color: var(--text2); }
-.morph-in { display: inline-block; animation: var(--s4-motion-morph-calm) both; }   /* only transform and opacity animate (Orion) */
-@keyframes morph-r { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-@keyframes morph-l { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
-.morph-r { animation-name: morph-r; } .morph-l { animation-name: morph-l; }
+.morph-in { display: inline-block; animation: app-switch var(--s4-motion-reveal-content) both; }   /* Switch: the company's new name comes in from the side the switcher moved to (transform and opacity only) */
+.morph-r { --_sw: .5; } .morph-l { --_sw: -.5; }   /* half Switch's travel: a word, not a screen */
 .monthpick { display: inline-flex; position: relative; } /* hover + wheel steps the month */
-.month-hint { position: absolute; z-index: 60; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -4px); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 132px; padding: 8px 14px 6px;
+.month-hint { position: absolute; z-index: 60; top: calc(100% + 8px); left: 50%; transform: translate(-50%, calc(-1 * var(--app-travel-follow))); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 132px; padding: 8px 14px 6px;
   border-radius: var(--r-menu); background: var(--pop-bg); border: 0; box-shadow: var(--glass-edge); opacity: 0; pointer-events: none; transition: opacity var(--s4-motion-state), transform var(--s4-motion-state); white-space: nowrap; }
-.monthpick:hover .month-hint { opacity: 1; transform: translate(-50%, 0); transition-delay: .2s; } /* a hover delay, not a duration */
+.monthpick:hover .month-hint { opacity: 1; transform: translate(-50%, 0); transition-delay: var(--app-hover-delay); }
 .monthpick:has([aria-expanded="true"]) .month-hint { display: none; }
 .mh { font-size: var(--fs-sm); line-height: 1.6; color: var(--text); }
 .mh.d0 { font-weight: 700; padding: 0 10px; border-radius: var(--r-ctl); background: var(--bg-sel); color: var(--text); }
 .mh.d1, .mh.d2 { color: var(--text3); }
 .mh-cap { margin-top: 4px; font-size: var(--fs-xs); color: var(--text3); }
-@media (prefers-reduced-motion: reduce) { .morph-in { animation: none; } .month-hint, .seg-tip { transition: none; } }
 .topbar .mainseg { flex: 0 0 auto; }
 
 /* owner pills + Match / JE / Pay quick buttons on each row: small Orion chips (filled surface-container-high, the chip corner, label
@@ -532,6 +533,11 @@ table.t tr:focus-within > :is(td, th) > input[type=checkbox], table.t:has(td > i
 .keep-copy .copycell:not(.cc-btn):hover > svg, .keep-copy .copycell:not(.cc-btn):focus-visible > svg, .keep-copy .amt:hover .ci, .keep-copy .amt:focus-visible .ci { color: var(--text); }
 .copycell.done, .amt.done, .copycell.done:hover, .amt.done:hover { border-color: transparent; background: var(--ok-tint); box-shadow: none; }
 .copycell.done > svg, .amt.done .ci { color: var(--ok); }
+/* Orion 0073: the browser refused the copy – the box says so (the error tint and an ×, "Couldn't copy" in its tooltip), never a ✓ */
+.copycell.failed, .amt.failed, .copycell.failed:hover, .amt.failed:hover { border-color: transparent; background: var(--bad-tint); box-shadow: none; }
+.copycell.failed > svg, .amt.failed .ci { color: var(--bad); }
+.part-copy .btn.failed { color: var(--bad); }
+.copy-scratch { position: fixed; inset-block-start: 0; inset-inline-start: 0; opacity: 0; pointer-events: none; } /* the fallback copy's hidden text box */
 .copycell.mono .v { font-family: var(--mono); font-size: var(--fs-sm); } .t .copycell.mono .v { font-size: inherit; }
 .copycell.block { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; padding: 8px 10px; }
 .copycell.block > svg { margin-top: 2px; }
@@ -685,7 +691,7 @@ tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sc-park-b); }
 .toast-act { flex: none; min-height: var(--s4-size-button); border: 1px solid transparent; background: transparent; color: var(--toast-fg); font: inherit; font-weight: var(--md-sys-typescale-emphasized-label-large-weight); padding: 0 var(--s-3); border-radius: min(calc(var(--s4-size-button) / 2), var(--r-ctl)); cursor: pointer; }
 .toast-act:hover { background-image: var(--state-hov); }
 .toast-act:active { background-image: var(--state-press); }
-.toast.undo-pop { position: fixed; left: auto; bottom: auto; transform: none; width: max-content; max-width: min(380px, calc(100vw - 16px)); z-index: 90; animation: undopop var(--s4-motion-reveal-content); }
+.toast.undo-pop { position: fixed; left: auto; bottom: auto; transform: none; width: max-content; max-width: min(380px, calc(100vw - 16px)); z-index: 90; animation: pop var(--s4-motion-reveal-content); } /* hangs under the Undo buttons: Follow */
 .toast.undo-pop::before { content: ""; position: absolute; top: -5px; right: 46px; width: 10px; height: 10px; background: inherit; border-left: 1px solid var(--s4-glass-edge-line); border-top: 1px solid var(--s4-glass-edge-line); transform: rotate(45deg); }
 .desc-tip { position: fixed; z-index: 200; max-width: 480px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--s4-shape-tooltip); background: var(--tip-bg); color: var(--tip-fg); font-size: var(--fs-ui); line-height: 1.4;
   box-shadow: var(--glass-edge); pointer-events: none; overflow-wrap: anywhere; animation: fadein var(--s4-motion-reveal-content); }
@@ -980,7 +986,7 @@ span.rule-chip { cursor: help; }
 .paytbl .btn.icon { width: 30px; min-width: 30px; min-height: 30px; padding: 0; color: var(--text3); }
 .paytbl .btn.icon:hover, .paytbl .btn.icon:focus-visible { color: var(--text); }
 .paytbl .btn.icon[aria-pressed=true] { background: var(--pick-on); color: var(--pick-on-fg); }
-.paytbl tr.flash > td { animation: rowflash 1.6s var(--s4-motion-loop); } /* a 1.6s highlight hold, faded on Orion's slow effects spring */
+.paytbl tr.flash > td { animation: rowflash var(--s4-loop-cycle) var(--s4-motion-loop); } /* "here it is": one Loop cycle (1.6s), a held highlight that fades (a colour, so it stays under reduced motion) */
 @keyframes rowflash { 0%, 40% { background: var(--fill); } 100% { background: transparent; } }
 .batch-row { cursor: pointer; } .batch-row.open > td { border-bottom-color: transparent; }
 .paytbl tr.batch-detail > td { padding: var(--s-2) var(--s-4) var(--s-4); background: var(--hov-neutral); }
@@ -1213,17 +1219,38 @@ table.rules-t td { overflow-wrap: break-word; }
 .hist-menu .hm-now { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent-text); }
 .hist-menu .hm-now::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--acc) 45%, transparent); }
 .hist-menu .hm-f { padding: 8px 10px 4px; font-size: var(--fs-badge); border-top: 1px solid var(--border); margin-top: 4px; }
-.undo-flash > td, div.undo-flash { animation: undoflash 1.9s var(--s4-motion-loop); } /* a 1.9s highlight hold, faded on Orion's slow effects spring */
+.undo-flash > td, div.undo-flash { animation: undoflash calc(var(--s4-loop-cycle) * 1.2) var(--s4-motion-loop); } /* "this came back": a Loop cycle and a fifth (1.9s), held a little longer than rowflash, faded the same way */
 
-/* ========== motion (#50, CSS only) ========== */
-@keyframes vin { from { opacity: 0; translate: 0 16px; } }   /* Orion's Pop: rise 16px and fade */
-@keyframes pop { from { opacity: 0; translate: 0 4px; } }   /* Orion's Follow: fade in where it sits, a 4px rise, no scaling */
-@keyframes fadein { from { opacity: 0; } }
-@keyframes toastin { from { opacity: 0; translate: 0 16px; } }   /* Orion's Rise: a snackbar rises 16px as it fades in */
-@keyframes foldin { from { opacity: 0; translate: 0 -6px; } }
-@keyframes undopop { from { opacity: 0; translate: 0 -4px; } }
+/* ========== motion (Orion 0046: every transition is one of the ten patterns) ==========
+   State (colours, fades) --s4-motion-state · Ink (the sliding pills, checks) --s4-motion-ink / -ink-calm · Bend (chevrons) --s4-motion-bend ·
+   Reveal (a step or detail opening in place) · Follow (menus and lists hang where they are) · Pop (dialogs) · Rise (toasts; the tooltip's
+   small rise) · Switch (screens and the company name) · Loop (the highlight flashes). Nothing scales, nothing slides in from a screen edge.
+   Orion issue #3 (https://github.com/4RK0S4H4/Orion/issues/3): Pop, Rise, Follow and Switch have no CSS token (orion.js runs them), so their
+   keyframes run on Reveal's content fade (--s4-motion-reveal-content, Orion's effects spring, no overshoot) with each pattern's own travel
+   below. Orion's tokens keep the fades under reduced motion and stop the movement; the travel tokens go to 0 there, so only fades remain
+   (no !important override needed). */
+:root {
+  --app-travel-pop: 16px;      /* Pop: a dialog rises 16px as it fades in */
+  --app-travel-rise: 14px;     /* Rise: a toast */
+  --app-travel-follow: 4px;    /* Follow: a menu or list fades in where it hangs, a 4px rise */
+  --app-travel-reveal: 4px;    /* Reveal: content opening in place fades in rising 4px */
+  --app-travel-tip: 4px;       /* Rise, small: tooltips */
+  --app-travel-switch: var(--s4-motion-pattern-shared-axis-distance);   /* Switch: 30px from the side you are heading to */
+  --app-hover-delay: calc(var(--s4-loop-cycle) / 8);   /* 200ms before a hover hint shows (a wait, not a motion) */
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --app-travel-pop: 0px; --app-travel-rise: 0px; --app-travel-follow: 0px; --app-travel-reveal: 0px; --app-travel-tip: 0px; --app-travel-switch: 0px; }
+}
+@keyframes vin { from { opacity: 0; translate: 0 var(--app-travel-pop); } }       /* Pop */
+@keyframes pop { from { opacity: 0; translate: 0 var(--app-travel-follow); } }    /* Follow (the name is older than the patterns) */
+@keyframes toastin { from { opacity: 0; translate: 0 var(--app-travel-rise); } }  /* Rise */
+@keyframes foldin { from { opacity: 0; translate: 0 var(--app-travel-reveal); } } /* Reveal's content */
+@keyframes app-switch { from { opacity: 0; translate: calc(var(--_sw, 0) * var(--app-travel-switch)) 0; } }   /* Switch; --_sw = the side (1 / -1, 0 = fade only) */
+@keyframes fadein { from { opacity: 0; } }                                         /* State: a plain fade (scrim, panel parts) */
 @keyframes undoflash { 0%, 35% { background-color: color-mix(in srgb, var(--btn) 22%, transparent); } 100% { background-color: transparent; } }
-.content { animation: vin var(--s4-motion-reveal-content); }
+/* a screen comes in from the side of the menu you moved to (App sets data-dir from the menu order; the first screen only fades) */
+.content { animation: app-switch var(--s4-motion-reveal-content); }
+.content[data-dir="1"] { --_sw: 1; } .content[data-dir="-1"] { --_sw: -1; }
 .panel.rside .ph, .panel.rside .pbody, .ptabs ~ * { animation: fadein var(--s4-motion-reveal-content); }
 .menu, .sel-list, .ptab-menu { animation: pop var(--s4-motion-reveal-content); }
 /* #289 / #291 – type-ahead box: the list hangs under the box (on document.body, so nothing clips it), one look with the themed drop-downs */
@@ -1339,9 +1366,6 @@ input.field-warn { border-color: transparent; background-color: var(--warn-bg); 
   .btn, .btn.sm, button.sel, input[type=text], input[type=search], input[type=number], select, .nav button.item, .th-sort, .menu button, .toast-act, .todo:not(.plain), .co-toggle { min-height: 40px; }
   button.lnk { padding: 11px 0; margin: -11px 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
-}
 
 /* ========== smaller screens ========== */
 .only-narrow, .btn.only-narrow { display: none; }
@@ -1437,11 +1461,10 @@ button.test-badge { cursor: pointer; } button.test-badge:hover { background-imag
 .imp-total { gap: var(--s-2) var(--s-5); padding-top: var(--s-2); border-top: 1px solid var(--border); }
 .dup-box { border-left: 3px solid var(--warn); }
 
-/* phone patterns: dialogs are bottom sheets, bars respect the iPhone safe areas, fields are 16px so iOS doesn't zoom */
-@keyframes sheetup { from { translate: 0 100%; } }
+/* phone patterns: dialogs sit at the bottom (Orion 0064), bars respect the iPhone safe areas, fields are 16px so iOS doesn't zoom */
 @media (max-width: 760px) {
   .scrim { place-items: end stretch; padding: 0; }
-  .modal, .modal.wide, .block-modal { width: 100%; max-height: 92dvh; border-radius: var(--r-2xl) var(--r-2xl) 0 0; border-bottom: 0; animation: sheetup var(--s4-motion-morph-calm); }
+  .modal, .modal.wide, .block-modal { width: 100%; max-height: 92dvh; border-radius: var(--r-2xl) var(--r-2xl) 0 0; border-bottom: 0; } /* they Pop like every dialog (rise 16px and fade), never slide up from the screen's edge */
   .modal footer { padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom)); flex-wrap: wrap; }
   .modal footer .btn { flex: 1 1 auto; }
   .topbar { padding-top: max(10px, env(safe-area-inset-top)); }

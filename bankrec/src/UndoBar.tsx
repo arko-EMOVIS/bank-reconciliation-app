@@ -50,7 +50,8 @@ export function UndoBar({ toast }: { toast: ToastFn }) {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
     document.addEventListener('mousedown', off); document.addEventListener('keydown', key);
     setTimeout(() => menu.current?.querySelector<HTMLButtonElement>('button')?.focus(), 0);
-    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); };
+    // a menu item that closed the menu leaves focus on the opener (Orion 0065), unless what it did took the focus somewhere (a dialog)
+    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); if (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement)) btn.current?.focus({ preventScroll: true }); };
   }, [open]);
   const u = undos[0], r = redos[0];
   return (<span ref={grp} className="undobar" role="group" aria-label="Undo and redo">

@@ -5,7 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useSlider, bracketText, useFocusGuard, onCopyFail, scrollBehavior } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
@@ -28,6 +28,8 @@ import { LOGO } from './logo';
 
 type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
 const TITLES: Record<View, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
+/** the left menu's order (Switch's direction) */
+const NAV_ORDER: View[] = ['dashboard', 'reconcile', 'ledger', 'jes', 'payments', 'clearing', 'tieout', 'rules', 'vendors', 'settings'];
 const SUB: Record<View, string> = {
   dashboard: 'Where each company stands this month and what to do next.',
   reconcile: 'Go down the list: assign it, match it, or flag it for a Journal Entry or payment.',
@@ -66,6 +68,7 @@ function ExcelLogo() {
 }
 
 export default function App() {
+  useFocusGuard(); // Orion 0065 / 0076: no flow leaves focus on <body>
   const s = useStore();
   const sv = useSaveState();
   const [viewRaw, setView] = useState<View>('dashboard');
@@ -73,6 +76,9 @@ export default function App() {
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const view: View = phone ? 'dashboard' : viewRaw;
+  // Orion's Switch: a screen comes in from the side of the menu you moved to (down the menu = from the right); the first screen only fades
+  const lastView = useRef(view), switchDir = useRef(0);
+  if (lastView.current !== view) { switchDir.current = Math.sign(NAV_ORDER.indexOf(view) - NAV_ORDER.indexOf(lastView.current)); lastView.current = view; }
   const [entity, setEntity] = useState<string>('');
   const wheelLock = useRef(false);
   const [ym, setYm] = useState<string>('');
@@ -103,6 +109,7 @@ export default function App() {
   useSlider(navRef, 'button.item.active', view + (ready ? '1' : '0') + (navCollapsed ? 'c' : ''));
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
   const toast = useToast();
+  useEffect(() => onCopyFail(m => toast.show(m)), []); // eslint-disable-line react-hooks/exhaustive-deps -- Orion 0073: a refused copy is said
   const testMode = useTestMode();
 
   useEffect(() => { void store.start().then(() => { setReady(true); if (store.loadNotes.length) toast.show(store.loadNotes[0]); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,7 +155,7 @@ export default function App() {
     const flash = (id?: string) => {
       const el = id ? document.querySelector<HTMLElement>(`#row-${CSS.escape(id)}, [data-txn="${CSS.escape(id)}"]`) : document.querySelector<HTMLElement>('.content');
       if (!el) return;
-      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
       el.classList.remove('undo-flash'); void el.offsetWidth; el.classList.add('undo-flash');
       setTimeout(() => el.classList.remove('undo-flash'), 1800);
     };
@@ -233,6 +240,8 @@ export default function App() {
 
   return (
     <div className={`app${phone ? ' phone' : navCollapsed ? ' collapsed' : ''}`}>
+      {/* Orion 0084: the first Tab stop skips the menu; Enter focuses main and leaves the address alone */}
+      <a className="s4-skip-link" href="#main" data-testid="skip-link" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus({ preventScroll: true }); }}>Skip to Content</a>
       <nav ref={navRef} className="nav slider" aria-label="Main">
         <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span>
           <button type="button" className="nav-toggle" onClick={toggleNav} aria-expanded={!navCollapsed} aria-label={navCollapsed ? 'Expand Menu' : 'Collapse Menu'} title={navCollapsed ? 'Expand Menu' : 'Collapse Menu'}><Icon name="menu" size={20} /></button></div>
@@ -251,7 +260,7 @@ export default function App() {
         <div className="sp" />
         <div className={`foot ${sv.failed || sv.conflict ? 'c-bad' : ''}`}>{sv.failed || sv.conflict ? <span className="s4-status foot-status" data-tone="error" data-dot>Last changes NOT saved</span> : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser'}<br />Everything stays on this computer.</div>
       </nav>
-      <main className="main">
+      <main id="main" className="main" tabIndex={-1}>
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved.</span> <button className="btn sm primary" onClick={() => location.reload()}>Reload</button></div>}
         {sv.failed && !sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}).</span> <button className="btn sm primary" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
@@ -293,7 +302,7 @@ export default function App() {
         </div>
         {phone && testMode && <div className="test-strip badge b-warn s4-status" data-tone="warning" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note s4-banner" data-tone="info">Overview only on a phone. Open this on a computer to reconcile.</div>}
-        <div ref={contentRef} key={`${epoch}-${view}`} className={`content ${view === 'reconcile' ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
+        <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${view === 'reconcile' ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
           {view === 'dashboard' && <Dashboard phone={phone} s={s} ym={ym} entity={entity} setEntity={setEntity} go={v => jump(v as View)} openTxn={openTxn} openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} openUnmatched={p => setUnmatched({ person: p })} exportRec={() => void doExport()} />}
           {noMonthData && <div className="empty" data-testid="no-month-data"><h2>No Data for {monthLabel(ym)} in {entity}</h2><p>{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}

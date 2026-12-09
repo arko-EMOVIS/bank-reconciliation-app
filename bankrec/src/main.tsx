@@ -7,6 +7,12 @@ import './orion/orion.core.min.css'; // Orion 1.2.0 (vendored, see src/orion/REA
 import './orion/brand.css'; // the Emovis accent as Orion color roles (light + dark)
 import './styles.css';
 
+/* Orion round 0061 / 0065: a box that takes focus only to hold the place (tabindex -1: a dialog box, main) is ringed only after a key.
+   Orion's core.js sets data-s4-input from the last key or tap; orion.js isn't loaded (React owns the DOM), so the app sets it here. */
+const html = document.documentElement;
+addEventListener('keydown', e => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.setAttribute('data-s4-input', 'key'); }, true);
+addEventListener('pointerdown', () => html.setAttribute('data-s4-input', 'pointer'), true);
+
 const root = createRoot(document.getElementById('root')!);
 const start = () => { onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
 
