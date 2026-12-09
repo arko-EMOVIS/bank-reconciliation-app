@@ -17,9 +17,10 @@ addEventListener('pointerdown', () => html.setAttribute('data-s4-input', 'pointe
 /* Orion issues 62 / 64 (core.js): data-s4-focus says how the last focus arrived – "pointer" for a tap or click, "key" otherwise. Orion's
    text field reads it: a click shows the quiet hairline inside the box, the keyboard the focus ring round it. Without it every clicked
    field drew the keyboard ring (v9.31). */
-let lastPointer = -1e9;
-addEventListener('pointerdown', () => { lastPointer = Date.now(); }, true);
-addEventListener('focusin', () => html.setAttribute('data-s4-focus', Date.now() - lastPointer < 800 ? 'pointer' : 'key'), true);
+let lastInput: 'pointer' | 'key' = 'key';
+addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
+addEventListener('keydown', e => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) lastInput = 'key'; }, true);
+addEventListener('focusin', () => html.setAttribute('data-s4-focus', lastInput), true);
 /* Orion's text-field.js: the whole field is the hit area. The control is only the box's middle column, so a click on the box's padding,
    its label row or beside a short value focused nothing (v9.31: "can't type in the SAP Document box"). A person's own click puts the
    cursor in the field they clicked (Orion 0049 allows it: it is their act); buttons, links and the field's own extras keep their click. */
@@ -30,7 +31,7 @@ addEventListener('click', e => {
   const c = f.querySelector<HTMLElement>(':scope > :is(input, textarea, .s4-text-field-select)');
   if (!c || c === t || (c as HTMLInputElement).disabled || document.activeElement === c) return;
   if (c.matches('.s4-text-field-select')) c.click(); else c.focus();
-});
+}, true);   // capture: rows and the SAP Document box stop the click's bubbling (so a click in them doesn't select the row), which hid it from a bubbling listener
 
 const root = createRoot(document.getElementById('root')!);
 const start = () => { onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
