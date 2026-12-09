@@ -30,11 +30,13 @@ next one starts.
 | 3 | Controls | Buttons (filled / tonal / text, one filled per area), icon buttons, fields (Quiet Box, the field corner: 8 with firm corners), selects (glass menu), chips and status pills (tints, never filled), segmented controls as the Ink Track (the company switcher already is, v9.26), copy boxes and Money chips redrawn from Orion's rules, tooltips, snackbars and the Undo bar. | Done (v9.27.0), waiting for the owner |
 | 4 | Surfaces and screens | Panes and cards, tables as flat bands with `.s4-num` figures, lists inset, dialogs per decision 0064 (question + named answers; forms move to panels or in place), Import as a floating panel, then each screen: Dashboard, Transactions, General Ledger, Payments, Journal Entries, Clearing, Month End, Rules, Payees, Settings. | Done (v9.28.0 Journal Entries, v9.29.0 the rest) – see below |
 | 5 | Behaviour and polish | Motion through the ten patterns, focus never put in a field by script (0049), Escape and focus return (0065, 0073), skip link, states (loading, empty, error), Orion's page checker clean on `dist/index.html`, phone pass at 390. | Done (v9.30.0) – see below |
+| 6 | Native Orion | The app reads as built from scratch with Orion: Orion's own components (data table with `.s4-table-sort` and folding columns, top app bar title and actions, nav rail motion, tooltips, toggles, task panels) replace the tailored looks; `styles.css` keeps only the app's own elements and commented departures. Dark mode neutral (no `data-gray`). | Done (v9.31.0) – see below |
 
 ## Open questions for the owner
 
 - ~~**Brand dials.**~~ Decided (owner, 2026-12-08): Orion's "pro tool" pairing, `gray: cool`, `corners: firm`, compact
-  density. Set on `<html>` in `index.html` (`data-gray="cool" data-corners="firm" data-density="compact"`) since v9.26.
+  density. Set on `<html>` in `index.html` since v9.26. **Gray fix (v9.31, Orion #17):** `data-gray="cool"` is removed, so dark mode is
+  Orion's neutral gray; `index.html` now sets `data-corners="firm" data-density="compact"`.
 - **Icons.** The app already uses Solar Bold Duotone (the same set as Orion), so nothing changes there.
 - **Phase 3 judgment calls (v9.27), for the owner to confirm.** (1) Checkboxes are filled soft squares (corner 4), not Orion's filled
   circles (decision 0023), because the circles read as radio buttons (QA #22). (2) A pressed filter chip is `secondary-container`, not
@@ -111,3 +113,41 @@ page. The app's dialogs, sorted:
   step one of them down).
 - **Forms in dialogs**: New / Edit Rule, payment rules, Add / Edit Vendor / Customer, Import, Export Unmatched Items and the data choice are
   forms in dialogs; Orion 0064 would make them task panels or pages (list above).
+
+## Phase 6 status (done: v9.31.0, Native Orion)
+
+Owner's ask: "seem like we built it from scratch using Orion" – adapt anything too custom, keep every feature. `styles.css` went from
+1542 to 915 lines; it keeps the app's own elements (copy boxes, Money chips, month picker, tie-out sheet, payee type-ahead…) and
+the departures below, each commented. One more Orion file is vendored unmodified: `orion.data.min.css`.
+
+### Decisions (owner delegated, 2026-12-09)
+
+- **Transactions at 1280** (#303 item 36) – decided (owner delegated, 2026-12-09): Description takes the remaining width; low-priority
+  columns carry `th[data-priority]` and fold away when the table is narrow (SAP Documents first, then Owner; Owner is still set with the
+  number keys or in the open row).
+- **Two filled buttons on Rules and Payees** – decided (owner delegated, 2026-12-09): New Rule / Add Vendor / Customer is the one filled
+  button; the top bar's Import steps down to neutral elevated on those two screens (filled everywhere else).
+- **Forms in dialogs** – decided (owner delegated, 2026-12-09): New / Edit Rule, payment rules, Add / Edit Vendor / Customer, Import,
+  Export Unmatched Items and the data choice are Orion floating task panels; dialogs only ask a question with two or three named answers.
+- **App glass vs `.s4-glass`** (#15) – decided (owner delegated, 2026-12-09): glass comes from Orion's classes (menus, tooltips, panels,
+  dialogs, snackbars); custom glass only where no class applies (the collapsed rail's hover label).
+
+### Departures kept (each commented in `styles.css`)
+
+- Compact 8px cell padding on Transactions and Payments (the columns would not fit at 1280 otherwise).
+- Task panels scroll only their body, so Save / Cancel stay in view on long forms.
+- Wide panels (Import, Export Unmatched) over Orion's 560px: their tables would scroll sideways.
+- Menus wider than 280px (Backup, history, Other): their rows hold sentences.
+- Backup Required has one answer: the app cannot go on until a backup is saved.
+- The collapsed rail's hover label is custom glass from Orion's tokens (no Orion class applies).
+- The tie-in input drawn from field tokens (it sits inside a table cell).
+- Settings headers and GL badges wrap (they overflowed their columns).
+- Workarounds for Orion defects (below), each with its comment.
+
+### Orion defects found (to log on `4RK0S4H4/Orion`, label `from-app`)
+
+1. Checkbox / radio native input is 1px with `pointer-events: none`, though the CSS comment says it sits invisibly on top; clicks on the
+   box only reach it through the label.
+2. `.s4-top-app-bar > *` sets `color: on-surface`, which overrides a filled `.s4-button` placed straight in the bar (2.66:1); it works only
+   inside `.s4-app-bar-actions`.
+3. The collapsed rail's section titles shrink to 16px only once settled, so the items jump when the rail starts to expand (a mid-motion snap).
