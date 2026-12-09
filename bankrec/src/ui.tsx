@@ -181,13 +181,14 @@ export function StackBar({ parts }: { parts: { n: number; cls: string; title: st
  * Every copy in the app goes through copyText: it never throws or rejects, falls back to the old copy command (a file:// page, an
  * older browser), and says when the browser refused – the copy box shows "Couldn't copy" (never a ✓) and a toast tells the person
  * to copy it themselves. Callers that toast their own message on failure pass { quiet: true }. */
+declare global { interface Window { /** index.html: the one call of the browser's clipboard writer (Orion 0073) */ brClipboardWrite?: (text: string) => Promise<void> } }
 export const COPY_FAIL = 'Couldn\u2019t copy – select the text and copy it yourself';
 const copyFailListeners = new Set<(m: string) => void>();
 /** App shows the "couldn't copy" toast; returns the unsubscribe. */
 export const onCopyFail = (f: (m: string) => void) => { copyFailListeners.add(f); return () => { copyFailListeners.delete(f); }; };
 export async function copyText(text: string, opts: { quiet?: boolean } = {}): Promise<boolean> {
   let ok = false;
-  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; } } catch { /* fall back below */ } /* s4-clipboard-helper */
+  try { if (navigator.clipboard && window.isSecureContext && window.brClipboardWrite) { await window.brClipboardWrite(text); ok = true; } } catch { /* fall back below */ }
   if (!ok) {
     let ta: HTMLTextAreaElement | null = null;
     const had = document.activeElement as HTMLElement | null;
