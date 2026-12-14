@@ -1,5 +1,5 @@
 import { nav } from './history';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ATTENTION, PENDING_HINT, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
@@ -190,7 +190,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           </div>
         )}
         <div className="tbl-wrap flex-1 minh-0" ref={listRef} {...tl.list}>
-          <table className="t s4-table rec-tbl">
+          <table className="t s4-table rec-tbl" style={{ '--own-w': `${ownColW(shown.map(r => ownersFor(s, r.txn.entity, r.txn.responsible)))}px` } as CSSProperties}>
             <thead><tr><th className="tick-col"><label className="s4-checkbox tick"><input type="checkbox" {...tl.all} aria-label="Select All Transactions" title="Tick every transaction shown (Ctrl+A); Escape clears the ticks" /><span className="s4-checkbox-box" /></label></th>{th('date', 'Date', 'date-col')}{th('desc', 'Description')}{th('amt', 'Amount', 'r amt-col')}{th('owner', 'Owner', 'own-col', { priority: 2 })}{th('status', 'Status', 'st-col')}<th className="act-col">Action</th>{th('docs', 'SAP Documents', 'docs-col', { priority: 1 })}</tr></thead>
             <tbody>
               {shown.map(r => <TxnRow key={r.txn.id} r={r} tick={tl.box(r.txn.id)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
@@ -220,6 +220,13 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         : <div className={`panel ${wide ? '' : 'hidden'}`}><div className="empty s4-empty p-40px-10px"><h2 className="s4-empty-title fs-16">Pick a Bank Transaction</h2><div className="s4-empty-text">Its matching SAP Documents show up here.</div></div></div>}
     </div>
   );
+}
+
+/** the Owner column fits its widest row of chips on one line (chip padding 2×10, a spark for a suggestion, gaps 4, cell padding 2×8) */
+function ownColW(lists: string[][]): number {
+  let w = 0;
+  for (const ps of lists) if (ps.length <= 4) w = Math.max(w, ps.reduce((a, p) => a + p.length * 8 + 20, 0) + (ps.length - 1) * 4 + 14 + 16);
+  return Math.max(140, Math.min(w || 160, 320));
 }
 
 function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, assign, toast, tick }: { tick: ReturnType<ReturnType<typeof useTickList>['box']>; r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; accept?: () => void; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {

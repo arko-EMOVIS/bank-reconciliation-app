@@ -241,7 +241,9 @@ table.t tr:focus-within .tick > .s4-checkbox-box, table.t:has(.tick > input:chec
 /* chips: a count beside a chip's label; the owner suggestion keeps the accent stars */
 .s4-chip .n, .s4-button .n { margin-inline-start: var(--s-1); font-variant-numeric: tabular-nums; }
 .pp.hint > svg { color: var(--accent-text); }
-.pp-row, .qs { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+.pp-row, .qs { display: inline-flex; flex-wrap: nowrap; gap: var(--s-1); }
+/* owner review 2026-12-14: in a table row a pressed toggle keeps its pill (Orion's selected morph squares it, and a square slab inside a row of pills read as a disabled block) */
+table.t .s4-button[aria-pressed="true"] { --_radius: var(--s4-shape-control); }
 /* the Ink Track's tooltip (an Orion tooltip placed by SegFilter under the option) */
 .seg-tip { translate: -50% calc(-1 * var(--app-travel-tip)); opacity: 0; transition: opacity var(--s4-motion-state), translate var(--s4-motion-state); white-space: nowrap; }
 .seg-tip.on { opacity: 1; translate: -50% 0; }
@@ -472,8 +474,8 @@ table.rec-tbl .desc { max-width: none; }
 table.rec-tbl :is(th, td), table.paytbl :is(th, td) { padding-inline: var(--s-2); }
 table.rec-tbl tr[class*="st-"] td:first-child { padding-inline-start: 16px; }
 .rec-tbl th.tick-col { width: 56px; } .rec-tbl th.date-col { width: 72px; } .rec-tbl th.amt-col { width: 116px; }
-.rec-tbl th.own-col { width: 160px; } .rec-tbl th.st-col { width: 124px; } .rec-tbl th.act-col { width: 180px; } .rec-tbl th.docs-col { width: 180px; }
-.rec-tbl td.own-col, .rec-tbl td.act-col, .rec-tbl td.st-col { white-space: normal; }
+.rec-tbl th.own-col { width: var(--own-w, 160px); } .rec-tbl th.st-col { width: 124px; } .rec-tbl th.act-col { width: 180px; } .rec-tbl th.docs-col { width: 180px; }
+.rec-tbl td.st-col { white-space: normal; }
 table.rec-tbl .st-col { padding-inline-start: var(--s-4); }
 .rec-tbl td.st-col .s4-status { max-width: 100%; white-space: normal; }
 @container (max-width: 1080px) { .rec-tbl [data-priority="1"], .rec-tbl td.docs-col { display: none; } }

@@ -208,6 +208,22 @@ for (const [W, H] of [[1920, 1080], [2560, 1440], [1280, 800]]) {
   if (q !== p) await q.context().close();
 }
 
+console.log('v9.32.1 Transactions: owner chips on one line, a pressed JE / Pay keeps its pill');
+{
+  await nav(p, 'Transactions');
+  const r = await p.evaluate(() => {
+    const cells = [...document.querySelectorAll('.rec-tbl td.own-col')];
+    const wrapped = cells.filter(td => new Set([...td.querySelectorAll('.pp')].map(x => Math.round(x.getBoundingClientRect().top))).size > 1).length;
+    const qb = [...document.querySelectorAll('.rec-tbl .qb')];
+    const rest = qb.find(b => b.getAttribute('aria-pressed') === 'false'); const rad = b => parseFloat(getComputedStyle(b).borderTopLeftRadius);
+    const pill = b => rest && Math.abs(rad(b) - rad(rest)) < 0.5;
+    const pressed = qb.filter(b => b.getAttribute('aria-pressed') === 'true');
+    return { cells: cells.length, wrapped, pressed: pressed.length, square: pressed.filter(b => !pill(b)).length };
+  });
+  ok(r.cells > 0 && r.wrapped === 0, `owner chips never wrap to a second line (${r.wrapped} of ${r.cells} rows wrapped)`);
+  ok(r.pressed > 0 && r.square === 0, `a pressed JE / Pay keeps the same corner as its neighbours (${r.square} of ${r.pressed} squared)`);
+}
+
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await b.close();
 console.log(fails ? `\n${fails} FAILED` : '\nall v9.32 checks passed');
