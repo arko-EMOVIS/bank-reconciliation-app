@@ -418,3 +418,9 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - Calm pass: one helper-text style (`.screen-hint`), Journal Entries headers on one line, the Clearing header start-aligned.
 - Check: `scripts/v932_ui.mjs` (added to `check:ui`); `month_dd_ui.mjs` updated for the wheel-only hint.
 - package.json version 9.32.0.
+
+## v9.32.1 – Transactions row polish (owner review, 2026-12-14)
+- **Owner chips** stay on one line: the Owner column is as wide as its widest row of chips (with the suggestion's spark), instead of a fixed 160 px that wrapped "Hector" under "Arko".
+- **JE / Pay** pressed in a table row keep the same corner as Match beside them (Orion's selected morph squared them into a gray slab).
+- Check: `v932_ui.mjs` asserts both.
+- package.json version 9.32.1.
