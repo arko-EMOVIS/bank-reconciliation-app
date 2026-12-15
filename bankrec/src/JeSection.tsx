@@ -148,8 +148,8 @@ export function JeCopyBoxes({ t, ent, onCopied }: { t: BankTxn; ent: Entity; onC
   return (
     <div className="je-copy keep-copy">
       <DateTextCopy date={date} text={je[0].text} dateNote={date !== t.date && <span className="faint fs-12" data-testid="je-date-close">closing day (bank date {fmtDate(t.date)})</span>} />
-      <div className="full"><span className="k">SAP Entry</span>
-        <CopyCell block value={jeCopyText(t, ent)} label="the SAP entry" onCopied={exported}><JeTable t={t} ent={ent} /></CopyCell>
+      <div className="full">
+        <CopyCell box block name="SAP Entry" value={jeCopyText(t, ent)} label="the SAP entry" onCopied={exported}><JeTable t={t} ent={ent} /></CopyCell>
         <PartCopy n={je.length} rows={(a, b) => jeCopyRows(je.slice(a - 1, b))} onCopied={exported} /></div>
     </div>
   );

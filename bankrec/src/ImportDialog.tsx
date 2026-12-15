@@ -7,7 +7,8 @@ import { resolveEntity, entityByGL, entityByAccountName, sapOtherCompany, type I
 import type { ImportResult, Store } from './core/types';
 import type { RuleProposal } from './core/rules';
 import { fmtDate, fmtMoney, monthLabel } from './core/util';
-import { applyCutoff, isBankKind, previewImport, validCutoff } from './core/cutoff';
+import { applyCutoff, isBankKind, validCutoff } from './core/cutoff';
+import { FATE_LABEL, previewFile, TAKES, withoutLines, type FilePreview, type LineFate } from './core/preview';
 
 interface Item { id: number; name: string; result: ImportResult; entity?: string; data?: Uint8Array; }
 interface Book { file: string; entity?: string; ym?: string; txns: number; sap: number; matched: number; kept: number; entered: number; tied?: boolean; label?: string; proposals: RuleProposal[] }
@@ -105,7 +106,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
     const ent = cut.find(i => i.result.txns.length)?.entity ?? done[0]?.entity;
     const last = cut.flatMap(i => i.result.txns.map(t => t.date)).sort().pop() ?? done.map(b => b.ym).sort().pop();
     setConfirm(null);
-    setSummary({ reps, books: done, left: [...known.filter(i => !list.includes(i)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7), cuts, cutoff: cutoffDay });
+    setSummary({ reps, books: done, left: [...known.filter(i => !list.some(l => l.id === i.id)), ...items.filter(i => i.result.kind === 'unknown')], entity: ent, ym: last?.slice(0, 7), cuts, cutoff: cutoffDay });
   }
   async function teach(files: FileList) {
     setBusy('Reading…'); const log: string[] = []; const props: { file: string; list: RuleProposal[] }[] = [];
@@ -122,7 +123,7 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
   if (summary) return <ImportSummary s={s} {...summary} onDone={() => onDone(summary.entity, summary.ym)} onGoTo={onGoTo} />;
 
   const hasBank = items.some(i => isBankKind(i.result.kind));
-  if (confirm) return <ConfirmImport s={s} list={confirm} cutoff={validCutoff(cutoff) ? cutoff : undefined} onBack={() => setConfirm(null)} onConfirm={() => doImport(confirm)} onClose={onClose} />;
+  if (confirm) return <ConfirmImport s={s} list={confirm} cutoff={validCutoff(cutoff) ? cutoff : undefined} onBack={() => setConfirm(null)} onConfirm={list => doImport(list)} onClose={onClose} />;
 
   const label = missing.length
     ? `Pick the Company for ${plural(missing.length, 'File')}`
@@ -209,34 +210,80 @@ export function ImportDialog({ onClose, onDone, onGoTo, askRestore }: { onClose:
   );
 }
 
-/** #236 – what is about to be imported, with the cutoff applied. Nothing is imported until Confirm Import. */
-function ConfirmImport({ s, list, cutoff, onBack, onConfirm, onClose }: { s: Store; list: Item[]; cutoff?: string; onBack: () => void; onConfirm: () => void; onClose: () => void }) {
-  const rows = list.map(i => ({ i, p: i.result.kind === 'recbook' ? undefined : previewImport(i.result, cutoff) }));
-  const nothing = rows.every(x => x.p && x.p.items === 0);
-  const skipped = rows.reduce((a, x) => a + (x.p?.skipped ?? 0), 0);
+/** #236 / #308 – check before importing: per file what will come in (new, re-worded, updated), what is already in the app and what is
+ *  left out (the cutoff, the GL Import Start Date #307, another company's GL), its dates and total. Each file's lines open in place
+ *  (Orion's expand) with a tick per line that would change the app; a file can be left out as a whole. Nothing is imported until
+ *  Confirm Import. */
+const FATE_TONE: Partial<Record<LineFate, string>> = { new: 'info', reworded: 'info', updated: 'info', cutoff: 'warning', before: 'warning', other: 'warning' };
+function ConfirmImport({ s, list, cutoff, onBack, onConfirm, onClose }: { s: Store; list: Item[]; cutoff?: string; onBack: () => void; onConfirm: (list: Item[]) => void; onClose: () => void }) {
+  const rows = useMemo(() => list.map(i => ({ i, p: i.result.kind === 'recbook' ? undefined : previewFile(s, i.result, i.entity, cutoff) })), [list, s, cutoff]);
+  const [skip, setSkip] = useState<Record<number, number[]>>({});     // per file: the lines left out by hand
+  const [off, setOff] = useState<number[]>([]);                        // files left out as a whole
+  const [open, setOpen] = useState<number | null>(null);
+  const takes = (id: number, p?: FilePreview) => (off.includes(id) ? 0 : p ? p.takes - (skip[id]?.length ?? 0) : 1);
+  const total = rows.reduce((a, x) => a + takes(x.i.id, x.p), 0);
+  const leftOut = rows.reduce((a, x) => a + (x.p ? x.p.counts.cutoff + x.p.counts.before + x.p.counts.other : 0), 0);
+  const go = () => onConfirm(rows.filter(x => !off.includes(x.i.id)).map(x => ({ ...x.i, result: withoutLines(x.i.result, new Set(skip[x.i.id] ?? [])) })));
   return (
-    <Modal panel title="Confirm Import" onClose={onClose} wide
-      footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={onBack}>Back</button>
-        <button className="btn primary s4-button" data-variant="filled" data-autofocus disabled={nothing} onClick={onConfirm}><Icon name="down" /> Confirm Import</button></>}>
+    <Modal panel title="Confirm Import" onClose={onClose} wide dirty={Object.values(skip).some(v => v.length) || off.length ? 'the lines you left out' : false}
+      footer={<><button className="btn s4-button" data-variant="tonal" data-color="neutral" onClick={onBack}>Back</button>
+        <button className="btn primary s4-button" data-variant="filled" data-autofocus disabled={rows.length > 0 && rows.every(x => off.includes(x.i.id))} onClick={go}><Icon name="down" /> Confirm Import</button></>}>
       <div className="col gap-3" data-testid="confirm-import">
-        <div className="muted fs-13">{cutoff ? <>Only bank items dated after <b>{fmtDate(cutoff)}</b> are imported{skipped ? <> – <b>{plural(skipped, 'item')}</b> on or before it will be skipped</> : ''}.</> : 'Everything in the files is imported. Nothing is imported until you confirm.'}</div>
-        <div className="card s4-card imp-queue">
-          <table className="t s4-table">
-            <thead><tr><th>File</th><th>Company</th><th className="r s4-num">Items</th><th>Dates</th><th className="r s4-num">Total</th><th className="r s4-num">Skipped by Cutoff</th></tr></thead>
-            <tbody>{rows.map(({ i, p }) => (
-              <tr key={i.id} data-testid="confirm-item">
-                <td className="maxw-260 of-hidden ellipsis" title={i.name}>{i.name}<div className="faint fs-12">{KIND[i.result.kind]}</div></td>
-                <td>{entName(s, i.entity)}</td>
-                <td className="r num s4-num">{p ? p.items : i.result.rec?.bank.length ?? 0}</td>
-                <td>{p?.from ? `${fmtDate(p.from)} – ${fmtDate(p.to!)}` : ''}</td>
-                <td className="r s4-num">{p && p.items ? <Money c={p.totalCents} copy={false} /> : ''}</td>
-                <td className="r num s4-num">{p?.skipped || ''}</td>
-              </tr>))}</tbody>
-          </table>
-        </div>
-        {nothing && <div className="c-bad fs-13">Nothing would be imported – every item is dated on or before the cutoff. Go back and change it.</div>}
+        <p className="muted fs-13">Nothing is imported until you confirm. Open a file to see every line; untick a line or a file to leave it out.{cutoff ? <> Bank items dated on or before <b>{fmtDate(cutoff)}</b> are left out.</> : ''}{leftOut ? <> <b>{plural(leftOut, 'line')}</b> will be left out by the cutoff, a GL Import Start Date or another company's GL.</> : ''}</p>
+        <ul className="imp-plan">{rows.map(({ i, p }) => {
+          const isOff = off.includes(i.id), n = takes(i.id, p), sk = new Set(skip[i.id] ?? []);
+          const left = p ? p.counts.cutoff + p.counts.before + p.counts.other : 0;
+          const ent = s.entities.find(e => e.code === i.entity);
+          return (
+            <li key={i.id} className={`imp-file-plan ${isOff ? 'off' : ''}`} data-testid="confirm-item">
+              <div className="imp-plan-h">
+                <label className="s4-checkbox" title={isOff ? 'Import this file' : 'Leave this whole file out'}><input type="checkbox" checked={!isOff} aria-label={`Import ${i.name}`} onChange={e => setOff(o => (e.target.checked ? o.filter(x => x !== i.id) : [...o, i.id]))} /><span className="s4-checkbox-box" /></label>
+                <div className="imp-plan-name"><b title={i.name}>{i.name}</b><span className="faint fs-12">{KIND[i.result.kind]} · {entName(s, i.entity)}</span></div>
+                {p && <button type="button" className="btn s4-button" data-variant="text" data-color="neutral" data-size="xs" aria-expanded={open === i.id} aria-controls={`imp-lines-${i.id}`} data-testid="show-lines" onClick={() => setOpen(o => (o === i.id ? null : i.id))}>{open === i.id ? 'Hide Lines' : `Show ${plural(p.lines.length, 'Line')}`}<span className={`acc-chev ${open === i.id ? 'up' : ''}`}><Icon name="chev" size={16} /></span></button>}
+              </div>
+              {p ? (
+                <dl className="imp-stats">
+                  <div><dt>Will Come In</dt><dd className="s4-num" data-testid="plan-takes">{n}</dd></div>
+                  {p.counts.reworded > 0 && <div><dt>Re-Worded</dt><dd className="s4-num">{p.counts.reworded}</dd></div>}
+                  {p.counts.updated > 0 && <div><dt>Updated</dt><dd className="s4-num">{p.counts.updated}</dd></div>}
+                  <div><dt>Already in the App</dt><dd className="s4-num" data-testid="plan-dup">{p.counts.dup + p.counts.removed}</dd></div>
+                  <div className={left ? 'c-warn' : ''}><dt>Left Out</dt><dd className="s4-num" data-testid="plan-left">{left + sk.size}</dd></div>
+                  <div><dt>Dates</dt><dd className="s4-num">{p.from ? `${fmtDate(p.from)} – ${fmtDate(p.to!)}` : '—'}</dd></div>
+                  <div><dt>Total</dt><dd>{p.takes ? <Money c={p.totalCents} copy={false} /> : '—'}</dd></div>
+                </dl>)
+                : <div className="muted fs-13">{i.result.rec?.bank.length ?? 0} Bank Transactions – loaded as history (it completes Month End).</div>}
+              {p && p.counts.before > 0 && <div className="fs-12 c-warn" data-testid="plan-before">{plural(p.counts.before, 'line is', 'lines are')} dated before {ent?.code}'s GL Import Start Date ({fmtDate(ent?.glImportStart ?? '')}) and will be left out (Settings → Companies & GL Accounts).</div>}
+              {p && open === i.id && <PlanLines id={`imp-lines-${i.id}`} p={p} skip={sk} disabled={isOff} set={v => setSkip(x => ({ ...x, [i.id]: v }))} />}
+            </li>);
+        })}</ul>
+        {!total && <div className="muted fs-13" data-testid="plan-nothing">Nothing new would come in. Confirm Import only reports what is already in the app.</div>}
       </div>
     </Modal>
+  );
+}
+
+/** #308 – one file's lines, in place under it: a tick per line that would change the app (ticked = imported), the fate as a status word. */
+function PlanLines({ id, p, skip, set, disabled }: { id: string; p: FilePreview; skip: Set<number>; set: (v: number[]) => void; disabled: boolean }) {
+  const takeable = p.lines.filter(l => TAKES.includes(l.fate)).map(l => l.i);
+  const allOn = takeable.every(i => !skip.has(i)), someOn = takeable.some(i => !skip.has(i));
+  return (
+    <div className="imp-lines tbl-wrap" id={id} data-testid="plan-lines">
+      <table className="t s4-table">
+        <thead><tr><th className="tick-col">{takeable.length > 0 && <label className="s4-checkbox tick"><input type="checkbox" disabled={disabled} checked={allOn} ref={el => { if (el) el.indeterminate = !allOn && someOn; }} aria-label="Import Every New Line" onChange={() => set(allOn ? takeable : [])} /><span className="s4-checkbox-box" /></label>}</th>
+          <th>Date</th><th className="dcol">Text</th><th className="r s4-num">Amount</th><th>On Import</th></tr></thead>
+        <tbody>{p.lines.map(l => {
+          const can = TAKES.includes(l.fate), on = can && !skip.has(l.i);
+          return (
+            <tr key={l.i} className={on ? '' : 'faded'} data-testid="plan-line">
+              <td className="tick-col">{can && <label className="s4-checkbox tick"><input type="checkbox" disabled={disabled} checked={on} aria-label={`Import ${l.text} ${fmtMoney(l.cents)}`} onChange={e => set(e.target.checked ? [...skip].filter(x => x !== l.i) : [...skip, l.i])} /><span className="s4-checkbox-box" /></label>}</td>
+              <td className="s4-num nw">{fmtDate(l.date)}</td>
+              <td className="dcol"><div className="desc">{l.text}{(l.doc || l.sub) && <small>{[l.doc, l.sub].filter(Boolean).join(' · ')}</small>}</div></td>
+              <td className="r s4-num"><Money c={l.cents} copy={false} /></td>
+              <td><span className="s4-status" data-tone={can && !on ? undefined : FATE_TONE[l.fate]}>{can && !on ? 'Left Out by You' : FATE_LABEL[l.fate]}</span></td>
+            </tr>);
+        })}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -316,6 +363,7 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
                   <div><dt>Already in the App</dt><dd>{r.dupSap}</dd></div>
                   <div><dt>Updated</dt><dd>{r.updatedSap}</dd></div>
                   <div className={left ? 'c-bad' : ''}><dt>Left Out</dt><dd>{left}</dd></div>
+                  {r.beforeStart > 0 && <div data-testid="summary-before"><dt>Before the GL Import Start Date</dt><dd>{r.beforeStart}</dd></div>}
                   {r.skipped.length > 0 && <div className="c-bad"><dt>Skipped</dt><dd>{r.skipped.length}</dd></div>}
                 </>)}
               </dl>

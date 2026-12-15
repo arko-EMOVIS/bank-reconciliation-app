@@ -41,7 +41,7 @@ export function Vendors({ s, toast }: { s: Store; toast: ToastFn }) {
               <tr key={p.id} className="r s4-num" tabIndex={0} aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); setEdit(p); } }}>
                 <td>{p.name}</td><td className="muted">{p.party ? KIND[p.party] : '—'}</td><td className="mono">{p.partyId || <span className="faint">—</span>}</td>
                 <td className="r num s4-num">{uses(p)}</td>
-                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger s4-button" data-variant="text" data-color="error" data-size="xs" aria-label={`Delete ${p.name}`} onClick={() => { store.deleteParty(p.id); toast(`${p.name} removed – rules that used it keep their own copy`, { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
+                <td onClick={e => e.stopPropagation()}><button type="button" className="s4-icon-button row-del" data-size="xs" aria-label={`Delete ${p.name}`} onClick={() => { store.deleteParty(p.id); toast(`${p.name} removed – rules that used it keep their own copy`, { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
               </tr>))}</tbody></table></div>
         ) : <div className="muted pad sec-empty">{needle ? 'Nothing matches.' : 'No vendors or customers saved yet. Add one, or save a payee from a payment – it is saved with its payment rule too.'}</div>}
       </div>

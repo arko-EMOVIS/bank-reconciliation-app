@@ -1,3 +1,4 @@
+import { cloneStore } from './core/preview';
 import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
 import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
@@ -20,15 +21,6 @@ import { isTheirs, meOf } from './core/derive';
 
 export { DEFAULT_ENTITIES, emptyStore } from './core/migrate';
 
-function cloneStore(s: Store): Store {
-  return {
-    ...s,
-    entities: s.entities.map(e => ({ ...e })),
-    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, parties: s.parties ? [...s.parties] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
-    meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
-    vendor: { ...s.vendor },
-  };
-}
 
 /* ------------------------------ persistence ------------------------------ */
 
@@ -926,6 +918,12 @@ class AppStore {
     }, { label: `Remove ${name} from People` });
   }
   setMeta(key: string, patch: PeriodMeta, opts?: { history?: boolean; count?: boolean }) { this.set({ ...this.state, meta: { ...this.state.meta, [key]: { ...this.state.meta[key], ...patch } } }, opts); }
+  /** several months' meta in one step (one Undo) – Known Variances end in the month they started and start in this one (#301) */
+  setMetaMany(patches: Record<string, PeriodMeta>) {
+    const meta = { ...this.state.meta };
+    for (const [k, p] of Object.entries(patches)) meta[k] = { ...meta[k], ...p };
+    this.set({ ...this.state, meta });
+  }
   deletePeriod(entity: string, ym: string) {
     this.set({ ...this.state, bank: this.state.bank.filter(b => !(b.entity === entity && recMonth(b, this.state.meta) === ym)) });
   }

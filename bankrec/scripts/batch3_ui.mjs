@@ -68,7 +68,7 @@ ok(await panel.locator('.acc.open .acc-h', { hasText: 'Copy It into SAP' }).coun
 ok(await panel.locator('.je-prev tbody tr').count() === 3, 'the SAP Entry shows every line (two offsets + the bank line)');
 ok((await panel.locator('.je-prev tbody td .drcr').allInnerTexts()).join() === 'Debit,Debit,Credit', 'debits first: Debit, Debit, Credit');
 await p.screenshot({ path: P_SCREENS + 'b3-je-split.png' });
-await panel.getByRole('button', { name: /Copy SAP Entry/ }).click(); await p.waitForTimeout(500);
+await panel.getByRole('button', { name: 'Copy SAP Entry', exact: true }).click(); await p.waitForTimeout(500);
 ok(await panel.locator('.acc.open .acc-h', { hasText: 'Copy It into SAP' }).count() === 1 && await panel.locator('.je-prev').isVisible() && await panel.locator('.drcr-h').isVisible(), '#256 copying does NOT collapse "Copy It into SAP": the Debit / Credit column stays visible');
 const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
 ok(clip.split('\r\n').filter(Boolean).length === 3 && clip.split('\r\n').filter(Boolean).every(r => r.split('\t').length === 29), 'the copied text is three 29-column rows (one per line)');
