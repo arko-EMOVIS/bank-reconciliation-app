@@ -293,7 +293,7 @@ function KnownCard({ s, entity, ym, cents, off, open, toggle, optionOff }: { s: 
           {items.length ? (
             <div className="tbl-wrap"><table className="t s4-table"><thead><tr><th>Description</th><th>Since</th><th className="r s4-num">Amount</th><th /></tr></thead>
               <tbody>{items.map(k => (
-                <tr key={k.id} className={replace === k.id ? 'sel' : ''}><td className="dcol"><div className="desc">{k.label}</div></td><td className="muted">{monthLabel(k.from)}</td><td className="r s4-num"><Money c={k.cents} /></td>
+                <tr key={k.id} className={replace === k.id ? 'sel' : ''}><td className="dcol"><div className="desc">{k.label}</div></td><td className="muted nw-since">{monthLabel(k.from)}</td><td className="r s4-num"><Money c={k.cents} /></td>
                   <td className="r s4-num"><span className="row gap-1 jc-end nowrap">
                     <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" aria-label={`Change Amount of ${k.label}`} onClick={() => { setReplace(k.id); setLabel(k.label); setAmt(fmtBal(k.cents)); setBad(false); }}>Change Amount</button>
                     <button className="btn sm s4-button" data-variant="tonal" data-color="neutral" data-size="xs" aria-label={`Resolve ${k.label}`} onClick={() => resolve(k)}>{k.from === ym ? 'Remove' : 'Resolved'}</button>

@@ -424,3 +424,15 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - **JE / Pay** pressed in a table row keep the same corner as Match beside them (Orion's selected morph squared them into a gray slab).
 - Check: `v932_ui.mjs` asserts both.
 - package.json version 9.32.1.
+
+## v10.0.0 (2026-12-15) – Orion 1.3.0, GL Import Start Date, import preview, Known Variances carry forward
+- **Orion 1.3.0** (from 1.2.0; `orion.json` records version, packs and dials; `<meta name="orion">` in `index.html`). New copy pack (`orion.copy.min.css`). Orion 1.3 core names its font `inter-app.woff2`; the app keeps the full Inter variable font under that name because the subset lacks the open-digit forms (ss01 / cv09) the app uses.
+- **Copy look (Orion copy pack)**: copyable amounts, dates and IDs show a neutral hover layer and a stronger neutral fill after a copy, with a small "Copied" pill above the value for 1.5 s. The JE Posting Date, Text and SAP Entry are Orion copy boxes (label inside the box, value, copy icon).
+- **Shell**: Import is the rail's FAB (steps down to a quiet button while a screen shows its own filled action); the top bar no longer repeats it. Page dial `soft` (white cards on a soft gray page).
+- **Transactions**: quiet rows – Owner chips and Match / JE / Pay have no fill until hover, focus or selection; the open row's tabs are an Ink Track with a neutral selection; narrower tick, status and action columns give Description more room.
+- **Settings**: boxes keep a width their text fits (dates, company names, currency and GL numbers were cut); per-row delete buttons on Rules and Payees are plain neutral icon buttons.
+- **#307 GL Import Start Date** (Settings → Companies & GL Accounts, per company): GL lines dated before it are left out of an SAP GL import; the import report says how many and the date. Blank = import everything.
+- **#308 Import preview**: Confirm Import shows, per file, what will come in (new, re-worded, updated), what is already in the app, what is left out (cutoff, before the GL Import Start Date, another company's), the dates and the total. Show Lines lists every line with its status; untick a line or a whole file to leave it out. `src/core/preview.ts` (`previewFile`, `withoutLines`, `cloneStore`).
+- **#301 Known Variances carry forward**: an item is entered once and counts every month after until it is marked Resolved (it then ends the month before; earlier months keep it). Change Amount ends the old item and starts the new amount this month, so earlier months keep the amount they tied with. The card sits right under the tie-out cards, shows "Since <month>" per item and how many came from earlier months. `KnownItem.until`, `activeKnown()` in `core/tieout.ts`, `store.setMetaMany` (one Undo).
+- Checks: `scripts/v10_check.ts` (in `check:data`); UI checks updated for the copy boxes and the Import FAB.
+- package.json version 10.0.0.

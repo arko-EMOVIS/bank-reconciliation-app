@@ -996,6 +996,7 @@ dialog.modal[open] { animation: vin var(--s4-motion-reveal-content); }   /* Orio
 .app.phone .topbar { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
 .app.phone .topbar .ttl { min-width: 0; flex: 1 1 auto; margin-right: 0; }
 .app.phone .topbar .ttl .sub, .topbar:has(.back-btn) .ttl .sub { display: none; }
+.app.phone .topbar { gap: var(--s-1); } .app.phone .topbar .ttl { min-width: max-content; }   /* v10: "Dashboard" whole beside the month, theme and Backup at 390 */
 .ttl .sub.co-sub, .topbar:has(.back-btn) .ttl .sub.co-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app.phone .phone-note { display: flex; margin: 12px 14px 0; }
 .app.phone .banner { margin-left: 14px; margin-right: 14px; }
@@ -1017,3 +1018,5 @@ dialog.modal[open] { animation: vin var(--s4-motion-reveal-content); }   /* Orio
 .imp-lines { max-height: 320px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface); animation: foldin var(--s4-motion-reveal-content); }
 .imp-lines table.t th { background: var(--md-sys-color-surface); }
 .imp-lines tr.faded > td { color: var(--text3); }
+.imp-lines td:last-child, .imp-lines th:last-child { white-space: nowrap; } .imp-lines td:last-child .s4-status { white-space: nowrap; }   /* the status pill on one line */
+.tie-known td.nw-since { white-space: nowrap; }
