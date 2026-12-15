@@ -122,7 +122,8 @@ await mf('Matched').click(); await p.waitForTimeout(200);
 await co('1279');
 ok(await mf('Still to Match').evaluate(e => e.classList.contains('on')), 'back on 1279: Still to Match again');
 await p.reload(); await p.waitForTimeout(1200);
-await go('Transactions'); await co('1391');
+await go('Transactions'); await p.locator('table.rec-tbl tbody tr').first().waitFor({ timeout: 15000 }); await p.waitForTimeout(500);   // the saved data is loaded before picking the company (CI is slower)
+await co('1391'); await p.locator('button.mainf').first().waitFor();
 ok(await mf('Matched').evaluate(e => e.classList.contains('on')), '1391 keeps Matched after a reload');
 await go('Journal Entries'); await co('1391');
 await p.locator('.seg button, .segf button, [role=group] button', { hasText: /^To Fill In/ }).first().click().catch(() => {}); await p.waitForTimeout(200);
