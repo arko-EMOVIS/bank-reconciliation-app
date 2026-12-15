@@ -92,7 +92,7 @@ for (const [nav, col] of [['Payments', 'Text'], ['General Ledger', 'Text'], ['Mo
 // amount chip look
 await p.locator('nav').getByRole('button', { name: /^Transactions/ }).click(); await p.waitForTimeout(200);
 const chip = p.locator('tbody tr.r .amt').first(); await chip.hover(); await p.waitForTimeout(150);
-ok((await chip.evaluate(el => getComputedStyle(el).cursor)) === 'pointer', 'chip cursor is a normal pointer');
+ok((await chip.evaluate(el => getComputedStyle(el).cursor)) === 'copy', 'chip cursor says copy (Orion copy cells, v10)');
 const box = await p.locator('tbody tr.r').first().boundingBox();
 await p.screenshot({ path: O + `m-chip-hover-${sc}.png`, clip: { x: 220, y: box.y - 40, width: 650, height: 200 } });
 // right edges of digits line up in the amount column
@@ -102,10 +102,10 @@ const digitR = rights.map(x => x.t.includes(')') ? x.r - 0 : x.r);
 const ends = await p.locator('tbody tr.r td:nth-child(3) .amt').evaluateAll(els => els.slice(0, 15).map(e => { const v = e.querySelector('.v'); const r = document.createRange(); const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); let t, last; while ((t = w.nextNode())) if (/\d/.test(t.textContent)) last = t; t = last; const i = t.textContent.search(/\d(?=\)?$)/); r.setStart(t, i); r.setEnd(t, i + 1); return Math.round(r.getBoundingClientRect().right * 10) / 10; }));
 ok(Math.max(...ends) - Math.min(...ends) < 0.6, `last digit of every amount lines up (spread ${(Math.max(...ends) - Math.min(...ends)).toFixed(2)}px)`);
 // buttons: no inset highlight, consistent heights
-const bs = await p.evaluate(() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { h: e.getBoundingClientRect().height, sh: c.boxShadow, bc: c.borderTopColor }; }; return { imp: g('.topbar .btn.primary'), bk: g('.topbar .btn:not(.primary):not(.subtle)') }; });
+const bs = await p.evaluate(() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { h: e.getBoundingClientRect().height, sh: c.boxShadow, bc: c.borderTopColor }; }; return { imp: g('.nav .import-fab'), bk: g('.topbar .btn:not(.primary):not(.subtle)'), ex: g('.topbar .btn[aria-label^="Export"]') }; });   // v10: Import is the rail's FAB
 // v9.31+: Orion's .s4-button always lists an inset outline ring, transparent on a filled button – only a visible one counts
 ok(!bs.imp.sh.split(/,(?![^(]*\))/).some(x => /inset/.test(x) && !/rgba\([^)]*,\s*0\)/.test(x)), 'Import: no visible inset glass edge (backlight is a pseudo-element now)');
-ok(Math.abs(bs.imp.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.imp.h} / ${bs.bk.h})`);
+ok(Math.abs(bs.ex.h - bs.bk.h) < 0.5, `top-bar buttons same height (${bs.ex.h} / ${bs.bk.h})`);
 await p.screenshot({ path: O + `m-topbar-${sc}.png`, clip: { x: 640, y: 0, width: 800, height: 72 } });
 // #158 – Settings → People: remove a person (not the current user; asks first when they own rows; undoable)
 await p.locator('tr.r.st-unsorted').first().locator('.pp', { hasText: 'Steve' }).click(); await p.waitForTimeout(150);
