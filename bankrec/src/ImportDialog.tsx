@@ -227,7 +227,7 @@ function ConfirmImport({ s, list, cutoff, onBack, onConfirm, onClose }: { s: Sto
   return (
     <Modal panel title="Confirm Import" onClose={onClose} wide dirty={Object.values(skip).some(v => v.length) || off.length ? 'the lines you left out' : false}
       footer={<><button className="btn s4-button" data-variant="tonal" data-color="neutral" onClick={onBack}>Back</button>
-        <button className="btn primary s4-button" data-variant="filled" data-autofocus disabled={!total} onClick={go}><Icon name="down" /> Confirm Import</button></>}>
+        <button className="btn primary s4-button" data-variant="filled" data-autofocus disabled={rows.length > 0 && rows.every(x => off.includes(x.i.id))} onClick={go}><Icon name="down" /> Confirm Import</button></>}>
       <div className="col gap-3" data-testid="confirm-import">
         <p className="muted fs-13">Nothing is imported until you confirm. Open a file to see every line; untick a line or a file to leave it out.{cutoff ? <> Bank items dated on or before <b>{fmtDate(cutoff)}</b> are left out.</> : ''}{leftOut ? <> <b>{plural(leftOut, 'line')}</b> will be left out by the cutoff, a GL Import Start Date or another company's GL.</> : ''}</p>
         <ul className="imp-plan">{rows.map(({ i, p }) => {
@@ -256,7 +256,7 @@ function ConfirmImport({ s, list, cutoff, onBack, onConfirm, onClose }: { s: Sto
               {p && open === i.id && <PlanLines id={`imp-lines-${i.id}`} p={p} skip={sk} disabled={isOff} set={v => setSkip(x => ({ ...x, [i.id]: v }))} />}
             </li>);
         })}</ul>
-        {!total && <div className="c-bad fs-13">Nothing would be imported. Tick a file or a line, or go back and change the cutoff.</div>}
+        {!total && <div className="muted fs-13" data-testid="plan-nothing">Nothing new would come in. Confirm Import only reports what is already in the app.</div>}
       </div>
     </Modal>
   );

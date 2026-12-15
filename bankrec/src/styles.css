@@ -844,6 +844,7 @@ table.tie-tbl { table-layout: fixed; }
 table.settings-t th, table.settings-t .th-sort { white-space: normal; }
 /* v10: the boxes keep a width their text fits (no cut "mm/dd/yyyy", company name or currency); the table scrolls in its wrap when narrower */
 table.settings-t td > .box.w-160 { min-width: 9.75rem; } table.settings-t td > .box.w-210 { min-width: 10.5rem; } table.settings-t td > .box.w-130 { min-width: 8.5rem; } table.settings-t td > .sel-field { min-width: 6.75rem; }
+table.settings-t :is(th, td) { padding-inline: var(--s-2); }   /* fits 1366 with the wider boxes */
 table.gl-tbl td:last-child > .row { flex-wrap: wrap; white-space: normal; }   /* General Ledger: a row's badges wrap, so the table fits 1280 */   /* Settings' long headers wrap, so the tables fit 1280 */
 table.rules-t { table-layout: fixed; min-width: 860px; }
 table.rules-t th { white-space: normal; }
