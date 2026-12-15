@@ -30,7 +30,7 @@ await p.locator('.clr-pick').nth(bi).click(); await p.waitForTimeout(300);
 const head = await p.locator('.clr-step h2').innerText();
 const box = p.locator('[data-testid=clr-copy]');
 ok(await box.locator('.k', { hasText: 'Posting Date' }).count() === 1 && await box.locator('.k', { hasText: /^Text$/ }).count() === 1, 'Posting Date and Text boxes above the entry');
-const dateTxt = (await box.locator('[data-testid=copy-date] .copycell').innerText()).trim();
+const dateTxt = (await box.locator('[data-testid=copy-date] .copycell .s4-copy-value').innerText()).trim();
 ok(head.includes(dateTxt), `the date box shows the posting date (${dateTxt})`);
 const tblTop = (await p.locator('.clr-sheet').boundingBox()).y, boxTop = (await box.boundingBox()).y;
 ok(boxTop < tblTop, 'the boxes sit above the SAP Document table');

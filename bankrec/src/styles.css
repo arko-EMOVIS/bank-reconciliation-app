@@ -503,7 +503,7 @@ table.rec-tbl .desc { max-width: none; }
 table.rec-tbl :is(th, td), table.paytbl :is(th, td) { padding-inline: var(--s-2); }
 table.rec-tbl tr[class*="st-"] td:first-child { padding-inline-start: 16px; }
 .rec-tbl th.tick-col { width: 44px; } .rec-tbl th.date-col { width: 72px; } .rec-tbl th.amt-col { width: 116px; }
-.rec-tbl th.own-col { width: var(--own-w, 160px); } .rec-tbl th.st-col { width: 116px; } .rec-tbl th.act-col { width: 176px; } .rec-tbl th.docs-col { width: 180px; }
+.rec-tbl th.own-col { width: var(--own-w, 160px); } .rec-tbl th.st-col { width: 116px; } .rec-tbl th.act-col { width: 182px; } .rec-tbl th.docs-col { width: 180px; }
 .rec-tbl td.st-col { white-space: normal; }
 table.rec-tbl .st-col { padding-inline-start: var(--s-4); }
 .rec-tbl td.st-col .s4-status { max-width: 100%; white-space: normal; }

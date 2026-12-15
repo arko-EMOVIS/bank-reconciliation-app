@@ -33,13 +33,14 @@ ok(await noSideways(), 'no sideways scrolling at 1920');
 const fed = row('FEDERAL EXPRESS DEBIT');
 ok(/FEDERAL EXPRESS DEBIT/.test(await fed.locator('.pay-sub').innerText()), 'the bank description sits under the Text');
 const dateCell = fed.locator('td').first().locator('.copycell');
+const clear = c => c === 'rgba(0, 0, 0, 0)' || /(\/\s*0|,\s*0)\)$/.test(c);   // v10: Orion's layer is a color-mix at 0% – any zero-alpha color
 const look = el => el.evaluate(e => { const c = getComputedStyle(e); return { b: c.borderTopColor, bg: c.backgroundColor }; });
 const idle = await look(dateCell); await dateCell.hover(); await p.waitForTimeout(200); const hov = await look(dateCell);
-ok(idle.bg === 'rgba(0, 0, 0, 0)' && hov.bg !== idle.bg, '#283 read-only values are plain until hovered (Transactions date look)');
+ok(clear(idle.bg) && hov.bg !== idle.bg, '#283 read-only values are plain until hovered (Transactions date look)');
 await dateCell.click(); await p.waitForTimeout(150);
 ok(/^9\/22\/2026$/.test(await p.evaluate(() => navigator.clipboard.readText())), 'a click copies the date');
 const cpBtn = fed.locator('.pay-text .copycell.icon-only');
-ok(await cpBtn.evaluate(e => getComputedStyle(e).backgroundColor) === 'rgba(0, 0, 0, 0)', 'the Text box copy button is quiet (no pink fill)');
+ok(clear(await cpBtn.evaluate(e => getComputedStyle(e).backgroundColor)), 'the Text box copy button is quiet (no pink fill)');
 ok(await row('Konica Minolta').getByTestId('from-rule').count() === 1, 'a payee from a payment rule shows the rule chip');
 for (const [W, H] of [[1366, 768], [1280, 800]]) { const q = await mk(W, H); await seed(q); await q.locator('nav').getByRole('button', { name: /^Payments/ }).click(); await q.waitForTimeout(400);
   ok(await q.evaluate(() => [...document.querySelectorAll('.tbl-wrap')].every(w => w.scrollWidth <= w.clientWidth + 1)), `no sideways scrolling at ${W}×${H}`); await q.context().close(); }
