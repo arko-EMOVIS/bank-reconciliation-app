@@ -23,6 +23,9 @@ export interface Entity {
   fxCostCenter?: string;
   fxWbs?: string;
   fxText?: string;
+  /** #307 – GL lines (SAP export) dated before this day (ISO) are left out on import, e.g. a company with no clearing account (1280)
+   *  whose GL export goes back years. Blank = import everything. */
+  glImportStart?: string;
 }
 // Bank account numbers are deliberately NOT stored anywhere in the app's data.
 
@@ -169,10 +172,14 @@ export interface PeriodMeta {
   /** Known variances (e.g. "Unreported Details"): standing differences between SAP and the bank-based expectation that are understood
    *  and accepted. `cents` = how far SAP is above (+) or below (−) what the rec expects – the same number as "Off by". They count in the
    *  tie-out, so the month ties, and they're listed on Month End and in the Excel export. Not tied to any company. */
-  knownItems?: { id: string; label: string; cents: number; note?: string }[];
+  knownItems?: KnownItem[];
   /** first transaction date of the bank file the beginning balance came from (#167): a file starting later doesn't overwrite it */
   beginFrom?: string;
 }
+
+/** #301 – a known variance is a standing item: it is filed under the month it was entered and counts in that month and every month after,
+ *  until it is resolved (`until`: the last month it counts in). Earlier months keep their history. */
+export interface KnownItem { id: string; label: string; cents: number; note?: string; until?: string }
 
 export interface Prefs {
   theme?: 'auto' | 'light' | 'dark';

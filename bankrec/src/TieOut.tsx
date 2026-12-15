@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PeriodMeta, Store } from './core/types';
+import type { KnownItem, PeriodMeta, Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
-import { closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
-import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
+import { activeKnown, closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
+import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney, prevYm } from './core/util';
 import { Icon, Modal, Money, useSort, DateCopy, bracketText, scrollBehavior, Box } from './ui';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
@@ -200,6 +200,8 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
       </div>
       </div>
 
+      {(t.ent.knownVariances || t.known.length > 0) && <KnownCard key={key} s={s} entity={entity} ym={ym} optionOff={!t.ent.knownVariances} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')} />}
+
       <div className="col tie-items">
         <h3 className="tie-items-h">Reconciling Items <span className="screen-hint">click a list to open it, click a Bank Transaction to see it on Transactions</span></h3>
         <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
@@ -207,8 +209,6 @@ export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity:
         {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
           note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
         {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
-        {(t.ent.knownVariances || !!s.meta[key]?.knownItems?.length) && <KnownCard key={key} optionOff={!t.ent.knownVariances} items={s.meta[key]?.knownItems ?? []} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')}
-          set={items => set({ knownItems: items.length ? items : undefined })} />}
         <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.${t.sapPartial.length ? ' Partial Match documents are attached to a Bank Transaction that doesn\'t tie yet; their difference is already in Amount Differences, so they are listed here but not added again.' : ''}`} items={t.sapOpen} extra={t.sapPartial} />
         {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
         {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}
@@ -255,34 +255,58 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
 }
 
 /** Known variances: standing differences that are understood and accepted (e.g. "Unreported Details"). They count in the tie-out so the month
- *  ties, and are listed on Month End and in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance. */
-function KnownCard({ items, cents, off, open, toggle, set, optionOff }: { optionOff?: boolean; items: NonNullable<PeriodMeta['knownItems']>; cents: number; off?: number; open: boolean; toggle: () => void; set: (items: NonNullable<PeriodMeta['knownItems']>) => void }) {
-  const [label, setLabel] = useState(''), [amt, setAmt] = useState(''), [bad, setBad] = useState(false);
+ *  ties, and are listed on Month End and in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance.
+ *  #301: an item is entered once and carries forward every month until it is marked resolved (its month and earlier months keep it). A new
+ *  amount ends the old item in the month before and starts a new one, so earlier months keep the amount they tied with. */
+function KnownCard({ s, entity, ym, cents, off, open, toggle, optionOff }: { s: Store; entity: string; ym: string; optionOff?: boolean; cents: number; off?: number; open: boolean; toggle: () => void }) {
+  const items = useMemo(() => activeKnown(s.meta, entity, ym), [s.meta, entity, ym]);
+  const [label, setLabel] = useState(''), [amt, setAmt] = useState(''), [bad, setBad] = useState(false), [replace, setReplace] = useState<string | null>(null);
+  const listOf = (from: string) => s.meta[periodKey(entity, from)]?.knownItems ?? [];
+  /** what ending `it` in this month writes: gone from its own month, or "until last month" when it started earlier */
+  const endPatch = (it: KnownItem & { from: string }, patches: Record<string, PeriodMeta>) => {
+    const k = periodKey(entity, it.from);
+    const cur = patches[k]?.knownItems ?? listOf(it.from);
+    const next = it.from === ym ? cur.filter(x => x.id !== it.id) : cur.map(x => (x.id === it.id ? { ...x, until: prevYm(ym) } : x));
+    patches[k] = { knownItems: next.length ? next : undefined };
+  };
+  const resolve = (it: KnownItem & { from: string }) => { const p: Record<string, PeriodMeta> = {}; endPatch(it, p); store.setMetaMany(p); if (replace === it.id) { setReplace(null); setLabel(''); setAmt(''); } };
   const add = (c: number | null) => {
     if (c === null || c === 0 || !label.trim()) { setBad(true); return; }
-    set([...items, { id: `k${Date.now().toString(36)}${items.length}`, label: label.trim(), cents: c }]); setLabel(''); setAmt(''); setBad(false);
+    const p: Record<string, PeriodMeta> = {};
+    const old = replace ? items.find(x => x.id === replace) : undefined;
+    if (old) endPatch(old, p);
+    const k = periodKey(entity, ym);
+    const cur = p[k]?.knownItems ?? listOf(ym);
+    p[k] = { knownItems: [...cur, { id: `k${Date.now().toString(36)}${cur.length}`, label: label.trim(), cents: c }] };
+    store.setMetaMany(p); setLabel(''); setAmt(''); setBad(false); setReplace(null);
   };
+  const carried = items.filter(x => x.from !== ym).length;
   return (
-    <div className="card s4-card" id="tie-known">
+    <div className="card s4-card tie-known" id="tie-known" data-testid="known-card">
       <button className="tie-head" onClick={toggle} aria-expanded={open}>
-        <span className="row tie-head-row"><b>Known Variances</b><span className="faint">{items.length}</span><span className="grow" /><Money c={cents} /><span className={`tie-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
-        {open && <span className="faint tie-sub">Standing differences you know about and accept (for example Unreported Details). They count toward the tie-out and show in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance – the same number as "Off by".</span>}
+        <span className="row tie-head-row"><b>Known Variances</b><span className="faint">{items.length}{carried ? ` (${carried} from earlier months)` : ''}</span><span className="grow" /><Money c={cents} /><span className={`tie-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
+        {open && <span className="faint tie-sub">Standing differences you know about and accept (for example Unreported Details). Each one carries into the next months until you mark it resolved, counts toward the tie-out and shows in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance – the same number as "Off by".</span>}
       </button>
       {open && (
         <div className="col gap-2 pad">
           {optionOff && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">Known Variances is turned off for this company in Settings. What is entered here still counts.</div>}
           {items.length ? (
-            <div className="tbl-wrap"><table className="t s4-table"><thead><tr><th>Description</th><th className="r s4-num">Amount</th><th /></tr></thead>
+            <div className="tbl-wrap"><table className="t s4-table"><thead><tr><th>Description</th><th>Since</th><th className="r s4-num">Amount</th><th /></tr></thead>
               <tbody>{items.map(k => (
-                <tr key={k.id}><td className="dcol"><div className="desc">{k.label}</div></td><td className="r s4-num"><Money c={k.cents} /></td>
-                  <td className="r s4-num"><button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" aria-label={`Remove ${k.label}`} onClick={() => set(items.filter(x => x.id !== k.id))}>Remove</button></td></tr>))}</tbody></table></div>
+                <tr key={k.id} className={replace === k.id ? 'sel' : ''}><td className="dcol"><div className="desc">{k.label}</div></td><td className="muted">{monthLabel(k.from)}</td><td className="r s4-num"><Money c={k.cents} /></td>
+                  <td className="r s4-num"><span className="row gap-1 jc-end nowrap">
+                    <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" aria-label={`Change Amount of ${k.label}`} onClick={() => { setReplace(k.id); setLabel(k.label); setAmt(fmtBal(k.cents)); setBad(false); }}>Change Amount</button>
+                    <button className="btn sm s4-button" data-variant="tonal" data-color="neutral" data-size="xs" aria-label={`Resolve ${k.label}`} onClick={() => resolve(k)}>{k.from === ym ? 'Remove' : 'Resolved'}</button>
+                  </span></td></tr>))}</tbody></table></div>
           ) : <div className="muted">None.</div>}
+          {replace && <div className="faint fs-13" data-testid="known-replace">The new amount counts from {monthLabel(ym)}; earlier months keep the old one.</div>}
           <div className="row wrap gap-2">
             <Box><input type="text" aria-label="Known Variance Description" placeholder="Description (e.g. Unreported Details)" value={label} onChange={e => setLabel(e.target.value)} /></Box>
             <Box><input type="text" inputMode="decimal" aria-label="Known Variance Amount" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') add(parseMoney(amt)); }} /></Box>
-            <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => add(parseMoney(amt))}>Add Known Variance</button>
-            {off !== undefined && off !== 0 && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
+            <button className="btn sm primary s4-button" data-variant="tonal" data-size="xs" onClick={() => add(parseMoney(amt))}>{replace ? 'Save New Amount' : 'Add Known Variance'}</button>
+            {replace && <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" onClick={() => { setReplace(null); setLabel(''); setAmt(''); }}>Cancel</button>}
+            {!replace && off !== undefined && off !== 0 && <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
           </div>
           {bad && <div className="warn-t fs-13">Enter a description and a non-zero amount.</div>}
         </div>

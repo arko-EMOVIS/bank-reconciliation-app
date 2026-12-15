@@ -1,4 +1,4 @@
-import type { Entity, Store } from './types';
+import type { Entity, KnownItem, Store } from './types';
 import { partialSap, periodKey, type MatchGroup, type Row } from './derive';
 import { addDays, closingDayOf, daysBetween, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, nextYm, periodStart, prevYm, recMonth } from './util';
 
@@ -51,6 +51,20 @@ const sum = (xs: { cents: number }[]) => xs.reduce((a, x) => a + x.cents, 0);
  *   Book:    ending − next-month items − Bank Transactions not in SAP − differences + SAP Documents not matched yet = SAP bank balance
  * Companies that don't clear (1280) only have the book tie, against the current SAP balance.
  */
+/** #301 – the known variances that count in a month: every item entered in that month or before, not resolved before it. `from` is the
+ *  month it was entered in (where it is stored). */
+export function activeKnown(meta: Store['meta'], entity: string, ym: string): (KnownItem & { from: string })[] {
+  const out: (KnownItem & { from: string })[] = [];
+  const pre = entity + '|';
+  for (const [k, m] of Object.entries(meta)) {
+    if (!k.startsWith(pre) || !m.knownItems?.length) continue;
+    const from = k.slice(pre.length);
+    if (from > ym) continue;
+    for (const it of m.knownItems) if (!it.until || it.until >= ym) out.push({ ...it, from });
+  }
+  return out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+
 export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): TieOut {
   const ent = store.entities.find(e => e.code === entity)!;
   const m = store.meta[periodKey(entity, ym)] ?? {};
@@ -114,7 +128,7 @@ export function tieOut(store: Store, entity: string, ym: string, rows: Row[]): T
   const sapPartial: TieItem[] = store.sap.filter(s => pv.has(s.id) && s.date <= close).sort((a, b) => (a.date < b.date ? -1 : 1))
     .map(s => ({ id: s.id, date: s.date, desc: s.text || s.header, cents: s.cents, doc: s.doc, extra: `Partial Match · ${fmtMoney(pv.get(s.id)!)}` }));
 
-  const known: TieItem[] = (m.knownItems ?? []).map(k => ({ id: k.id, date: close, desc: k.label, cents: k.cents, note: k.note }));
+  const known: TieItem[] = activeKnown(store.meta, entity, ym).map(k => ({ id: k.id, date: close, desc: k.label, cents: k.cents, note: k.note, extra: k.from !== ym ? `Since ${monthLabel(k.from)}` : undefined }));
 
   const t: TieOut = {
     ym, ent, clears: ent.clears, close, start, closeIsMonthEnd: close === monthEnd(ym),

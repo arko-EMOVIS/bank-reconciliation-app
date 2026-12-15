@@ -31,11 +31,13 @@ export interface ImportReport {
   missingSap: string[];
   /** Bank Transactions in this file dated after their month's closing day – they're on the next month's rec (#186) */
   afterClosing: number;
+  /** #307 – SAP lines dated before their company's GL Import Start Date – left out */
+  beforeStart: number;
 }
 
 export const emptyReport = (file: string, kind: string, warnings: string[] = []): ImportReport => ({
   file, kind, addedTxns: 0, dupTxns: 0, updatedTxns: 0, addedSap: 0, dupSap: 0, warnings: [...warnings], rows: 0,
-  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [], missingSap: [], afterClosing: 0,
+  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [], missingSap: [], afterClosing: 0, beforeStart: 0,
 });
 
 /** The company names the banks print on every row (#143), confirmed from exports with the company code in their name.
@@ -232,6 +234,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
       if (entityChoice && glEnt && glEnt !== entityChoice) continue;
       const ent = entityChoice ?? glEnt ?? E;
       if (!ent) { rep.needsEntity = true; continue; }
+      if (beforeGlStart(store, ent, s.date)) { rep.beforeStart++; continue; }   // #307
       (byEnt.get(ent) ?? byEnt.set(ent, []).get(ent)!).push(s);
     }
     const ids = new Set(store.sap.map(x => x.id));
@@ -264,12 +267,20 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
       });
       rep.entity = rep.entity ?? ent;
     }
+    if (rep.beforeStart) { const st = [...byEnt.keys(), entityChoice ?? E].map(e => store.entities.find(x => x.code === e)?.glImportStart).find(Boolean);
+      rep.warnings.push(`${rep.beforeStart} line${rep.beforeStart === 1 ? '' : 's'} left out – dated before the company's GL Import Start Date${st ? ` (${fmtDate(st)})` : ''}.`); }
     const left = rep.otherCompany.reduce((a, x) => a + x.count, 0);
     if (left) rep.warnings.push(`${left} line${left === 1 ? '' : 's'} left out – on another company's GL (${rep.otherCompany.map(x => `${x.gl} – ${x.entity}`).join(', ')}).`);
     if (rep.missingSap.length) rep.warnings.push(`${rep.missingSap.length} SAP Document line${rep.missingSap.length === 1 ? ' is' : 's are'} no longer in SAP's open items – reversed or cleared in SAP? Choose below.`);
     if (rep.nowCleared.length) rep.warnings.push(`${rep.nowCleared.length} SAP Document line${rep.nowCleared.length === 1 ? ' was' : 's were'} cleared in SAP since the last import – no longer on Clearing.`);
   }
   return rep;
+}
+
+/** #307 – a GL line dated before its company's GL Import Start Date is left out on import (blank start: nothing is). */
+export function beforeGlStart(store: Store, entity: string, date: string): boolean {
+  const st = store.entities.find(e => e.code === entity)?.glImportStart;
+  return !!st && /^\d{4}-\d{2}-\d{2}$/.test(st) && date < st;
 }
 
 export function entityByGL(store: Store, gl: string): string | undefined {

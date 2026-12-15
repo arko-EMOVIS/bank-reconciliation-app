@@ -52,17 +52,42 @@ export const PartialBadge = ({ variance, group }: { variance?: number; group?: b
   </span>
 );
 
-/** One clock for a copy box's "copied" look and its ✓: green with ✓ for 0.6 s, then the green fades out and the ✓ stays until the fade ends,
- *  so the colour and the icon go back together. Returns [copied look on, show the ✓, start]. */
-const COPIED_MS = 600, FADE_MS = 140;
-/** [copied (green), show the ✓, start, couldn't copy (shown three times as long, so it is seen), mark it failed] */
+/** Orion's copy answer (decision 0099, round 99): what was copied fills in the stronger neutral for about 1.2 s (`.done`, no hue, never the
+ *  accent's job), its icon cross-fades to a check, and a "Copied" pill (Orion's tooltip glass with a check) emerges above it.
+ *  Couldn't copy (Orion 0073): the error tint for three times as long, so it is seen. Returns [copied, show the check, start, failed, mark failed]. */
+const COPIED_MS = 1200;
 function useCopied(): [boolean, boolean, () => void, boolean, () => void] {
-  const [phase, setPhase] = useState<'' | 'on' | 'out' | 'fail'>('');
+  const [phase, setPhase] = useState<'' | 'on' | 'fail'>('');
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
-  const start = () => { clearTimeout(t.current); setPhase('on'); t.current = setTimeout(() => { setPhase('out'); t.current = setTimeout(() => setPhase(''), FADE_MS); }, COPIED_MS); };
+  const start = () => { clearTimeout(t.current); setPhase('on'); t.current = setTimeout(() => setPhase(''), COPIED_MS); };
   const failed = () => { clearTimeout(t.current); setPhase('fail'); t.current = setTimeout(() => setPhase(''), COPIED_MS * 3); };
-  return [phase === 'on', phase === 'on' || phase === 'out', start, phase === 'fail', failed];
+  return [phase === 'on', phase === 'on', start, phase === 'fail', failed];
+}
+
+/** Orion's "Copied" pill (copy pack, round 99): one small-glass tooltip with a check, above what was copied (below where there is no
+ *  room), inside the window, one at a time, gone after 1.5 s. It describes nothing; a polite live region says what went. Plain DOM outside
+ *  React's root (React never renders into it). */
+let pillEl: HTMLElement | null = null, pillT: ReturnType<typeof setTimeout> | undefined, liveEl: HTMLElement | null = null;
+export function copiedPill(from: Element | null | undefined, text = 'Copied', say?: string) {
+  if (typeof document === 'undefined') return;
+  if (!liveEl) { liveEl = document.createElement('div'); liveEl.className = 'sr-only'; liveEl.setAttribute('aria-live', 'polite'); document.body.append(liveEl); }
+  liveEl.textContent = ''; setTimeout(() => { if (liveEl) liveEl.textContent = say ?? text; }, 30);
+  if (!from || !(from as HTMLElement).getClientRects?.().length) return;
+  pillEl?.remove(); clearTimeout(pillT);
+  const el = document.createElement('div');
+  el.className = 's4-tooltip copied-pill'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<svg class="s4-icon" viewBox="0 0 24 24" aria-hidden="true">${SOLAR.check ?? ''}</svg><span></span>`;
+  (el.lastChild as HTMLElement).textContent = text;
+  (from.closest('dialog[open]') ?? document.body).append(el);
+  const r = from.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 8;
+  const below = r.top - h - gap < 4;
+  el.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
+  el.style.top = `${below ? r.bottom + gap : r.top - h - gap}px`;
+  el.dataset.side = below ? 'below' : 'above';
+  requestAnimationFrame(() => el.setAttribute('data-open', ''));
+  pillEl = el;
+  pillT = setTimeout(() => { el.removeAttribute('data-open'); setTimeout(() => el.remove(), 200); if (pillEl === el) pillEl = null; }, 1500);
 }
 
 /** "(1,234.56)" with the two brackets dropped a touch (.brk) so the comma no longer stands out next to them (#102). */
@@ -80,7 +105,7 @@ export function Money({ c, bold, plus, copy = true }: { c: number | undefined; b
   const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
   if (!copy || c === undefined) return <span className={`${cls} ${bold ? 'fw-600' : ''}`}>{bracketed(text)}</span>;
-  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); void copyText(value).then(ok => { if (ok) flash(); else failed(); }); };
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => { e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; void copyText(value).then(ok => { if (ok) { flash(); copiedPill(el); } else failed(); }); };
   // shown as (1,234.56) but copied as -1,234.56 so it pastes as a negative number
   const value = (c < 0 ? '-' : '') + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
@@ -272,20 +297,29 @@ export async function copyText(text: string, opts: { quiet?: boolean } = {}): Pr
   return ok;
 }
 
-/* ---------- copy boxes ----------
- * One look for every copyable value: in tables it reads as plain text and shows its box and copy icon on hover;
- * elsewhere (JE copy step, panels) the box is always shown. A copy flashes green briefly, then the box goes back to normal. */
-export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block, iconFirst }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean; iconFirst?: boolean }) {
+/* ---------- copy boxes (Orion's copy pack, decision 0099) ----------
+ * In a table a copy value reads as plain text; hovering it shows the cell's own rounded layer (Orion's table that copies). In a copy area
+ * (`box`, or inside `.keep-copy`) it is Orion's copy box (`.s4-copy`): the neutral fill, its name (`label`) above the value and the copy icon
+ * at its end; the whole box copies. After a copy: the stronger neutral fill, the check and the "Copied" pill (useCopied, copiedPill). */
+export function CopyCell({ value, label, onCopied, mono, children, className = '', title, iconOnly, block, iconFirst, box, name }: { value: string; label: string; onCopied?: () => void; mono?: boolean; children?: ReactNode; className?: string; title?: string; iconOnly?: boolean; block?: boolean; iconFirst?: boolean;
+  /** Orion's copy box, with `name` as its label (Title Case) */ box?: boolean; name?: string }) {
   const [flash, tick, start, bad, failed] = useCopied();
-  if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : <span className="faint">—</span>;
-  const go = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
-    e.preventDefault(); e.stopPropagation();
-    void copyText(value).then(ok => { if (!ok) { failed(); return; } start(); onCopied?.(); });
+  if (!value) return iconOnly ? <span className="copycell icon-only disabled" aria-hidden><Icon name="copy" size={13} /></span> : box ? <span className="s4-copy copy-empty"><span className="s4-copy-label k">{name}</span><span className="s4-copy-value faint">—</span></span> : <span className="faint">—</span>;
+  const go = (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => {
+    e.preventDefault(); e.stopPropagation(); const el = e.currentTarget;
+    void copyText(value).then(ok => { if (!ok) { failed(); return; } start(); copiedPill(el, 'Copied', `${name ?? label} copied`); onCopied?.(); });
   };
   const ic = bad ? 'x' : tick ? 'check' : 'copy';
+  const cls = `copycell ${box ? 's4-copy' : ''} ${flash ? 'done' : ''} ${bad ? 'failed' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`;
+  const on = { onClick: go, onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter' || e.key === ' ') go(e); } };
+  if (box) return (
+    <span role="button" tabIndex={0} className={cls} data-s4-flash={flash ? '' : undefined} title={bad ? COPY_FAIL : title} aria-label={`Copy ${name ?? label}: ${children ? label : value}`} {...on}>
+      {name && <span className="s4-copy-label k">{name}</span>}
+      <span className="s4-copy-value" data-mono={mono ? '' : undefined}>{children ?? <span className="v">{value}</span>}</span>
+      <Icon name={ic} size={16} />
+    </span>);
   return (
-    <span role="button" tabIndex={0} className={`copycell ${flash ? 'done' : ''} ${bad ? 'failed' : ''} ${mono ? 'mono' : ''} ${block ? 'block' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`} title={bad ? COPY_FAIL : title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`}
-      onClick={go} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
+    <span role="button" tabIndex={0} className={cls} title={bad ? COPY_FAIL : title ?? (flash ? 'Copied' : `Copy ${label}`)} aria-label={`Copy ${label}: ${children ? label : value}`} {...on}>
       {iconFirst && <Icon name={ic} size={13} />}{iconOnly ? null : children ?? <span className="v">{value}</span>}{!iconFirst && <Icon name={ic} size={13} />}
     </span>
   );
@@ -676,8 +710,8 @@ export function useRememberedFilter<T extends string>(view: string, entity: stri
 export function DateTextCopy({ date, text, dateLabel = 'Date', dateNote }: { date: string; text: string; dateLabel?: string; dateNote?: ReactNode }) {
   return (
     <>
-      <div data-testid="copy-date"><span className="k">{dateLabel}</span><CopyCell value={fmtSapDate(date)} label={dateLabel.toLowerCase()} />{dateNote}</div>
-      <div className="grow" data-testid="copy-text"><span className="k">Text</span><CopyCell value={text} label="text" /></div>
+      <div data-testid="copy-date"><CopyCell box name={dateLabel} value={fmtSapDate(date)} label={dateLabel.toLowerCase()} />{dateNote}</div>
+      <div className="grow" data-testid="copy-text"><CopyCell box name="Text" value={text} label="text" /></div>
     </>
   );
 }

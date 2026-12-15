@@ -4,7 +4,7 @@ import { meOf } from './core/derive';
 import { costObj, glProblem, lineSide } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { fmtStamp, orderedEntities } from './core/util';
+import { fmtDate, fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { CompanyPicker, Icon, Modal, Select, Money, pendingRule, useSort, Field, Box } from './ui';
 import { setTestMode, useTestMode } from './testMode';
@@ -83,7 +83,7 @@ function PayRulesCard({ s, needle, toast }: { s: Store; needle: string; toast: T
               <td className="muted">{ruleCompanies(r).join(', ') || 'All'}</td>
               <td>{r.payment.batch ? <span className="badge b-mute s4-status">Batch Payment</span> : r.payment.name}</td><td>{r.payment.text}</td><td className="mono">{r.payment.partyId}</td>
               <td className="r num s4-num">{r.uses}</td>
-              <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger s4-button" data-variant="text" data-color="error" data-size="xs" aria-label="Delete payment rule" onClick={() => { store.deletePayRule(r.id); toast('Payment rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
+              <td onClick={e => e.stopPropagation()}><button type="button" className="s4-icon-button row-del" data-size="xs" aria-label="Delete payment rule" onClick={() => { store.deletePayRule(r.id); toast('Payment rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
             </tr>))}</tbody></table></div>
       ) : <div className="muted pad sec-empty">No payment rules yet. Flag a transaction as a Payment, type the payee and tick “Remember This”.</div>}
       {edit && <PayRuleEditor rule={edit} s={s} onClose={() => setEdit(null)} toast={toast} />}
@@ -261,7 +261,7 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
   const bk = useBackupState();
   const testMode = useTestMode();
   const restoreRef = useRef<HTMLInputElement>(null);
-  const { sorted: entSorted, th: entTh } = useSort(orderedEntities(s.entities, s.prefs.companyOrder), { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction });
+  const { sorted: entSorted, th: entTh } = useSort(orderedEntities(s.entities, s.prefs.companyOrder), { code: e => e.code, name: e => e.name.toLowerCase(), cur: e => e.currency, clears: e => (e.clears ? 'Yes' : 'No'), out: e => e.outstandingGL, bank: e => e.bankGL, tax: e => e.taxJurisdiction, glstart: e => e.glImportStart ?? '' });
   const [person, setPerson] = useState('');
   const [askDelete, setAskDelete] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -279,21 +279,24 @@ export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; 
           <button className={`btn sm s4-button ${locked ? 'on' : ''}`} data-color="neutral" data-size="xs" data-toggle="" aria-pressed={locked} title={locked ? 'Unlock to edit the companies and GL accounts' : 'Lock so these settings can\'t be changed by accident'} onClick={() => setLocked(!locked)}>
             <Icon name={locked ? 'lock' : 'unlock'} size={15} /> {locked ? 'Locked' : 'Lock'}</button></div>
         <div className="muted fs-13">Companies that clear post to the outstanding GL (5119…) and move it to the cleared bank GL (5129…) at month end. A company that doesn't clear (like 1280) posts straight to its one bank GL and ties to the current SAP balance.</div>
-        <div className="tbl-wrap"><table className="t s4-table settings-t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at Month End')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}</tr></thead>
+        <div className="tbl-wrap"><table className="t s4-table settings-t"><thead><tr>{entTh('code', 'Code')}{entTh('name', 'Name')}{entTh('cur', 'Currency')}{entTh('clears', 'Clears at Month End')}{entTh('out', 'Outstanding GL')}{entTh('bank', 'Cleared / Bank GL')}{entTh('tax', 'Tax Jurisdiction', '', { title: 'Pasted on Journal Entry lines whose GL is 60000000–69999999' })}{entTh('glstart', 'GL Import Start Date', '', { title: 'GL lines dated before this day are left out when an SAP GL export is imported. Blank = import everything.' })}</tr></thead>
           <tbody>{entSorted.map(e => locked ? (
             <tr key={e.code} className="locked">
               <td><b>{e.code}</b></td><td>{e.name}</td><td>{e.currency}</td><td>{e.clears ? 'Yes' : 'No'}</td>
               <td>{e.clears ? <span className="mono">{e.outstandingGL || '—'}</span> : <span className="faint">—</span>}</td>
               <td><span className="mono">{e.bankGL || '—'}</span></td><td><span className="mono">{e.taxJurisdiction || <span className="faint">none</span>}</span></td>
+              <td data-testid="gl-start">{e.glImportStart ? fmtDate(e.glImportStart) : <span className="faint">all</span>}</td>
             </tr>) : (
             <tr key={e.code}>
               <td><b>{e.code}</b></td>
               <td><Box className="w-210"><input className="w-210" type="text" defaultValue={e.name} onBlur={ev => store.updateEntity(e.code, { name: ev.target.value })} aria-label={`Name ${e.code}`} /></Box></td>
               <td><Select value={e.currency} aria-label={`Currency ${e.code}`} onChange={ev => store.updateEntity(e.code, { currency: ev.target.value as 'USD' | 'CAD' })}><option>USD</option><option>CAD</option></Select></td>
               <td><label className="chk s4-checkbox"><input type="checkbox" checked={e.clears} onChange={ev => store.updateEntity(e.code, { clears: ev.target.checked })} aria-label={`${e.code} clears at month end`} /><span className="s4-checkbox-box" /> {e.clears ? 'Yes' : 'No'}</label></td>
-              <td>{e.clears ? <Box><input type="text" inputMode="numeric" defaultValue={e.outstandingGL} placeholder="5119…" onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.outstandingGL); if (v !== null && v !== e.outstandingGL) store.updateEntity(e.code, { outstandingGL: v, bankGL: e.bankGL || v.replace(/^5119/, '5129') }); }} aria-label={`Outstanding GL ${e.code}`} className={`w-130 ${e.outstandingGL ? '' : 'field-warn'}`} /></Box> : <span className="faint">—</span>}</td>
-              <td><Box><input type="text" inputMode="numeric" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.bankGL); if (v !== null && v !== e.bankGL) store.updateEntity(e.code, { bankGL: v }); }} aria-label={`Bank GL ${e.code}`} className={`w-130 ${e.bankGL || e.clears ? '' : 'field-warn'}`} /></Box></td>
+              <td>{e.clears ? <Box className="w-130"><input type="text" inputMode="numeric" defaultValue={e.outstandingGL} placeholder="5119…" onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.outstandingGL); if (v !== null && v !== e.outstandingGL) store.updateEntity(e.code, { outstandingGL: v, bankGL: e.bankGL || v.replace(/^5119/, '5129') }); }} aria-label={`Outstanding GL ${e.code}`} className={`w-130 ${e.outstandingGL ? '' : 'field-warn'}`} /></Box> : <span className="faint">—</span>}</td>
+              <td><Box className="w-130"><input type="text" inputMode="numeric" key={e.code + e.bankGL} defaultValue={e.bankGL} placeholder={e.clears ? '5129…' : 'bank GL'} onInput={glDigits} onBlur={ev => { const v = glOk(ev, e.bankGL); if (v !== null && v !== e.bankGL) store.updateEntity(e.code, { bankGL: v }); }} aria-label={`Bank GL ${e.code}`} className={`w-130 ${e.bankGL || e.clears ? '' : 'field-warn'}`} /></Box></td>
               <td><Box className="w-130"><input type="text" key={e.code + e.taxJurisdiction} defaultValue={e.taxJurisdiction} placeholder="none" className="mono w-130" onBlur={ev => { const v = ev.target.value.trim(); if (v !== e.taxJurisdiction) store.updateEntity(e.code, { taxJurisdiction: v }); }} aria-label={`Tax Jurisdiction ${e.code}`} /></Box></td>
+              <td data-testid="gl-start"><Box className="w-160" trailing={e.glImportStart ? <button type="button" className="s4-icon-button" data-size="xs" aria-label={`Clear the GL Import Start Date of ${e.code}`} title="Clear – import every GL line" onClick={() => store.updateEntity(e.code, { glImportStart: undefined })}><Icon name="x" size={14} /></button> : undefined}>
+                <input type="date" className="w-160" key={e.code + (e.glImportStart ?? '')} defaultValue={e.glImportStart ?? ''} aria-label={`GL Import Start Date ${e.code}`} onChange={ev => { const v = ev.target.value; if (!v || /^\d{4}-\d{2}-\d{2}$/.test(v)) store.updateEntity(e.code, { glImportStart: v || undefined }); }} /></Box></td>
             </tr>))}</tbody></table></div>
         <div className="row wrap" role="group" aria-label="Known Variances" data-testid="known-variances">
           <span className="muted fs-13" title="Show the Known Variances card on Month End for these companies (a standing, understood difference such as Unreported Details)">Known Variances on Month End</span>
@@ -448,7 +451,7 @@ function RuleTable({ list, onEdit, toast, here }: { list: Rule[]; onEdit: (r: Ru
                 <td className="muted">{r.sign === 'debit' ? 'Withdrawal' : r.sign === 'credit' ? 'Deposit' : 'Any'}</td>
                 <td><span className="chip">{r.coding.gl}</span>{(r.coding.lines?.length ?? 0) > 1 && <span className="badge b-mute s4-status ml-6px" title={`${r.coding.lines!.length} lines`}>+{r.coding.lines!.length - 1}</span>}</td><td>{r.coding.assignment}</td><td>{r.coding.text}</td><td className="mono">{r.coding.costCenter}</td><td className="mono">{r.coding.wbs}</td>
                 <td className="r num s4-num">{r.uses}</td>
-                <td onClick={e => e.stopPropagation()}><button className="btn subtle sm danger s4-button" data-variant="text" data-color="error" data-size="xs" aria-label="Delete rule" onClick={() => { store.deleteRule(r.id); toast('Rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
+                <td onClick={e => e.stopPropagation()}><button type="button" className="s4-icon-button row-del" data-size="xs" aria-label="Delete rule" onClick={() => { store.deleteRule(r.id); toast('Rule deleted', { label: 'Undo', run: () => doUndo(toast) }); }}><Icon name="x" size={14} /></button></td>
               </tr>))}</tbody></table></div>
   );
 }

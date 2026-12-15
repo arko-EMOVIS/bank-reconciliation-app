@@ -261,6 +261,8 @@ export default function App() {
         <div className="s4-nav-rail-header">
           <button type="button" className="nav-toggle s4-icon-button" data-rail-toggle="" onClick={toggleNav} aria-expanded={!navCollapsed} aria-label={navCollapsed ? 'Expand Menu' : 'Collapse Menu'} title={navCollapsed ? 'Expand Menu' : 'Collapse Menu'}><Icon name="menu" /></button>
           <div className="brand"><img className="logo" src={LOGO} alt="" /><span className="name">Bank Reconciliation<small>emovis</small></span></div>
+          {/* Orion: the app's main action is the rail's FAB (it steps down to elevated by itself while a screen shows a filled button of its own, 0070) */}
+          {!phone && <button type="button" className="s4-fab import-fab" aria-label="Import" data-testid="import-fab" onClick={() => setImportOpen(true)}><Icon name="upload" /><span className="s4-fab-label">Import</span></button>}
         </div>
         <div ref={navRef} className="s4-nav-rail-items">
           <span className="s4-nav-pill" aria-hidden="true" />
@@ -320,9 +322,6 @@ export default function App() {
           <button className="btn subtle s4-icon-button" onClick={() => setTheme(isDark ? 'light' : 'dark')} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
           <BackupButton every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />
           {!phone && <button className="btn s4-button" data-variant="elevated" data-color="neutral" aria-label="Export the rec to Excel" disabled={busy || !canExport} onClick={() => void doExport()} title={`${busy ? 'Exporting… ' : ''}Export to Excel: ${ent?.code} ${ent?.name}, ${monthLabel(ym)}`}><ExcelLogo /> <span className="tb-lbl">Export</span></button>}
-          {!phone && (view === 'rules' || view === 'vendors' /* decision (b), Orion 0070/0085: the screen's own add action is the one filled button */
-            ? <button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>
-            : <button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}><Icon name="upload" /> Import</button>)}
           </div>
         </div>
         {phone && testMode && <div className="test-strip badge b-warn s4-status" data-tone="warning" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
