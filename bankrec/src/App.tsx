@@ -265,7 +265,7 @@ export default function App() {
           {!phone && <button type="button" className="s4-fab import-fab" aria-label="Import" data-testid="import-fab" onClick={() => setImportOpen(true)}><Icon name="upload" /><span className="s4-fab-label">Import</span></button>}
         </div>
         <div ref={navRef} className="s4-nav-rail-items">
-          <span className="s4-nav-pill" aria-hidden="true" />
+          <span className="s4-nav-pill" aria-hidden="true"><span /></span>
           {NavItem({ v: 'dashboard', icon: 'dash' })}
           <div className="nav-h s4-nav-rail-title">Reconcile</div>
           {NavItem({ v: 'reconcile', icon: 'list', count: attention || undefined })}

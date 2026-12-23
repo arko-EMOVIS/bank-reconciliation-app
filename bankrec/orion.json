@@ -1,11 +1,32 @@
 {
-  "orion": "1.3.0",
-  "source": "4RK0S4H4/Orion@d799541",
-  "load": "lean-css",
-  "notes": "React app: CSS only (orion.js is not loaded, React owns the DOM; behaviour is the app's, per docs/framework.md). Files vendored in src/orion/.",
-  "files": ["src/orion/orion.core.min.css", "src/orion/orion.data.min.css", "src/orion/orion.copy.min.css", "src/orion/brand.css", "src/orion/inter-app.woff2 (the full Inter variable font under the subset name: the app keeps the open digits ss01/cv09, which the subset lacks)"],
-  "packs": ["data", "copy"],
-  "brand": { "seed": "#ce0057", "variant": "auto", "surfaces": "neutral", "file": "src/orion/brand.css" },
-  "dials": { "corners": "firm", "density": "compact", "page": "soft" },
-  "overrides": []
+  "about": "Orion app record (decision 0075). Kept by node <skill>/scripts/upgrade.mjs; edit \"overrides\" and \"ignore\" by hand.",
+  "orion": "2.2.1",
+  "load": {
+    "files": [
+      "src/orion/inter-app.woff2",
+      "src/orion/orion.copy.min.css",
+      "src/orion/orion.core.min.css",
+      "src/orion/orion.data.min.css"
+    ],
+    "urls": [],
+    "bundle": "full"
+  },
+  "packs": [],
+  "pages": [
+    "index.html"
+  ],
+  "brand": {
+    "seed": "#ce0057",
+    "variant": "auto",
+    "surfaces": "neutral",
+    "file": "src/orion/brand.css",
+    "dials": {
+      "data-corners": "firm",
+      "data-density": "compact",
+      "data-page": "soft"
+    }
+  },
+  "overrides": [],
+  "ignore": [],
+  "notes": "React app: CSS only (orion.js is not loaded; React owns the DOM). Lean core + data + copy packs. inter-app.woff2 is the full Inter variable font under the subset's name (ss01/cv09); restore it after an upgrade (src/orion/README.md)."
 }

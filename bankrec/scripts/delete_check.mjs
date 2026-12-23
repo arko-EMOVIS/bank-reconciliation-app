@@ -14,8 +14,8 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_B
 await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2200);
 
 // sliding nav indicator follows the active item
-// v9.31: Orion's sliding parts – the rail's .s4-nav-pill (--_y, --_h) and the Ink Track's .s4-button-group-ink (--_ix, --_iy, --_ih)
-const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--_ix'), y: e.style.getPropertyValue('--_y') || e.style.getPropertyValue('--_iy'), h: e.style.getPropertyValue('--_h') || e.style.getPropertyValue('--_ih') } : null; }, sel);
+// v9.31: Orion's sliding parts – the rail's .s4-nav-pill (--_y, --_h) and the Ink Track's .s4-button-group-ink (--_left, --_top, --_height)
+const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--_left'), y: e.style.getPropertyValue('--_y') || e.style.getPropertyValue('--_top'), h: e.style.getPropertyValue('--_h') || e.style.getPropertyValue('--_height') } : null; }, sel);
 const before = await box('nav.nav .s4-nav-pill');
 await p.locator('.nav button.item', { hasText: 'Month End' }).click(); await p.waitForTimeout(400);
 const after = await box('nav.nav .s4-nav-pill');

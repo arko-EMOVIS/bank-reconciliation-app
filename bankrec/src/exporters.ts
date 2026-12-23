@@ -37,10 +37,15 @@ function plainSheet(ws: ExcelJS.Worksheet, freezeRow?: number) {
   ws.views = [{ showGridLines: false, ...(freezeRow ? { state: 'frozen' as const, ySplit: freezeRow } : {}) }];
 }
 
-/** Title (18 pt bold) in A1, subtitle (10 pt grey) in A2, thick pink line across the table width in row 3. */
+/** Merges one row's cells from..to into its first cell. Text that isn't a table value (titles, notes, section headings) sits in a merged
+ *  cell across the table, so it never sets the width of the column it starts in (Excel's AutoFit skips merged cells). */
+const across = (ws: ExcelJS.Worksheet, row: number, from: number, to: number) => ws.mergeCells(row, from, row, to);
+
+/** Title (18 pt bold) in A1, subtitle (10 pt grey) in A2, both merged across the table, thick pink line across the table width in row 3. */
 function titleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, cols: number) {
   const a1 = ws.getCell('A1'); a1.value = title; a1.font = { bold: true, size: 18, color: { argb: DARK } }; a1.alignment = { vertical: 'middle' };
   const a2 = ws.getCell('A2'); a2.value = subtitle; a2.font = { size: 10, color: { argb: MUTED } }; a2.alignment = { vertical: 'middle' };
+  across(ws, 1, 1, cols); across(ws, 2, 1, cols);
   ws.getRow(1).height = 30; ws.getRow(2).height = 18; ws.getRow(3).height = 6;
   for (let c = 1; c <= cols; c++) ws.getCell(3, c).border = { bottom: line(PINK, 'thick') };
 }
@@ -208,7 +213,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   const tied = t.state === 'ok';
   wsT.getCell('A4').value = `Period Ending ${fmtLongDate(t.close)} · ${tied ? 'Ties Out' : t.label.replace(/^✓ /, '')} (as of ${fmtStamp(new Date().toISOString())})`;
   wsT.getCell('A4').font = { bold: true, color: { argb: tied ? GREEN_TXT : RED_TXT } };
-  wsT.getRow(4).height = 22; wsT.getCell('A4').alignment = { vertical: 'middle' };
+  wsT.getRow(4).height = 22; wsT.getCell('A4').alignment = { vertical: 'middle' }; across(wsT, 4, 1, 5);
   // supporting schedules go below the reconciliation; each is numbered and the reconciliation points at it ("Sch. n")
   const defs: { key: string; title: string; items: TieItem[]; show: boolean }[] = [
     { key: 'open', title: `SAP Documents Not Matched Yet – Deposits in Transit / Outstanding Payments (posted on or before ${fmtDate(t.close)})`, items: t.sapOpen, show: true },
@@ -245,9 +250,9 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const section = (row: number, text: string) => {
       ws.getRow(row).height = 24;
       for (const c of 'BCD') { const x = ws.getCell(`${c}${row}`); x.fill = fill(HEAD_FILL); x.border = { bottom: line(PINK) }; x.alignment = { vertical: 'middle', indent: 1 }; }
-      ws.getCell(`B${row}`).value = text; ws.getCell(`B${row}`).font = { bold: true, size: 11, color: { argb: DARK } };
+      ws.getCell(`B${row}`).value = text; ws.getCell(`B${row}`).font = { bold: true, size: 11, color: { argb: DARK } }; across(ws, row, 2, 4);
     };
-    const label = (row: number, text: string) => { ws.getRow(row).height = 22; const b = ws.getCell(`B${row}`); b.value = text; b.font = { bold: true, color: { argb: PINK } }; b.alignment = { vertical: 'middle', indent: 1 }; };
+    const label = (row: number, text: string) => { ws.getRow(row).height = 22; const b = ws.getCell(`B${row}`); b.value = text; b.font = { bold: true, color: { argb: PINK } }; b.alignment = { vertical: 'middle', indent: 1 }; across(ws, row, 2, 4); };
     const rng = (k: string) => `E${at[k].from}:E${at[k].to}`;
     const through = t.bankEndDate && t.bankEndDate >= t.start && t.bankEndDate <= t.close ? t.bankEndDate : t.close;
     let row = 6;
@@ -258,7 +263,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const bEnd = row; S(row++, 'Bank Ending Balance per Statement', v(t.bankEnd), { input: true, note: t.endNote });
     S(row++, 'Difference (should be 0)', F(`IF(OR(C${bBegin}="",C${bEnd}=""),"",C${bCalc}-C${bEnd})`, t.bankCheck), { check: true });
     // continuity (#185): this month's beginning balance against last month's ending
-    if (t.contDiff) { ws.getCell(`B${row}`).value = `Beginning Balance Doesn't Match Last Month's Ending Balance (${fmtMoney(t.prevEnd)}) by ${fmtMoney(t.contDiff)}`; ws.getCell(`B${row}`).font = { bold: true, color: { argb: RED_TXT } }; row++; }
+    if (t.contDiff) { ws.getCell(`B${row}`).value = `Beginning Balance Doesn't Match Last Month's Ending Balance (${fmtMoney(t.prevEnd)}) by ${fmtMoney(t.contDiff)}`; ws.getCell(`B${row}`).font = { bold: true, color: { argb: RED_TXT } }; across(ws, row, 2, 4); row++; }
     row++;
     section(row++, `B. Reconciliation – Bank to ${e.clears ? 'SAP Bank Balance (Book)' : 'SAP Balance'}`);
     label(row++, 'Balance per Bank');
@@ -299,9 +304,11 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   let r0 = summaryEnd + 3;
   for (const L of lists) {
     // schedule: bold title with a pink underline, grey header row, body rows with thin grey lines, total with a pink line above
-    const h = wsT.getRow(r0); h.height = 24;
-    for (let c = 1; c <= 5; c++) { const x = h.getCell(c); x.border = { bottom: line(PINK) }; x.alignment = { vertical: 'middle' }; }
-    h.getCell(1).value = `Schedule ${L.n} – ${L.title}`; h.getCell(1).font = { bold: true, size: 11, color: { argb: DARK } };
+    const title = `Schedule ${L.n} – ${L.title}`;
+    const h = wsT.getRow(r0); h.height = title.length > 115 ? 36 : 24;   // a merged cell doesn't grow by itself: a long title gets two lines
+    for (let c = 1; c <= 5; c++) { const x = h.getCell(c); x.border = { bottom: line(PINK) }; x.alignment = { vertical: 'middle', wrapText: true }; }
+    h.getCell(1).value = title; h.getCell(1).font = { bold: true, size: 11, color: { argb: DARK } };
+    across(wsT, r0, 1, 5);
     header(wsT, r0 + 1, ['Date', 'Description', 'SAP Document', 'Note', 'Amount'], undefined, [5]);
     let rr = r0 + 2;
     const first = rr;
@@ -314,7 +321,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const tr = wsT.getRow(rr); tr.getCell(4).value = 'Total'; tr.getCell(5).value = { formula: L.items.length ? `SUM(E${first}:E${rr - 1})` : '0', result: L.items.reduce((a, x) => a + x.cents, 0) / 100 };
     totalRow(wsT, rr, 5, [5], { 5: MONEY }); tr.getCell(4).alignment = RIGHT;
     at[L.key] = { total: `E${rr}`, from: first, to: Math.max(first, rr - 1) };
-    if (L.key === 'ign' && t.netZeroCents !== 0) { rr++; wsT.getCell(`B${rr}`).value = `The Nets to $0 transactions add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.`; wsT.getCell(`B${rr}`).font = { bold: true, color: { argb: RED_TXT } }; }
+    if (L.key === 'ign' && t.netZeroCents !== 0) { rr++; wsT.getCell(`B${rr}`).value = `The Nets to $0 transactions add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.`; wsT.getCell(`B${rr}`).font = { bold: true, color: { argb: RED_TXT } }; wsT.getCell(`B${rr}`).alignment = { vertical: 'middle', wrapText: true }; wsT.getRow(rr).height = 32; across(wsT, rr, 2, 5); }
     r0 = rr + 2;
   }
   for (const d of defs.filter(x => !x.show)) at[d.key] = { total: 'E1', from: 1, to: 1 };
@@ -328,7 +335,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   let so = r0;
   wsT.getRow(so).height = 24;
   for (const c of 'BCD') { const x = wsT.getCell(`${c}${so}`); x.fill = fill(HEAD_FILL); x.border = { bottom: line(PINK) }; x.alignment = { vertical: 'middle', indent: 1 }; }
-  wsT.getCell(`B${so}`).value = 'Sign-Off'; wsT.getCell(`B${so}`).font = { bold: true, size: 11, color: { argb: DARK } };
+  wsT.getCell(`B${so}`).value = 'Sign-Off'; wsT.getCell(`B${so}`).font = { bold: true, size: 11, color: { argb: DARK } }; across(wsT, so, 2, 4);
   so++;
   for (const who of ['Prepared by', 'Reviewed by']) {
     so++; wsT.getRow(so).height = 26;
@@ -340,7 +347,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   }
   so++;
   wsT.getCell(`B${so}`).value = `Pink-tinted cells are balances keyed in from the bank statement and SAP. Generated ${exported} with Bank Reconciliation.`;
-  wsT.getCell(`B${so}`).font = { italic: true, size: 9, color: { argb: MUTED } };
+  wsT.getCell(`B${so}`).font = { italic: true, size: 9, color: { argb: MUTED } }; across(wsT, so, 2, 5);
 
   // print-friendly: landscape, one page wide, header row repeats
   wb.eachSheet(ws => {
@@ -391,7 +398,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
       const T = wsB.getRow(lb + 1); T.getCell(1).value = 'Total'; T.getCell(4).value = { formula: `SUBTOTAL(109,D5:D${lb})`, result: bank.reduce((a, b) => a + b.cents, 0) / 100 };
       totalRow(wsB, lb + 1, 8, [4], fb);
       wsB.autoFilter = { from: 'A4', to: `H${lb}` };
-    } else { wsB.getCell('A5').value = 'Nothing unmatched.'; wsB.getCell('A5').font = { italic: true, color: { argb: MUTED } }; }
+    } else { wsB.getCell('A5').value = 'Nothing unmatched.'; wsB.getCell('A5').font = { italic: true, color: { argb: MUTED } }; across(wsB, 5, 1, 8); }
 
     /* SAP: the existing unmatched columns + Notes to fill in */
     const wsS = wb.addWorksheet(`${code} Unmatched SAP`);
@@ -410,7 +417,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
       const T = wsS.getRow(ls + 1); T.getCell(1).value = 'Total'; T.getCell(4).value = { formula: `SUBTOTAL(109,D5:D${ls})`, result: sap.reduce((a, x) => a + x.item.cents, 0) / 100 };
       totalRow(wsS, ls + 1, 13, [4, 11], fs_);
       wsS.autoFilter = { from: 'A4', to: `M${ls}` };
-    } else { wsS.getCell('A5').value = 'Nothing unmatched.'; wsS.getCell('A5').font = { italic: true, color: { argb: MUTED } }; }
+    } else { wsS.getCell('A5').value = 'Nothing unmatched.'; wsS.getCell('A5').font = { italic: true, color: { argb: MUTED } }; across(wsS, 5, 1, 13); }
   }
 
   wb.eachSheet(ws => { ws.pageSetup = { ...ws.pageSetup, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' }; });

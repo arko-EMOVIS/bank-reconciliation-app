@@ -83,6 +83,11 @@ async function contrast(p) {
     const parse = s => { const m = s.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
     const EXEMPT = ':disabled, [aria-disabled="true"], .todo.zero, .gl-row.other, .hm-redo, .je-opt:not(.has):not(:focus-within), .co-card.st-none, .toast, .desc-tip, .sel-list, input, textarea, select, option';
     const out = []; const seen = new Set();
+    for (const i of document.querySelectorAll('.s4-nav-pill, .s4-button-group-ink:not([hidden]) > :last-child')) {   // a highlight always carries its label
+      const q = i.getBoundingClientRect(); if (!q.width || !q.height) continue;
+      const cur = i.closest('.s4-button-group, .s4-nav-rail-items').querySelector(':scope > :is([aria-current="page"], [aria-pressed="true"])');
+      if (cur && ![...i.firstElementChild.children].some(c => { const r = c.getBoundingClientRect(); return Math.abs(r.left - q.left) < 1.5 && Math.abs(r.top - q.top) < 1.5 && c.textContent === cur.textContent; })) out.push(`the highlight on "${cur.textContent}" does not carry its label`);
+    }
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {
       if (!n.textContent.trim()) continue;
@@ -95,7 +100,13 @@ async function contrast(p) {
       let hidden = false; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.overflow !== 'visible') { const q = e.getBoundingClientRect(); if (rect.bottom <= q.top + 1 || rect.top >= q.bottom - 1 || rect.right <= q.left + 1 || rect.left >= q.right - 1) { hidden = true; break; } } } if (hidden) continue;
       // only text that is on top (not covered by a dialog's backdrop or a menu)
       const top = document.elementFromPoint(Math.min(innerWidth - 1, rect.left + rect.width / 2), Math.min(innerHeight - 1, rect.top + rect.height / 2));
-      if (!top || !(el.contains(top) || top.contains(el))) continue;
+      // Orion 2 (0112 / 0114): the selected label people see is the copy in the sliding highlight, over the real one – measure the copy that lies on
+      // the highlight (the front one), not the real label under it nor the copies the highlight clips away
+      const ink = el.closest('.s4-nav-pill, .s4-button-group-ink > :last-child');
+      if (el.closest('.s4-button-group-ink > :first-child')) continue;
+      if (ink) { const q = ink.getBoundingClientRect(), mx = rect.left + rect.width / 2, my = rect.top + rect.height / 2;
+        if (mx < q.left || mx > q.right || my < q.top || my > q.bottom || !top || !top.closest('.s4-nav-rail-items, .s4-button-group')) continue;
+      } else if (!top || !(el.contains(top) || top.contains(el)) || el.closest('.s4-nav-rail-items:has(> .s4-nav-pill) > [aria-current="page"], [data-s4-ink] > [aria-pressed="true"]')) continue;
       // background = most common colour in the text's box with the text hidden
       const counts = new Map();
       for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 9; xx++) {

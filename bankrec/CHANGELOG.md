@@ -436,3 +436,11 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - **#301 Known Variances carry forward**: an item is entered once and counts every month after until it is marked Resolved (it then ends the month before; earlier months keep it). Change Amount ends the old item and starts the new amount this month, so earlier months keep the amount they tied with. The card sits right under the tie-out cards, shows "Since <month>" per item and how many came from earlier months. `KnownItem.until`, `activeKnown()` in `core/tieout.ts`, `store.setMetaMany` (one Undo).
 - Checks: `scripts/v10_check.ts` (in `check:data`); UI checks updated for the copy boxes and the Import FAB.
 - package.json version 10.0.0.
+
+## v10.1.0 (2026-12-23) – Orion 2.2.1, merged titles in the Excel reports
+- **Excel reports** (Bank Reconciliation and Unmatched Transactions): titles, subtitles, the period line, schedule titles, section headings and notes are merged across their table (`across()` in `src/exporters.ts`), so a long title no longer counts toward the width of the Date / G/L Account column (AutoFit skips merged cells). Long schedule titles wrap to two lines. Table headers and rows are never merged, so sort and filter work as before.
+- **Orion 2.2.1** (from 1.3.0). What shows: the current screen in the menu is a strong accent, the picked option of a segmented filter and pressed filter chips are inverted neutral (dark in light mode, light in dark mode). The picked owner in a Transactions row is neutral too, as JE / Pay (was pink).
+- **Sliding highlights** carry copies of their labels (Orion 0112 / 0114): `useInk` / `useNavPill` in `ui.tsx` share `useHighlight` and `inkCopies`.
+- **Containers**: Orion 2.0 makes every card a container, so the app's container queries are named (`rec`, `je`, `tie`, `figs`) and Dashboard cards opt out (`container-type: normal`), which keeps their rows lined up.
+- Checks: new `scripts/excel_merge_check.ts` (in `check:data`); `visual_check.mjs` measures a selected label on the highlight's copy (the one people see) and fails a highlight without its label; `delete_check.mjs` reads the new position names.
+- package.json version 10.1.0.
