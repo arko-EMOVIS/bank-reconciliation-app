@@ -96,7 +96,8 @@ ok(await p.locator('button.todo').count() > 0, 'desktop: the chips are buttons')
 await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await p.waitForTimeout(900);
 const card = p.locator('.co-card.st-open, .co-card.st-tied, .co-card.st-off').first();
 ok(await p.locator('button.todo').count() === 0, 'phone: no chip is a button');
-ok(await card.locator('.todo.plain').count() >= 3, 'phone: the chips are plain text');
+ok(await card.locator('.todo.plain').count() >= 1, 'phone: the chips are plain text');
+ok((await p.locator('.todo').allInnerTexts()).every(t => !/^0\b/.test(t.trim())), 'v11: only what is left to do is listed, never "0 …"');
 ok(await card.locator('.todo').evaluateAll(els => els.every(e => e.tabIndex < 0 && getComputedStyle(e).cursor !== 'pointer' && getComputedStyle(e).borderTopColor === 'rgba(0, 0, 0, 0)')), 'phone: chips are not focusable and have no button look');
 const body = await p.locator('.dash').innerText();
 ok(!/enter on Month End/.test(body) && /enter on a computer/.test(body), 'phone: the hint says "on a computer", not "on Month End"');

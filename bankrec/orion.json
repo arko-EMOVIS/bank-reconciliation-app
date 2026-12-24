@@ -1,6 +1,6 @@
 {
   "about": "Orion app record (decision 0075). Kept by node <skill>/scripts/upgrade.mjs; edit \"overrides\" and \"ignore\" by hand.",
-  "orion": "2.2.1",
+  "orion": "2.3.0",
   "load": {
     "files": [
       "src/orion/inter-app.woff2",
@@ -27,6 +27,5 @@
     }
   },
   "overrides": [],
-  "ignore": [],
-  "notes": "React app: CSS only (orion.js is not loaded; React owns the DOM). Lean core + data + copy packs. inter-app.woff2 is the full Inter variable font under the subset's name (ss01/cv09); restore it after an upgrade (src/orion/README.md)."
+  "ignore": []
 }

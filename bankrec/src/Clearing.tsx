@@ -94,7 +94,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
                   {ln && <td className="ln faint">{k + 1}</td>}
                   <td className="docc">{l.isTotal ? 'Total' : <span className="chip">{l.doc}</span>}{!l.isTotal && l.date && l.date !== day.date && <small className="faint"> {fmtDate(l.date)}</small>}</td>
                   <td className="mono">{l.gl}</td><td className="gap" />
-                  <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r s4-num"><Money c={l.cents} copy={false} /></td>
+                  <td><span className={`drcr ${l.dc === 'Debit' ? 'dr' : 'cr'}`}>{l.dc}</span></td><td className="r s4-num"><Money c={l.cents} copy={false} plain /></td>
                   <td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" /><td className="gap" />
                   <td className="nowrap">{l.text}</td>
                 </tr>))}</tbody>
@@ -105,7 +105,7 @@ export function Clearing({ s, entity, ym, data, toast, go }: { s: Store; entity:
             <div className="clr-copy">
               <div className="col gap-3px minw-0">
                 <span className="row wrap gap-2 fs-13">
-                  <span className="muted">Debits <Money c={dr} copy={false} /> · Credits <Money c={cr} copy={false} /></span>
+                  <span className="muted">Debits <Money c={dr} copy={false} plain /> · Credits <Money c={cr} copy={false} plain /></span>
                   {dr === cr ? <span className="badge b-ok s4-status" data-tone="success">Balanced</span> : <span className="badge b-bad s4-status" data-tone="error">Out of Balance</span>}
                 </span>
                 <span className="faint clr-help" title="Copies GL, Amount and Text with the blank fields in between kept, same as the Clearing sheet. Debit/Credit is left blank – pick it by hand in SAP.">Debit/Credit is left blank – pick it in SAP.</span>

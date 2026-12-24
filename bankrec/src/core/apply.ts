@@ -19,6 +19,8 @@ export interface ImportReport {
   vanished: string[];
   /** rows removed earlier as duplicate imports – not brought back */
   removedSkipped: number;
+  /** SAP lines removed by hand on the General Ledger (#317) – not brought back */
+  removedSapSkipped: number;
   /** rows that couldn't be read (their text) */
   skipped: string[];
   /** SAP lines already in the app whose text / cleared flag changed in SAP */
@@ -37,7 +39,7 @@ export interface ImportReport {
 
 export const emptyReport = (file: string, kind: string, warnings: string[] = []): ImportReport => ({
   file, kind, addedTxns: 0, dupTxns: 0, updatedTxns: 0, addedSap: 0, dupSap: 0, warnings: [...warnings], rows: 0,
-  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [], missingSap: [], afterClosing: 0, beforeStart: 0,
+  merged: [], possibleDups: [], vanished: [], removedSkipped: 0, removedSapSkipped: 0, skipped: [], updatedSap: 0, nowCleared: [], otherCompany: [], missingSap: [], afterClosing: 0, beforeStart: 0,
 });
 
 /** The company names the banks print on every row (#143), confirmed from exports with the company code in their name.
@@ -102,7 +104,7 @@ const sapKey = (s: RawSap, entity: string) => `${entity}|${s.doc}|${s.cents}|${s
 const sapIdentity = (s: { doc: string; date: string; cents: number; gl: string }, entity: string) => `${entity}|${s.doc}|${s.date}|${s.cents}|${s.gl}`;
 
 /** For each incoming line, the SAP line already in the app that it is (same identity; same text first, then in order), or undefined. */
-export function findSapLines(store: Store, entity: string, lines: RawSap[]): (SapItem | undefined)[] {
+export function findSapLines(store: Pick<Store, 'sap'>, entity: string, lines: RawSap[]): (SapItem | undefined)[] {
   const pool = new Map<string, SapItem[]>();
   for (const x of store.sap) if (x.entity === entity) (pool.get(sapIdentity(x, entity)) ?? pool.set(sapIdentity(x, entity), []).get(sapIdentity(x, entity))!).push(x);
   const out: (SapItem | undefined)[] = lines.map(() => undefined);
@@ -112,6 +114,16 @@ export function findSapLines(store: Store, entity: string, lines: RawSap[]): (Sa
   // pass 2: same identity, text changed in SAP – pair the rest in order
   lines.forEach((l, i) => { if (out[i]) return; const x = pool.get(sapIdentity(l, entity))?.find(c => !used.has(c.id)); if (x) { used.add(x.id); out[i] = x; } });
   return out;
+}
+
+/** #317 – which incoming lines are ones the user removed on the General Ledger. A line still in the app is always matched first (`found`),
+ *  so of two identical lines only the removed one stays out. */
+export function removedSapLines(store: Store, entity: string, lines: RawSap[], found: (SapItem | undefined)[]): Set<number> {
+  const gone = (store.removedSap ?? []).map(x => x.line).filter(x => x.entity === entity);
+  if (!gone.length) return new Set();
+  const left = lines.map((_, i) => i).filter(i => !found[i]);
+  const hit = findSapLines({ sap: gone }, entity, left.map(i => lines[i]));
+  return new Set(left.filter((_, k) => hit[k]));
 }
 
 /** A new SAP line's ID: the same hash as always (old key + occurrence), never one already in use. */
@@ -237,9 +249,10 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
       if (beforeGlStart(store, ent, s.date)) { rep.beforeStart++; continue; }   // #307
       (byEnt.get(ent) ?? byEnt.set(ent, []).get(ent)!).push(s);
     }
-    const ids = new Set(store.sap.map(x => x.id));
+    const ids = new Set([...store.sap, ...(store.removedSap ?? []).map(x => x.line)].map(x => x.id));
     for (const [ent, lines] of byEnt) {
       const found = findSapLines(store, ent, lines);
+      const gone = removedSapLines(store, ent, lines, found);
       // SAP exports list open items: an open line the app has, dated inside this export's range on the same GL, that isn't in it
       // any more was reversed or cleared in SAP (#187). Lines outside the range are never flagged – a partial export proves nothing.
       const inFile = new Set(found.filter(Boolean).map(x => x!.id));
@@ -262,6 +275,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
           rep.updatedSap++;
           return;
         }
+        if (gone.has(i)) { rep.removedSapSkipped++; return; }
         const item: SapItem = { id: newSapId(base, n, ids), entity: ent, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
         store.sap.push(item); rep.addedSap++;
       });
@@ -269,6 +283,7 @@ export function applyImport(store: Store, r: ImportResult, fileName: string, ent
     }
     if (rep.beforeStart) { const st = [...byEnt.keys(), entityChoice ?? E].map(e => store.entities.find(x => x.code === e)?.glImportStart).find(Boolean);
       rep.warnings.push(`${rep.beforeStart} line${rep.beforeStart === 1 ? '' : 's'} left out – dated before the company's GL Import Start Date${st ? ` (${fmtDate(st)})` : ''}.`); }
+    if (rep.removedSapSkipped) rep.warnings.push(`${rep.removedSapSkipped} line${rep.removedSapSkipped === 1 ? '' : 's'} left out – removed earlier on the General Ledger (put ${rep.removedSapSkipped === 1 ? 'it' : 'them'} back there, under Removed).`);
     const left = rep.otherCompany.reduce((a, x) => a + x.count, 0);
     if (left) rep.warnings.push(`${left} line${left === 1 ? '' : 's'} left out – on another company's GL (${rep.otherCompany.map(x => `${x.gl} – ${x.entity}`).join(', ')}).`);
     if (rep.missingSap.length) rep.warnings.push(`${rep.missingSap.length} SAP Document line${rep.missingSap.length === 1 ? ' is' : 's are'} no longer in SAP's open items – reversed or cleared in SAP? Choose below.`);

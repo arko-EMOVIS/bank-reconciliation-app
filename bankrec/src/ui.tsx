@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { Children, cloneElement, createContext, createElement, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CHIP_LABEL, type Status } from './core/derive';
 import { fmtMoney } from './core/util';
@@ -100,9 +100,9 @@ export function bracketText(t: string | undefined): ReactNode {
 }
 
 /** An amount. By default a chip: click it to copy the amount (no sign, no parentheses – the way SAP and the copy boxes take it). */
-export function Money({ c, bold, plus, copy = true }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean }) {
+export function Money({ c, bold, plus, copy = true, plain }: { c: number | undefined; bold?: boolean; plus?: boolean; copy?: boolean; /** no green for a positive amount (a list where the side is said another way) */ plain?: boolean }) {
   const [done, tick, flash, bad, failed] = useCopied();
-  const cls = `num ${c !== undefined && c > 0 ? 'pos' : 'neg'}`;
+  const cls = `num ${c !== undefined && c > 0 && !plain ? 'pos' : 'neg'}`;
   const text = fmtMoney(c, { plus });
   if (!copy || c === undefined) return <span className={`${cls} ${bold ? 'fw-600' : ''}`}>{bracketed(text)}</span>;
   const go = (e: { preventDefault: () => void; stopPropagation: () => void; currentTarget: Element }) => { e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; void copyText(value).then(ok => { if (ok) { flash(); copiedPill(el); } else failed(); }); };
@@ -481,18 +481,29 @@ export function useSort<T>(items: T[], keys: Record<string, (x: T) => SortVal>, 
 /** The label copies Orion's sliding highlights carry since 2.0 (decisions 0112 / 0114; `S4.util.inkCopies`): the real labels never change
  *  colour, the highlight brings its own copy of every item, held still under it, so a label turns exactly where it is covered.
  *  `layer` is an empty element React never fills. Every read comes before any write. */
-const COPY_PROPS = ['flex-direction', 'row-gap', 'column-gap', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'font-feature-settings', 'white-space', '--s4-icon-size'];
+const COPY_PROPS = ['display', 'justify-content', 'justify-items', 'align-items', 'text-align', 'overflow-wrap', 'flex-direction', 'row-gap', 'column-gap', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'font-feature-settings', 'white-space', '--s4-icon-size'];
 function inkCopies(layers: HTMLElement[], items: HTMLElement[], x: number, y: number) {
   const html = items.map(b => `<span>${b.innerHTML.replace(/ (id|data-testid)="[^"]*"/g, '')}</span>`).join('');
   const styles = items.map(o => {
     const r = o.getBoundingClientRect(), s = getComputedStyle(o);
     if (!r.width) return 'display:none';
-    return `left:${r.left - x}px;top:${r.top - y}px;width:${r.width}px;height:${r.height}px` + COPY_PROPS.map(p => { const v = s.getPropertyValue(p); return v ? `;${p}:${v}` : ''; }).join('');
+    return `position:absolute;left:${r.left - x}px;top:${r.top - y}px;width:${r.width}px;height:${r.height}px` + COPY_PROPS.map(p => { const v = s.getPropertyValue(p); return v ? `;${p}:${v}` : ''; }).join('');
   });
   for (const l of layers) {
     if (l.dataset.html !== html) { l.innerHTML = html; l.dataset.html = html; }
     styles.forEach((st, i) => { (l.children[i] as HTMLElement).style.cssText = st; });
   }
+}
+/** Orion 2.3's moving window (decision 0126, `S4.util.win` / `winAt`): the highlight slides and changes size by transform alone. `Win` is
+ *  its four nested squares (the innermost holds the label copies); `winAt` gives each square's translate for a box at x, y, w, h (physical
+ *  px) inside something whose largest side is `s`. */
+export const Win = () => createElement('s4-w1', null, createElement('s4-w2', null, createElement('s4-w3', null, createElement('s4-w4'))));
+const winHold = (el: Element) => el.querySelector<HTMLElement>('s4-w4')!;
+function winAt(el: HTMLElement, x: number, y: number, w: number, h: number, s: number) {
+  s *= 2;
+  const a = s - w, set = (n: number, tx: number, ty: number) => el.style.setProperty(`--_w${n}`, `${tx}px ${ty}px`);
+  el.style.setProperty('--_ws', s + 'px'); el.style.setProperty('--_wh', h + 'px'); el.style.setProperty('--_wy', y + 'px');
+  set(0, x - a, y + h - s); set(1, a, 0); set(2, 0, s - h); set(3, -a, 0); set(4, a - x, -y);
 }
 /** Runs `place` when `key` changes (sliding) and when the box or an item changes size, its contents change or the font arrives (without
  *  sliding). Changes inside the highlight itself (its copies) are ignored. */
@@ -515,16 +526,16 @@ function useHighlight(ref: RefObject<HTMLElement | null>, key: unknown, itemSel:
 }
 
 /** Orion's sliding navigation highlight (`.s4-nav-pill`, what nav-bar.js does): placed over the current `.s4-nav-item` in `ref`
- *  as --_y/--_h, carrying the items' copies; `data-animate` only once it has been placed, so nothing slides in from 0 on load. */
+ *  as a moving window, carrying the items' copies; `data-animate` only once it has been placed, so nothing slides in from 0 on load. */
 export function useNavPill(ref: RefObject<HTMLElement | null>, key: unknown) {
   useHighlight(ref, key, ':scope > .s4-nav-item', ':scope > .s4-nav-pill', (el, pill, items, animate) => {
     const a = items.find(i => i.getAttribute('aria-current') === 'page');
     const r = el.getBoundingClientRect();
-    inkCopies([pill.firstElementChild as HTMLElement], items, r.left + el.clientLeft - el.scrollLeft, r.top + el.clientTop - el.scrollTop);
+    inkCopies([winHold(pill)], items, r.left + el.clientLeft - el.scrollLeft, r.top + el.clientTop - el.scrollTop);
     items.forEach(i => i.style.setProperty('--_hl-h', i.offsetHeight + 'px'));   // the hover layer's round end
     if (!a) return;
     pill.toggleAttribute('data-animate', animate && !!pill.dataset.placed);
-    pill.style.setProperty('--_y', a.offsetTop + 'px'); pill.style.setProperty('--_h', a.offsetHeight + 'px');
+    winAt(pill, a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight, Math.max(el.clientWidth, el.scrollHeight));
     pill.dataset.placed = '1';
   });
 }
@@ -538,14 +549,13 @@ export function useInk(ref: RefObject<HTMLElement | null>, key: unknown) {
     if (!b || !b.offsetWidth) { g.removeAttribute('data-s4-ink'); ink.hidden = true; return; }
     g.setAttribute('data-s4-ink', ''); ink.hidden = false;
     const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect(), x = gr.left + g.clientLeft, y = gr.top + g.clientTop;
-    inkCopies([...ink.children].map(c => c.firstElementChild as HTMLElement), items, x, y);
+    inkCopies([...ink.children].map(winHold), items, x, y);
     ink.toggleAttribute('data-animate', animate && !!ink.dataset.placed);
-    ink.style.setProperty('--_left', br.left - x + 'px'); ink.style.setProperty('--_top', br.top - y + 'px');
-    ink.style.setProperty('--_width', br.width + 'px'); ink.style.setProperty('--_height', br.height + 'px');
+    winAt(ink, br.left - x, br.top - y, br.width, br.height, Math.max(gr.width, gr.height));
     ink.dataset.placed = '1';
   });
 }
-const Ink = () => <span className="s4-button-group-ink" aria-hidden="true"><span><span /></span><span><span /></span></span>;
+const Ink = () => <span className="s4-button-group-ink" aria-hidden="true"><span className="s4-win"><Win /></span><span className="s4-win"><Win /></span></span>;
 
 /** A connected button group that sets one value (the Ink Track): options are `.s4-button`s with aria-pressed. */
 export function InkGroup<T extends string>({ value, onChange, options, label, className = '', testId, size = 'xs' }: {

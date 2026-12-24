@@ -173,7 +173,7 @@ await page.click('nav button.item:has-text("Transactions")'); await page.waitFor
 await pick(page, 'aria-label=Month', MAP('2026-10')); await page.waitForTimeout(300);
 await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
-ok(octRows.length === 4 && octRows.every(r => /from Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
+ok(octRows.length === 4 && octRows.every(r => /From Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
 await shot('07-october');
 // Oct doesn't tie: export asks first (#182)
 await page.click('button[aria-label="Export the rec to Excel"]');

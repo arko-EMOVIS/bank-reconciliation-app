@@ -52,11 +52,13 @@ export function Dashboard({ s, ym, setEntity, go, openImport, askRestore, phone 
   const withCarry = active.filter(c => c.state === 'closed' && c.carry).length, needFlag = active.filter(c => c.state === 'unflagged').length;
   const open = (code: string, v: string) => { setEntity(code); go(v); };
 
+  const parts = [{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: needFlag, cls: 'seg-warn', title: 'Items not flagged yet' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }];
   return (
     <div className="col dash gap-18px">
       <div className="dash-head card s4-card pad">
         <div><div className="k">{monthLabel(ym)} Month End</div><div className="big">{closed} of {active.length} {active.length === 1 ? 'company' : 'companies'} reconciled{withCarry ? ` (${withCarry} with carry-over)` : ''}{needFlag ? ` · ${needFlag} ${needFlag === 1 ? 'needs' : 'need'} flagging` : ''}</div>{cos.length > active.length && <div className="sub faint">{cos.length - active.length} more with no data this month</div>}</div>
-        <StackBar testId="dash-progress" label={`${closed} of ${active.length} reconciled`} parts={[{ n: closed, cls: 'seg-ok', title: 'Reconciled' }, { n: active.filter(c => c.state === 'tied').length, cls: 'seg-pur', title: 'Balances tie – work still open' }, { n: needFlag, cls: 'seg-warn', title: 'Items not flagged yet' }, { n: active.filter(c => c.state === 'off').length, cls: 'seg-bad', title: 'Off' }, { n: active.filter(c => c.state === 'open').length, cls: 'seg-mute', title: 'In progress' }]} />
+        <div className="dash-prog"><StackBar testId="dash-progress" label={`${closed} of ${active.length} reconciled`} parts={parts} />
+          <div className="legend" aria-hidden="true">{parts.filter(p => p.n > 0).map(p => <span key={p.title}><i className={p.cls} /><b>{p.n}</b> {p.title}</span>)}</div></div>
       </div>
       <div className="dash-grid">
         {cos.map(c => <CoCard key={c.e.code} c={c} ym={ym} open={open} phone={phone} />)}
@@ -117,9 +119,10 @@ function CoCard({ c, ym, open, phone }: { c: Co; ym: string; open: (code: string
           <span className="faint fs-12">{done} of {total} transactions matched</span>
         </div>
         <div className="co-todo">
-          {todo.map(([label, n, v]) => phone // a phone can't open those screens: plain text, not a button
-            ? <span key={label} className={`todo plain ${n ? '' : 'zero'}`}><b>{n}</b> {label}</span>
-            : <button key={label} className={`todo ${n ? '' : 'zero'}`} onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
+          {!todo.some(x => x[1]) && <span className="co-clear"><Icon name="ok" size={14} /> No transactions waiting</span>}
+          {todo.filter(x => x[1]).map(([label, n, v]) => phone // a phone can't open those screens: plain text, not a button
+            ? <span key={label} className="todo plain"><b>{n}</b> {label}</span>
+            : <button key={label} className="todo" onClick={() => open(e.code, v)}><b>{n}</b> {label}</button>)}
         </div>
         <button className="co-toggle" aria-expanded={more} aria-controls={id} onClick={() => setMore(m => !m)}>{more ? 'Hide Details' : 'Show Details'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
         {more && <div className="co-more" id={id}>

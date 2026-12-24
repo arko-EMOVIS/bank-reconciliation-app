@@ -5,7 +5,7 @@ import { periodKey, periods } from './core/derive';
 import { fmtMoney, monthLabel, monthName, monthOf, orderedEntities, recMonth } from './core/util';
 import { tieOut } from './core/tieout';
 void monthName;
-import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, useNavPill, Layer, layerOpen, bracketText, useFocusGuard, onCopyFail, scrollBehavior } from './ui';
+import { DescTip, Icon, Modal, useToast, Select, SegFilter, MorphName, Win, useNavPill, Layer, layerOpen, bracketText, useFocusGuard, onCopyFail, scrollBehavior } from './ui';
 import { Dashboard } from './Dashboard';
 import { useTestMode } from './testMode';
 import { Reconcile } from './Reconcile';
@@ -265,7 +265,7 @@ export default function App() {
           {!phone && <button type="button" className="s4-fab import-fab" aria-label="Import" data-testid="import-fab" onClick={() => setImportOpen(true)}><Icon name="upload" /><span className="s4-fab-label">Import</span></button>}
         </div>
         <div ref={navRef} className="s4-nav-rail-items">
-          <span className="s4-nav-pill" aria-hidden="true"><span /></span>
+          <span className="s4-nav-pill s4-win" aria-hidden="true"><Win /></span>
           {NavItem({ v: 'dashboard', icon: 'dash' })}
           <div className="nav-h s4-nav-rail-title">Reconcile</div>
           {NavItem({ v: 'reconcile', icon: 'list', count: attention || undefined })}
@@ -331,7 +331,7 @@ export default function App() {
           {noMonthData && <div className="empty s4-empty" data-testid="no-month-data"><h2 className="s4-empty-title">No Data for {monthLabel(ym)} in {entity}</h2><p className="s4-empty-text">{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}>Import Files</button></div>}
           {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
           {view === 'reconcile' && !data && <div className="empty s4-empty"><h2 className="s4-empty-title">No data yet</h2><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}>Import Files</button></div>}
-          {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} />}
+          {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} toast={toast.show} />}
           {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} focus={payFocus} />}
           {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}

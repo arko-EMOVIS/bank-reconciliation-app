@@ -1,5 +1,5 @@
 import { nav } from './history';
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ATTENTION, PENDING_HINT, STATUS_ORDER, filterOwners, isTheirs, meOf, ownersFor, type Row } from './core/derive';
 import type { EntityData } from './compute';
@@ -12,6 +12,8 @@ import { FxPairNote, PayQuick, flagPayment } from './Payments';
 import { JeQuick } from './JeSection';
 import { doUndo } from './UndoBar';
 import { unmatch } from './Unmatch';
+import { TransferCard } from './Transfer';
+import { linkedTransfer } from './core/transfers';
 import type { SapItem, Store } from './core/types';
 import { ownerIndex, ownerKey, payeeFor, ruleFor } from './core/rules';
 import { subType } from './core/normalize';
@@ -181,7 +183,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
         )}
         {(true) && (
           <div className="quick">
-            <Icon name="spark" size={14} />
+            {(ownerSugs.length > 0 || sugCount > 0 || review) && <Icon name="spark" size={14} />}
             {ownerSugs.length > 0 && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" title="Same owner as last time for the same description" onClick={() => { store.assignOwners(Object.fromEntries(ownerSugs.map(r => [r.txn.id, sugOwner(r)!]))); toast(`Assigned ${ownerSugs.length} from last time`); }}><Icon name="check" size={14} /> Assign {ownerSugs.length} Suggested Owner{ownerSugs.length === 1 ? '' : 's'}</button>}
             {(sugCount > 0 || review) && <button className={`btn sm s4-button ${review ? 'on' : 'tonal'}`} data-variant="tonal" data-size="xs" data-toggle aria-pressed={review} onClick={toggleReview} title={review ? 'Back to the normal order' : 'Put the transactions with a suggested match first, surest first – then accept them one at a time (Enter) and move on (N)'}>{review ? 'Back to Date Order' : `Review ${sugCount} Suggestion${sugCount === 1 ? '' : 's'}`}</button>}
             {tickedRows.length === 1 && <span className="faint fs-12_5" data-testid="tick-hint">1 ticked – tick another to match them to one SAP Document <button className="lnk" onClick={() => setTicked([])}>Clear</button></span>}
@@ -193,7 +195,7 @@ export function Reconcile({ entity, ym, data, focusId, focusTick, setFocusId, to
           <table className="t s4-table rec-tbl" style={{ '--own-w': `${ownColW(shown.map(r => ownersFor(s, r.txn.entity, r.txn.responsible)))}px` } as CSSProperties}>
             <thead><tr><th className="tick-col"><label className="s4-checkbox tick"><input type="checkbox" {...tl.all} aria-label="Select All Transactions" title="Tick every transaction shown (Ctrl+A); Escape clears the ticks" /><span className="s4-checkbox-box" /></label></th>{th('date', 'Date', 'date-col')}{th('desc', 'Description')}{th('amt', 'Amount', 'r amt-col')}{th('owner', 'Owner', 'own-col', { priority: 2 })}{th('status', 'Status', 'st-col')}<th className="act-col">Action</th>{th('docs', 'SAP Documents', 'docs-col', { priority: 1 })}</tr></thead>
             <tbody>
-              {shown.map(r => <TxnRow key={r.txn.id} r={r} tick={tl.box(r.txn.id)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
+              {shown.map(r => <TxnRow key={r.txn.id} s={s} r={r} tick={tl.box(r.txn.id)} me={me} people={ownersFor(s, r.txn.entity, r.txn.responsible)} sugOwner={sugOwner(r)} assign={p => assign(r, p)} toast={toast} sapById={sapById} accept={canAccept(r) && !r.txn.payment && r.txn.route !== 'je' && !r.txn.coding ? () => acceptRow(r) : undefined} selected={r.txn.id === selId} onSelect={() => { setSelId(r.txn.id); setFocusId(undefined); }} />)}
               {!visible.length && <tr><td colSpan={8}><div className="empty s4-empty p-40px">{main === 'open' && !sub && !q && !who ? <><h2>Nothing left to match 🎉</h2><div>{summary.total} transactions reviewed.</div></> : who ? `No transactions for ${who === '-' ? 'Unassigned' : who} here.` : q ? `No transactions match “${q.trim()}”.` : 'No transactions match.'}</div></td></tr>}
             </tbody>
           </table>
@@ -229,7 +231,7 @@ function ownColW(lists: string[][]): number {
   return Math.max(140, Math.min(w || 160, 320));
 }
 
-function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, assign, toast, tick }: { tick: ReturnType<ReturnType<typeof useTickList>['box']>; r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; accept?: () => void; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {
+function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, assign, toast, tick, s }: { s: Store; tick: ReturnType<ReturnType<typeof useTickList>['box']>; r: Row; selected: boolean; onSelect: () => void; sapById: Map<string, { doc: string }>; accept?: () => void; me: string; people: string[]; sugOwner?: string; assign: (p: string) => void; toast: Toast }) {
   const t = r.txn;
   const docs = r.docs;   // #257 – one source for the SAP Document numbers (matched lines, else the typed number)
   const sugDocs = r.sug && !r.sapLines.length ? [...new Set(r.sug.sapIds.map(id => sapById.get(id)?.doc ?? ''))] : [];
@@ -240,7 +242,7 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
       tabIndex={selected ? 0 : -1} aria-selected={selected} onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === ' ' || (e.key === 'Enter' && !selected)) { e.preventDefault(); e.stopPropagation(); onSelect(); } }}>
       <td className="tick-col" onClick={e => e.stopPropagation()}><label className="s4-checkbox tick"><input type="checkbox" {...tick} disabled={r.carried === 'out'} aria-label={`Select ${t.desc || t.type} to match with other transactions`} title="Tick several transactions to match them to the same SAP Documents – Shift-click or Shift+↓ for a range, Ctrl+A for all, Escape to clear" /><span className="s4-checkbox-box" /></label></td>
       <td><DateCopy iso={t.date} short /></td>
-      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}{t.desc && (subType(t) || t.note) && <small>{[subType(t), t.note].filter(Boolean).join(' · ')}</small>}{(r.ruleDiffers || r.payRuleDiffers) && !t.sapIds.length && <small className="c-warn" data-testid="rule-hint">A rule fits, but not its amount – open it to update the rule</small>}</div></td>
+      <td className="dcol"><div className="desc">{t.desc || <span className="muted">{t.type}</span>}<RowNotes r={r} s={s} />{(r.ruleDiffers || r.payRuleDiffers) && !t.sapIds.length && <small className="c-warn" data-testid="rule-hint">A rule fits, but not its amount – open it to update the rule</small>}</div></td>
       <td className="r s4-num"><Money c={t.cents} /></td>
       <td className="own-col" onClick={e => e.stopPropagation()}>
         {people.length <= 4 ? <span className="pp-row s4-chip-set" role="group" aria-label="Owner">{people.map((p, i) => {
@@ -249,14 +251,30 @@ function TxnRow({ r, accept, selected, onSelect, sapById, me, people, sugOwner, 
         })}</span>
           : <Select value={t.responsible} onChange={e => assign(e.target.value)} aria-label="Owner"><option value="">{sugOwner ? `${sugOwner}?` : 'Unassigned'}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</Select>}
       </td>
-      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={r.after ? `After Closing Day – In ${monthLabel(r.recYm)}` : `→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} label={pairLabel(r)} />}{r.carried === 'in' ? <span className="badge b-mute s4-status ml-6px" title="Carried over from last month">from {monthLabel(monthOf(t.date)).slice(0, 3)}</span>
-        : !r.carried && monthOf(t.date) !== r.recYm && <span className="badge b-mute s4-status ml-6px" title={`Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec`}>Closing Day</span>}{t.payment?.batch && <span className="badge b-mute s4-status ml-6px" title="One bank transaction that pays several vendors">Batch</span>}{t.possibleDupOf && <span className="badge b-warn s4-status ml-6px" data-tone="warning" title="Same date and amount as another Bank Transaction – open it to keep both or remove one">Possible Duplicate</span>}</td>
+      <td className="st-col">{r.carried === 'out' ? <Badge status="carried" label={`→ ${monthLabel(r.recYm)}`} /> : r.status === 'theirs' ? <Badge status="theirs" label={`${t.responsible}'s`} /> : r.status === 'diff' ? <PartialBadge variance={r.variance} group={(r.group?.txnIds.length ?? 0) > 1} /> : <Badge status={r.status} label={pairLabel(r)} />}</td>
       <td className="act-col" onClick={e => e.stopPropagation()}><QuickSort r={r} theirs={theirs} toast={toast} onOpen={onSelect} accept={accept} /></td>
       <td className="docs-col">{docs.slice(0, 2).map(d => <span key={d} className="chip mr-1" title={r.pending ? PENDING_HINT : undefined}>{d}</span>)}{docs.length > 2 && <span className="faint"> +{docs.length - 2}</span>}
         {!docs.length && r.sug && r.sug.kind !== 'net-zero' && <span className="chip sug-fill" title="Suggested SAP Document"><Icon name="spark" size={12} />{sugDocs.slice(0, 1).join('')}{sug > 1 ? ` +${sug - 1}` : ''}</span>}
         {t.coding && !docs.length && <span className="chip" title="Offset GL">{t.coding.gl}</span>}</td>
     </tr>
   );
+}
+
+/** The line under a row's description: its type and note, then whatever else is worth knowing about the row – in words, so the Status column
+ *  always holds exactly one status (v11). */
+function RowNotes({ r, s }: { r: Row; s: Store }) {
+  const t = r.txn, other = linkedTransfer(s, t);
+  const flags: { text: string; show?: ReactNode; title: string; warn?: boolean }[] = [];
+  if (t.possibleDupOf) flags.push({ text: 'Possible Duplicate', title: 'Same date and amount as another Bank Transaction – open it to keep both or remove one', warn: true });
+  if (r.status === 'diff' && r.variance !== undefined) flags.push({ text: 'Off by', show: <>Off by {bracketText(fmtMoney(r.variance))}</>, title: 'Bank minus SAP', warn: true });
+  if (r.after && r.carried === 'out') flags.push({ text: 'After Closing Day', title: `Dated after this month's closing day – on the ${monthLabel(r.recYm)} rec` });
+  if (r.carried === 'in') flags.push({ text: `From ${monthLabel(monthOf(t.date)).slice(0, 3)}`, title: 'Carried over from last month' });
+  else if (!r.carried && monthOf(t.date) !== r.recYm) flags.push({ text: 'Closing Day', title: `Dated ${monthLabel(monthOf(t.date))}, after that month's closing day (or before this month's) – on this month's rec` });
+  if (t.payment?.batch) flags.push({ text: 'Batch', title: 'One bank transaction that pays several vendors' });
+  if (other) flags.push({ text: `Linked to ${other.entity}`, title: 'The other side of this transfer is linked' });
+  const plain = t.desc ? [subType(t), t.note].filter(Boolean).join(' · ') : t.note;
+  if (!flags.length && !plain) return null;
+  return <small>{flags.map((f, i) => <span key={f.text}>{i > 0 && ' · '}<span className={`row-flag ${f.warn ? 'warn' : ''}`} data-testid="row-flag" title={f.title}>{f.show ?? f.text}</span></span>)}{flags.length > 0 && plain ? ' · ' : ''}{plain}</small>;
 }
 
 /** #290 – a payment with its FX Loss / Gain entry: both flags, one status ("Payment + FX JE") until the FX entry is matched too. */
@@ -396,6 +414,7 @@ function Panel({ row, store: st, entity, onNext, onClose, toast, data, openJe }:
       </div>
 
       <div className="pbody">
+        <TransferCard t={t} s={st} toast={toast} />
         {t.possibleDupOf && (
           <div className="sect dup-box" data-testid="dup-box">
             <h4>Possible Duplicate</h4>

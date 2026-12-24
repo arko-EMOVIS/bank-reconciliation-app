@@ -256,7 +256,7 @@ function PaySection({ kind, f, all, list, ent, ym, parties, items, toast, openTx
         {/* #285 – the five values that go into SAP first; fixed widths, so nothing scrolls sideways. v9.32: the bank description has its own
             column after the SAP Document when there is room, else a line under the Text */}
         <colgroup><col className="pc-date" /><col className="pc-text" /><col className="pc-gl" /><col className="pc-amt" /><col className="pc-id" /><col className="pc-doc" />{wide && <col className="pc-desc" />}<col className="pc-act" /></colgroup>
-        <thead><tr>{th('date', 'Date')}{th('text', 'Text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID')}{th('doc', 'SAP Document')}{wide && th('desc', 'Bank Description', 'pay-desc-col')}<th aria-label="Actions" /></tr></thead>
+        <thead><tr>{th('date', 'Date')}{th('text', 'Text', 'th-text')}<th>Bank GL</th>{th('amt', 'Amount', 'r')}{th('id', 'Vendor / Customer ID', 'th-id')}{th('doc', 'SAP Document')}{wide && th('desc', 'Bank Description', 'pay-desc-col')}<th aria-label="Actions" /></tr></thead>
         <tbody>{enteredLast(sorted).map(r => <PayRow key={r.txn.id} r={r} ent={ent} parties={parties} items={items} toast={toast} openTxn={openTxn} wide={wide} />)}</tbody></table></div>
         : <div className="muted pad sec-empty">No {kind === 'out' ? 'outgoing' : 'incoming'} payments{SAY[f]} for {monthLabel(ym)}.</div>}
     </FoldCard>

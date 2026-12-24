@@ -1,6 +1,6 @@
 # Orion (vendored)
 
-Orion 2.2.1, the owner's design system (repo `4RK0S4H4/Orion`, release commit `997d67a`; also recorded in `bankrec/orion.json`).
+Orion 2.3.0, the owner's design system (repo `4RK0S4H4/Orion`, commit `0f17a50`; also recorded in `bankrec/orion.json`).
 
 **Never edit these files; regenerate them** from the Orion repo:
 
@@ -30,3 +30,8 @@ so it is regenerated only when the brand color changes or Orion is updated (comm
 **v10.1 (Orion 2.2.1):** updated with `node <Orion>/skill/orion/scripts/upgrade.mjs . --write`. The upgrade puts Orion's own `inter-app.woff2`
 (the subset) back every time: copy `inter-variable.woff2` over it again afterwards. Since 2.0 the sliding highlights carry copies of their
 labels, which `useInk` / `useNavPill` in `src/ui.tsx` make (`orion.js` is not loaded). The extras pack is not needed (none of its parts are used).
+
+**v11 (Orion 2.3.0):** the sliding highlights are now a stack of clipping squares moved by transform alone (Orion 0126); `Win` / `winAt` in
+`src/ui.tsx` do what Orion's `S4.util.winAt` does. `vite.config.ts` sets a modern `cssTarget`: with an older one the build adds
+`:-webkit-any()` copies of Orion's `:is()` rules, which land after the rules meant to override them (the menu highlight covered several rows).
+The app no longer styles scrollbars, so Orion's thin pill shows (Orion 0134).
