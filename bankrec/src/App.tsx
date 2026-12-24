@@ -9,7 +9,8 @@ import { Overview, Welcome } from './Overview';
 import { MoreButton, Rail } from './Shell';
 import { progressOf } from './core/progress';
 import { useTestMode } from './testMode';
-import { Reconcile } from './Reconcile';
+import { Match } from './Match';
+import { Bank } from './Bank';
 import { Jes } from './Jes';
 import { Ledger } from './Ledger';
 import { Payments } from './Payments';
@@ -27,12 +28,12 @@ import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
-type View = 'dashboard' | 'reconcile' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Overview', reconcile: 'Match', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
+type View = 'dashboard' | 'reconcile' | 'bank' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
+const TITLES: Record<View, string> = { dashboard: 'Overview', reconcile: 'Match', bank: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
 /** the side menu's order (Switch's direction) */
-const NAV_ORDER: View[] = ['dashboard', 'reconcile', 'jes', 'payments', 'clearing', 'tieout', 'ledger', 'rules', 'vendors', 'settings'];
+const NAV_ORDER: View[] = ['dashboard', 'reconcile', 'jes', 'payments', 'clearing', 'tieout', 'bank', 'ledger', 'rules', 'vendors', 'settings'];
 const SUB: Partial<Record<View, string>> = { dashboard: 'All companies', rules: 'What the app fills in when the bank says certain words', vendors: 'Vendors and customers, shared by all companies', settings: 'For this copy of the app' };
-const PER_ENTITY: View[] = ['reconcile', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
+const PER_ENTITY: View[] = ['reconcile', 'bank', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
 
 /** The theme setting (auto = follow Windows) and whether the app is dark right now.
  *  #122 – the stylesheet only knows data-theme="light" | "dark", so "auto" is resolved here and follows the OS while it changes.
@@ -72,6 +73,8 @@ export default function App() {
   const openRef = useRef<(d: { view: 'jes' | 'payments'; id: string }) => void>(() => {});
   useEffect(() => { const h = (e: Event) => openRef.current((e as CustomEvent<{ view: 'jes' | 'payments'; id: string }>).detail); window.addEventListener('br-open', h); return () => window.removeEventListener('br-open', h); }, []);
 
+  const [tickSap, setTickSap] = useState<{ id: string; tick: number } | undefined>();
+  const [bankQ, setBankQ] = useState({ q: '', tick: 0 });
   const [focusTick, setFocusTick] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [ready, setReady] = useState(false);
@@ -169,7 +172,7 @@ export default function App() {
   if (sv.unreadable) return <><UnreadableScreen toast={toast.show} />{toast.node}</>; // #175
   const ent = s.entities.find(e => e.code === entity);
   // #214 – this company has nothing in the selected month: say so (the month stays selected)
-  const noMonthData = !!data && data.rows.length === 0 && ['reconcile', 'payments', 'jes', 'clearing', 'tieout'].includes(view);
+  const noMonthData = !!data && data.rows.length === 0 && ['reconcile', 'bank', 'payments', 'jes', 'clearing', 'tieout'].includes(view);
   const entPeriods = periods(s, entity);
   // the Month box always shows the month that's on screen
   const withYm = (l: string[]) => (!ym || l.includes(ym) ? l : [...l, ym].sort().reverse());
@@ -191,7 +194,7 @@ export default function App() {
   // #290 – a payment and its FX entry link to each other: one click jumps to the other screen with that transaction picked
   openRef.current = d => { pushBack(); if (d.view === 'jes') { setJeFocus(d.id); setView('jes'); } else { setPayFocus(p => ({ id: d.id, tick: p.tick + 1 })); setView('payments'); } };
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
-  const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); setView(v); };
+  const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); if (v === 'bank') setBankQ({ q: '', tick: Date.now() }); setView(v); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
   const doExport = async (anyway = false) => {
     if (!data) return;
@@ -209,7 +212,7 @@ export default function App() {
   };
   /** a company in the side menu: keeps the step you are on; from anywhere else it opens on Match */
   const openCompany = (code: string) => { setEntity(code); goNav(PER_ENTITY.includes(view) ? view : 'reconcile'); };
-  const canExport = !!data && data.rows.length > 0 && ['reconcile', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
+  const canExport = !!data && data.rows.length > 0 && ['reconcile', 'bank', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
   return (
     <div className={`x-app${phone ? ' phone' : ''}`}>
@@ -260,12 +263,13 @@ export default function App() {
         </header>
         {phone && testMode && <div className="test-strip badge b-warn s4-status" data-tone="warning" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note s4-banner" data-tone="info">Overview only on a phone. Open this on a computer to reconcile.</div>}
-        <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${view === 'reconcile' ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
+        <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${['reconcile', 'bank', 'ledger', 'jes', 'payments', 'clearing', 'tieout'].includes(view) ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
           {view === 'dashboard' && (s.bank.length ? <Overview s={s} ym={ym} all={all} phone={phone} openTxn={openTxn} open={(code, v) => { pushBack(); setEntity(code); setView(v as View); }} /> : <Welcome openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} />)}
           {noMonthData && <div className="empty s4-empty" data-testid="no-month-data"><h2 className="s4-empty-title">No Data for {monthLabel(ym)} in {entity}</h2><p className="s4-empty-text">{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}>Import Files</button></div>}
-          {view === 'reconcile' && data && !noMonthData && <Reconcile entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} setFocusId={setFocusId} toast={toast.show} openUnmatched={p => setUnmatched({ person: p })} openJe={id => { pushBack(); setJeFocus(id); setView('jes'); }} />}
+          {view === 'reconcile' && data && !noMonthData && <Match tickSap={tickSap} entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} toast={toast.show} showSimilar={q => { pushBack(); setBankQ({ q, tick: Date.now() }); setView('bank'); }} />}
+          {view === 'bank' && data && !noMonthData && <Bank key={bankQ.tick} s={s} entity={entity} ym={ym} data={data} find={bankQ.q} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'reconcile' && !data && <div className="empty s4-empty"><h2 className="s4-empty-title">No data yet</h2><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}>Import Files</button></div>}
-          {view === 'ledger' && ym && <Ledger s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} toast={toast.show} />}
+          {view === 'ledger' && ym && <Ledger matchIt={id => { pushBack(); setTickSap({ id, tick: Date.now() }); setFocusId(undefined); setView('reconcile'); }} s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} toast={toast.show} />}
           {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} focus={payFocus} />}
           {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}

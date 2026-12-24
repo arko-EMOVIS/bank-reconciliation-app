@@ -89,14 +89,14 @@ export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: Toa
 }
 
 /** the five fields as one comparable string (blanks and trailing spaces don't count) */
-const normCoding = (x?: Coding) => JSON.stringify([[x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()), isSplit(x) ? x!.lines!.map(l => [l.gl, l.text, l.costCenter, l.wbs, l.assignment, l.cents, l.same ? 1 : 0].map(v => (typeof v === 'number' ? v : (v ?? '').trim()))) : null]);
+export const normCoding = (x?: Coding) => JSON.stringify([[x?.gl, x?.text, x?.costCenter, x?.wbs, x?.assignment].map(v => (v ?? '').trim()), isSplit(x) ? x!.lines!.map(l => [l.gl, l.text, l.costCenter, l.wbs, l.assignment, l.cents, l.same ? 1 : 0].map(v => (typeof v === 'number' ? v : (v ?? '').trim()))) : null]);
 /** a coding as it is saved: every box trimmed, blanks dropped (#259: every line too) */
-const cleanCoding = (c: Coding, diffCents?: number): Coding => {
+export const cleanCoding = (c: Coding, diffCents?: number): Coding => {
   const one = <T extends { gl: string; text: string; costCenter?: string; wbs?: string; assignment?: string }>(x: T): T => ({ ...x, gl: x.gl.trim(), text: x.text.trim(), costCenter: x.costCenter?.trim() || undefined, wbs: x.wbs?.trim() || undefined, assignment: x.assignment?.trim() || undefined });
   return { ...one(c), ...(c.lines ? { lines: c.lines.map(one) } : {}), diffCents };
 };
 /** #234 – the Journal Entry details are the transaction's one set of details: when they change somewhere else (the Transactions panel or the Journal Entries screen) the boxes here show the new values. */
-function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?: () => void) {
+export function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?: () => void) {
   const last = useRef(normCoding(t.coding));
   useEffect(() => {
     const n = normCoding(t.coding);
@@ -106,7 +106,7 @@ function useSyncCoding(t: BankTxn, c: Coding, setC: (c: Coding) => void, after?:
   }, [t.coding]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
+export const blankCoding = (t: BankTxn): Coding => ({ gl: '', text: t.note && !/^W\/T/.test(t.note) ? t.note : '', costCenter: '', wbs: '', assignment: '' });
 
 /** The five JE fields, in SAP row order everywhere: GL Account · Assignment · Text · Cost Center · WBS Element / Project #. */
 function JeFields({ c, set, t, showErrors, onBlur, onEnter, mark }: { c: Coding; set: (k: keyof Coding, v: string) => void; t: BankTxn; showErrors?: boolean; onBlur?: () => void; onEnter?: () => void; /** #268 – the rule chip, shown inside the Text box (after the input, so the label still belongs to the box); the boxes are tinted while it is set */ mark?: ReactNode }) {
@@ -171,9 +171,9 @@ function AccStep({ n, title, done, open, locked, summary, onOpen, children, wide
   );
 }
 
-const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
+export const ruleName = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern || 'amount ' + fmtMoney(r.amountCents));
 /** The "a rule fits this line" note. When only the wording fits (#222) it shows both amounts and offers Update Rule to the new amount. */
-function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: ToastFn }) {
+export function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; differs?: boolean; tail: string; toast: ToastFn }) {
   if (!differs) return <div className="sug p-7px-10px"><span className="fs-13"><Icon name="spark" size={13} /> Filled in from your rule “{ruleName(rule)}”{tail}</span></div>;
   const amt = Math.abs(t.cents);
   return (
@@ -185,7 +185,7 @@ function RuleNote({ rule, t, differs, tail, toast }: { rule: Rule; t: BankTxn; d
 }
 
 /** An amount box that keeps what is typed ("5.", "1,2") and reports whole cents. */
-function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: number) => void; label: string }) {
+export function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: number) => void; label: string }) {
   const [v, setV] = useState(cents ? (cents / 100).toFixed(2) : '');
   useEffect(() => { const n = Math.round((parseFloat(v.replace(/,/g, '')) || 0) * 100); if (n !== cents) setV(cents ? (cents / 100).toFixed(2) : ''); }, [cents]); // eslint-disable-line react-hooks/exhaustive-deps  // changed from outside (Use Remaining): show it
   const fid = useContext(FieldCtx);
@@ -195,7 +195,7 @@ function AmountBox({ cents, onChange, label }: { cents: number; onChange: (c: nu
 }
 
 /** #282 – Debit / Credit for one offset line (like SAP's D/C column). The default is the other side of the bank line. */
-function DcSwitch({ side, line, onChange }: { side: 'Dr' | 'Cr'; line: number; onChange: (s: 'Dr' | 'Cr') => void }) {
+export function DcSwitch({ side, line, onChange }: { side: 'Dr' | 'Cr'; line: number; onChange: (s: 'Dr' | 'Cr') => void }) {
   return (
     <InkGroup className="dc-switch" label={`Debit or Credit for line ${line}`} testId="je-dc" value={side} onChange={onChange} options={[{ id: 'Dr', label: 'Debit', className: 'dr' }, { id: 'Cr', label: 'Credit', className: 'cr' }]} />
   );

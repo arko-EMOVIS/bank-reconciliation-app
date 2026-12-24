@@ -86,6 +86,8 @@ export interface BankTxn {
   transferId?: string;
   /** #255 – Bank Transactions the user said are not the other side of this one */
   notTransfer?: string[];
+  /** v12 – suggested matches the user said are wrong ("Not This Match"): each is the suggestion's key (see `sugKey`), never suggested again for this line */
+  notMatch?: string[];
 }
 
 /** A Bank Transaction removed as a duplicate import – its key stays so the same export doesn't bring it back. */
