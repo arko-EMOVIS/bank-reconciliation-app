@@ -1,5 +1,6 @@
 // v9.20 (#271–#274) browser checks + screenshots: Payments one row per payment, Batch Payments detail, the one SAP Document box / Pending Match chip,
 // the JE "SAP" copy button, Transactions as two floating cards, the collapsible left menu. Screenshots (1920x1080, light + dark) go to P_SCREENS.
+import { highlightBox } from './highlight.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { APP_URL, P_DELIVER, P_UPLOADS, P_SCREENS, ensure, launchOpts } from './paths.mjs';
@@ -87,8 +88,8 @@ await p.locator('nav.nav button.item', { hasText: '' }).nth(2).hover(); await p.
 const tip = await p.locator('nav.nav button.item').nth(2).evaluate(e => getComputedStyle(e, '::after').opacity);
 ok(tip === '1', 'hovering an item shows its name');
 // v9.31: Orion's rail pill (.s4-nav-pill) sits on the current item: same top and height (its width is the row's, from Orion's CSS)
-const act = await p.locator('nav.nav button.item.active').evaluate(e => ({ y: e.offsetTop, h: e.offsetHeight })); const pill = await p.locator('nav.nav .s4-nav-pill').evaluate(e => ({ y: parseFloat(e.style.getPropertyValue('--_y')), h: parseFloat(e.style.getPropertyValue('--_h')) }));
-ok(Math.abs(pill.y - act.y) < 2 && Math.abs(pill.h - act.h) < 2, 'the sliding pill matches the collapsed item');
+const act = await p.locator('nav.nav button.item.active').boundingBox(); const pill = await highlightBox(p, 'nav.nav .s4-nav-pill');
+ok(Math.abs(pill.y - act.y) < 2 && Math.abs(pill.h - act.height) < 2 && Math.abs(pill.w - act.width) < 2, 'the sliding pill matches the collapsed item');
 await p.mouse.move(900, 500); await shot(p, 'nav-collapsed');
 for (const [W, H] of [[1280, 800], [1366, 768]]) { await p.setViewportSize({ width: W, height: H }); await p.waitForTimeout(300); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll collapsed at ${W}x${H}`); await p.screenshot({ path: P_SCREENS + `v920-nav-collapsed-${W}.png` }); }
 await p.setViewportSize({ width: 1920, height: 1080 });

@@ -87,6 +87,7 @@ function normalize(d: Json, version: number): Store {
   return {
     ...d, ...{ version }, entities: ents, bank, sap, rules, meta,
     parties: Array.isArray(d.parties) ? d.parties : [],
+    ...(d.removedSap === undefined ? {} : { removedSap: arr<{ line?: { id?: unknown; entity?: unknown } }>(d.removedSap).filter(x => typeof x?.line?.id === 'string' && typeof x.line.entity === 'string') }),   // #317
     people: arr<string>(d.people).length ? arr<string>(d.people) : base.people,
     vendor: (d.vendor && typeof d.vendor === 'object' ? d.vendor : {}) as Store['vendor'],
     prefs: (d.prefs && typeof d.prefs === 'object' ? d.prefs : {}) as Store['prefs'],

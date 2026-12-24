@@ -23,6 +23,8 @@ export function txnChange(a: BankTxn, b: BankTxn, n = 1): { label: string; group
   if (!same(a.coding, b.coding)) return { label: a.coding ? 'Edit JE Details' : 'Fill in JE', group: b.coding ? 'JEs Filled in' : 'JEs Removed', key: `coding:${b.id}` };
   if ((a.jeState || '') !== (b.jeState || '')) return { label: b.jeState === 'posted' ? 'Mark Posted' : b.jeState === 'exported' ? 'Mark JE Copied' : 'Mark JE Draft', group: b.jeState === 'posted' ? 'Marked Posted' : 'Marked Not Posted' };
   if (!same(a.payment, b.payment)) return { label: 'Edit Payment Details', group: 'Payment Details Edited', key: `pay:${b.id}` };
+  if ((a.transferId || '') !== (b.transferId || '')) return b.transferId ? { label: 'Link Transfer', group: 'Transfers Linked' } : { label: 'Unlink Transfer', group: 'Transfers Unlinked' };
+  if (!same(a.notTransfer, b.notTransfer)) return { label: 'Not a Transfer', group: 'Transfer Suggestions Dismissed' };
   if ((a.responsible || '') !== (b.responsible || '')) return b.responsible ? { label: `Assign to ${b.responsible}`, group: 'Assigned', extra: `to ${b.responsible}` } : { label: 'Unassign', group: 'Unassigned' };
   if ((a.note || '') !== (b.note || '')) return { label: 'Edit note', group: 'Notes Edited', key: `note:${b.id}` };
   return { label: 'Edit Transaction', group: 'Transactions Edited' };
@@ -56,7 +58,8 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
 
   // Bank Transactions
   const files = new Map<string, BankTxn>();   // import file -> a row from it
-  const reversedNow = new Set(base.sap !== cur.sap ? cur.sap.filter(s => s.reversed).map(s => s.id) : []);
+  const removedNow = new Set((cur.removedSap ?? []).map(x => x.line.id)), removedThen = new Set((base.removedSap ?? []).map(x => x.line.id));
+  const reversedNow = new Set(base.sap !== cur.sap ? [...cur.sap.filter(s => s.reversed).map(s => s.id), ...removedNow] : []);
   if (base.bank !== cur.bank) {
     const before = new Map(base.bank.map(b => [b.id, b]));
     const now = new Set<string>();
@@ -67,7 +70,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
       if (a === b) continue;
       if (imported(a, b) && !files.has(b.source)) files.set(b.source, b);
       if (same(work(a), work(b))) continue;
-      // unmatched because its SAP Document was marked Reversed in SAP (#187): part of that one change
+      // unmatched because its SAP Document was marked Reversed in SAP (#187) or removed on the General Ledger (#317): part of that one change
       if (a.sapIds.length > b.sapIds.length && same({ ...work(a), sapIds: [], note: '' }, { ...work(b), sapIds: [], note: '' }) && a.sapIds.filter(id => !b.sapIds.includes(id)).every(id => reversedNow.has(id))) continue;
       const c = txnChange(a, b);
       add(c.group, txnItem(b, c.extra));
@@ -93,6 +96,7 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     for (const s of cur.sap) {
       now.add(s.id);
       let a = before.get(s.id);
+      if (!a && removedThen.has(s.id)) { add('SAP Documents Put Back', { text: sapName(s), detail: [s.entity, fmtDate(s.date), fmtMoney(s.cents, { sym: true })].join(' · '), go: { view: 'ledger', entity: s.entity, ym: monthOf(s.date) } }); continue; }
       if (!a) { newFor.set(s.entity, (newFor.get(s.entity) ?? 0) + 1); a = imp.sap.get(s.id); if (!a) continue; }
       if (a === s || same(a, s)) continue;
       // lines that dropped out of SAP's open items, marked Reversed / Cleared in SAP together: one change (#187)
@@ -117,7 +121,8 @@ export function diffSince(base: Store, cur: Store, imp: Imported = { bank: new M
     for (const c of clearings.values()) add(c.g, { text: `${c.entity} · ${fmtDate(c.day)} · ${c.n} line${c.n === 1 ? '' : 's'}`, detail: c.doc ? `SAP Document ${c.doc}` : '', go: { view: 'clearing', entity: c.entity, ym: monthOf(c.day) } });
     for (const [e, n] of newFor) add('Imports', { text: `SAP line items · ${e}`, detail: `${n} new`, go: { view: 'ledger', entity: e, ym: '' } });
     const goneFor = new Map<string, number>();
-    for (const a of base.sap) if (!now.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);
+    for (const { line: a } of cur.removedSap ?? []) if (!removedThen.has(a.id) && before.has(a.id)) add('SAP Documents Removed', { text: sapName(a), detail: [a.entity, fmtDate(a.date), fmtMoney(a.cents, { sym: true })].join(' · '), go: { view: 'ledger', entity: a.entity, ym: monthOf(a.date) } });
+    for (const a of base.sap) if (!now.has(a.id) && !removedNow.has(a.id)) goneFor.set(a.entity, (goneFor.get(a.entity) ?? 0) + 1);
     for (const [e, n] of goneFor) add('SAP Documents Deleted', { text: e, detail: `${n} removed` });
   }
 

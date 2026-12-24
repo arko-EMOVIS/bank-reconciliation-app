@@ -100,8 +100,8 @@ await shot(p, 'month-end-closing-1280');
 console.log('2 + 6. Transactions: After Closing Day rows and the Suggested chip');
 await nav(p, 'Transactions'); await p.waitForTimeout(400);
 await p.locator('button.mainf', { hasText: /^All/ }).click(); await p.waitForTimeout(400);
-const afterBadges = p.locator('tr.r .badge', { hasText: 'After Closing Day – In Oct 2026' });
-ok(await afterBadges.count() >= 1, `Sep Transactions list rows with "After Closing Day – In Oct 2026" (${await afterBadges.count()})`);
+const afterBadges = p.locator('tr.r', { has: p.locator('.badge', { hasText: '→ Oct 2026' }) }).filter({ hasText: 'After Closing Day' });   // v11: the status says where it went, the line under the description why
+ok(await afterBadges.count() >= 1, `Sep Transactions list rows with "→ Oct 2026" and "After Closing Day" (${await afterBadges.count()})`);
 const sug = p.locator('.badge.b-suggested').first();
 ok(await p.locator('.badge.b-suggested').count() >= 1, 'a Suggested badge is listed');
 ok(await sug.locator('svg').count() === 1, 'the Suggested badge has the stars icon (svg)');
@@ -114,7 +114,7 @@ await pick(p, 'Month', /Oct 2026/);
 await p.locator('button.mainf', { hasText: /^All/ }).click().catch(() => {}); await p.waitForTimeout(400);
 const octRows = await p.locator('tr.r').count();
 ok(octRows >= moveN, `Oct 2026 Transactions lists the moved rows as normal rows (${octRows} rows, ${moveN} moved)`);
-ok(await p.locator('tr.r .badge', { hasText: 'After Closing Day' }).count() === 0, 'no "After Closing Day" badge on the Oct rows');
+ok(await p.locator('tr.r', { hasText: 'After Closing Day' }).count() === 0, 'no "After Closing Day" note on the Oct rows');
 await pick(p, 'Month', /Sep 2026/);
 
 console.log('Dashboard');

@@ -82,10 +82,17 @@ export interface BankTxn {
   carryTo?: string;
   /** imported with the same date and amount as this other Bank Transaction – the user keeps both or removes one */
   possibleDupOf?: string;
+  /** #255 – the other side of a transfer between two of the companies (a Bank Transaction id), confirmed by the user; set on both sides */
+  transferId?: string;
+  /** #255 – Bank Transactions the user said are not the other side of this one */
+  notTransfer?: string[];
 }
 
 /** A Bank Transaction removed as a duplicate import – its key stays so the same export doesn't bring it back. */
 export interface RemovedTxn { entity: string; srcKey: string; date: string; cents: number; desc: string; at: string }
+
+/** #317 – a General Ledger line taken out of the app by hand. The whole line is kept, so it can be put back and the same export skips it. */
+export interface RemovedSap { line: SapItem; at: string }
 
 export interface Payment { /** direction, always taken from the bank amount sign: out = money left the bank */ kind: 'out' | 'in'; /** who it is with (a vendor can refund us; a customer can be refunded). Older data: out→vendor, in→customer */ party?: 'vendor' | 'customer'; /** the SAP text as typed on the Payments tab; blank = "Payment to/from NAME" */ text?: string; name: string; partyId: string; /** #249 – one bank transaction that pays several vendors at once (entered in SAP outside the app): no vendor name or ID; the SAP Document is optional */ batch?: boolean; /** #247 – the payment rule that filled in the name and ID (cleared when they are changed) */ ruleId?: string; /** optional note on a batch payment */ note?: string }
 
@@ -213,6 +220,8 @@ export interface Store {
   prefs: Prefs;
   /** Bank Transactions removed as duplicate imports */
   removed?: RemovedTxn[];
+  /** #317 – General Ledger lines removed by hand */
+  removedSap?: RemovedSap[];
   updated?: string;
   [extra: string]: unknown;  // fields written by newer versions are kept, never dropped
 }

@@ -363,6 +363,7 @@ function ImportSummary({ s, reps, books, left, cuts, cutoff, onDone, onGoTo }: {
                   <div><dt>Already in the App</dt><dd>{r.dupSap}</dd></div>
                   <div><dt>Updated</dt><dd>{r.updatedSap}</dd></div>
                   <div className={left ? 'c-bad' : ''}><dt>Left Out</dt><dd>{left}</dd></div>
+                  {r.removedSapSkipped > 0 && <div data-testid="summary-removed-sap"><dt>Removed Earlier</dt><dd>{r.removedSapSkipped}</dd></div>}
                   {r.beforeStart > 0 && <div data-testid="summary-before"><dt>Before the GL Import Start Date</dt><dd>{r.beforeStart}</dd></div>}
                   {r.skipped.length > 0 && <div className="c-bad"><dt>Skipped</dt><dd>{r.skipped.length}</dd></div>}
                 </>)}

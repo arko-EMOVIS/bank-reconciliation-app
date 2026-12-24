@@ -1,3 +1,4 @@
+import { highlightBox } from './highlight.mjs';
 import { APP_URL, P_SAMPLE, launchOpts } from './paths.mjs';
 // "Delete all data" uses the app's own dialog (browser confirm() is blocked in the artifact viewer): cancel keeps the data, confirm clears it, undo brings it back.
 // Also: the selection pill slides (one indicator, moves with the selection) and icon buttons show a hover fill.
@@ -14,12 +15,11 @@ await p.locator('input[type=file][multiple]').first().setInputFiles([D + '1279_B
 await p.waitForTimeout(700); await p.getByRole('button', { name: /Import 2 Files/ }).click(); await p.getByRole('button', { name: 'Confirm Import' }).click(); await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(2200);
 
 // sliding nav indicator follows the active item
-// v9.31: Orion's sliding parts – the rail's .s4-nav-pill (--_y, --_h) and the Ink Track's .s4-button-group-ink (--_ix, --_iy, --_ih)
-const box = async sel => p.evaluate(s => { const e = document.querySelector(s); return e ? { x: e.style.getPropertyValue('--_ix'), y: e.style.getPropertyValue('--_y') || e.style.getPropertyValue('--_iy'), h: e.style.getPropertyValue('--_h') || e.style.getPropertyValue('--_ih') } : null; }, sel);
+const box = sel => highlightBox(p, sel);   // v11: measured on the page (Orion 2.3's moving window)
 const before = await box('nav.nav .s4-nav-pill');
 await p.locator('.nav button.item', { hasText: 'Month End' }).click(); await p.waitForTimeout(400);
 const after = await box('nav.nav .s4-nav-pill');
-ok(before && after && before.y !== after.y && after.h && /px$/.test(after.y), `nav pill moved (${before?.y} → ${after?.y})`);
+ok(before && after && before.y !== after.y && after.h > 20 && after.h < 60, `nav pill moved (${before?.y} → ${after?.y})`);
 await p.locator('.nav button.item', { hasText: 'Transactions' }).click(); await p.waitForTimeout(400);
 const seg0 = await box('.mainseg[aria-label=Show] .s4-button-group-ink'); await p.locator('button.mainf', { hasText: /^Still to Match/ }).click(); await p.waitForTimeout(400); const seg1 = await box('.mainseg[aria-label=Show] .s4-button-group-ink');
 ok(seg0 && seg1 && seg0.x !== seg1.x, `filter pill slid (${seg0?.x} → ${seg1?.x})`);

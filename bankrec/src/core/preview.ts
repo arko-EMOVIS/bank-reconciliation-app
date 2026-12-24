@@ -1,5 +1,5 @@
 import type { ImportResult, Store } from './types';
-import { applyImport, beforeGlStart, entityByGL, findSapLines } from './apply';
+import { applyImport, beforeGlStart, entityByGL, findSapLines, removedSapLines } from './apply';
 import { applyCutoff, isBankKind, validCutoff } from './cutoff';
 
 /** A copy of the store that an import can change without touching the original (arrays and the objects an import replaces). */
@@ -7,7 +7,7 @@ export function cloneStore(s: Store): Store {
   return {
     ...s,
     entities: s.entities.map(e => ({ ...e })),
-    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, parties: s.parties ? [...s.parties] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined,
+    bank: [...s.bank], sap: [...s.sap], rules: [...s.rules], payRules: s.payRules ? [...s.payRules] : undefined, parties: s.parties ? [...s.parties] : undefined, people: [...s.people], removed: s.removed ? [...s.removed] : undefined, removedSap: s.removedSap ? [...s.removedSap] : undefined,
     meta: Object.fromEntries(Object.entries(s.meta).map(([k, v]) => [k, { ...v }])),
     vendor: { ...s.vendor },
   };
@@ -15,7 +15,7 @@ export function cloneStore(s: Store): Store {
 
 /** #308 – what happens to one line of a file on import.
  *  new: comes in · reworded: the bank re-worded a transaction already in the app (it is updated) · updated: an SAP line already in the app
- *  whose text or cleared flag changed · dup: already in the app, nothing changes · removed: removed earlier as a duplicate, not brought back ·
+ *  whose text or cleared flag changed · dup: already in the app, nothing changes · removed: removed earlier (a duplicate bank row, or a General Ledger line – #317), not brought back ·
  *  cutoff: on or before the bank cutoff day · before: before the company's GL Import Start Date (#307) · other: on another company's GL */
 export type LineFate = 'new' | 'reworded' | 'updated' | 'dup' | 'removed' | 'cutoff' | 'before' | 'other';
 /** the fates the person can leave out (untick): the lines that would change the app */
@@ -67,8 +67,9 @@ export function previewFile(store: Store, r: ImportResult, entity: string | unde
     for (const k of keep) (byEnt.get(k.ent) ?? byEnt.set(k.ent, []).get(k.ent)!).push(k.i);
     for (const [ent, idx] of byEnt) {
       const found = findSapLines(store, ent, idx.map(i => r.sap[i]));
+      const gone = removedSapLines(store, ent, idx.map(i => r.sap[i]), found);
       idx.forEach((i, k) => {
-        const x = found[k]; if (!x) return;
+        const x = found[k]; if (!x) { if (gone.has(k)) lines.find(l => l.i === i)!.fate = 'removed'; return; }
         const s = r.sap[i];
         const changed = x.text !== s.text || x.header !== s.header || x.assignment !== s.assignment || x.ref !== s.ref || x.user !== s.user || x.cleared !== s.cleared;
         lines.find(l => l.i === i)!.fate = changed ? 'updated' : 'dup';

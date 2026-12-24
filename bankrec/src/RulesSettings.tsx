@@ -444,7 +444,7 @@ function RuleTable({ list, onEdit, toast, here }: { list: Rule[]; onEdit: (r: Ru
             <thead><tr>{th('kw', 'When the Description Contains')}{th('dir', 'Direction')}{th('gl', 'Offset GL')}{th('asg', 'Assignment')}{th('text', 'Text')}{th('cc', 'Cost Center')}{th('wbs', 'WBS')}{th('used', 'Used', 'r')}<th /></tr></thead>
             <tbody>{sorted.map(r => (
               <tr key={r.id} className="r s4-num" tabIndex={0} aria-label={`Edit rule ${ruleLabel(r)}`} onClick={() => onEdit(r)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); onEdit(r); } }}>
-                <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip">{k}</span>)}{r.keywords.length > 1 && <span className="faint fs-11_5">{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
+                <td>{r.keywords?.length ? <span className="kw-chips">{r.keywords.map(k => <span key={k} className="chip" title={k}>{k}</span>)}{r.keywords.length > 1 && <span className="faint fs-11_5">{r.match === 'all' ? 'all of' : 'any of'}</span>}</span> : <span className="mono">{r.pattern || '(blank description)'}</span>}
                   {r.name && <div className="faint fs-12">{r.name}</div>}
                   {r.amountCents !== undefined && <span className="ml-6px"><Money c={r.amountCents} /></span>}
                   <AlsoFor r={r} here={here} /></td>

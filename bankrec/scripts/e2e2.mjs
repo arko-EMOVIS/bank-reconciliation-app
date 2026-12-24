@@ -41,9 +41,9 @@ ok((await page.title()) === 'Bank Reconciliation', 'page title');
 await shot('01-welcome');
 
 // this walkthrough makes well over 50 real changes before it gets to backups: raise the forced-backup limit
-await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Settings")'); await page.waitForTimeout(200);
 await page.locator('[role=combobox][aria-label="Require a Backup After"]').click(); await page.locator('[role=option]', { hasText: /^250 changes/ }).click(); await page.waitForTimeout(150);
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Dashboard")'); await page.waitForTimeout(200);
 console.log('Import Sep Tech exports + SAP + pasted 9/29–9/30 rows');
 await page.click('text=Import Files');
 await page.setInputFiles('[data-testid=file-input]', [first('1279_Bank_Transactions_09.01.26_-09.23.26.xlsx'), first('1279_Bank_Transactions_09.01.26_-09.28.26.xlsx'), P_SCRATCH + 'testdata/SAP_Tech_2026-09_v2.xlsx']);
@@ -136,7 +136,7 @@ if (rip >= 0) {
 }
 
 console.log('Clearing tab');
-await page.click('nav >> text=Clearing'); await page.waitForTimeout(300);
+await page.click('nav button.item:has-text("Clearing")'); await page.waitForTimeout(300);
 await shot('04-clearing');
 const stepTxt = await page.locator('.clr-step').innerText();
 console.log('  ' + stepTxt.split('\n').slice(0, 3).join(' | '));
@@ -151,7 +151,7 @@ ok(await page.locator('text=/All \\d+ clearing entries for Sep 2026 are entered/
 await shot('05-clearing-done');
 
 console.log('Tie-out');
-await page.click('nav >> text=Month End'); await page.waitForTimeout(300);
+await page.click('nav button.item:has-text("Month End")'); await page.waitForTimeout(300);
 for (const [id, v] of [['tie-begin', '403,443.13'], ['tie-end', '137,547.87'], ['tie-sapclr', '124,100.11']]) { await page.fill('#' + id, v); await page.press('#' + id, 'Tab'); await page.waitForTimeout(150); }
 const tieTxt = await page.locator('.tie').innerText();
 fs.writeFileSync(OUT + 'tieout.txt', tieTxt);
@@ -169,11 +169,11 @@ const recName = dl.suggestedFilename(); await dl.saveAs(OUT + recName);
 ok(recName === '09 2026 Emovis Tech US - Bank Reconciliation.xlsx', 'export file name ' + recName);
 
 console.log('October');
-await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Transactions")'); await page.waitForTimeout(200);
 await pick(page, 'aria-label=Month', MAP('2026-10')); await page.waitForTimeout(300);
 await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
 const octRows = await page.locator('table.t tbody tr.r').allInnerTexts();
-ok(octRows.length === 4 && octRows.every(r => /from Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
+ok(octRows.length === 4 && octRows.every(r => /From Sep/.test(r)), `Oct rec lists the ${octRows.length} carried-in lines`);
 await shot('07-october');
 // Oct doesn't tie: export asks first (#182)
 await page.click('button[aria-label="Export the rec to Excel"]');
@@ -187,14 +187,14 @@ console.log('Backups');
 const changes = async () => page.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('bankrec', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const g = db.transaction('kv').objectStore('kv').get('backup'); g.onsuccess = () => r(g.result?.changes ?? 0); }); });
 const c0 = await changes();
 await Promise.all([page.waitForEvent('download'), (async () => { await page.click('button[aria-label="Export the rec to Excel"]'); const ask = page.locator('.modal button:has-text("Export Anyway")'); if (await ask.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false)) await ask.click(); })()]); await page.waitForTimeout(300);
-await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Settings")'); await page.waitForTimeout(200);
 for (const th of ['Dark', 'Match Windows']) { await page.locator('[role=combobox][aria-label="Theme"]').click(); await page.locator('[role=option]', { hasText: th }).click(); await page.waitForTimeout(200); }
 ok(await changes() === c0, `Excel export and theme switches leave the backup counter at ${c0}`);
 // fewer things count now, so lower the reminder to make it show
 await page.locator('[role=combobox][aria-label="Remind Me After"]').click(); await page.locator('[role=option]', { hasText: /^10 changes/ }).click(); await page.waitForTimeout(200);
 ok(await changes() === c0, 'changing the reminder setting does not count either');
 // the counter is net changes: assign owners on a few rows until it reaches 10
-await page.click('nav >> text=Transactions'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Transactions")'); await page.waitForTimeout(200);
 await pick(page, 'aria-label=Month', MAP('2026-09')); await page.waitForTimeout(300);
 await page.click('button.mainf:has-text("All")'); await page.waitForTimeout(200);
 for (let i = 0; i < 40 && await changes() < 10; i++) { await page.locator('table.t tbody tr.r').nth(i).locator('.pp:not(.on)').first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(250); }
@@ -220,11 +220,11 @@ ok(!/"accounts"/.test(JSON.stringify(bkJson.entities)) && !bkJson.bank.some(b =>
 ok(await page.locator('.banner.backup').count() === 0, 'reminder clears after backing up');
 const before = { bank: bkJson.bank.length, carried: bkJson.bank.filter(b => b.carryTo).length, cleared: bkJson.sap.filter(s => s.clearedInApp).length, meta: JSON.stringify(bkJson.meta) };
 
-await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Settings")'); await page.waitForTimeout(200);
 await shot('09-settings');
 ok(!(await page.locator('.content').innerText()).includes('Bank account #'), 'no bank account column in Settings');
 await page.click('button:has-text("Delete All Data")'); await page.click('button:has-text("Delete Everything")'); await page.waitForTimeout(400);
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Dashboard")'); await page.waitForTimeout(200);
 ok(await page.locator('text=Welcome to Bank Rec').count() === 1, 'data deleted');
 await page.setInputFiles('[data-testid=welcome-restore]', bkPath);
 await page.waitForSelector('text=Replace My Current Data');
@@ -240,28 +240,28 @@ await page.reload(); await page.waitForTimeout(600);
 ok(await page.locator('text=Welcome to Bank Rec').count() === 0, 'restored data survives a reload');
 
 // restore the seeded data file (current format, data version 1)
-await page.click('nav >> text=Settings'); await page.waitForTimeout(200);
+await page.click('nav button.item:has-text("Settings")'); await page.waitForTimeout(200);
 await page.setInputFiles('[data-testid=settings-restore]', P_DELIVER + 'BankRec-data.json');
 await page.waitForSelector('text=Replace My Current Data');
 const peek = await page.locator('.modal').innerText();
 ok(/version 1 \(older – upgraded automatically\)/.test(peek), 'seeded (version 1) backup recognised and upgraded to the current format (v3)');
 await page.click('text=Replace My Current Data'); await page.waitForTimeout(500);
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
+await page.click('nav button.item:has-text("Dashboard")'); await page.waitForTimeout(300);
 ok(await page.locator('.co-card').count() > 0, 'seeded backup restored');
 await page.click('button[aria-label^="Undo "]'); await page.waitForTimeout(600);
 ok(await page.locator('.topbar h1').innerText() === 'Settings', 'undoing the restore goes back to Settings, where it was done');
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(300);
+await page.click('nav button.item:has-text("Dashboard")'); await page.waitForTimeout(300);
 ok((await page.locator('[role=combobox][aria-label=Month]').innerText()).length > 0 && (await page.locator('[role=combobox][aria-label=Month]').click(), (await page.locator('[role=option]').allInnerTexts()).includes('Oct 2026')), 'undo brings the previously restored data back');
 
 console.log('Screens: dark + mobile');
 await page.emulateMedia({ colorScheme: 'dark' });
-await page.click('nav >> text=Dashboard'); await page.waitForTimeout(250); await shot('11-dark-dashboard');
+await page.click('nav button.item:has-text("Dashboard")'); await page.waitForTimeout(250); await shot('11-dark-dashboard');
 await pick(page, 'aria-label=Month', MAP('2026-09')); await page.waitForTimeout(250); await shot('11b-dark-dashboard-sep');
-await page.click('nav >> text=Clearing'); await page.waitForTimeout(250);
+await page.click('nav button.item:has-text("Clearing")'); await page.waitForTimeout(250);
 await pick(page, 'aria-label=Company', MAP('1279')); await page.waitForTimeout(200);
 await page.locator('.clr-day').first().click(); await page.waitForTimeout(150); await shot('12-dark-clearing');
-await page.click('nav >> text=Month End'); await page.waitForTimeout(250); await shot('13-dark-tieout');
-await page.click('nav >> text=Transactions'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
+await page.click('nav button.item:has-text("Month End")'); await page.waitForTimeout(250); await shot('13-dark-tieout');
+await page.click('nav button.item:has-text("Transactions")'); await page.waitForTimeout(250); await shot('14-dark-reconcile');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300); await shot('15-mobile-dashboard');
 ok(!(await page.locator('nav').isVisible()), 'phone: no nav, overview only (#55)');

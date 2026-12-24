@@ -2,7 +2,9 @@ import { cloneStore } from './core/preview';
 import { useSyncExternalStore } from 'react';
 import { describe, goTo, nav, type Loc, type Step } from './history';
 import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, PeriodMeta, Prefs, RawSap, Rule, SapItem, Store } from './core/types';
-import { applyImport, findSapLines, newSapId, type ImportReport } from './core/apply';
+import { linkTransfer, transferCoding, unlinkTransfer } from './core/transfers';
+import { withoutSap } from './core/removeSap';
+import { applyImport, findSapLines, newSapId, removedSapLines, type ImportReport } from './core/apply';
 import { saveFile, saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
 import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleCompanies, ruleFor } from './core/rules';
@@ -565,6 +567,7 @@ class AppStore {
     // the same lines – found by company, document, date, amount and GL (#147), never added twice.
     const ids = new Set(w.sap.map(x => x.id));
     const found = findSapLines(w, ent.code, rw.sap as RawSap[]);
+    const gone = removedSapLines(w, ent.code, rw.sap as RawSap[], found);   // #317 – removed by hand: not brought back by the workbook either
     const seenKey = new Map<string, number>();
     const added: SapItem[] = [];
     const lines: SapItem[] = [];
@@ -572,6 +575,7 @@ class AppStore {
       const base = `${ent.code}|${s.doc}|${s.cents}|${s.date}|${s.gl}|${s.text}`;
       const n = (seenKey.get(base) ?? 0) + 1; seenKey.set(base, n);
       if (found[i]) { lines.push(found[i]!); return; }
+      if (gone.has(i)) return;
       const item: SapItem = { id: newSapId(base, n, ids), entity: ent.code, doc: s.doc, date: s.date, cents: s.cents, text: s.text, header: s.header, assignment: s.assignment, gl: s.gl, ref: s.ref, user: s.user, cleared: s.cleared };
       w.sap.push(item); added.push(item); lines.push(item);
     });
@@ -859,7 +863,9 @@ class AppStore {
       if (!on) return { route: undefined, coding: undefined, jeState: undefined, ...(b.payment && b.coding?.fx ? { jeDoc: undefined } : {}) }; // #290 – the FX entry of a pair goes, the payment stays
       const base = { route: 'je' as const, payment: undefined, sapIds: b.coding?.diffCents !== undefined || this.tied(b) ? b.sapIds : [], netZero: false, ignore: false };
       const r = useRule && !b.coding && !b.sapIds.length ? ruleFor(b, this.state.rules) : undefined;
-      return r ? { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : base;
+      if (r) return { ...base, coding: codingFromRule(r), jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' };
+      const tr = useRule && !b.coding && !b.sapIds.length ? transferCoding(this.state, b) : undefined;   // #255 – a linked transfer is coded like the last one to or from that company
+      return tr ? { ...base, coding: tr, jeState: 'draft' as const } : base;
     });
   }
   /** Fill remembered payees in for every "Payment?" line. */
@@ -961,6 +967,29 @@ class AppStore {
     const parts = [rev.size && `${rev.size} SAP Document${rev.size === 1 ? '' : 's'} Reversed`, clr.size && `${clr.size} SAP Document${clr.size === 1 ? '' : 's'} Cleared in SAP`].filter(Boolean);
     this.set({ ...this.state, sap, bank }, { label: `Marked ${parts.join(', ')}` });
   }
+
+  /* ---- one General Ledger line taken out by hand (#317) ---- */
+  /** Remove one SAP line: only that line. A Bank Transaction matched to it is unmatched, with a note saying why; the line is kept in
+   *  `removedSap`, so it can be put back and the same export doesn't bring it back. */
+  removeSap(id: string): boolean {
+    const w = withoutSap(this.state, id);
+    if (w === this.state) return false;
+    const x = w.removedSap![w.removedSap!.length - 1].line;
+    this.set(w, { label: `Remove SAP Document ${x.doc}` });
+    return true;
+  }
+  /** Put a removed line back as it was (not matched to anything). */
+  restoreSap(id: string): boolean {
+    const x = this.state.removedSap?.find(r => r.line.id === id)?.line;
+    if (!x || this.state.sap.some(s => s.id === id)) return false;
+    this.set({ ...this.state, sap: [...this.state.sap, x], removedSap: this.state.removedSap!.filter(r => r.line.id !== id) }, { label: `Put Back SAP Document ${x.doc}` });
+    return true;
+  }
+
+  /* ---- transfers between two of the companies (#255) ---- */
+  linkTransfer(id: string, otherId: string) { const w = linkTransfer(this.state, id, otherId); if (w !== this.state) this.set(w, { label: 'Link Transfer' }); }
+  unlinkTransfer(id: string) { const w = unlinkTransfer(this.state, id); if (w !== this.state) this.set(w, { label: 'Unlink Transfer' }); }
+  notTransfer(id: string, otherId: string) { this.patchTxn(id, { notTransfer: [...new Set([...(this.state.bank.find(b => b.id === id)?.notTransfer ?? []), otherId])] }); }
 
   /* ---- clearing JEs entered in SAP ---- */
   markCleared(sapIds: string[], doc?: string) {
