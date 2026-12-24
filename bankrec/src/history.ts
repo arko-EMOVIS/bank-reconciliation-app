@@ -15,7 +15,7 @@ export const nav = { get: (): Loc => ({ ...cur }), patch(p: Partial<Loc>) { cur 
 /** Ask the app to take the user back to a place (handled in App). */
 export const goTo = (loc: Loc) => window.dispatchEvent(new CustomEvent<Loc>('br-goto', { detail: loc }));
 
-const VIEW_NAME: Record<string, string> = { dashboard: 'Dashboard', reconcile: 'Transactions', jes: 'Journal Entries', payments: 'Payments', clearing: 'Clearing', tieout: 'Month End', ledger: 'General Ledger', rules: 'Rules', settings: 'Settings' };
+const VIEW_NAME: Record<string, string> = { dashboard: 'Overview', reconcile: 'Match', jes: 'Journal Entries', payments: 'Payments', clearing: 'Clearing', tieout: 'Month End', ledger: 'General Ledger', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
 export const whereLabel = (l: Loc) => [VIEW_NAME[l.view] ?? l.view, l.entity, l.ym ? monthLabel(l.ym) : ''].filter(Boolean).join(' · ');
 
 const short = (s: string, n = 34) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);

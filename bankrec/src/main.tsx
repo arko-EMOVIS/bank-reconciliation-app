@@ -9,6 +9,7 @@ import './orion/orion.data.min.css'; // Orion's data pack: the data table (.s4-t
 import './orion/orion.copy.min.css'; // Orion's copy pack (decision 0099): copy boxes (.s4-copy) and tables that copy (data-copy-cells)
 import './orion/brand.css'; // the Emovis accent as Orion color roles (light + dark)
 import './styles.css';
+import './v12.css';
 
 /* Orion round 0061 / 0065: a box that takes focus only to hold the place (tabindex -1: a dialog box, main) is ringed only after a key.
    Orion's core.js sets data-s4-input from the last key or tap; orion.js isn't loaded (React owns the DOM), so the app sets it here. */

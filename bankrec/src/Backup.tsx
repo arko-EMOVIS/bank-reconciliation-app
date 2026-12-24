@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState } from './store';
+import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DATA_VERSION } from './core/migrate';
 import { Icon, Layer, Modal, bracketText } from './ui';
 import { fmtStamp, monthLabel, recMonth } from './core/util';
@@ -8,6 +8,8 @@ import { goTo } from './history';
 import type { ChangeGo } from './core/changes';
 import { useTestMode } from './testMode';
 
+/** "today, 2:14 PM" or "12/22": short enough for the side menu */
+const soon = (iso: string) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? `today, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : `on ${d.getMonth() + 1}/${d.getDate()}`; };
 const when = (iso?: string) => (iso ? fmtStamp(iso) : '');
 
 function useDue(every = DEFAULT_BACKUP_EVERY) {
@@ -40,16 +42,16 @@ export function ChangeList({ onGo }: { onGo?: (g: ChangeGo) => void }) {
 }
 
 /** Top-bar Backup menu: save a backup (one click) or restore one. Turns pink with a count once a backup is due. */
-export function BackupButton({ every, toast, onRestore }: { every?: number; toast: (m: string) => void; onRestore: (f: File) => void }) {
+export function BackupButton({ every, toast, onRestore, rail }: { /** v12: the foot of the side menu – the menu opens upwards */ rail?: boolean; every?: number; toast: (m: string) => void; onRestore: (f: File) => void }) {
   const { b, due: dueRaw } = useDue(every);
   const test = useTestMode();
   const due = dueRaw && !test; // #188 – Test Mode mutes the pink "due" look; the count stays
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null); const menu = useRef<HTMLDivElement>(null); const file = useRef<HTMLInputElement>(null);
-  const [pos, setPos] = useState({ top: 0, right: 0 });
+  const [pos, setPos] = useState<React.CSSProperties>({});
   useEffect(() => {
     if (!open) return;
-    const r = btn.current!.getBoundingClientRect(); setPos({ top: r.bottom + 6, right: window.innerWidth - r.right });
+    const r = btn.current!.getBoundingClientRect(); setPos(rail ? { bottom: window.innerHeight - r.top + 6, left: r.left, top: 'auto', right: 'auto' } : { top: r.bottom + 6, right: window.innerWidth - r.right });
     const off = (e: MouseEvent) => { if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
     document.addEventListener('mousedown', off); document.addEventListener('keydown', key);
@@ -57,15 +59,19 @@ export function BackupButton({ every, toast, onRestore }: { every?: number; toas
     // a menu item that closed the menu leaves focus on the opener (Orion 0065), unless what it did took the focus somewhere (a dialog)
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); if (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement)) btn.current?.focus({ preventScroll: true }); };
   }, [open]);
+  const sv = useSaveState();
+  const where = sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser only';
   const last = b.lastAt ? `Last saved ${when(b.lastAt)} · ${b.changes} change${b.changes === 1 ? '' : 's'} since` : 'No backup saved yet';
   return (<>
+    {rail ? <button ref={btn} type="button" className="x-foot" data-due={due ? '' : undefined} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} title={last} onClick={() => setOpen(o => !o)}>
+      <Icon name="save" /><span className="x-two"><b>{due ? 'Time to Back Up' : b.lastAt ? `Backed up ${soon(b.lastAt)}` : 'No backup yet'}</b><small>{b.changes ? `${b.changes} change${b.changes === 1 ? '' : 's'} since. ` : ''}{where}</small></span></button> :
     <button ref={btn} className={`btn s4-button ${due ? 'due' : ''}`} data-variant={due ? 'filled' : 'elevated'} data-color={due ? undefined : 'neutral'} title={last} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
       <Icon name="save" /> <span className="hide-sm tb-lbl">Backup</span>{b.changes > 0 && <span className="pill">{b.changes > 99 ? '99+' : b.changes}</span>}
       <svg className="o-60" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </button>
+    </button>}
     <input ref={file} type="file" accept=".json,application/json" hidden data-testid="topbar-restore" onChange={e => { const f = e.target.files?.[0]; if (f) onRestore(f); e.target.value = ''; }} />
     {open && createPortal(
-      <div ref={menu} className="menu s4-menu bk-menu" data-open="" role="menu" style={{ top: pos.top, right: pos.right }}>
+      <div ref={menu} className="menu s4-menu bk-menu" data-open="" role="menu" style={{ ...pos }}>
         <button role="menuitem" className="s4-menu-item" onClick={async () => { setOpen(false); const n = await store.downloadBackup(); toast(n ? `Backup saved: ${n} – keep it in OneDrive and restore it any time` : 'Backup not saved'); }}>
           <Icon name="down" /><span className="s4-menu-item-text"><b>Save a Backup</b><small className="s4-menu-item-supporting">{last}</small></span></button>
         <button role="menuitem" className="s4-menu-item" onClick={() => { setOpen(false); file.current?.click(); }}>

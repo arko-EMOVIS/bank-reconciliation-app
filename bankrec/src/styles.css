@@ -90,7 +90,7 @@ body table, body input, body select { font-variant-numeric: normal; }
 .muted { color: var(--text2); } .faint { color: var(--text3); }
 /* v9.32: an instruction beside a screen's controls or a heading – quiet (on-surface-variant, body-small), never competing with the content */
 .screen-hint { color: var(--text3); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); font-weight: 400; }
-.neg { color: var(--text); } .pos { color: var(--ok); } .warn-t { color: var(--warn); }
+.neg { color: var(--text); } .pos { color: var(--text); } .warn-t { color: var(--warn); }
 .brk { font-feature-settings: "ss01", "cv09", "case"; }   /* #102 / #125: brackets of negative amounts centred on the digits */
 svg.ic { flex: none; }
 .xl { flex: none; } .xl .xl-back { opacity: var(--xl-back); }
