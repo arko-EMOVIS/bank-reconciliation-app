@@ -6,7 +6,7 @@ import { buildRows, rowDocs, STATUS_LABEL, CHIP_LABEL, PENDING_MATCH } from '../
 import { linkJeDocs } from '../src/store';
 import { tieOut } from '../src/core/tieout';
 import { buildRecWorkbook } from '../src/exporters';
-import { unmatchedCounts, unmatchedFor, unmatchedPeople, UNASSIGNED } from '../src/core/unmatched';
+import { openByPerson, unmatchedFor } from '../src/core/unmatched';
 import type { SapItem } from '../src/core/types';
 
 (globalThis as unknown as { window: unknown }).window ??= { dispatchEvent: () => true, addEventListener: () => undefined };
@@ -100,7 +100,7 @@ console.log('#257 blank-payee matched payments are marked');
   const r = rowOf('p3');
   ok(r.status === 'matched' && !!r.txn.payment && !r.txn.payment.name.trim() && r.sapLines[0].text === 'Payment to Acme', 'a matched payment with no payee has the SAP text to offer ("Payment to Acme")');
   const src = (await import('node:fs')).readFileSync(new URL('../src/Payments.tsx', import.meta.url), 'utf8');
-  ok(/data-testid="no-payee"/.test(src) && /No Payee/.test(src), 'the Payments screen marks it "No Payee" and offers the name from SAP');
+  ok(/data-testid="use-sap"/.test(src), 'the Payments screen offers the name from SAP while there is none');
 }
 
 console.log('#261 Export Unmatched Items – people sorted by count, nobody with nothing');
@@ -108,18 +108,24 @@ console.log('#261 Export Unmatched Items – people sorted by count, nobody with
   const w = emptyStore(); w.people = ['Arko', 'Hector', 'Steve'];
   const add = (who: string, n: number, ent = '1279') => { for (let i = 0; i < n; i++) w.bank.push({ ...base, entity: ent, id: `${who}${ent}${i}`, date: '2026-09-05', desc: `ROW ${who} ${i}`, cents: -(100 + i), responsible: who === 'Unassigned' ? '' : who }); };
   add('Steve', 12); add('Arko', 16); add('Unassigned', 4);   // Hector has nothing
-  const c = unmatchedCounts(w, '2026-09', ['1279']);
-  const list = unmatchedPeople(c.byPerson);
-  ok(list.map(p => p.name).join() === 'Arko,Steve,Unassigned' && list.map(p => p.bank).join() === '16,12,4', `most items first, Hector (0) hidden: ${list.map(p => `${p.name} ${p.bank}`).join(', ')}`);
-  ok(c.total.bank === 32 && !list.some(p => p.name === 'Hector'), 'Everyone (the total) is separate and always first in the dialog');
-  ok(unmatchedPeople({ Zed: { bank: 3, sap: 0 }, Amy: { bank: 1, sap: 2 }, [UNASSIGNED]: { bank: 3, sap: 0 }, Hector: { bank: 0, sap: 0 } }).map(p => p.name).join() === 'Amy,Zed,Unassigned', 'bank plus SAP decides; ties by name; Unassigned after a person with the same count; zero hidden');
-  // the counts follow the company: another company's people
-  add('Hector', 5, '1391');
-  const both = unmatchedPeople(unmatchedCounts(w, '2026-09', ['1279', '1391']).byPerson), one = unmatchedPeople(unmatchedCounts(w, '2026-09', ['1391']).byPerson);
-  ok(both.map(p => p.name).join() === 'Arko,Steve,Hector,Unassigned' && one.map(p => p.name).join() === 'Hector', 'All Companies adds Hector after Steve (12) – only 1391 shows just Hector, so the dialog order follows the company choice');
-  ok(unmatchedPeople(unmatchedCounts(emptyStore(), '2026-09', ['1279']).byPerson).length === 0 && unmatchedCounts(emptyStore(), '2026-09', ['1279']).total.bank === 0, 'nothing unmatched at all: no cards (the dialog says "Nothing unmatched" and disables Export)');
-  const src = (await import('node:fs')).readFileSync(new URL('../src/Unmatched.tsx', import.meta.url), 'utf8');
-  ok(/Nothing unmatched/.test(src) && /disabled=\{busy \|\| nothing\}/.test(src) && /unmatchedPeople/.test(src), 'the dialog uses the ordered list, shows "Nothing unmatched" and disables the button');
+  const n = (l: { bank: number; sap: number }[]) => l.reduce((a, c) => a + c.bank + c.sap, 0);
+  const c = openByPerson(w, '2026-09', ['1279'], false);
+  ok(c.people.map(p => p.name).join() === 'Arko,Steve,Unassigned' && c.people.map(p => n(p.cos)).join() === '16,12,4', `most items first, Hector (0) hidden: ${c.people.map(p => `${p.name} ${n(p.cos)}`).join(', ')}`);
+  ok(n(c.everyone) === 32, 'Everyone is the total');
+  add('Hector', 5, '1391'); add('Amy', 4);
+  const both = openByPerson(w, '2026-09', ['1279', '1391'], false);
+  ok(both.people.map(p => p.name).join() === 'Arko,Steve,Hector,Amy,Unassigned', 'Unassigned after a person with the same count');
+  ok(both.people.find(p => p.name === 'Hector')!.cos.map(x => `${x.code} ${x.bank}`).join() === '1279 0,1391 5', 'per person: which companies have something open (the others are left out of the file)');
+  // v12 – Everything Still Open: an earlier month's row comes along, once; the month alone doesn't have it
+  w.bank.push({ ...base, entity: '1391', id: 'aug', date: '2026-08-05', desc: 'AUG ROW', cents: -777, responsible: 'Hector' });
+  const sep = unmatchedFor(w, '2026-09', ['1391'], 'Hector'), every = unmatchedFor(w, '2026-09', ['1391'], 'Hector', { every: true });
+  ok(every.bank.length === 6 && new Set(every.bank.map(b => b.id)).size === 6 && every.bank.some(b => b.id === 'aug'), `everything still open: ${every.bank.length} (this month ${sep.bank.length}), nothing twice`);
+  ok(openByPerson(emptyStore(), '2026-09', ['1279'], false).people.length === 0, 'nothing open at all: no people');
+  // whose SAP documents go along
+  const line = (doc: string, user: string) => ({ id: `1391|${doc}|0`, entity: '1391', doc, date: '2026-09-09', cents: -5, text: doc, header: '', assignment: '', ref: '', user, gl: '51194400' }) as never;
+  w.entities.find(e => e.code === '1391')!.clears = true; w.sap.push(line('1', 'U-HEC'), line('2', 'U-ZED')); w.prefs.sapUserOwner = { 'U-HEC': 'Hector', 'U-ZED': 'Steve' };
+  const docs = (o?: Parameters<typeof unmatchedFor>[4]) => unmatchedFor({ ...w }, '2026-09', ['1391'], 'Hector', o).sap.length;
+  ok(docs() === 1 && docs({ sap: 'all' }) === 2 && docs({ sap: 'none' }) === 0, 'SAP Documents: entered by the person, all open, or none');
 }
 void ExcelJS;
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }

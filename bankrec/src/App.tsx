@@ -16,23 +16,25 @@ import { Ledger } from './Ledger';
 import { Payments } from './Payments';
 import { Clearing } from './Clearing';
 import { TieOutView } from './TieOut';
-import { Rules, Settings } from './RulesSettings';
-import { Vendors } from './Vendors';
-import { ImportDialog } from './ImportDialog';
+import { Rules } from './Rules';
+import { Settings } from './Settings';
+import { Payees } from './Payees';
+import { Import } from './Import';
+import { Find } from './Find';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
 import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
 import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
-import { UnmatchedDialog } from './Unmatched';
+import { OpenItems } from './OpenItems';
 import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
 import { LOGO } from './logo';
 
-type View = 'dashboard' | 'reconcile' | 'bank' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
-const TITLES: Record<View, string> = { dashboard: 'Overview', reconcile: 'Match', bank: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
+type View = 'dashboard' | 'import' | 'reconcile' | 'bank' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
+const TITLES: Record<View, string> = { dashboard: 'Overview', import: 'Import', reconcile: 'Match', bank: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
 /** the side menu's order (Switch's direction) */
-const NAV_ORDER: View[] = ['dashboard', 'reconcile', 'jes', 'payments', 'clearing', 'tieout', 'bank', 'ledger', 'rules', 'vendors', 'settings'];
-const SUB: Partial<Record<View, string>> = { dashboard: 'All companies', rules: 'What the app fills in when the bank says certain words', vendors: 'Vendors and customers, shared by all companies', settings: 'For this copy of the app' };
+const NAV_ORDER: View[] = ['dashboard', 'import', 'reconcile', 'jes', 'payments', 'clearing', 'tieout', 'bank', 'ledger', 'rules', 'vendors', 'settings'];
+const SUB: Partial<Record<View, string>> = { dashboard: 'All companies', import: 'All companies', rules: 'What the app fills in when the bank says certain words', vendors: 'Vendors and customers, shared by all companies', settings: 'For this copy of the app' };
 const PER_ENTITY: View[] = ['reconcile', 'bank', 'ledger', 'payments', 'jes', 'clearing', 'tieout'];
 
 /** The theme setting (auto = follow Windows) and whether the app is dark right now.
@@ -64,7 +66,7 @@ export default function App() {
   const wheelLock = useRef(false);
   const [wheeling, setWheeling] = useState(false); const wheelOff = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [ym, setYm] = useState<string>('');
-  const [importOpen, setImportOpen] = useState(false);
+  const [find, setFind] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
   const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
   const [focusId, setFocusId] = useState<string | undefined>();
@@ -139,6 +141,11 @@ export default function App() {
     window.addEventListener('br-goto', h); return () => window.removeEventListener('br-goto', h);
   }, []);
 
+  // Ctrl+K: search every company, or jump somewhere
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !phone) { e.preventDefault(); if (!layerOpen()) setFind(true); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [phone]);
   // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) anywhere – except while typing in a box, where the browser's own text undo applies
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -195,6 +202,7 @@ export default function App() {
   openRef.current = d => { pushBack(); if (d.view === 'jes') { setJeFocus(d.id); setView('jes'); } else { setPayFocus(p => ({ id: d.id, tick: p.tick + 1 })); setView('payments'); } };
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); if (v === 'bank') setBankQ({ q: '', tick: Date.now() }); setView(v); };
+  const openImport = () => { if (view !== 'import') { setBack([]); setView('import'); } };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
   const doExport = async (anyway = false) => {
     if (!data) return;
@@ -218,7 +226,7 @@ export default function App() {
     <div className={`x-app${phone ? ' phone' : ''}`}>
       {/* Orion 0084: the first Tab stop skips the menu; Enter focuses main and leaves the address alone */}
       <a className="s4-skip-link" href="#main" data-testid="skip-link" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus({ preventScroll: true }); }}>Skip to Content</a>
-      {!phone && <Rail all={all} view={view} entity={entity} perEntity={PER_ENTITY.includes(view)} go={v => goNav(v as View)} openCompany={openCompany} openImport={() => setImportOpen(true)}
+      {!phone && <Rail all={all} view={view} entity={entity} perEntity={PER_ENTITY.includes(view)} go={v => goNav(v as View)} openCompany={openCompany} openImport={() => openImport()}
         foot={<BackupButton rail every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />} />}
       <main id="main" className="main" tabIndex={-1}>
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
@@ -230,7 +238,7 @@ export default function App() {
         <header className="x-bar" data-scrolled={barScrolled ? '' : undefined}>
           {back.length > 0 && !phone && <button className="s4-icon-button" onClick={goBack} aria-label={`Back to ${TITLES[back[back.length - 1].view]}`} title={`Back to ${TITLES[back[back.length - 1].view]} (Alt+←)`} data-testid="back"><Icon name="back" /></button>}
           <div className="x-ttl"><h1>{TITLES[view]}</h1><p>{PER_ENTITY.includes(view) ? `${ent?.name ?? ''} · ${entity} · ${ent?.currency ?? ''}` : SUB[view]}</p></div>
-          {allMonths.length > 0 && view !== 'rules' && view !== 'vendors' && view !== 'settings' && (
+          {allMonths.length > 0 && view !== 'import' && view !== 'rules' && view !== 'vendors' && view !== 'settings' && (
             <span className={`monthpick ${wheeling ? 'wheeling' : ''}`} onWheel={e => {
               // hover + scroll steps through the months (list is newest first); not while the drop-down list itself is open and scrolling
               if ((e.target as HTMLElement).closest('[role=listbox]') || !e.deltaY) return;
@@ -250,6 +258,7 @@ export default function App() {
           )}
           <span className="x-grow" />
           <div className="x-tools">
+          {!phone && s.bank.length > 0 && <button type="button" className="x-findb" data-testid="find" onClick={() => setFind(true)}><Icon name="find" size={18} /><span>Search</span><kbd className="x-kbd">Ctrl K</kbd></button>}
           {!phone && <UndoBar toast={toast.show} />}
           {testMode && !phone && <button type="button" className="badge b-warn test-badge s4-status" data-tone="warning" data-testid="test-badge" title="Test Mode is on: backup reminders are off. Click to open the setting." onClick={() => jump('settings')}>Test Mode</button>}
           {phone && <><button className="s4-icon-button" onClick={() => setTheme(isDark ? 'light' : 'dark')} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'sun' : 'moon'} /></button>
@@ -259,30 +268,29 @@ export default function App() {
             { icon: 'down', label: 'Export Open Items', sub: 'For everyone or one person', disabled: !ym, run: () => setUnmatched({}) }, null,
             { icon: isDark ? 'sun' : 'moon', label: isDark ? 'Light Mode' : 'Dark Mode', run: () => setTheme(isDark ? 'light' : 'dark') }]} />}
           </div>
-          {!phone && <button type="button" className="s4-button" data-variant="elevated" data-color="neutral" data-size="sm" data-testid="import" onClick={() => setImportOpen(true)}><Icon name="upload" />Import</button>}
+          {!phone && view !== 'import' && <button type="button" className="s4-button" data-variant="elevated" data-color="neutral" data-size="sm" data-testid="import" onClick={() => openImport()}><Icon name="upload" />Import</button>}
         </header>
         {phone && testMode && <div className="test-strip badge b-warn s4-status" data-tone="warning" data-testid="test-badge" role="status">Test Mode · backup reminders are off</div>} {/* #188 – a strip under the one-row bar: the bar has no room for a badge */}
         {phone && <div className="phone-note s4-banner" data-tone="info">Overview only on a phone. Open this on a computer to reconcile.</div>}
-        <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${['reconcile', 'bank', 'ledger', 'jes', 'payments', 'clearing', 'tieout'].includes(view) ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
-          {view === 'dashboard' && (s.bank.length ? <Overview s={s} ym={ym} all={all} phone={phone} openTxn={openTxn} open={(code, v) => { pushBack(); setEntity(code); setView(v as View); }} /> : <Welcome openImport={() => setImportOpen(true)} askRestore={f => void askRestore(f)} />)}
-          {noMonthData && <div className="empty s4-empty" data-testid="no-month-data"><h2 className="s4-empty-title">No Data for {monthLabel(ym)} in {entity}</h2><p className="s4-empty-text">{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary s4-button" data-variant="filled" onClick={() => setImportOpen(true)}>Import Files</button></div>}
+        <div ref={contentRef} key={`${epoch}-${view}`} data-dir={switchDir.current || undefined} className={`content ${['reconcile', 'bank', 'ledger', 'jes', 'payments', 'clearing', 'tieout', 'import', 'rules', 'vendors', 'settings'].includes(view) ? 'flush' : ''}`} onScroll={e => setBarScrolled(e.currentTarget.scrollTop > 0)}>
+          {view === 'dashboard' && (s.bank.length ? <Overview s={s} ym={ym} all={all} phone={phone} openTxn={openTxn} open={(code, v) => { pushBack(); setEntity(code); setView(v as View); }} /> : <Welcome openImport={() => openImport()} askRestore={f => void askRestore(f)} />)}
+          {noMonthData && <div className="empty s4-empty" data-testid="no-month-data"><h2 className="s4-empty-title">No Data for {monthLabel(ym)} in {entity}</h2><p className="s4-empty-text">{ent?.name} has no Bank Transactions for this month yet. Import that month's files, or pick a month from the list above.</p><button className="btn primary s4-button" data-variant="filled" onClick={() => openImport()}>Import Files</button></div>}
           {view === 'reconcile' && data && !noMonthData && <Match tickSap={tickSap} entity={entity} ym={ym} data={data} focusId={focusId} focusTick={focusTick} toast={toast.show} showSimilar={q => { pushBack(); setBankQ({ q, tick: Date.now() }); setView('bank'); }} />}
           {view === 'bank' && data && !noMonthData && <Bank key={bankQ.tick} s={s} entity={entity} ym={ym} data={data} find={bankQ.q} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
-          {view === 'reconcile' && !data && <div className="empty s4-empty"><h2 className="s4-empty-title">No data yet</h2><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setImportOpen(true)}>Import Files</button></div>}
+          {view === 'reconcile' && !data && <div className="empty s4-empty"><h2 className="s4-empty-title">No data yet</h2><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => openImport()}>Import Files</button></div>}
           {view === 'ledger' && ym && <Ledger matchIt={id => { pushBack(); setTickSap({ id, tick: Date.now() }); setFocusId(undefined); setView('reconcile'); }} s={s} entity={entity} ym={ym} openTxn={id => openTxn(entity, id)} openUnmatched={() => setUnmatched({})} toast={toast.show} />}
           {view === 'payments' && data && !noMonthData && <Payments s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} focus={payFocus} />}
           {view === 'jes' && data && !noMonthData && <Jes key={jeFocus} focusId={jeFocus} s={s} entity={entity} ym={ym} data={data} openTxn={id => openTxn(entity, id)} toast={toast.show} />}
           {view === 'clearing' && data && !noMonthData && <Clearing s={s} entity={entity} ym={ym} data={data} toast={toast.show} go={v => jump(v as View)} />}
           {view === 'tieout' && data && !noMonthData && <TieOutView s={s} entity={entity} ym={ym} data={data} p={all.find(x => x.ent.code === entity)!} go={v => jump(v as View)} onExport={() => void doExport()} exporting={busy} openTxn={id => openTxn(entity, id)} />}
           {(view === 'jes' || view === 'payments' || view === 'clearing' || view === 'tieout') && !data && <div className="empty s4-empty">Import a bank export first.</div>}
+          {view === 'import' && <Import s={s} cancel={() => goNav('dashboard')} askRestore={f => void askRestore(f)} onDone={(e, m) => { setBack([]); if (e) setEntity(e); if (m) setYm(m); setFocusId(undefined); setView(e ? 'reconcile' : 'dashboard'); }}
+            onGoTo={(e, id) => { const t = store.state.bank.find(b => b.id === id); if (t) setYm(recMonth(t, store.state.meta)); openTxn(e, id); }} />}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
-          {view === 'vendors' && <Vendors s={s} toast={toast.show} />}
+          {view === 'vendors' && <Payees s={s} toast={toast.show} />}
           {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
         </div>
       </main>
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} askRestore={f => { setImportOpen(false); void askRestore(f); }}
-        onDone={(e, month) => { setImportOpen(false); if (e) setEntity(e); if (month) setYm(month); setView('reconcile'); }}
-        onGoTo={(e, id) => { setImportOpen(false); const t = store.state.bank.find(b => b.id === id); if (t) { setYm(recMonth(t, store.state.meta)); } openTxn(e, id); }} />}
       <UnmatchConfirm toast={toast.show} />
       {sv.stopped && <Layer kind="dialog" alert labelledBy="stop-t" className="block-modal">
         <h2 className="s4-dialog-headline" id="stop-t">Opened in Another Tab</h2>
@@ -290,7 +298,9 @@ export default function App() {
           ? <><p>Bank Reconciliation is now open in another tab, but <b>the last changes made in this tab were NOT saved</b>{sv.failed ? ` (${sv.failed})` : ''} – the other tab has older data. Download a backup from this tab before you reload.</p></>
           : <p>Bank Reconciliation is now open in another tab. Everything from this tab was saved – reload to continue here.</p>}</div>
         <footer className="s4-dialog-actions">{sv.handedUnsaved && <button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => void store.downloadBackup()}><Icon name="down" size={16} /> Save a Backup</button>}<button className={`btn s4-button ${sv.handedUnsaved ? '' : 'primary'}`} data-variant={sv.handedUnsaved ? 'elevated' : 'filled'} data-color={sv.handedUnsaved ? 'neutral' : undefined} onClick={() => location.reload()}>Reload</button></footer></Layer>}
-      {unmatched && ym && <UnmatchedDialog s={s} ym={ym} entity={entity} initialPerson={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
+      {unmatched && ym && <OpenItems s={s} ym={ym} person={unmatched.person} onClose={() => setUnmatched(null)} toast={toast.show} />}
+      {find && <Find s={s} all={all} onClose={() => setFind(false)} go={(v, code) => { if (code) { pushBack(); setEntity(code); setView(v as View); } else if (v === 'import') openImport(); else jump(v as View); }} run={{ rec: canExport && !busy ? () => void doExport() : undefined, open: () => setUnmatched({}), backup: () => void store.downloadBackup().then(n => toast.show(n ? `Backup saved: ${n}` : 'Backup not saved')) }}
+        txn={t => { setYm(recMonth(t, s.meta)); openTxn(t.entity, t.id); }} sap={x => { const t = s.bank.find(b => b.sapIds.includes(x.id)); if (t) { setYm(recMonth(t, s.meta)); openTxn(t.entity, t.id); } else { pushBack(); setEntity(x.entity); setTickSap({ id: x.id, tick: Date.now() }); setFocusId(undefined); setView('reconcile'); } }} />}
       {exportAsk && <Modal title="Month End Doesn't Tie Out – Export Anyway?" onClose={() => setExportAsk(null)}
         footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" data-autofocus onClick={() => setExportAsk(null)}>Cancel</button><button className="btn primary s4-button" data-variant="filled" onClick={() => void doExport(true)}>Export Anyway</button></>}>
         <div className="col gap-2" data-testid="export-ask">{exportAsk.map((x, i) => <div key={i}>{bracketText(x)}</div>)}

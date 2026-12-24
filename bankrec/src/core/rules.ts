@@ -202,3 +202,25 @@ export function pickedTokens(tokens: string[], m: { pattern?: string; keywords?:
   for (let i = 0; i + p.length <= tokens.length; i++) if (p.every((w, j) => tokens[i + j] === w)) return p.map((_, j) => i + j);
   return [];
 }
+
+/** v12 – descriptions that keep coming back (three times or more, in at least two months) and that no rule fits, although somebody had to type the entry each
+ *  time or still has to. `last` is the newest one entered by hand: a new rule starts from it. Nothing is made by itself. */
+export interface MissingRule { key: string; entity: string; n: number; sign: 'debit' | 'credit'; last?: BankTxn; sample: BankTxn }
+export function missingRules(s: Pick<Store, 'bank' | 'rules' | 'payRules' | 'prefs'>): MissingRule[] {
+  const m = new Map<string, BankTxn[]>(), no = new Set(s.prefs.noRule ?? []), pay = s.payRules ?? [];
+  for (const b of s.bank) {
+    const k = descKey(b.desc, b.type); if (!k || !b.desc.trim() || b.netZero || b.ignore) continue;
+    const id = `${b.entity}|${b.cents < 0 ? 'debit' : 'credit'}|${k}`; if (no.has(id)) continue;
+    m.set(id, [...(m.get(id) ?? []), b]);
+  }
+  const out: MissingRule[] = [];
+  for (const [key, l] of m) {
+    if (l.length < 3 || new Set(l.map(b => b.date.slice(0, 7))).size < 2) continue;
+    const byHand = l.filter(b => (b.coding && !b.coding.ruleId && !b.coding.fx && b.coding.diffCents === undefined && b.coding.gl) || (b.payment && !b.payment.ruleId && (b.payment.name || b.payment.batch)));
+    const open = l.filter(b => !b.coding && !b.payment && !b.sapIds.length);
+    if (byHand.length + open.length < 2 || !byHand.length || l.some(b => ruleHit(b, s.rules) || ruleHit(b, pay))) continue;
+    const [entity, sign] = key.split('|'), newest = (x: BankTxn[]) => [...x].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    out.push({ key, entity, n: l.length, sign: sign as MissingRule['sign'], last: newest(byHand), sample: newest(l) });
+  }
+  return out.sort((a, b) => b.n - a.n);
+}

@@ -9,7 +9,7 @@ import type { ChangeGo } from './core/changes';
 import { useTestMode } from './testMode';
 
 /** "today, 2:14 PM" or "12/22": short enough for the side menu */
-const soon = (iso: string) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? `today, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : `on ${d.getMonth() + 1}/${d.getDate()}`; };
+const soon = (iso: string) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? `at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : `on ${d.getMonth() + 1}/${d.getDate()}`; };
 const when = (iso?: string) => (iso ? fmtStamp(iso) : '');
 
 function useDue(every = DEFAULT_BACKUP_EVERY) {

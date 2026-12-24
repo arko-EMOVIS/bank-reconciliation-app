@@ -70,7 +70,7 @@ console.log('#254 owners stay suggestions – from the transactions in the app, 
 
 console.log('#254 nothing creates a rule on its own');
 {
-  const src = ['store.ts', 'App.tsx', 'ImportDialog.tsx', 'RulesSettings.tsx', 'Reconcile.tsx', 'Payments.tsx', 'Jes.tsx', 'JeSection.tsx', 'core/rules.ts', 'core/apply.ts', 'core/migrate.ts', 'core/types.ts'].map(f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
+  const src = ['store.ts', 'App.tsx', 'Import.tsx', 'Rules.tsx', 'Settings.tsx', 'Match.tsx', 'Payments.tsx', 'Jes.tsx', 'JeForm.tsx', 'JeSection.tsx', 'core/rules.ts', 'core/apply.ts', 'core/migrate.ts', 'core/types.ts'].map(f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
   ok(!/source:\s*'seed'|source === 'seed'/.test(src) && !/'seed'/.test(fs.readFileSync(new URL('../src/core/types.ts', import.meta.url), 'utf8')), "no 'seed' rules in the app (only the migration removes old ones)");
   ok(!/>Learned</.test(src), 'no "Learned" badge on rules');
   const pushes = [...src.matchAll(/rules:\s*\[\.\.\.[^\]]*\]|rules\.push|payRules:\s*\[\.\.\./g)].map(m => m[0]);
