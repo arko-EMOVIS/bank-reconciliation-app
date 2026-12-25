@@ -454,3 +454,10 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - **#255 transfers between two companies**: an opposite amount in another company with the same currency, up to 5 days apart, whose wording reads as a transfer, is suggested on the Transactions panel: Link Transfer, Open Other Side, Not a Transfer. The link is stored on both sides (`BankTxn.transferId`), blank notes become "W/T to / from <company>", and flagging JE fills in the coding of the last transfer with that company when no rule does. Two equally near candidates: nothing is suggested. `core/transfers.ts`, `Transfer.tsx`.
 - Checks: new `scripts/v11_check.ts` (`check:data`) and `scripts/v11_ui.mjs` (`check:ui`); `scripts/highlight.mjs` measures a highlight as it is seen. Updated for the changed look: `delete_check`, `batch4_ui`, `visual_check`, `closing_ui`, `e2e2`, `jp_warn_ui`.
 - package.json version 11.0.0.
+
+## v12.0.0 (2026-12-25): the app redrawn from scratch
+- Every screen is new, on the same data, matching logic and backup format (`DATA_VERSION` stays 3; a v11 backup opens in v12 and a v12 backup in v11). Compared with v11 on real and test data: same statuses, suggestions, tie-out, clearing, copy rows and exports.
+- New: side menu with each company's steps, Overview, side-by-side Match with many-to-many, right-click menus and Ctrl+K search, clearing copy that follows the lines picked in the table, Rules with a live "What It Catches", Import page with every line shown before it comes in, Export Open Items per person, History panel.
+- Files dropped on any screen go to Import. A message about an older change no longer offers an Undo that would undo something else.
+- Checks: 37 one-after-another browser scripts replaced by `scripts/ui/` (side by side, about a minute); data checks run side by side (`scripts/data.mjs`).
+- Removed: `ImportDialog.tsx`, `RulesSettings.tsx`, `Unmatched.tsx`, `Vendors.tsx`, the old parts of `JeSection.tsx` and `ui.tsx`.
