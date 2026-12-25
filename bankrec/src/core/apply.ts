@@ -308,8 +308,6 @@ function resolveSapEntity(store: Store, sap: RawSap[], chosen?: string): string 
   return undefined;
 }
 
-export function entityLabel(e: Entity) { return `${e.code} · ${e.name}`; }
-
 /** Inter-company transfers: a "TRANSFER TO …" in one company and the same amount coming in to another company on the
  *  same day (or the next) are the two sides of one wire – label both. Needs no bank account numbers. */
 function pairTransfer(store: Store, t: BankTxn, self: Entity) {

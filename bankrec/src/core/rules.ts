@@ -73,9 +73,6 @@ export function payeeFor(s: Pick<Store, 'payRules'>, t: BankTxn): { payment: Pay
   return r ? { payment: { kind: t.cents < 0 ? 'out' : 'in', party: r.payment.party ?? (t.cents < 0 ? 'vendor' : 'customer'), name: r.payment.name, partyId: r.payment.partyId, text: r.payment.text, ruleId: r.id, batch: r.payment.batch || undefined }, rule: r } : undefined;
 }
 
-/** What to call a rule in lists: its name, else its keywords, else the learned description pattern. */
-export const ruleLabel = (r: Rule) => r.name || (r.keywords?.length ? r.keywords.join(r.match === 'all' ? ' + ' : ' / ') : r.pattern || (r.amountCents !== undefined ? 'blank description' : '(empty)'));
-
 export function codingFromRule(r: Rule, byHand?: boolean): Coding {
   const c = r.coding;
   return { ...c, assignment: c.assignment || undefined, ruleId: r.id, ...(c.lines ? { lines: c.lines.map(l => ({ ...l })) } : {}), ...(byHand ? { ruleByHand: true } : {}) };
@@ -94,9 +91,6 @@ export function newPayRule(t: BankTxn, payment: PayRule['payment'], opts: RuleOp
     payment, uses: 1, lastUsed: new Date().toISOString().slice(0, 10), source: 'user',
   } as PayRule, opts.companies);
 }
-
-/** #282 – a multi-line entry can be a rule only when it is for one exact amount (owner, 2026-11-20); its lines keep their side relative to the bank line. */
-export const splitRuleNeedsAmount = 'A rule with several lines only applies at this exact amount';
 
 export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: RuleOpts): Rule {
   const key = descKey(t.desc, t.type);
@@ -120,8 +114,6 @@ export function newRuleFromCoding(t: BankTxn, coding: Coding, opts: RuleOpts): R
 /* Owner suggestions + proposals from the owner's finished rec workbooks */
 /* ------------------------------------------------------------------ */
 
-type VK = Pick<BankTxn, 'desc' | 'type' | 'entity' | 'cents'>;
-const amtKey = (t: VK) => `AMT:${t.entity}:${Math.abs(t.cents)}`;
 /** #254 – the only thing still "remembered" from past work is an owner *suggestion*, and it is not stored anywhere: it is worked out from the Bank Transactions
  *  already in the app that have an owner, by their description only (numbers and codes dropped – never the amount). Transactions that came from a finished
  *  rec workbook (history rows, `H|`) don't count. The most common owner wins; a tie goes to the most recent. Never filled in – only offered. */
@@ -201,4 +193,26 @@ export function pickedTokens(tokens: string[], m: { pattern?: string; keywords?:
   if (!p.length) return [];
   for (let i = 0; i + p.length <= tokens.length; i++) if (p.every((w, j) => tokens[i + j] === w)) return p.map((_, j) => i + j);
   return [];
+}
+
+/** v12 – descriptions that keep coming back (three times or more, in at least two months) and that no rule fits, although somebody had to type the entry each
+ *  time or still has to. `last` is the newest one entered by hand: a new rule starts from it. Nothing is made by itself. */
+export interface MissingRule { key: string; entity: string; n: number; sign: 'debit' | 'credit'; last?: BankTxn; sample: BankTxn }
+export function missingRules(s: Pick<Store, 'bank' | 'rules' | 'payRules' | 'prefs'>): MissingRule[] {
+  const m = new Map<string, BankTxn[]>(), no = new Set(s.prefs.noRule ?? []), pay = s.payRules ?? [];
+  for (const b of s.bank) {
+    const k = descKey(b.desc, b.type); if (!k || !b.desc.trim() || b.netZero || b.ignore) continue;
+    const id = `${b.entity}|${b.cents < 0 ? 'debit' : 'credit'}|${k}`; if (no.has(id)) continue;
+    m.set(id, [...(m.get(id) ?? []), b]);
+  }
+  const out: MissingRule[] = [];
+  for (const [key, l] of m) {
+    if (l.length < 3 || new Set(l.map(b => b.date.slice(0, 7))).size < 2) continue;
+    const byHand = l.filter(b => (b.coding && !b.coding.ruleId && !b.coding.fx && b.coding.diffCents === undefined && b.coding.gl) || (b.payment && !b.payment.ruleId && (b.payment.name || b.payment.batch)));
+    const open = l.filter(b => !b.coding && !b.payment && !b.sapIds.length);
+    if (byHand.length + open.length < 2 || !byHand.length || l.some(b => ruleHit(b, s.rules) || ruleHit(b, pay))) continue;
+    const [entity, sign] = key.split('|'), newest = (x: BankTxn[]) => [...x].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    out.push({ key, entity, n: l.length, sign: sign as MissingRule['sign'], last: newest(byHand), sample: newest(l) });
+  }
+  return out.sort((a, b) => b.n - a.n);
 }

@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Store } from './core/types';
-import { Icon, Modal, Money, PartialBadge, useSort, DateCopy, SegFilter, useRememberedFilter, Box } from './ui';
+import { Icon, Modal, Money, copyText, useSort, DateCopy, SegFilter, useRememberedFilter, Box } from './ui';
+import { MoreButton } from './Shell';
 import { matchGroups } from './core/derive';
 import { daysBetween, fmtDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
 import { sameText } from './core/normalize';
 import { store } from './store';
 import { doUndo } from './UndoBar';
+import { day } from './parts';
 import { computeEntity } from './compute';
 import { tieOut } from './core/tieout';
 import { withoutSap } from './core/removeSap';
@@ -14,7 +16,7 @@ type F = 'open' | 'matched' | 'cleared' | 'removed' | 'all';
 type Kind = 'open' | 'matched' | 'cleared' | 'reversed' | 'removed';
 
 /** The General Ledger (SAP Documents) for one company: what's on the books, and whether it's matched to a Bank Transaction yet. */
-export function Ledger({ s, entity, ym, openTxn, openUnmatched, toast }: { toast: (m: string, a?: { label: string; run: () => void }) => void; s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
+export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }: { /** opens it on Match, ticked */ matchIt: (id: string) => void; toast: (m: string, a?: { label: string; run: () => void }) => void; s: Store; entity: string; ym: string; openTxn: (id: string) => void; openUnmatched: () => void }) {
   const [picked, setF] = useRememberedFilter<F>('ledger', entity, 'all', ['open', 'matched', 'cleared', 'removed', 'all']); // #298
   const [q, setQ] = useState('');
   const end = monthEnd(ym);
@@ -48,68 +50,60 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, toast }: { toast
     return (f === 'removed' ? removed : lines).filter(l => (f === 'all' || l.kind === f) &&
       (!needle || (cents !== null && Math.abs(l.x.cents) === Math.abs(cents)) || `${l.x.doc} ${l.x.text} ${l.x.header} ${l.x.assignment} ${l.x.user} ${l.bank?.desc ?? ''}`.toLowerCase().includes(needle)));
   }, [lines, removed, f, q]);
-  const shownTotal = filtered.reduce((a, l) => a + l.x.cents, 0);
-  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' || l.kind === 'reversed' ? undefined : l.age), bank: l => (l.kind === 'cleared' || l.kind === 'reversed' ? 'c' : l.bank ? 'b' + l.bank.date : 'a') }, { k: 'date', dir: -1 });
+  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' || l.kind === 'reversed' ? undefined : l.age), as: l => l.x.assignment, bank: l => (l.bank?.desc ?? '').toLowerCase() || undefined, st: l => l.kind }, { k: 'date', dir: -1 });
 
   if (!lines.length && !removed.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">No SAP Documents for {ent?.name ?? entity}</h2><div className="s4-empty-text">Import the SAP GL export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;
-  // same order and look as the Reconcile filter: All, then what's still to do, then what's done
   const chips: { id: F; label: string; hint: string; n: number }[] = [
     { id: 'all', label: 'All', hint: 'Every SAP Document through month end', n: lines.length },
-    { id: 'open', label: 'Unmatched', hint: 'On the books, not matched to a Bank Transaction yet', n: count('open') },
+    { id: 'open', label: 'Not Matched', hint: 'On the books, not matched to a Bank Transaction yet', n: count('open') },
     { id: 'matched', label: 'Matched', hint: 'Matched to a Bank Transaction, not cleared yet', n: count('matched') },
     { id: 'cleared', label: 'Cleared', hint: 'Cleared in SAP or with a clearing entry from the app', n: count('cleared') },
     ...(removed.length ? [{ id: 'removed' as F, label: 'Removed', hint: 'Taken out of the app by hand – put one back here', n: removed.length }] : []),
   ];
+  const total = f === 'all' && !q ? { t: 'Not cleared', c: sum('notcleared') } : { t: `${filtered.length} shown`, c: filtered.reduce((a, l) => a + l.x.cents, 0) };
   return (
-    <div className="col gap-14px">
-      <div className="grid g-ent g-stats">
-        <div className="card s4-card pad stat"><span>On the Books, Unmatched</span><b><Money c={sum('open')} /></b><span>{count('open')} SAP Document{count('open') === 1 ? '' : 's'} · through {fmtDate(end)}</span></div>
-        <div className="card s4-card pad stat"><span>Matched, Not Cleared Yet</span><b><Money c={sum('matched')} /></b><span>{count('matched')} SAP Document{count('matched') === 1 ? '' : 's'}</span></div>
-        <div className="card s4-card pad stat"><span>All Uncleared (the GL Export Total)</span><b><Money c={sum('notcleared')} /></b><span>{ent?.clears ? 'plus the cleared balance = the SAP Bank Balance' : 'what to enter as the Current SAP Balance'}</span></div>
-      </div>
-      <div className="card s4-card of-clip">
-        <div className="filters r-top-inherit">
+    <>
+      <section className="x-pane x-list">
+        <div className="x-tools-row">
           <SegFilter value={f} onChange={setF} options={chips} />
-          <Box className="search ml-auto search-f"><input type="search" className="search ml-auto" placeholder="Search document, text, amount…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" /></Box>
-          {q && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => setQ('')}>Clear Search</button>}
-          <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={openUnmatched} title="Excel list of unmatched bank and SAP Documents – everyone's or one person's"><Icon name="down" size={14} /> Export Unmatched</button>
+          <span className="x-grow" /><span className="x-io q" data-testid="gl-total" title={`Not matched ${fmtMoney(sum('open'))}\nMatched, not cleared ${fmtMoney(sum('matched'))}\nNot cleared, the GL export total ${fmtMoney(sum('notcleared'))}\n${ent?.clears ? 'Plus the cleared balance, that is the SAP bank balance' : 'This is the SAP balance on Month End'}`}>{total.t} <b className="num">{fmtMoney(total.c)}</b></span>
+          <Box className="x-search"><input type="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" /></Box>
+          <button type="button" className="s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={openUnmatched} title="An Excel list of what is still open, everyone's or one person's"><Icon name="down" /> Export</button>
         </div>
-        <div className="tbl-wrap">
-          <table className="t s4-table gl-tbl">
-            <thead><tr>{th('date', 'Posting Date')}{th('doc', 'SAP Document')}{th('text', 'Text')}{th('user', 'User', 'hide-sm')}{th('cents', 'Amount', 'r')}{th('age', 'Age', 'r hide-sm')}{th('bank', 'Status', 'gl-st')}<th className="gl-act" aria-label="Actions" /></tr></thead>
+        <div className="x-scroll">
+          <table className="x-tb" data-testid="gl-list">
+            <thead><tr>{th('date', 'Date')}{th('text', 'Text')}{th('doc', 'SAP Document')}{th('as', 'Assignment', 'x-wide')}{th('user', 'Entered By')}{th('cents', 'Amount', 'r')}{th('bank', 'Bank Transaction')}{th('st', 'Status')}<th aria-label="Actions" /></tr></thead>
             <tbody>
-              {sorted.map(({ x, bank, kind, age, partial }) => (
-                <tr key={x.id} className={bank ? 'r' : ''} onClick={bank ? () => openTxn(bank.id) : undefined}
-                  tabIndex={bank ? 0 : undefined} title={bank ? 'Open the matched Bank Transaction' : undefined} onKeyDown={bank ? e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTxn(bank.id); } } : undefined}>
-                  <td><DateCopy iso={x.date} /></td>
-                  <td><span className="chip">{x.doc}</span></td>
-                  <td className="dcol"><div className="desc">{x.text || x.header}{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</div></td>
-                  <td className="muted hide-sm">{x.user}</td>
-                  <td className="r s4-num"><Money c={x.cents} /></td>
-                  <td className={`r hide-sm num ${kind === 'open' && age > 30 ? 'c-warn' : 'c-text2'}`} title="Days from posting to month end">{kind === 'cleared' || kind === 'reversed' ? '' : `${age}d`}</td>
-                  <td className="gl-st">{kind === 'open' && x.clearedInApp ? <span className="row nw gap-2"><span className="badge b-bad s4-status" data-tone="error" title={`Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it`}>Clearing Entered</span>
-                    <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={e => { e.stopPropagation(); store.unmarkCleared([x.id]); }}>Undo Entered</button></span>
-                    : kind === 'open' && partial !== undefined ? <PartialBadge variance={partial} group />
-                    : kind === 'open' ? <span className="badge b-warn s4-status" data-tone="warning">Unmatched</span>
-                    : kind === 'matched' ? <span className="badge b-ok s4-status" data-tone="success" title={bank?.desc}>Matched {fmtDate(bank!.date)}</span>
-                      : kind === 'removed' ? <span className="badge b-mute s4-status">Removed</span>
-                      : kind === 'reversed' ? <span className="badge b-mute s4-status" title={`Marked reversed in SAP ${fmtDate(x.reversed!.at.slice(0, 10))} – out of matching and balances (Undo History can undo it)`}>Reversed</span>
-                      : <span className="badge b-mute s4-status" title={x.clearedInSap ? `Marked cleared in SAP ${fmtDate(x.clearedInSap.at.slice(0, 10))}` : undefined}>Cleared</span>}</td>
-                  <td className="row-acts" onClick={e => e.stopPropagation()}>{kind === 'removed'
-                    ? <button type="button" className="btn sm s4-button" data-variant="tonal" data-color="neutral" data-size="xs" onClick={() => { store.restoreSap(x.id); toast(`SAP Document ${x.doc} is back on the General Ledger`, undo); }}>Put Back</button>
-                    : <button type="button" className="s4-icon-button row-del" data-size="xs" aria-label={`Remove SAP Document ${x.doc}`} title="Remove This Line…" onClick={() => setAsk(x.id)}><Icon name="trash" size={16} /></button>}</td>
-                </tr>
-              ))}
-              {!filtered.length && <tr><td colSpan={8}><div className="empty s4-empty p-40px">{f === 'open' && !q ? <><h2>Everything on the books is matched</h2><div>Nothing is waiting on a Bank Transaction.</div></> : 'No SAP Documents match.'}</div></td></tr>}
+              {sorted.map(({ x, bank, kind, age, partial }) => { const st = status(x, kind, partial, age); return (
+                <tr key={x.id} data-sap={x.id} onClick={bank ? () => openTxn(bank.id) : undefined} tabIndex={bank ? 0 : undefined} title={bank ? 'Open the Matched Bank Transaction' : undefined}
+                  onKeyDown={bank ? e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTxn(bank.id); } } : undefined}>
+                  <td><DateCopy iso={x.date} short /></td>
+                  <td className="gr"><b>{x.text || x.header}</b>{x.header && x.text && !sameText(x.header, x.text) && <small>{x.header}</small>}</td>
+                  <td className="num">{x.doc}</td><td className="q x-wide">{x.assignment}</td><td className="q">{x.user}</td><td className="r"><Money c={x.cents} /></td><td className="gr q">{bank && <>{day(bank.date)} {bank.desc}</>}</td>
+                  <td><span className="s4-status" data-tone={st.tone} title={st.hint}>{st.t}</span></td>
+                  <td className="ac"><MoreButton size="xs" label={`More for SAP Document ${x.doc}`} items={() => kind === 'removed'
+                    ? [{ icon: 'back', label: 'Put Back', sub: 'On the General Ledger again', run: () => { store.restoreSap(x.id); toast(`SAP Document ${x.doc} is back on the General Ledger`, undo); } }]
+                    : [bank ? { icon: 'link', label: 'Open the Bank Transaction', run: () => openTxn(bank.id) } : { icon: 'link', label: 'Match It', sub: 'Opens it on Match, ticked', disabled: kind !== 'open', run: () => matchIt(x.id) },
+                      { icon: 'copy', label: 'Copy the Number', run: () => void copyText(x.doc) },
+                      ...(x.clearedInApp && !x.cleared ? [{ icon: 'undo', label: 'Undo Clearing Entered', sub: 'Goes back to Clearing', run: () => { store.unmarkCleared([x.id]); toast('Clearing taken back', undo); } }] : []), null,
+                      { icon: 'trash', label: 'Remove This Line', sub: 'Later imports skip it too', run: () => setAsk(x.id) }]} /></td>
+                </tr>); })}
+              {!filtered.length && <tr><td colSpan={9}><p className="q x-pad">{f === 'open' && !q ? 'Everything on the books is matched.' : 'No SAP Documents match.'}</p></td></tr>}
             </tbody>
-            {filtered.length > 0 && <tfoot><tr><td className="gl-foot" colSpan={4}>{filtered.length} SAP Document{filtered.length === 1 ? '' : 's'} shown</td><td className="r gl-foot"><Money c={shownTotal} /></td><td colSpan={3} /></tr></tfoot>}
           </table>
         </div>
-      </div>
-      <div className="faint fs-12_5">{monthLabel(ym)} · click a matched SAP Document to jump to its Bank Transaction · “Age” is days from posting to month end.</div>
+      </section>
       {ask && <RemoveSap s={s} id={ask} ym={ym} onClose={() => setAsk(null)} done={doc => { setAsk(null); toast(`SAP Document ${doc} removed from the General Ledger`, undo); }} />}
-    </div>
+    </>
   );
+}
+
+/** where a line stands: one word, and the detail when you point at it */
+function status(x: Store['sap'][number], kind: Kind, partial: number | undefined, age: number): { t: string; tone?: 'warning' | 'error'; hint?: string } {
+  if (kind === 'open') return x.clearedInApp ? { t: 'Clearing Entered', tone: 'error', hint: `Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it` }
+    : partial !== undefined ? { t: `Off by ${fmtMoney(partial)}`, tone: 'error', hint: "On a match that doesn't add up" } : { t: 'Not Matched', tone: 'warning', hint: `${age} days before month end` };
+  return kind === 'matched' ? { t: 'Matched', hint: 'Not cleared yet' } : kind === 'removed' ? { t: 'Removed', hint: 'Taken out of the app by hand' } : kind === 'reversed' ? { t: 'Reversed', hint: `Marked reversed in SAP ${fmtDate(x.reversed!.at.slice(0, 10))}, out of matching and balances` }
+    : { t: 'Cleared', hint: x.clearedInApp ? `Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? `, SAP Document ${x.clearedInApp.doc}` : ''}` : x.clearedInSap ? `Marked cleared in SAP ${fmtDate(x.clearedInSap.at.slice(0, 10))}` : undefined };
 }
 
 /** #317 – "Remove This Line": only this line. Says what it is matched to and what Month End does without it, before anything changes. */

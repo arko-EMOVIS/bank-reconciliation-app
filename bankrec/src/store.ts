@@ -5,14 +5,14 @@ import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, Pe
 import { linkTransfer, transferCoding, unlinkTransfer } from './core/transfers';
 import { withoutSap } from './core/removeSap';
 import { applyImport, findSapLines, newSapId, removedSapLines, type ImportReport } from './core/apply';
-import { saveFile, saveFileChecked } from './saveFile';
+import { saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
 import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleCompanies, ruleFor } from './core/rules';
 import type { RuleOpts, RuleProposal } from './core/rules';
 import { parseRecWorkbook } from './core/importers';
 import { clearingDays } from './core/clearing';
 import { tieOut } from './core/tieout';
-import { computeEntity } from './compute';
+import { computeEntity, waitingByRule } from './compute';
 import { subsetSums, type Suggestion } from './core/match';
 import { fmtDate, hash, monthEnd, monthLabel, monthOf, periodOf, recMonth } from './core/util';
 import { emptyStore, loadAny } from './core/migrate';
@@ -780,6 +780,26 @@ class AppStore {
       bank: ids.size ? this.state.bank.map(b => (ids.has(b.id) ? { ...b, coding: codingFromRule(r), route: 'je' as const, jeState: 'draft' as const, note: b.note || r.note || '', responsible: b.responsible || r.responsible || '' } : b)) : this.state.bank });
     return ids.size;
   }
+  /** v12 – save a rule from the Rules screen, Journal Entry or Payment; a rule changed from one to the other moves lists. `fill` also fills in the lines
+   *  that wait for it and returns how many. One undo step. */
+  putRule(x: { je: Rule } | { pay: PayRule }, fill: boolean): number {
+    const s = this.state, id = 'je' in x ? x.je.id : x.pay.id, others = <T extends { id: string }>(l: T[]) => l.filter(r => r.id !== id);
+    let rules = s.rules, payRules = s.payRules ?? [], parties = s.parties;
+    if ('je' in x) { rules = rules.some(r => r.id === id) ? rules.map(r => (r.id === id ? x.je : r)) : [...rules, x.je]; payRules = others(payRules); }
+    else { const l = this.linkParty(x.pay); parties = l.parties; payRules = payRules.some(r => r.id === id) ? payRules.map(r => (r.id === id ? l.rule : r)) : [...payRules, l.rule]; rules = others(rules); }
+    const next = { ...s, rules, payRules, parties }, ids = new Set(fill ? waitingByRule(next, id).get(id) : []);
+    if (ids.size) {
+      const up = <T extends { id: string; uses: number }>(l: T[]) => l.map(r => (r.id === id ? { ...r, uses: r.uses + ids.size, lastUsed: new Date().toISOString().slice(0, 10) } : r));
+      next.rules = up(rules); next.payRules = up(payRules);
+      next.bank = s.bank.map(b => {
+        if (!ids.has(b.id)) return b;
+        if ('je' in x) return { ...b, coding: codingFromRule(x.je), route: 'je' as const, jeState: 'draft' as const, note: b.note || x.je.note || '', responsible: b.responsible || x.je.responsible || '' };
+        const p = payeeFor(next, b); return p ? { ...b, payment: p.payment, responsible: b.responsible || p.rule.responsible || '' } : b;
+      });
+    }
+    this.set(next);
+    return ids.size;
+  }
   /** #222 – the amount on a rule changed (e.g. a payment went up): update the rule to the new amount. One undo step. */
   updateRuleAmount(ruleId: string, cents: number): string {
     const r = this.state.rules.find(x => x.id === ruleId); if (!r) return '';
@@ -870,7 +890,7 @@ class AppStore {
   }
   /** Fill remembered payees in for every "Payment?" line. */
   applyRememberedPayments(ids: string[]) {
-    this.set({ ...this.state, bank: this.state.bank.map(b => { if (!ids.includes(b.id) || b.payment || b.coding || b.sapIds.length) return b; const p = payeeFor(this.state, b)?.payment; return p ? { ...b, payment: p } : b; }) });
+    this.set({ ...this.state, bank: this.state.bank.map(b => { if (!ids.includes(b.id) || b.payment || b.coding || b.sapIds.length) return b; const p = payeeFor(this.state, b); return p ? { ...b, payment: p.payment, responsible: b.responsible || p.rule.responsible || '' } : b; }) });
   }
   applyRuleCodings(ids: string[]) {
     const S = new Set(ids); const used = new Map<string, number>();

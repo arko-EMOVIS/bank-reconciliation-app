@@ -25,6 +25,7 @@ export function txnChange(a: BankTxn, b: BankTxn, n = 1): { label: string; group
   if (!same(a.payment, b.payment)) return { label: 'Edit Payment Details', group: 'Payment Details Edited', key: `pay:${b.id}` };
   if ((a.transferId || '') !== (b.transferId || '')) return b.transferId ? { label: 'Link Transfer', group: 'Transfers Linked' } : { label: 'Unlink Transfer', group: 'Transfers Unlinked' };
   if (!same(a.notTransfer, b.notTransfer)) return { label: 'Not a Transfer', group: 'Transfer Suggestions Dismissed' };
+  if (!same(a.notMatch, b.notMatch)) return { label: 'Not This Match', group: 'Suggestions Turned Down' };
   if ((a.responsible || '') !== (b.responsible || '')) return b.responsible ? { label: `Assign to ${b.responsible}`, group: 'Assigned', extra: `to ${b.responsible}` } : { label: 'Unassign', group: 'Unassigned' };
   if ((a.note || '') !== (b.note || '')) return { label: 'Edit note', group: 'Notes Edited', key: `note:${b.id}` };
   return { label: 'Edit Transaction', group: 'Transactions Edited' };

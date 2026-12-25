@@ -4,10 +4,10 @@ import type { Store } from './core/types';
 import type { Row } from './core/derive';
 import { STATUS_LABEL } from './core/derive';
 import { saveFile } from './saveFile';
-import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
+import { clearedGL } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
 import { fmtDate, fmtLongDate, fmtMoney, fmtStamp, monthLabel, monthOf } from './core/util';
-import { unmatchedFor } from './core/unmatched';
+import { unmatchedFor, type OpenOpts } from './core/unmatched';
 
 /** File-name part: characters Windows doesn't allow become spaces, repeated spaces collapse (#157). */
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -372,13 +372,13 @@ export async function exportRec(store: Store, entity: string, ym: string, rows: 
 /* Unmatched items – everyone's or one person's to-do list (#251): a Bank tab + an SAP tab per company     */
 /* ===================================================================================================== */
 
-export function buildUnmatchedWorkbook(store: Store, ym: string, entities: string[], person?: string): { wb: ExcelJS.Workbook; bank: number; sap: number } {
-  const u = unmatchedFor(store, ym, entities, person);
+export function buildUnmatchedWorkbook(store: Store, ym: string, entities: string[], person?: string, opts: OpenOpts = {}): { wb: ExcelJS.Workbook; bank: number; sap: number } {
+  const u = unmatchedFor(store, ym, entities, person, opts);
   const name = (code: string) => store.entities.find(e => e.code === code)?.name ?? code;
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Bank Reconciliation'; wb.created = new Date();
   const exported = fmtDate(new Date().toISOString().slice(0, 10));
-  const sub = (n: number) => [`${n} item${n === 1 ? '' : 's'}`, monthLabel(ym), `exported ${exported}`].join(' · ');  // #270 – no person's name (a person's export still lists only their rows)
+  const sub = (n: number) => [`${n} item${n === 1 ? '' : 's'}`, opts.every ? 'every month' : monthLabel(ym), `exported ${exported}`].join(' · ');  // #270 – no person's name (a person's export still lists only their rows)
 
   for (const code of entities) {
     const bank = u.bank.filter(b => b.entity === code), sap = u.sap.filter(x => x.entity === code);
@@ -400,6 +400,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
       wsB.autoFilter = { from: 'A4', to: `H${lb}` };
     } else { wsB.getCell('A5').value = 'Nothing unmatched.'; wsB.getCell('A5').font = { italic: true, color: { argb: MUTED } }; across(wsB, 5, 1, 8); }
 
+    if (opts.sap === 'none') continue;
     /* SAP: the existing unmatched columns + Notes to fill in */
     const wsS = wb.addWorksheet(`${code} Unmatched SAP`);
     plainSheet(wsS, 4);
@@ -425,11 +426,13 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   return { wb, bank: u.bank.length, sap: u.sap.length };
 }
 
-export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string): Promise<{ name: string; bank: number; sap: number }> {
-  const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person);
-  // #270 – "Unmatched Transactions - 1279, 1391 - 2026-11-10.xlsx": every company code in the export and today's date, no person's name
+/** #270 – "Unmatched Transactions - 1279, 1391 - 2026-11-10.xlsx": every company code in the file and today's date, no person's name */
+export function unmatchedName(entities: string[]): string {
   const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const name = `${safeName(`Unmatched Transactions - ${entities.join(', ')} - ${today}`)}.xlsx`;
+  return `${safeName(`Unmatched Transactions - ${entities.join(', ')} - ${today}`)}.xlsx`;
+}
+export async function exportUnmatched(store: Store, ym: string, entities: string[], person?: string, opts: OpenOpts = {}): Promise<{ name: string; bank: number; sap: number }> {
+  const { wb, bank, sap } = buildUnmatchedWorkbook(store, ym, entities, person, opts), name = unmatchedName(entities);
   await download(await xlsxBuffer(wb), name);
   return { name, bank, sap };
 }

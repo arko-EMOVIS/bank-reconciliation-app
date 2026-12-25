@@ -20,11 +20,7 @@ export function cloneStore(s: Store): Store {
 export type LineFate = 'new' | 'reworded' | 'updated' | 'dup' | 'removed' | 'cutoff' | 'before' | 'other';
 /** the fates the person can leave out (untick): the lines that would change the app */
 export const TAKES: LineFate[] = ['new', 'reworded', 'updated'];
-export const FATE_LABEL: Record<LineFate, string> = {
-  new: 'New', reworded: 'Re-Worded', updated: 'Updated', dup: 'Already in the App', removed: 'Removed Earlier', cutoff: 'Before the Cutoff', before: 'Before the GL Import Start Date', other: "On Another Company's GL",
-};
-
-export interface PreviewLine { i: number; date: string; cents: number; text: string; sub?: string; doc?: string; fate: LineFate }
+export interface PreviewLine { i: number; date: string; cents: number; text: string; sub?: string; doc?: string; fate: LineFate; /** new, but another transaction has the same date and amount in other words */ maybe?: string }
 export interface FilePreview {
   lines: PreviewLine[];
   /** lines per fate */
@@ -45,12 +41,13 @@ export function previewFile(store: Store, r: ImportResult, entity: string | unde
     // a dry run on a copy tells a new row from one the bank re-worded (merged into the transaction already in the app)
     const w = cloneStore(store);
     const before = new Set(store.bank.map(b => b.id));
-    if (entity) applyImport(w, applyCutoff(r, cut).result, '(preview)', entity);
+    const rep = entity ? applyImport(w, applyCutoff(r, cut).result, '(preview)', entity) : undefined;
+    const maybe = new Map((rep?.possibleDups ?? []).map(id => { const b = w.bank.find(x => x.id === id)!, o = w.bank.find(x => x.id === b.possibleDupOf); return [b.srcKey, o?.desc || o?.type || 'another transaction']; }));
     const bySrc = new Map(w.bank.filter(b => b.entity === entity).map(b => [b.srcKey, b]));
     r.txns.forEach((t, i) => {
       const fate: LineFate = cut && t.date <= cut ? 'cutoff' : have.has(t.srcKey) ? 'dup' : removed.has(t.srcKey) ? 'removed'
         : (() => { const b = bySrc.get(t.srcKey); return b && before.has(b.id) ? 'reworded' : b ? 'new' : 'dup'; })();
-      lines.push({ i, date: t.date, cents: t.cents, text: t.desc || t.type, sub: t.desc ? t.type : undefined, fate });
+      lines.push({ i, date: t.date, cents: t.cents, text: t.desc || t.type, sub: t.desc ? t.type : undefined, fate, maybe: fate === 'new' ? maybe.get(t.srcKey) : undefined });
     });
   } else if (r.kind === 'sap') {
     const keep: { i: number; ent: string }[] = [];

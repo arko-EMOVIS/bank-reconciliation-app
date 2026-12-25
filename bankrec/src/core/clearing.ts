@@ -86,5 +86,3 @@ export function clearingTsv(lines: ClearingLine[]): string {
   // same shape Excel puts on the clipboard: rows end in CRLF, including the last one
   return lines.map(l => [l.gl, '', '', amt(l.cents), '', '', '', '', '', '', l.text].join('\t') + '\r\n').join('');
 }
-/** On-screen headers for the copy block (D..N), named like the JE copy template; '' = a blank field kept as a gap. */
-export const CLEARING_COLS = ['GL', '', 'Debit / Credit', 'Amount', '', '', '', '', '', '', 'Text'];

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { ImportResult, RawSap, RawTxn } from './types';
-import { fmtDate, hash, parseCSV, parseMoney, parsePasted, toCents, toIsoDate } from './util';
+import { fmtDate, parseCSV, parseMoney, parsePasted, toCents, toIsoDate } from './util';
 
 type Grid = unknown[][];
 
@@ -440,5 +440,3 @@ export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
   }
   return out;
 }
-
-export const _hash = hash;

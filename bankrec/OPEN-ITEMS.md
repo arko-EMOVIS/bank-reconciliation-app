@@ -41,7 +41,7 @@ Owner: SAP accepts debit or credit on any row; owner prefers **debits first**, w
 
 **Why it's only inferred.** Every example in the accountant's JE Tool tabs is a 401k withdrawal: expense GL 43730010 on row 1 with a positive amount, then 51193301 on row 2 with `=E2` (the same positive amount). No deposit, refund or difference JE appears in the history, so the deposit order and difference handling are guesses.
 
-**Code:** `buildJe()` and `postingGL()` in `src/core/je.ts`. The on-screen preview (`JeTable` in `src/JeSection.tsx`) shows Dr/Cr, but the copied text doesn't include it.
+**Code:** `buildJe()` and `postingGL()` in `src/core/je.ts`. The on-screen preview (`src/Jes.tsx`) shows Dr/Cr, but the copied text doesn't include it.
 
 **Still to answer:** does SAP take debit/credit from row order, or does it need posting keys (40/50), a Dr/Cr column, or signed amounts? Is the deposit order right? Confirm with the first real deposit JE and the first difference JE.
 

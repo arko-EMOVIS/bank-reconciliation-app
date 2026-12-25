@@ -2,7 +2,7 @@ import type { SapItem, Store } from './types';
 import { computeEntity } from '../compute';
 import { tieOut } from './tieout';
 import { carriedLabel } from './derive';
-import { daysBetween, monthEnd } from './util';
+import { daysBetween, monthEnd, recMonth } from './util';
 
 export const UNASSIGNED = 'Unassigned';
 
@@ -27,7 +27,7 @@ export function sapUserOwners(store: Store): Record<string, string> {
 }
 export const sapUsers = (store: Store) => [...new Set(store.sap.map(s => s.user).filter(Boolean))].sort();
 
-export interface UnmatchedBank { entity: string; date: string; type: string; desc: string; cents: number; status: string; note: string; responsible: string; suggestion: string; carried: string }
+export interface UnmatchedBank { id: string; entity: string; date: string; type: string; desc: string; cents: number; status: string; note: string; responsible: string; suggestion: string; carried: string }
 export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number; /** #233 "Partial Match · variance" when attached to a Bank Transaction that doesn't tie */ partial?: string }
 
 const STATUS: Record<string, string> = {
@@ -38,8 +38,20 @@ const STATUS: Record<string, string> = {
 /** A Payment that is a Batch Payment says so (#251). */
 const BATCH_STATUS: Record<string, string> = { pay_suggested: 'Batch Payment (your rule)', pay_ready: 'Batch Payment not entered yet', pay_posted: 'Pending Match – Batch Payment posted, not in the SAP data yet' };
 
-/** Everything not matched yet for one month, optionally only one person's items. */
-export function unmatchedFor(store: Store, ym: string, entities: string[], person?: string) {
+/** v12 – `sap`: whose SAP Documents go along: the ones the person entered (default), every open one, or none. `every`: all months, not just the one shown. */
+export interface OpenOpts { sap?: 'person' | 'all' | 'none'; every?: boolean }
+/** Everything not matched yet for one month (or every month), optionally only one person's items. */
+export function unmatchedFor(store: Store, ym: string, entities: string[], person?: string, opts: OpenOpts = {}): { bank: UnmatchedBank[]; sap: UnmatchedSap[] } {
+  if (opts.every) {
+    // the bank side of every month a company has; the SAP side as of its last month, which already lists what stayed open from earlier ones
+    const bank: UnmatchedBank[] = [], sap: UnmatchedSap[] = [];
+    for (const e of entities) {
+      const months = [...new Set(store.bank.filter(b => b.entity === e).map(b => recMonth(b, store.meta)))].sort();
+      months.forEach((m, i) => { const u = unmatchedFor(store, m, [e], person, { sap: i === months.length - 1 ? opts.sap : 'none' }); bank.push(...u.bank); sap.push(...u.sap); });
+    }
+    return { bank: [...new Map(bank.map(b => [b.id, b])).values()], sap };
+  }
+  const sapWho = opts.sap === 'all' ? undefined : person;
   const owners = sapUserOwners(store);
   const bank: UnmatchedBank[] = [];
   const sap: UnmatchedSap[] = [];
@@ -54,20 +66,21 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
       // a group matched together has one difference (#166): bank rows − SAP Documents, on every row of the group
       const g = r.group && r.group.txnIds.length > 1 ? r.group : undefined;
       const diff = r.status === 'diff' ? (g ? ` (group of ${g.txnIds.length}: bank − SAP = ${(g.diff / 100).toFixed(2)})` : ` (bank − SAP = ${((r.txn.cents - r.sapLines.reduce((a, l) => a + l.cents, 0)) / 100).toFixed(2)})`) : '';
-      bank.push({ entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (r.txn.payment?.batch && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'pay_suggested') ? BATCH_STATUS[r.status] : STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym, store.meta) });
+      bank.push({ id: r.txn.id, entity: ent, date: r.txn.date, type: r.txn.type, desc: r.txn.desc, cents: r.txn.cents, status: (r.txn.payment?.batch && (r.status === 'pay_ready' || r.status === 'pay_posted' || r.status === 'pay_suggested') ? BATCH_STATUS[r.status] : STATUS[r.status] ?? r.status) + diff, note: r.txn.note, responsible: r.txn.responsible, suggestion: sug, carried: carriedLabel(r.txn, ym, store.meta) });
     }
+    if (opts.sap === 'none') continue;
     const t = tieOut(store, ent, ym, d.rows);
     for (const x of t.sapOpen) {
       const item = sapById.get(x.id)!;
       const owner = owners[item.user] ?? UNASSIGNED;
-      if (person && owner !== person) continue;
+      if (sapWho && owner !== sapWho) continue;
       sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))) });
     }
     // #233 – attached to a Bank Transaction that doesn't tie = not matched yet
     for (const x of t.sapPartial) {
       const item = sapById.get(x.id)!;
       const owner = owners[item.user] ?? UNASSIGNED;
-      if (person && owner !== person) continue;
+      if (sapWho && owner !== sapWho) continue;
       sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))), partial: x.extra });
     }
   }
@@ -76,18 +89,13 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
   return { bank, sap };
 }
 
-/** People with unmatched items this month (for the picker). */
-export function unmatchedCounts(store: Store, ym: string, entities: string[]) {
-  const all = unmatchedFor(store, ym, entities);
-  const c: Record<string, { bank: number; sap: number }> = {};
-  for (const b of all.bank) { const k = b.responsible || UNASSIGNED; (c[k] ??= { bank: 0, sap: 0 }).bank++; }
-  for (const s of all.sap) { (c[s.owner] ??= { bank: 0, sap: 0 }).sap++; }
-  return { total: { bank: all.bank.length, sap: all.sap.length }, byPerson: c };
-}
-
-/** #261 – the person cards of the Export Unmatched Items dialog: only people with something unmatched (bank plus SAP), most items first (ties by name, Unassigned last);
- *  "Unassigned" counts as a person. "Everyone" is not in this list – the dialog always shows it first. */
-export function unmatchedPeople(byPerson: Record<string, { bank: number; sap: number }>): { name: string; bank: number; sap: number }[] {
-  return Object.entries(byPerson).map(([name, c]) => ({ name, bank: c.bank, sap: c.sap })).filter(p => p.bank + p.sap > 0)
-    .sort((a, b) => (b.bank + b.sap) - (a.bank + a.sap) || (a.name === UNASSIGNED ? 1 : b.name === UNASSIGNED ? -1 : a.name.localeCompare(b.name)));
+/** What each person still has open per company (for the export): `null` is everyone. */
+export function openByPerson(store: Store, ym: string, entities: string[], every: boolean) {
+  const all = unmatchedFor(store, ym, entities, undefined, { every });
+  const of = (who: string | null) => entities.map(code => ({ code, bank: all.bank.filter(b => b.entity === code && (who === null || (b.responsible || UNASSIGNED) === who)).length, sap: all.sap.filter(x => x.entity === code && (who === null || x.owner === who)).length, sapAll: all.sap.filter(x => x.entity === code).length }));
+  // #261 – only people with something open, most first (ties by name, Unassigned after a person)
+  const n = (l: ReturnType<typeof of>) => l.reduce((a, c) => a + c.bank + c.sap, 0);
+  const people = [...new Set([...all.bank.map(b => b.responsible || UNASSIGNED), ...all.sap.map(x => x.owner)])].map(name => ({ name, cos: of(name) }))
+    .sort((a, b) => n(b.cos) - n(a.cos) || (a.name === UNASSIGNED ? 1 : b.name === UNASSIGNED ? -1 : a.name.localeCompare(b.name)));
+  return { everyone: of(null), people };
 }

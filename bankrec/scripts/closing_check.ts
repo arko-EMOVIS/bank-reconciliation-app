@@ -1,5 +1,5 @@
 /* v9.12 (#164 #166 #167 #170 #182 #185 #186 #187): closing day, month-to-month continuity, split differences,
-   beginning balance, SAP lines that drop out of SAP's open items. Logic only – the screens are checked in closing_ui.mjs. */
+   beginning balance, SAP lines that drop out of SAP's open items. Logic only – the screens are checked in ui/months.ui.mjs. */
 import fs from 'node:fs';
 import { P_UPLOADS } from './paths.mjs';
 import { parseFileBuffer } from '../src/core/importers';

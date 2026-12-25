@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KnownItem, PeriodMeta, Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
 import { activeKnown, closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
-import { addDays, closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney, prevYm } from './core/util';
-import { Icon, Modal, Money, useSort, DateCopy, bracketText, scrollBehavior, Box } from './ui';
+import { closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney, prevYm } from './core/util';
+import { Icon, Modal, Money, bracketText, Box, Field } from './ui';
+import type { Progress } from './core/progress';
+import { Btn, day } from './parts';
 
 const fmtBal = (value?: number) => (value !== undefined ? (value < 0 ? '-' : '') + (Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
@@ -20,7 +22,7 @@ export function parseBalance(raw: string): number | null {
 /** One Month End balance box. What is typed is kept as typed until it is saved: on leaving the box, Enter, before every save, and when the screen,
  *  company or month changes while the box still has unsaved text (#297 – before, leaving the screen without leaving the box lost it, and text
  *  that couldn't be read was silently blanked). Text that can't be read stays in the box with a red note and is not saved. Escape puts back the value the box had when the cursor came into it. */
-function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean; feeds?: string }) {
+function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number; onCommit: (c: number | undefined) => void; label: string; hint?: string; id: string; warn?: boolean }) {
   const [text, setText] = useState(fmtBal(value));
   const [bad, setBad] = useState(false);
   const draft = useRef<string | null>(null);   // typed and not saved yet
@@ -40,182 +42,114 @@ function MoneyInput({ value, onCommit, label, hint, id, warn, feeds }: { value?:
   // also before every save (a reload or closing the tab keeps it) and when the box goes away (another screen, company or month)
   useEffect(() => { const off = store.onBeforeSave(() => commit(true)); return () => { off(); commit(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <label className="f tie-in" htmlFor={id}><span className="tie-l">{label}</span>
-      <input ref={ref} id={id} type="text" inputMode="decimal" value={text} placeholder="enter balance" aria-invalid={bad || undefined} className={bad ? 'bad' : undefined}
+    <div className="x-l in"><label className="lb" htmlFor={id}><b>{label}</b>{bad ? <small className="bad" role="alert" data-testid="tie-bad">Can't read this amount. Type it like 1,234.56. It isn't saved</small> : hint && <small className={warn ? 'ask' : undefined}>{hint}</small>}</label><span className="x-grow" />
+      <Box className="x-bal-in"><input ref={ref} id={id} type="text" inputMode="decimal" value={text} placeholder="Type it here" aria-invalid={bad || undefined}
         onChange={e => { draft.current = e.target.value; setText(e.target.value); if (bad) setBad(false); }}
         onFocus={() => { if (draft.current === null) start.current = last.current.value; }}   // text left unreadable keeps the value from before it
         onBlur={() => commit()}
-        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { draft.current = null; setBad(false); const v = start.current; setText(fmtBal(v)); if (v !== last.current.value) last.current.onCommit(v); } }} />
-      {bad ? <span className="tie-h bad-t" role="alert" data-testid="tie-bad">Can't Read This Amount – type it like 1,234.56 (not saved)</span>
-        : <span className={`tie-h ${warn ? 'warn-t' : 'faint'}`} title={hint}>{hint ?? '\u00a0'}</span>}
-      {feeds && <span className="tie-feeds">Used in: {feeds}</span>}
-    </label>
+        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { draft.current = null; setBad(false); const v = start.current; setText(fmtBal(v)); if (v !== last.current.value) last.current.onCommit(v); } }} /></Box>
+    </div>
   );
 }
 
-const Line = ({ k, v, sum, strong, sign, onClick, n }: { k: string; v?: number; sum?: boolean; strong?: boolean; sign?: '−' | '+'; onClick?: () => void; n?: number }) => (
-  <>
-    <span className={`k ${sum ? 'sum' : ''}`}>{sign && <span className="sgn">{sign}</span>}{onClick ? <button className="lnk" onClick={onClick}>{k}{n !== undefined ? ` (${n})` : ''}</button> : <>{k}{n !== undefined ? ` (${n})` : ''}</>}</span>
-    <span className={`num ${sum ? 'sum' : ''} ${strong ? 'fw-700' : ''}`}>{v === undefined ? <span className="amt-empty">–</span> : <Money c={v} />}</span>
-  </>
-);
+/** which lists are open, per company and month – kept while you jump to a transaction and come back */
+const openMem = new Map<string, Set<string>>();
 
-function Check({ d, ok, bad }: { d?: number; ok: string; bad: string }) {
-  if (d === undefined) return <span className="badge b-mute s4-status">Enter the Balance</span>;
-  return d === 0 ? <span className="badge b-ok s4-status" data-tone="success"><Icon name="check" size={12} /> {ok}</span> : <span className="badge b-bad s4-status" data-tone="error">{bad} <Money c={d} /></span>;
-}
-
-/** which reconciling-item list is open, per company and month – kept while you jump to a transaction and come back */
-const openMem = new Map<string, string | null>();
-
-export function TieOutView({ s, entity, ym, data, openTxn }: { s: Store; entity: string; ym: string; data: EntityData; openTxn: (id: string) => void }) {
+/** v12 – Month End reads like the rec itself: the bank statement, then SAP, down to one difference. Next to it, what is left before the month can close. */
+export function TieOutView({ s, entity, ym, data, p, openTxn, go, onExport, exporting }: { s: Store; entity: string; ym: string; data: EntityData; p: Progress; openTxn: (id: string) => void; go: (v: string) => void; onExport: () => void; exporting: boolean }) {
   const t = useMemo(() => tieOut(s, entity, ym, data.rows), [s, entity, ym, data.rows]);
-  const key = periodKey(entity, ym);
-  const set = (p: PeriodMeta) => store.setMeta(key, p);
-  const [open, setOpenRaw] = useState<string | null>(() => openMem.get(key) ?? null);
-  const setOpen = (f: (o: string | null) => string | null) => setOpenRaw(o => { const n = f(o); openMem.set(key, n); return n; });
-  const next = monthLabel(t.carriedOutTo);
+  const key = periodKey(entity, ym), set = (m: PeriodMeta) => store.setMeta(key, m);
+  const [open, setOpen] = useState(() => new Set(openMem.get(key) ?? ['unrec'])), [adding, setAdding] = useState(false);
+  const toggle = (k: string) => setOpen(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); openMem.set(key, n); return n; });
+  const next = monthLabel(t.carriedOutTo), prev = monthLabel(t.prevYm);
   // the SAP Documents on the books through the closing day (not reversed). For a clearing company that is the outstanding GL only:
   // the SAP Bank Balance (book) is the outstanding GL plus the cleared balance, so the suggestion adds the two (#164)
-  const glTotal = useMemo(() => {
-    const lines = s.sap.filter(x => x.entity === entity && x.date <= t.close && !x.reversed);
-    return lines.length ? lines.reduce((a, x) => a + x.cents, 0) : undefined;
-  }, [s.sap, entity, t.close]);
-  const alert = closingAlert(t, todayIso());
+  const glTotal = useMemo(() => { const l = s.sap.filter(x => x.entity === entity && x.date <= t.close && !x.reversed); return l.length ? l.reduce((a, x) => a + x.cents, 0) : undefined; }, [s.sap, entity, t.close]);
   // a typed ending balance is the statement's: as of its last transaction, which can be after an early closing day (Month End then
   // takes it back to the closing day)
   const stmtEnd = useMemo(() => {
     const to = t.close > monthEnd(ym) ? t.close : monthEnd(ym);
     return s.bank.filter(b => b.entity === entity && b.date >= t.start && b.date <= to).reduce((a, b) => (b.date > a ? b.date : a), '') || t.close;
   }, [s.bank, entity, ym, t.start, t.close]);
-  const bookSuggest = glTotal === undefined ? undefined : t.clears ? (t.sapCleared !== undefined ? glTotal + t.sapCleared : undefined) : glTotal;
-  const afterRows = useMemo(() => data.rows.filter(r => r.after).map(r => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents: r.txn.cents, note: r.txn.note })), [data.rows]);
-  const toggle = (k: string) => {
-    setOpen(o => (o === k ? null : k));
-    setTimeout(() => document.getElementById(`tie-${k}`)?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }), 0);
-  };
-  const asOf = t.asOf ? fmtDate(t.asOf) : fmtDate(monthEnd(ym));
-  const last = t.lastTxnDate ? fmtDate(t.lastTxnDate) : '';
-
+  const suggest = glTotal === undefined ? undefined : t.clears ? (t.sapCleared !== undefined ? glTotal + t.sapCleared : undefined) : glTotal;
+  const after = useMemo(() => data.rows.filter(r => r.after).map(r => ({ id: r.txn.id, date: r.txn.date, desc: r.txn.desc || r.txn.type, cents: r.txn.cents, note: r.txn.note })), [data.rows]);
+  const diff = t.clears ? t.diffCleared : t.diffBook, alert = closingAlert(t, todayIso());
+  const asOf = fmtDate(t.asOf ?? monthEnd(ym)), last = t.lastTxnDate ? fmtDate(t.lastTxnDate) : '';
+  const items = (id: string, list: TieItem[], o: { sub?: string; bank?: boolean; sign?: 1 | -1; note?: string; extra?: TieItem[] } = {}) => open.has(id) && <Items list={list} extra={o.extra} sub={o.sub} note={o.note} sign={o.sign ?? 1} openTxn={o.bank ? openTxn : undefined} />;
+  const line = (label: string, v: number | undefined, o: { id?: string; n?: number; sub?: ReactNode; what?: string; total?: boolean; bad?: boolean } = {}) => (
+    <div className="x-l" data-total={o.total || undefined} data-line={o.id}><span className="lb"><b>{label}</b>{o.sub && <small>{o.sub}</small>}</span>
+      {o.id && !!o.n && <button type="button" className="s4-button" data-variant="text" data-color="neutral" data-size="xs" aria-expanded={open.has(o.id)} onClick={() => toggle(o.id!)}>{open.has(o.id) ? 'Hide' : 'Show'} {o.n} {o.what ?? 'transaction'}{o.n === 1 ? '' : 's'}</button>}
+      <span className="x-grow" /><span className={o.bad ? 'bad' : undefined}>{v === undefined ? <span className="q">Not entered</span> : <Money c={v} />}</span></div>);
+  const more = <>
+    {t.carriedOut.length > 0 && <>{line(`Recorded in ${next}`, -t.carriedOutCents, { id: 'out', n: t.carriedOut.length })}{items('out', t.carriedOut, { bank: true, sign: -1, sub: `On this statement, recorded in SAP in ${next}. They are on that month's rec.` })}</>}
+    {line('Bank Transactions Not in SAP Yet', -t.unrecordedCents, { id: 'unrec', n: t.unrecorded.length })}{items('unrec', t.unrecorded, { bank: true, sign: -1 })}
+    {t.diffs.length > 0 && <>{line("Matches That Don't Add Up", -t.diffCents, { id: 'diff', n: t.diffs.length, what: 'match' })}{items('diff', t.diffs, { bank: true, sign: -1, sub: 'Bank amount minus the matched SAP Documents.' })}</>}
+  </>;
+  const sapOpen = <>{line('SAP Documents Not Matched Yet', t.sapOpenCents, { id: 'open', n: t.sapOpen.length + t.sapPartial.length, what: 'document' })}{items('open', t.sapOpen, { extra: t.sapPartial, sub: t.sapPartial.length ? "The ones on a match that doesn't add up are listed but not counted again." : undefined })}</>;
+  const known = (s.entities.find(e => e.code === entity)?.knownVariances || t.known.length > 0 || adding) && <Known key={key} s={s} entity={entity} ym={ym} off={diff} adding={adding} setAdding={setAdding} />;
+  const bookGl = t.clears ? `Accounts ${t.ent.outstandingGL || '5119…'} and ${t.ent.bankGL || '5129…'} together` : `Type it from SAP, account ${t.ent.bankGL || 'not set in Settings'}`;
+  const useIt = glTotal !== undefined && suggest !== undefined && t.sapBank !== suggest && <p className="x-from" data-testid="book-suggest"><span>{t.clears ? <>The imported {t.ent.outstandingGL} documents through {fmtDate(t.close)} and the cleared balance add up to <b className="num">{fmtMoney(suggest)}</b>.</> : <>The SAP Documents imported through {fmtDate(t.close)} add up to <b className="num">{fmtMoney(suggest)}</b>.</>}</span><Btn onClick={() => set({ sapBankCents: suggest })}>Use It</Btn></p>;
+  const ck = (id: string, state: 'ok' | 'open' | 'bad', a: string, b: ReactNode, act?: ReactNode, n?: number) => <li key={id} data-check={id} data-state={state}><span className="x-mark" data-s={state === 'ok' ? 'done' : state === 'bad' ? 'bad' : 'open'}>{state === 'ok' ? <Icon name="check" size={14} /> : state === 'bad' ? '!' : n || ''}</span><span className="tx"><b>{a}</b><small>{b}</small></span>{act}</li>;
   return (
-    <div className="col tie gap-4">
-      <div className="row wrap jc-between gap-3">
-        <div className="muted">{t.ent.code} · {t.ent.name} · {monthLabel(ym)} · {t.clears ? `clears ${t.ent.outstandingGL || '5119…'} → ${t.ent.bankGL || '5129…'}` : `single bank GL ${t.ent.bankGL || '(set in Settings)'} – no clearing`}</div>
-        <span className="row wrap gap-2">
-          {alert && <span className={`badge s4-status ${alert.bad ? 'b-bad' : 'b-warn'}`} data-tone={alert.bad ? 'error' : 'warning'} data-testid="closing-alert">{alert.text}</span>}
-          <ClosingDay s={s} entity={entity} ym={ym} close={t.close} />
-        </span>
-      </div>
+    <div className="x-split end">
+      <section className="x-pane x-doc" aria-label="Reconciliation" data-testid="tie-doc">
+        <div className="x-big" data-testid="tie-diff" data-state={t.state}><small>Difference</small><strong className={diff ? 'bad' : undefined}>{diff === undefined ? '–' : <Money c={diff} />}</strong>
+          <p>{diff === undefined ? `Enter ${[t.begin === undefined && 'the beginning balance', t.bankEnd === undefined && 'the ending balance', (t.clears ? t.sapCleared : t.sapBank) === undefined && 'the SAP balance'].filter(Boolean).join(' and ') || 'the balances'} to see it.` : diff ? `SAP is ${fmtMoney(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'} than the bank explains.` : t.known.length ? `Ties, with known variances of ${fmtMoney(t.knownCents)}.` : 'Bank and SAP agree.'}</p></div>
 
-      <div className="tie-top">
-      <div className="card s4-card pad col tie-bal">
-        <div className="row tie-bal-h"><h3>Month-End Balances</h3><span className={`fs-13 badge s4-status ${t.state === 'ok' ? 'b-ok' : t.state === 'bad' ? 'b-bad' : 'b-mute'}`} data-tone={t.state === 'ok' ? 'success' : t.state === 'bad' ? 'error' : undefined}>{bracketText(t.label)}</span></div>
-        <div className="tie-inputs">
-          <div className="tie-grp" role="group" aria-label="From the Bank Statement"><h4>From the Bank Statement</h4><div className="tie-grp-in">
-          <MoneyInput key={key + 'tie-begin'} id="tie-begin" feeds="Bank Statement" label="Bank Beginning Balance" hint={t.beginFromPrev ? `From ${monthLabel(t.prevYm)} (last month's ending)` : `start of ${fmtDate(t.start)}`} value={t.begin} onCommit={c => set({ beginCents: c })} />
-           <MoneyInput key={key + 'tie-end'} id="tie-end" feeds="Bank Statement and both SAP checks" label="Bank Ending Balance" warn={t.endStale || !!t.endNote} hint={t.endNote ?? (t.endStale ? `as of ${fmtDate(t.bankEndDate!)} – newer transactions came in` : `as of ${asOf}${t.lastTxnDate ? ' (last transaction)' : ''}`)} value={t.bankEndRaw}
-            onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })} />
-          </div></div>
-          <div className="tie-grp" role="group" aria-label="From SAP"><h4>From SAP</h4><div className="tie-grp-in">
-          <MoneyInput key={key + 'tie-sapbank'} id="tie-sapbank" feeds={t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'} label={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} hint={t.clears ? `book: ${t.ent.outstandingGL || '5119…'} + ${t.ent.bankGL || '5129…'} together` : `GL ${t.ent.bankGL || '…'} – what this company ties to`} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />
-          {t.clears && <MoneyInput key={key + 'tie-sapclr'} id="tie-sapclr" feeds="SAP Cleared Balance (the main check)" label="SAP Cleared Bank Balance" hint={`${t.ent.bankGL || '5129…'} – used for the tie-out`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />}
-          </div></div>
-        </div>
-        {t.prevEnd !== undefined && (
-          <div className="row wrap fs-13 tie-cont" data-testid="continuity">
-            <span className="muted">Last Month's Ending Balance ({monthLabel(t.prevYm)}, as of {fmtDate(addDays(t.start, -1))})</span><b><Money c={t.prevEnd} /></b>
-            {t.contDiff === undefined ? <span className="badge b-mute s4-status">Used as This Month's Beginning Balance</span>
-              : t.contDiff === 0 ? <span className="badge b-ok s4-status" data-tone="success"><Icon name="check" size={12} /> Matches Beginning Balance</span>
-                : <span className="badge b-bad s4-status" data-tone="error">Doesn't Match Last Month by <Money c={t.contDiff} /></span>}
-          </div>
-        )}
-        {glTotal !== undefined && (bookSuggest === undefined ? t.clears && t.sapBank === undefined : t.sapBank !== bookSuggest) && (
-          <div className="row wrap muted fs-13" data-testid="book-suggest">
-            {/* QA #15 (v9.27): the sentence is one flow (one span), so the amounts sit in it like words; the button is the row's other item */}
-            {t.clears ? <><span>The {t.ent.outstandingGL || 'outstanding GL'} SAP Documents through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b>
-              {bookSuggest === undefined ? <> – enter the SAP Cleared Bank Balance first: the SAP Bank Balance is both together.</>
-                : <>; with the cleared balance that is <b><Money c={bookSuggest} /></b></>}</span>
-              {bookSuggest !== undefined && <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => set({ sapBankCents: bookSuggest })}>Use as SAP Bank Balance</button>}</>
-              : <><span>The SAP Documents imported through {fmtDate(t.close)} add up to <b><Money c={glTotal} /></b></span>
-                <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => set({ sapBankCents: glTotal })}>Use as SAP Bank Balance</button></>}
-          </div>
-        )}
-        <div className={`tie-complete ${t.complete ? 'on' : ''}`}>
-          <label className="chk s4-checkbox"><input type="checkbox" checked={t.complete} disabled={!t.txnCount}
-            onChange={e => set({ stmtComplete: e.target.checked && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })} /><span className="s4-checkbox-box" />
-            <span><b>The full {monthLabel(ym)} statement is in</b> – no more transactions to come{last ? ` after ${last}` : ''}</span></label>
-          <span className="faint tie-complete-sub">{t.completeLost
-            ? <span className="warn-t">More transactions came in after you confirmed. Check the ending balance, then confirm again.</span>
-            : t.complete ? `Confirmed with ${t.txnCount} transactions through ${last}.`
-              : `${t.txnCount} transaction${t.txnCount === 1 ? '' : 's'} imported${last ? `, the last on ${last}` : ''}. Pending items can still post on the last day – confirm once the statement is final.`}</span>
-          {t.endStale && <span className="warn-t tie-complete-sub">Transactions through {last} came in after you entered the ending balance. Enter the balance as of {last}.</span>}
-        </div>
-      </div>
+        <h3>Bank Statement</h3>
+        <MoneyInput key={key + 'tie-begin'} id="tie-begin" label="Beginning Balance" value={t.begin} onCommit={c => set({ beginCents: c })} warn={!!t.contDiff}
+          hint={t.contDiff ? `${fmtMoney(t.contDiff)} off the ${prev} ending balance, ${fmtMoney(t.prevEnd!)}` : t.beginFromPrev ? `Taken from the ${prev} ending balance` : t.prevEnd !== undefined ? `Same as the ${prev} ending balance` : `At the start of ${fmtDate(t.start)}`} />
+        {line('Transactions This Month', t.activity, { sub: `${t.activityItems} transaction${t.activityItems === 1 ? '' : 's'}${last ? `, the last on ${last}` : ''}` })}
+        <MoneyInput key={key + 'tie-end'} id="tie-end" label="Ending Balance" value={t.bankEndRaw} warn={t.endStale || !!t.endNote || !!t.bankCheck} onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })}
+          hint={t.endNote ?? (t.endStale ? `Entered as of ${fmtDate(t.bankEndDate!)}. Newer transactions came in, so enter it as of ${last}` : t.bankCheck ? `${fmtMoney(t.bankCheck)} off what the transactions add up to, ${fmtMoney(t.calcEnd!)}` : t.bankCheck === 0 ? `Adds up, as of ${asOf}` : `As of ${asOf}`)} />
 
-      <div className="tie-checks">
-        <div className="card s4-card pad col">
-          <div className="row jc-between"><h3>Bank Statement</h3><Check d={t.bankCheck} ok="Ties" bad="Off by" /></div>
-          <div className="kv">
-            <Line k="Beginning Balance" v={t.begin} />
-            <Line k={`Bank Activity through ${asOf}`} n={t.activityItems} v={t.activity} sign="+" />
-            <Line k="Calculated Ending Balance" v={t.calcEnd} sum />
-            <Line k={`Ending Balance per Bank (${asOf})`} v={t.bankEnd} />
-            <Line k="Difference" v={t.bankCheck} strong />
-          </div>
-          <div className="faint tie-note">Checks that every Bank Transaction through {asOf} is in the app.{!t.complete && ' Confirm the full statement above once nothing else can post.'}</div>
-        </div>
+        <h3>SAP</h3>
+        {t.bankEnd !== t.bankEndRaw && line(`Bank Balance on ${asOf}`, t.bankEnd)}
+        {more}{!t.clears && sapOpen}{known}
+        {line(t.clears ? 'SAP Cleared Balance Should Be' : 'SAP Balance Should Be', t.clears ? t.expectedCleared : t.expectedBook, { total: true })}
+        {t.clears ? <MoneyInput key={key + 'tie-sapclr'} id="tie-sapclr" label="SAP Cleared Balance" hint={`Type it from SAP, account ${t.ent.bankGL || 'not set in Settings'}`} value={t.sapCleared} onCommit={c => set({ sapClearedCents: c })} />
+          : <MoneyInput key={key + 'tie-sapbank'} id="tie-sapbank" label="SAP Balance" hint={bookGl} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />}
+        {!t.clears && useIt}
+        {line('Difference', diff, { total: true, bad: !!diff })}
 
-        {t.clears ? (
-          <div className="card s4-card pad col">
-            <div className="row jc-between"><h3>SAP Cleared Balance</h3><Check d={t.diffCleared} ok="Ties" bad="Off by" /></div>
-            <div className="kv">
-              <Line k="Bank Ending Balance" v={t.bankEnd} />
-              <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-              <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
-              {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
-              {t.known.length > 0 && <Line k="Known Variances" n={t.known.length} v={t.knownCents} sign="+" onClick={() => toggle('known')} />}
-              <Line k="Expected SAP Cleared Balance" v={t.expectedCleared} sum />
-              <Line k="SAP Cleared Bank Balance" v={t.sapCleared} />
-              <Line k="Difference" v={t.diffCleared} strong />
-            </div>
-            <div className="faint tie-note">The main check – the cleared balance is the one that matters.</div>
-          </div>
-        ) : null}
+        {t.clears && <><h3>Second Check, SAP Book Balance <span className="q">Optional</span></h3>
+          {line('SAP Cleared Balance Should Be', t.expectedCleared)}{sapOpen}{line('SAP Book Balance Should Be', t.expectedBook, { total: true })}
+          <MoneyInput key={key + 'tie-sapbank'} id="tie-sapbank" label="SAP Book Balance" hint={bookGl} value={t.sapBank} onCommit={c => set({ sapBankCents: c })} />{useIt}
+          {line('Difference', t.diffBook, { total: true, bad: !!t.diffBook })}</>}
 
-        <div className="card s4-card pad col">
-          <div className="row jc-between"><h3>{t.clears ? 'SAP Bank Balance (Book)' : 'Current SAP Balance'}</h3><Check d={t.diffBook} ok="Ties" bad="Off by" /></div>
-          <div className="kv">
-            <Line k="Bank Ending Balance" v={t.bankEnd} />
-            <Line k={`To Be Recorded in ${next}`} n={t.carriedOut.length} v={t.carriedOutCents} sign="−" onClick={() => toggle('out')} />
-            <Line k="Bank Transactions Not in SAP Yet" n={t.unrecorded.length} v={t.unrecordedCents} sign="−" onClick={() => toggle('unrec')} />
-            {t.diffs.length > 0 && <Line k="Amount Differences" n={t.diffs.length} v={t.diffCents} sign="−" onClick={() => toggle('diff')} />}
-            <Line k="SAP Documents Not Matched Yet" n={t.sapOpen.length} v={t.sapOpenCents} sign="+" onClick={() => toggle('open')} />
-            {t.known.length > 0 && <Line k="Known Variances" n={t.known.length} v={t.knownCents} sign="+" onClick={() => toggle('known')} />}
-            <Line k={`Expected ${t.clears ? 'SAP Bank Balance' : 'SAP Balance'}`} v={t.expectedBook} sum />
-            <Line k={t.clears ? 'SAP Bank Balance' : 'Current SAP Balance'} v={t.sapBank} />
-            <Line k="Difference" v={t.diffBook} strong />
-          </div>
-          {t.clears && <div className="faint tie-note">Optional second check.</div>}
-        </div>
-      </div>
-      </div>
+        {(t.ignoredNz.length > 0 || t.sapAfter.length > 0 || after.length > 0 || t.carriedIn.length > 0) && <><h3>Not Counted Above</h3>
+          {t.ignoredNz.length > 0 && <>{line('Nets to $0 and Left Out', t.ignoredNzCents, { id: 'ign', n: t.ignoredNz.length, sub: t.netZeroCents ? <span className="bad" data-testid="netzero-note">The ones marked Nets to $0 add up to {fmtMoney(t.netZeroCents)}, not 0.00. The other half is in another month, matched or missing.</span> : 'A complete pair adds up to 0.00' })}{items('ign', t.ignoredNz, { bank: true })}</>}
+          {t.sapAfter.length > 0 && <>{line('SAP Documents After the Closing Day', t.sapAfterCents, { id: 'sapafter', n: t.sapAfter.length, what: 'document' })}{items('sapafter', t.sapAfter)}</>}
+          {after.length > 0 && <>{line('Bank Transactions After the Closing Day', after.reduce((a, x) => a + x.cents, 0), { id: 'bankafter', n: after.length, sub: "On next month's rec" })}{items('bankafter', after, { bank: true })}</>}
+          {t.carriedIn.length > 0 && <>{line('Came Over From Earlier Months', t.carriedInCents, { id: 'in', n: t.carriedIn.length, sub: 'Already in the beginning balance' })}{items('in', t.carriedIn, { bank: true })}</>}</>}
+      </section>
 
-      {(t.ent.knownVariances || t.known.length > 0) && <KnownCard key={key} s={s} entity={entity} ym={ym} optionOff={!t.ent.knownVariances} cents={t.knownCents} off={t.clears ? t.diffCleared : t.diffBook} open={open === 'known'} toggle={() => toggle('known')} />}
+      <aside className="x-pane x-close" aria-label="Before You Close" data-testid="close-list">
+        <h3>Before You Close</h3>
+        {alert && <p className={`x-from ${alert.bad ? 'bad' : ''}`} data-testid="closing-alert">{alert.text}</p>}
+        <ul className="x-ck">
+          {ck('begin', t.begin === undefined ? 'open' : t.contDiff ? 'bad' : 'ok', 'Beginning Balance Agrees', t.begin === undefined ? 'Not entered yet' : t.contDiff ? `Off by ${fmtMoney(t.contDiff)}` : t.prevEnd !== undefined ? `Same as ${prev}` : 'Entered')}
+          {ck('bank', t.bankCheck === undefined ? 'open' : t.bankCheck ? 'bad' : 'ok', 'Every Transaction Is In', t.bankCheck === undefined ? 'Enter the ending balance' : t.bankCheck ? `Off by ${fmtMoney(t.bankCheck)}` : 'They add up to the ending balance')}
+          {p.steps.filter(x => ['reconcile', 'jes', 'payments', 'clearing'].includes(x.id) && x.state !== 'na').map(x => ck(x.id, x.n ? 'open' : 'ok', x.label, x.n ? `${x.n} ${x.text}` : 'Done', x.n ? <Btn v="text" aria-label={`Open ${x.label}`} onClick={() => go(x.id)}>Open</Btn> : undefined, x.n))}
+          {ck('tie', diff === undefined ? 'open' : diff ? 'bad' : 'ok', 'SAP Ties to the Bank', diff === undefined ? 'Enter the balances' : diff ? `Off by ${fmtMoney(diff)}` : 'The difference is 0.00')}
+          {ck('final', t.complete ? 'ok' : 'open', 'Statement Is Final', t.completeLost ? 'More came in after you confirmed. Check the ending balance' : t.complete ? `Confirmed through ${last}` : 'Nothing else can post this month',
+            <Btn v="text" data-testid="stmt-final" disabled={!t.txnCount} onClick={() => set({ stmtComplete: !t.complete && t.lastTxnDate ? { through: t.lastTxnDate, count: t.txnCount, at: new Date().toISOString() } : undefined })}>{t.complete ? 'Undo' : 'Confirm'}</Btn>)}
+        </ul>
+        <ClosingDay s={s} entity={entity} ym={ym} close={t.close} />
+        <div className="x-acts end"><Btn v="filled" size="sm" disabled={exporting} onClick={onExport}>Export the Rec</Btn>{!adding && <Btn size="sm" onClick={() => setAdding(true)}>Add Known Variance</Btn>}</div>
+        {p.exported && <p className="q">Last exported {new Date(p.exported).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>}
+      </aside>
+    </div>);
+}
 
-      <div className="col tie-items">
-        <h3 className="tie-items-h">Reconciling Items <span className="screen-hint">click a list to open it, click a Bank Transaction to see it on Transactions</span></h3>
-        <ItemsCard id="out" open={open} toggle={toggle} title={`To Be Recorded in ${next}`} sub={`On the ${monthLabel(ym)} statement, recorded in SAP in ${next}. They show up on the ${next} rec.`} items={t.carriedOut} openTxn={openTxn} />
-        <ItemsCard id="unrec" open={open} toggle={toggle} title="Bank Transactions Not in SAP Yet" sub="Need a JE, or the JE isn't in your SAP export yet." items={t.unrecorded} openTxn={openTxn} />
-        {t.ignoredNz.length > 0 && <ItemsCard id="ign" open={open} toggle={toggle} title="Ignored / Nets to $0" sub="Not in SAP and not adjusted for above. A complete Nets to $0 pair adds up to 0.00; anything else here is part of a difference." items={t.ignoredNz} openTxn={openTxn}
-          note={t.netZeroCents !== 0 ? `The Nets to $0 transactions this month add up to ${fmtMoney(t.netZeroCents)}, not 0.00 – a partner is in another month, was matched, or is missing.` : undefined} />}
-        {t.diffs.length > 0 && <ItemsCard id="diff" open={open} toggle={toggle} title="Amount Differences" sub="Bank amount minus the matched SAP Documents." items={t.diffs} openTxn={openTxn} />}
-        <ItemsCard id="open" open={open} toggle={toggle} title="SAP Documents Not Matched Yet" sub={`Open SAP Documents posted on or before ${fmtDate(t.close)} with no Bank Transaction.${t.sapPartial.length ? ' Partial Match documents are attached to a Bank Transaction that doesn\'t tie yet; their difference is already in Amount Differences, so they are listed here but not added again.' : ''}`} items={t.sapOpen} extra={t.sapPartial} />
-        {t.sapAfter.length > 0 && <ItemsCard id="sapafter" open={open} toggle={toggle} title="SAP Documents Posted After Closing Day" sub={`Posted after the ${fmtDate(t.close)} closing day – not counted in this month's SAP balances.`} items={t.sapAfter} />}
-        {afterRows.length > 0 && <ItemsCard id="bankafter" open={open} toggle={toggle} title={`After Closing Day – In ${monthLabel(afterRows.length ? data.rows.find(r => r.after)!.recYm : ym)}`} sub={`Dated after the ${fmtDate(t.close)} closing day – on next month's rec, not in this month's balances.`} items={afterRows} openTxn={openTxn} />}
-        {t.carriedIn.length > 0 && <ItemsCard id="in" open={open} toggle={toggle} title="Carried In from Last Month" sub="On last month's statement, worked on this month's rec (already in the beginning balance)." items={t.carriedIn} openTxn={openTxn} />}
-      </div>
-    </div>
-  );
+/** the lines behind an amount; the first few, then the rest on a click */
+function Items({ list, extra = [], sub, note, sign, openTxn }: { list: TieItem[]; /** listed, never added (already counted elsewhere) */ extra?: TieItem[]; sub?: string; note?: string; sign: 1 | -1; openTxn?: (id: string) => void }) {
+  const [n, setN] = useState(6), all = [...list, ...extra];
+  return (
+    <div className="x-its">{sub && <p className="q">{sub}</p>}{note && <p className="bad">{note}</p>}
+      {all.slice(0, n).map(x => <div key={x.id + x.date} className="x-ln"><span className="dt">{day(x.date)}</span><span className="tx">{openTxn ? <button type="button" className="x-link" title="Open on Match" onClick={() => openTxn(x.id)}>{x.desc || 'No text'}</button> : x.desc || 'No text'}{(x.doc || x.extra || x.note) && <small>{[x.doc, x.extra ?? x.note].filter(Boolean).join(', ')}</small>}</span><Money c={sign * x.cents} /></div>)}
+      {all.length > n && <Btn v="text" onClick={() => setN(all.length)}>Show {all.length - n} More</Btn>}
+    </div>);
 }
 
 /** Closing day (cut-off, #186): the last date whose Bank Transactions belong to this month's rec. A native date picker
@@ -230,22 +164,20 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
     if (!m.moved) { store.setClosingDay(entity, ym, day); return; }
     const text = [...m.to].map(([k, n]) => { const [dir, other] = k.split('|'); return `${n} Bank Transaction${n === 1 ? '' : 's'} ${dir === 'out' ? `move${n === 1 ? 's' : ''} to ${monthLabel(other)}` : `move${n === 1 ? 's' : ''} in from ${monthLabel(other)}`}`; });
     const nb = s.meta[periodKey(entity, nextYm(ym))]?.beginCents;
-    if (nb !== undefined) text.push(`${monthLabel(nextYm(ym))}'s Beginning Balance (${fmtMoney(nb)}) was for the old closing day – check it after the change`);
+    if (nb !== undefined) text.push(`${monthLabel(nextYm(ym))}'s Beginning Balance (${fmtMoney(nb)}) was for the old closing day. Check it after the change`);
     setAsk({ day, text });
   };
   return (
-    <div className="row wrap gap-2 tie-close" data-testid="closing-day">
-      <label className="row gap-2" htmlFor="tie-close" title={fmtLongDate(close)}><span className="fw-600">Closing Day:</span></label>
-      <Box className="tie-date"><input id="tie-close" type="date" className="tie-date" value={close} min={range.min} max={range.max} aria-label="Closing Day"
-        title="The last date whose Bank Transactions belong to this month's rec"
-        onChange={e => { const v = e.target.value; if (v && v >= range.min && v <= range.max) change(v); }} /></Box>
-      {!isEnd && <button className="lnk fs-13" onClick={() => change(undefined)}>Reset to Last Day</button>}
+    <div className="x-cd" data-testid="closing-day">
+      <Field label="Closing Day" title={fmtLongDate(close)}><input id="tie-close" type="date" value={close} min={range.min} max={range.max} aria-label="Closing Day" title="The last date whose bank transactions belong to this month's rec"
+        onChange={e => { const v = e.target.value; if (v && v >= range.min && v <= range.max) change(v); }} /></Field>
+      {!isEnd && <Btn v="text" onClick={() => change(undefined)}>Reset to the Last Day</Btn>}
       {ask && (
         <Modal title="Change the Closing Day?" onClose={() => setAsk(null)}
           footer={<><button className="btn s4-button" data-variant="elevated" data-color="neutral" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary s4-button" data-variant="filled" onClick={() => { store.setClosingDay(entity, ym, ask.day); setAsk(null); }}>Change Closing Day</button></>}>
           <div className="col gap-2">
             <div>Closing day {fmtLongDate(close)} → <b>{fmtLongDate(ask.day ?? monthEnd(ym))}</b></div>
-            {ask.text.map((x, i) => <div key={i}>{/Beginning Balance/.test(x) ? bracketText(x) : `${x} – their matches and JEs go with them.`}</div>)}
+            {ask.text.map((x, i) => <div key={i}>{/Beginning Balance/.test(x) ? bracketText(x) : `${x}. Their matches and entries go with them.`}</div>)}
             <div className="faint fs-13">Nothing is unmatched. You can change it back, or undo.</div>
           </div>
         </Modal>
@@ -258,9 +190,10 @@ function ClosingDay({ s, entity, ym, close }: { s: Store; entity: string; ym: st
  *  ties, and are listed on Month End and in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance.
  *  #301: an item is entered once and carries forward every month until it is marked resolved (its month and earlier months keep it). A new
  *  amount ends the old item in the month before and starts a new one, so earlier months keep the amount they tied with. */
-function KnownCard({ s, entity, ym, cents, off, open, toggle, optionOff }: { s: Store; entity: string; ym: string; optionOff?: boolean; cents: number; off?: number; open: boolean; toggle: () => void }) {
+function Known({ s, entity, ym, off, adding, setAdding }: { s: Store; entity: string; ym: string; off?: number; adding: boolean; setAdding: (v: boolean) => void }) {
   const items = useMemo(() => activeKnown(s.meta, entity, ym), [s.meta, entity, ym]);
   const [label, setLabel] = useState(''), [amt, setAmt] = useState(''), [bad, setBad] = useState(false), [replace, setReplace] = useState<string | null>(null);
+  const stop = () => { setReplace(null); setLabel(''); setAmt(''); setBad(false); setAdding(false); };
   const listOf = (from: string) => s.meta[periodKey(entity, from)]?.knownItems ?? [];
   /** what ending `it` in this month writes: gone from its own month, or "until last month" when it started earlier */
   const endPatch = (it: KnownItem & { from: string }, patches: Record<string, PeriodMeta>) => {
@@ -269,7 +202,7 @@ function KnownCard({ s, entity, ym, cents, off, open, toggle, optionOff }: { s: 
     const next = it.from === ym ? cur.filter(x => x.id !== it.id) : cur.map(x => (x.id === it.id ? { ...x, until: prevYm(ym) } : x));
     patches[k] = { knownItems: next.length ? next : undefined };
   };
-  const resolve = (it: KnownItem & { from: string }) => { const p: Record<string, PeriodMeta> = {}; endPatch(it, p); store.setMetaMany(p); if (replace === it.id) { setReplace(null); setLabel(''); setAmt(''); } };
+  const resolve = (it: KnownItem & { from: string }) => { const p: Record<string, PeriodMeta> = {}; endPatch(it, p); store.setMetaMany(p); if (replace === it.id) stop(); };
   const add = (c: number | null) => {
     if (c === null || c === 0 || !label.trim()) { setBad(true); return; }
     const p: Record<string, PeriodMeta> = {};
@@ -278,68 +211,20 @@ function KnownCard({ s, entity, ym, cents, off, open, toggle, optionOff }: { s: 
     const k = periodKey(entity, ym);
     const cur = p[k]?.knownItems ?? listOf(ym);
     p[k] = { knownItems: [...cur, { id: `k${Date.now().toString(36)}${cur.length}`, label: label.trim(), cents: c }] };
-    store.setMetaMany(p); setLabel(''); setAmt(''); setBad(false); setReplace(null);
+    store.setMetaMany(p); stop();
   };
-  const carried = items.filter(x => x.from !== ym).length;
-  return (
-    <div className="card s4-card tie-known" id="tie-known" data-testid="known-card">
-      <button className="tie-head" onClick={toggle} aria-expanded={open}>
-        <span className="row tie-head-row"><b>Known Variances</b><span className="faint">{items.length}{carried ? ` (${carried} from earlier months)` : ''}</span><span className="grow" /><Money c={cents} /><span className={`tie-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
-        {open && <span className="faint tie-sub">Standing differences you know about and accept (for example Unreported Details). Each one carries into the next months until you mark it resolved, counts toward the tie-out and shows in the Excel export. The amount is how far SAP is above (+) or below (−) the expected balance – the same number as "Off by".</span>}
-      </button>
-      {open && (
-        <div className="col gap-2 pad">
-          {optionOff && <div className="badge b-warn s4-banner ws-normal" data-tone="warning">Known Variances is turned off for this company in Settings. What is entered here still counts.</div>}
-          {items.length ? (
-            <div className="tbl-wrap"><table className="t s4-table"><thead><tr><th>Description</th><th>Since</th><th className="r s4-num">Amount</th><th /></tr></thead>
-              <tbody>{items.map(k => (
-                <tr key={k.id} className={replace === k.id ? 'sel' : ''}><td className="dcol"><div className="desc">{k.label}</div></td><td className="muted nw-since">{monthLabel(k.from)}</td><td className="r s4-num"><Money c={k.cents} /></td>
-                  <td className="r s4-num"><span className="row gap-1 jc-end nowrap">
-                    <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" aria-label={`Change Amount of ${k.label}`} onClick={() => { setReplace(k.id); setLabel(k.label); setAmt(fmtBal(k.cents)); setBad(false); }}>Change Amount</button>
-                    <button className="btn sm s4-button" data-variant="tonal" data-color="neutral" data-size="xs" aria-label={`Resolve ${k.label}`} onClick={() => resolve(k)}>{k.from === ym ? 'Remove' : 'Resolved'}</button>
-                  </span></td></tr>))}</tbody></table></div>
-          ) : <div className="muted">None.</div>}
-          {replace && <div className="faint fs-13" data-testid="known-replace">The new amount counts from {monthLabel(ym)}; earlier months keep the old one.</div>}
-          <div className="row wrap gap-2">
-            <Box><input type="text" aria-label="Known Variance Description" placeholder="Description (e.g. Unreported Details)" value={label} onChange={e => setLabel(e.target.value)} /></Box>
-            <Box><input type="text" inputMode="decimal" aria-label="Known Variance Amount" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') add(parseMoney(amt)); }} /></Box>
-            <button className="btn sm primary s4-button" data-variant="tonal" data-size="xs" onClick={() => add(parseMoney(amt))}>{replace ? 'Save New Amount' : 'Add Known Variance'}</button>
-            {replace && <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" onClick={() => { setReplace(null); setLabel(''); setAmt(''); }}>Cancel</button>}
-            {!replace && off !== undefined && off !== 0 && <button className="btn sm s4-button" data-variant="text" data-color="neutral" data-size="xs" onClick={() => setAmt(fmtBal(off))}>Use Current Difference <Money c={off} /></button>}
-          </div>
-          {bad && <div className="warn-t fs-13">Enter a description and a non-zero amount.</div>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ItemsCard({ id, open, toggle, title, sub, items, openTxn, note, extra = [] }: { id: string; open: string | null; toggle: (k: string) => void; title: string; sub: string; items: TieItem[]; openTxn?: (id: string) => void; note?: string; extra?: TieItem[] }) {
-  const isOpen = open === id;
-  const total = items.reduce((a, x) => a + x.cents, 0);   // `extra` rows are listed, never added (already counted elsewhere)
-  const { sorted, th } = useSort([...items, ...extra], { date: x => x.date, desc: x => x.desc?.toLowerCase(), doc: x => x.doc, note: x => (x.extra ?? x.note)?.toLowerCase(), amt: x => x.cents });
-  return (
-    <div className="card s4-card" id={`tie-${id}`}>
-      <button className="tie-head" onClick={() => toggle(id)} aria-expanded={isOpen}>
-        <span className="row tie-head-row"><b>{title}</b><span className="faint">{items.length}{extra.length ? ` + ${extra.length} Partial Match` : ''}</span><span className="grow" /><Money c={total} /><span className={`tie-chev ${isOpen ? 'up' : ''}`}><Icon name="chev" size={16} /></span></span>
-        {isOpen && <span className="faint tie-sub">{sub}</span>}
-        {note && <span className="c-bad tie-sub fs-13" data-testid="netzero-note">{bracketText(note)}</span>}
-      </button>
-      {isOpen && (<>
-        {items.length || extra.length ? (
-          <div className="tbl-wrap"><table className="t s4-table tie-tbl">
-            {/* v9.32 (owner review): fixed columns – the Amount always whole, the Description the most room, the Note wraps in its own share */}
-            <colgroup><col className="tc-date" /><col /><col className="tc-doc" /><col className="tc-note" /><col className="tc-amt" /></colgroup>
-            <thead><tr>{th('date', 'Date')}{th('desc', 'Description')}{th('doc', 'SAP Document')}{th('note', 'Note')}{th('amt', 'Amount', 'r')}</tr></thead>
-            <tbody>{sorted.map(x => (
-              <tr key={x.id + x.date} className={openTxn ? 'r' : ''} onClick={openTxn ? () => openTxn(x.id) : undefined}>
-                <td><DateCopy iso={x.date} /></td><td className="tc-desc"><div className="desc" title={x.desc}>{x.desc}</div></td><td className="mono">{x.doc}</td>
-                <td className="muted tc-note">{x.extra ?? x.note}</td><td className="r s4-num"><Money c={x.cents} /></td></tr>))}</tbody></table></div>
-        ) : <div className="pad muted">None.</div>}
-      </>)}
-    </div>
-  );
+  const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); add(parseMoney(amt)); } else if (e.key === 'Escape') stop(); };
+  return (<div data-testid="known">
+    {items.map(k => <div key={k.id} className="x-l" data-known={k.id}><span className="lb"><b>{k.label}</b><small>Known variance since {monthLabel(k.from)}</small></span>
+      <Btn v="text" aria-label={`Change Amount of ${k.label}`} onClick={() => { setReplace(k.id); setLabel(k.label); setAmt(fmtBal(k.cents)); setBad(false); }}>Change Amount</Btn>
+      <Btn v="text" aria-label={`${k.from === ym ? 'Remove' : 'Mark Resolved'} ${k.label}`} title={k.from === ym ? undefined : 'Stops counting from this month. Earlier months keep it'} onClick={() => resolve(k)}>{k.from === ym ? 'Remove' : 'Mark Resolved'}</Btn>
+      <span className="x-grow" /><Money c={k.cents} /></div>)}
+    {(adding || replace) && <div className="x-kn" role="group" aria-label="Known Variance"><div className="x-fs"><Field label="What It Is" className="w2"><input type="text" autoFocus aria-label="Known Variance Description" placeholder="Unreported Details" value={label} onKeyDown={enter} onChange={e => setLabel(e.target.value)} /></Field>
+      <Field label="Amount"><input type="text" inputMode="decimal" aria-label="Known Variance Amount" value={amt} onKeyDown={enter} onChange={e => setAmt(e.target.value)} /></Field></div>
+      <p className="q">{replace ? `The new amount counts from ${monthLabel(ym)}. Earlier months keep the old one.` : 'A difference you know about and accept. Plus when SAP is higher, minus when it is lower. It comes back every month until you mark it resolved.'}</p>
+      {bad && <p className="bad" role="alert">Type what it is and an amount that isn't zero.</p>}
+      <div className="x-acts"><Btn v="tonal" onClick={() => add(parseMoney(amt))}>{replace ? 'Save New Amount' : 'Add'}</Btn>{!replace && !!off && <Btn onClick={() => setAmt(fmtBal(off))}>Use the Difference, {fmtMoney(off)}</Btn>}<Btn v="text" onClick={stop}>Cancel</Btn></div></div>}
+  </div>);
 }
 
 export type { TieOut };

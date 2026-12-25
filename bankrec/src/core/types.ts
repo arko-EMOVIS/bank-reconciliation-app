@@ -86,6 +86,8 @@ export interface BankTxn {
   transferId?: string;
   /** #255 – Bank Transactions the user said are not the other side of this one */
   notTransfer?: string[];
+  /** v12 – suggested matches the user said are wrong ("Not This Match"): each is the suggestion's key (see `sugKey`), never suggested again for this line */
+  notMatch?: string[];
 }
 
 /** A Bank Transaction removed as a duplicate import – its key stays so the same export doesn't bring it back. */
@@ -153,6 +155,8 @@ export interface PayRule {
   payment: { name: string; text?: string; partyId: string; party?: 'vendor' | 'customer'; /** #249 – the rule marks the line as a Batch Payment (no vendor) */ batch?: boolean };
   /** #239 – the Vendors & Customers entry this rule points to: editing that entry updates the name, ID and type here */
   partyRef?: string;
+  /** v12 – whose line it becomes when the rule fills it in (a line that has an owner keeps it) */
+  responsible?: string;
   uses: number;
   lastUsed?: string;
   source?: 'user';
@@ -198,6 +202,8 @@ export interface Prefs {
   ownerCompanies?: Record<string, string[]>;
   /** order of the company buttons in the top bar (company codes); companies not listed come after, in their usual order (#209) */
   companyOrder?: string[];
+  /** v12 – descriptions the owner doesn't want a rule suggested for (see missingRules) */
+  noRule?: string[];
   me?: string;               // which person in the people list is using this copy of the app (default: the first one)
   /** company name printed in bank exports (normalised, see accountNameKey) -> company code, learned on import */
   accountNames?: Record<string, string>;

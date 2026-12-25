@@ -11,7 +11,7 @@ import { useRef, type ChangeEvent, type Dispatch, type KeyboardEvent, type Mouse
  * `keys` are the tickable rows in the order on screen (disabled rows left out, so ranges skip them).
  * Spread `list` on the element around the rows (and the header box), `box(key)` on each row's checkbox and `all` on the header box.
  */
-export function useTickList(keys: readonly string[], ticked: readonly string[], setTicked: Dispatch<SetStateAction<string[]>>) {
+export function useTickList(keys: readonly string[], ticked: readonly string[], setTicked: Dispatch<SetStateAction<string[]>>, /** the screen clears the ticks itself on Escape (Match: both sides) */ keepEsc = false) {
   const anchor = useRef<string | undefined>(undefined);
   const shift = useRef(false); // Shift held on the mousedown / keydown that led to the change (a click on a row's label may not carry it)
 
@@ -70,7 +70,7 @@ export function useTickList(keys: readonly string[], ticked: readonly string[], 
       shift.current = e.key === ' ' && e.shiftKey;
       if (typing(e.target as HTMLElement)) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopPropagation(); apply(keys, true); }
-      else if (e.key === 'Escape' && ticked.length) { e.preventDefault(); e.stopPropagation(); setTicked([]); anchor.current = undefined; }
+      else if (e.key === 'Escape' && ticked.length && !keepEsc) { e.preventDefault(); e.stopPropagation(); setTicked([]); anchor.current = undefined; }
     },
   };
 

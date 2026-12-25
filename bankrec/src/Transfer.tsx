@@ -20,7 +20,7 @@ export function TransferCard({ t, s, toast }: { t: BankTxn; s: Store; toast: Toa
     return own ? <div className="faint fs-12_5" data-testid="transfer-wait">This reads like a transfer between accounts. If the other side is another company, it is suggested here once that company's bank file is imported.</div> : null;
   }
   const co = s.entities.find(e => e.code === o.entity)?.name ?? o.entity;
-  const open = () => goTo({ view: 'reconcile', entity: o.entity, ym: recMonth(o, s.meta), txnId: o.id });
+  const open = () => { window.dispatchEvent(new Event('br-back')); goTo({ view: 'reconcile', entity: o.entity, ym: recMonth(o, s.meta), txnId: o.id }); };
   const undo = { label: 'Undo', run: () => doUndo(toast) };
   return (
     <div className={`xfer ${linked ? 'linked' : ''}`} data-testid={linked ? 'transfer-linked' : 'transfer-suggest'}>

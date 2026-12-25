@@ -89,18 +89,16 @@ body table, body input, body select { font-variant-numeric: normal; }
 .mono { font-family: var(--mono); } .mono:not(input) { font-size: var(--fs-sm); }
 .muted { color: var(--text2); } .faint { color: var(--text3); }
 /* v9.32: an instruction beside a screen's controls or a heading – quiet (on-surface-variant, body-small), never competing with the content */
-.screen-hint { color: var(--text3); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); font-weight: 400; }
-.neg { color: var(--text); } .pos { color: var(--ok); } .warn-t { color: var(--warn); }
+.neg { color: var(--text); } .pos { color: var(--text); }
 .brk { font-feature-settings: "ss01", "cv09", "case"; }   /* #102 / #125: brackets of negative amounts centred on the digits */
 svg.ic { flex: none; }
-.xl { flex: none; } .xl .xl-back { opacity: var(--xl-back); }
+.xl { flex: none; }
 hr.sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
 .pad { padding: var(--s-4); }
 .row { display: flex; gap: 10px; align-items: center; } .row.wrap { flex-wrap: wrap; } .col { display: flex; flex-direction: column; gap: 10px; }
 /* An Orion card is a centred column; a card that is also .row stays a start-aligned row (Clearing's header had its title floating mid-card) */
 .s4-card.row { flex-direction: row; align-items: center; text-align: start; }
 .grid { display: grid; gap: 14px; } .grid > * { min-width: 0; }
-.g2 { grid-template-columns: 1fr 1fr; }
 button.lnk { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
 button.lnk:hover { color: var(--accent-text); }
 :focus-visible { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: var(--s4-focus-ring-offset); }
@@ -124,11 +122,9 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
 .brand .name small { font-weight: 500; font-size: var(--fs-badge); color: var(--text3); }
 /* the count shows as a badge on the icon when collapsed and at the row's end when expanded; both stay in the DOM so the rail's motion
    swaps nothing at once (Orion round 0067) */
-.nav.s4-nav-rail:is([data-expanded], [data-s4-moving]) .s4-nav-indicator > .s4-badge, .nav.s4-nav-rail:not([data-expanded]) .nav-count { display: none; }
-.nav .nav-count { margin-inline-start: auto; color: inherit; font-size: var(--fs-badge); font-variant-numeric: tabular-nums; }
+.nav.s4-nav-rail:is([data-expanded], [data-s4-moving]) .s4-nav-indicator > .s4-badge { display: none; }
 .nav .foot { padding: 0 calc((var(--s4-size-nav-rail) - var(--s4-size-nav-row)) / 2 + (var(--s4-size-nav-row) - var(--s4-size-icon)) / 2);
   color: var(--text3); font-size: var(--md-sys-typescale-body-small-size); line-height: var(--md-sys-typescale-body-small-line-height); }
-.nav .foot .foot-status { margin-bottom: var(--s-1); }
 /* collapsed (#274): one icon wide. Orion's nav-rail.js turns each label into a tooltip; without it the app shows the label on hover as a
    small float-glass hint (Orion issue #15) */
 .nav.s4-nav-rail:not([data-expanded], [data-s4-moving]) { overflow: visible; }
@@ -146,21 +142,7 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
   color: var(--text); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--s4-motion-state); }
 .nav.s4-nav-rail:not([data-expanded], [data-s4-moving]) .s4-nav-item:is(:hover, :focus-visible)::after { opacity: 1; }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
-/* the top bar is Orion's small top app bar (glass once the page scrolls, data-scrolled); the app lays out its own row in it */
-.topbar { display: flex; gap: var(--s-2) var(--s-3); align-items: center; flex-wrap: nowrap; block-size: auto; min-block-size: var(--s4-size-top-app-bar); padding: var(--s-2) var(--s-5);
-  overflow-x: clip; position: relative; z-index: 20; }   /* #212: above the page, so lists opening downward are not drawn under the cards */
-.topbar .grow { display: none; }
-.topbar > * { flex-shrink: 0; } .topbar > .ttl { flex-shrink: 1; }
-.topbar > .tb-actions { gap: var(--s-2) var(--s-3); color: var(--text); }   /* Orion's actions slot; the app's bar holds buttons with words, so its gap and colour follow the bar */
-@media (max-width: 1440px) { .topbar:has(.test-badge, .back-btn) .tb-lbl { display: none; } }   /* the bar stays one row: Export and Backup keep their icons */
-.ttl.ttl { padding-inline: 0; }   /* the title starts on the cards' edge */
-.ttl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 120px; margin-inline-end: var(--s-2); }
-.ttl h1 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-h1); line-height: var(--md-sys-typescale-title-large-line-height); font-weight: 600; letter-spacing: var(--md-sys-typescale-title-large-tracking); }
-.ttl .sub { max-width: 60ch; color: var(--text2); font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height); font-weight: var(--md-sys-typescale-label-medium-weight); }
-.sub.co-sub { font-weight: 600; }
-.morph { white-space: nowrap; }
-.morph-in { display: inline-block; animation: app-switch var(--s4-motion-reveal-content) both; }   /* Switch: the company's new part comes in from the side the switcher moved to */
-.morph-r { --_sw: .5; } .morph-l { --_sw: -.5; }
+/* the top bar is Orion's small top app bar (glass once the page scrolls, data-scrolled); the app lays out its own row in it */   /* #212: above the page, so lists opening downward are not drawn under the cards */   /* Orion's actions slot; the app's bar holds buttons with words, so its gap and colour follow the bar */   /* the bar stays one row: Export and Backup keep their icons */   /* the title starts on the cards' edge */   /* Switch: the company's new part comes in from the side the switcher moved to */
 .content { flex: 1; overflow: auto; padding: 18px var(--s-5) 28px; min-height: 0; }
 .content.flush { padding: var(--s-4); overflow: hidden; }
 .banner { margin: var(--s-2) var(--s-5) 0; }
@@ -169,7 +151,6 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
 .s4-empty h2 { margin: 0; font-size: var(--md-sys-typescale-title-medium-size); font-weight: 600; color: var(--text); }
 .s4-empty { color: var(--text2); }
 .s4-empty > div { max-width: 46ch; }
-.back-btn .ic { margin-inline-start: calc(-1 * var(--s-1)); }
 
 /* the month picker: a select; the mouse wheel over it steps the month. v9.32 (owner review): hover alone shows nothing – the months around
    the current one (an Orion tooltip) show only while the wheel turns (.wheeling, set by App) and fade out shortly after it stops (Follow in,
@@ -181,14 +162,12 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
 .monthpick.wheeling .month-hint { opacity: 1; translate: -50% 0; }
 .monthpick:has([aria-expanded="true"]) .month-hint { display: none; }
 .mh { font-size: var(--fs-sm); line-height: var(--md-sys-typescale-body-small-line-height); padding: var(--s4-space-hairline) var(--s-3); border-radius: var(--r-ctl); }
-.mh.d0 { font-weight: 600; background: var(--bg-sel); }
 .mh.d1, .mh.d2 { color: var(--text3); }
 
 /* ========== Orion components placed in the app ========== */
 /* buttons: the Backup button's count, key caps on a button */
 .s4-button .pill { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; margin-inline-start: var(--s-1);
   border-radius: var(--r-pill); background: color-mix(in srgb, currentColor 14%, transparent); font-size: var(--fs-badge); font-weight: 700; line-height: 1; }
-.only-narrow { display: none; }
 /* v9.32 (owner review): a toggle button (JE / Pay in a row, Review Suggestions, Lock, Test Mode) is a neutral selection, Orion 0070 /
    0082 / 0085 – at rest the neutral tonal fill (as Match beside it), pressed the neutral selection layer over it with the heavier label and
    the toggle's selected corner. Orion's own rules draw a pressed neutral toggle as the inverse surface (a black slab beside the pink
@@ -200,7 +179,6 @@ a.s4-skip-link, a.s4-skip-link:hover, a.s4-skip-link:visited { color: var(--md-s
 .f-label { color: var(--md-sys-color-on-surface-variant); font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height);
   font-weight: var(--md-sys-typescale-label-large-weight); letter-spacing: var(--md-sys-typescale-label-medium-tracking); padding-bottom: var(--s-1); }   /* as Orion's field label */
 div.f:not(.s4-text-field) { display: flex; flex-direction: column; }
-.f.locked-f > span:last-child { color: var(--text); }
 .s4-text-field > .field-end { grid-row: 2; grid-column: 6; z-index: 1; display: inline-flex; align-items: center; margin-inline-start: var(--s-1); }
 .s4-text-field > .s4-text-field-supporting.err { color: var(--bad); }
 .s4-text-field { align-content: start; }   /* a field in a taller grid row keeps its box at Orion's height */
@@ -212,13 +190,10 @@ div.f:not(.s4-text-field) { display: flex; flex-direction: column; }
 .sel.need .sel-v { color: var(--bad); }   /* nothing picked yet: the value says so in the error colour; the box keeps its fill (Orion) */
 .box.search { width: clamp(260px, 21vw, 380px); }
 .filters .box.search { flex: 1 1 128px; width: auto; min-width: 128px; max-width: 380px; }   /* QA #31: the search gives way so the filter row stays one line */
-.box.gl-search { flex: 1; min-width: 140px; }
-.box.w-130 { width: 130px; } .box.w-160 { width: 160px; } .box.w-210 { width: 210px; }
 .s4-text-field > input:is(.w-130, .w-160, .w-210) { width: 100%; }   /* the width is the field's; the input fills it */
-.box.ml-auto { margin-inline-start: auto; }
 td > .box, td .sel-field { width: 100%; vertical-align: middle; }
 table.t td > .box:is(.w-130, .w-160, .w-210) { width: 100%; min-width: 6.5rem; }   /* in a table, a box takes its column's width (Settings fits 1366 with Orion's cell padding) */
-.s4-text-field:has(> input.from-rule), .je-grid.from-rule .s4-text-field:has(> input:not(:placeholder-shown)) { --_bg: var(--accent-soft); }   /* #247: a box a rule filled in, until edited */
+.s4-text-field:has(> input.from-rule) { --_bg: var(--accent-soft); }   /* #247: a box a rule filled in, until edited */
 .s4-text-field:has(> input.field-warn) { --_bg: var(--warn-bg); }   /* a GL account still to fill in (Settings) */
 .je-amt { text-align: end; }
 /* checkboxes and radios: Orion's. Orion defect (reported 2026-12-09): the hidden native input is 1px with pointer-events: none, although
@@ -242,35 +217,28 @@ table.t tr:focus-within .tick > .s4-checkbox-box, table.t:has(.tick > input:chec
 @media (hover: hover) { table.t tr:hover .tick > .s4-checkbox-box { opacity: 1; } }
 /* chips: a count beside a chip's label; the owner suggestion keeps the accent stars */
 .s4-chip .n, .s4-button .n, .s4-button-group-ink .n { margin-inline-start: var(--s-1); font-variant-numeric: tabular-nums; }
-.pp.hint > svg { color: var(--accent-text); }
-.pp-row, .qs { display: inline-flex; flex-wrap: nowrap; gap: var(--s-1); }
 /* v10 (Orion 1.3, one accent job and quiet rows): a row's owner chips and its Match / JE / Pay are quiet at rest – words with no fill, the
    picked owner and a set flag in the neutral selection – and show their fills while the row is hovered, focused or open. A table of
    47 rows no longer shows 235 filled pills. */
 table.t tr.r :is(.pp.s4-chip, .qb.s4-button):not([aria-pressed="true"]) { --_bg: var(--clear); transition: background-color var(--s4-motion-state); }
-table.t tr.r:is(:hover, :focus-within, .sel) :is(.pp.s4-chip, .qb.s4-button):not([aria-pressed="true"]) { --_bg: var(--md-sys-color-surface-container-high); }
-table.t tr.r .qb.s4-button[aria-pressed="true"] { --_bg: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)); }
-table.t tr.r .pp.s4-chip[aria-pressed="true"] { --_bg: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)); --_fg: var(--md-sys-color-on-surface); }   /* as a pressed JE / Pay: neutral for what you pick (Orion 0124) */
+table.t tr.r:is(:hover, :focus-within, .sel) :is(.pp.s4-chip, .qb.s4-button):not([aria-pressed="true"]) { --_bg: var(--md-sys-color-surface-container-high); }   /* as a pressed JE / Pay: neutral for what you pick (Orion 0124) */
 /* v11: once a row has an owner (or a way to resolve it), the choices not picked step back until you point at the row or tab into it */
 @media (hover: hover) {
   table.t tr.r:not(:hover, :focus-within, .sel) :is(.pp-row:has(> .pp[aria-pressed="true"]) > .pp, .qs:has(> .qb[aria-pressed="true"]) > .qb):not([aria-pressed="true"]) { opacity: 0; }
 }
 table.t tr.r.sel :is(.pp.s4-chip, .qb.s4-button)[aria-pressed="true"] { --_bg: color-mix(in srgb, var(--md-sys-color-on-surface) 22%, var(--md-sys-color-surface-container-high)); }
 table.t :is(.pp, .qb) { transition: opacity var(--s4-motion-state), background-color var(--s4-motion-state); }
-table.t tr.r .qb.s4-button:not([aria-pressed="true"]):not(:disabled) { --_fg: var(--md-sys-color-on-surface); }
 /* the rail's Import FAB steps down to elevated while the screen shows a filled main action of its own (Orion 0070: one filled action at rest;
    Orion's own rule reads .s4-app / .s4-content, which the app's shell does not carry) */
-.app:has(.content .s4-button[data-variant="filled"]:not(:disabled)) .nav .import-fab { --_bg: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, var(--md-sys-color-surface-container-low)); --_fg: var(--md-sys-color-on-surface); }
 /* owner review 2026-12-14: in a table row a pressed toggle keeps its pill (Orion's selected morph squares it, and a square slab inside a row of pills read as a disabled block) */
 table.t .s4-button[aria-pressed="true"] { --_radius: var(--s4-shape-control); }
 /* the Ink Track's tooltip (an Orion tooltip placed by SegFilter under the option) */
 .seg-tip { translate: -50% calc(-1 * var(--app-travel-tip)); opacity: 0; transition: opacity var(--s4-motion-state), translate var(--s4-motion-state); white-space: nowrap; }
 .seg-tip.on { opacity: 1; translate: -50% 0; }
-.topbar .mainseg { flex: 0 0 auto; }
 /* statuses: Orion's; a suggestion is a neutral status whose stars carry the accent (#189) */
 :is(.b-suggested, .b-near, .b-pay_suggested, .sug-fill) > svg { color: var(--accent-text); }
 .s4-status.ws-normal { white-space: normal; }
-.s4-banner.p-2-3, .s4-banner.p-6px-3 { padding: var(--s-2) var(--s-3); }
+.s4-banner.p-2-3 { padding: var(--s-2) var(--s-3); }
 .test-badge { cursor: pointer; border: 0; font-family: inherit; }
 .test-strip { display: none; }
 /* tooltips: the row description tooltip is an Orion tooltip placed by DescTip */
@@ -278,7 +246,6 @@ table.t .s4-button[aria-pressed="true"] { --_radius: var(--s4-shape-control); }
 .desc-tip small { display: block; margin-top: 2px; }
 /* cards: Orion's (.s4-card); a card's section title */
 .card h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; color: var(--text2); }
-.card-h { justify-content: space-between; }
 .card.fold { overflow: clip; }
 
 /* dialogs and panels: Orion's <dialog> (.s4-dialog for a question, .s4-bottom-sheet[data-placement=center] for a task panel).
@@ -290,7 +257,6 @@ dialog.modal.s4-bottom-sheet[open] { display: flex; flex-direction: column; over
 .modal.s4-bottom-sheet > .s4-sheet-content { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .modal.s4-bottom-sheet > :is(.s4-sheet-header, .s4-sheet-actions) { flex: none; }
 .modal .body > * { min-width: 0; max-width: 100%; }
-.modal .body > .imp-queue { flex: none; overflow-x: auto; }
 .modal-ask { padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--well); }
 .s4-dialog.block-modal { max-inline-size: min(32rem, calc(100vw - 2 * var(--s-4))); }
 .s4-dialog-content > p, .s4-sheet-content > p { margin: 0; }
@@ -301,12 +267,9 @@ dialog.modal.s4-bottom-sheet[open] { display: flex; flex-direction: column; over
    sentences (what each choice does, the change list), wider than Orion's 280px menu. */
 .s4-menu { z-index: 130; animation: pop var(--s4-motion-reveal-content); }
 .bk-menu { width: 400px; max-width: calc(100vw - 32px); }
-.hist-menu { width: 380px; max-width: min(420px, calc(100vw - 16px)); }
-.ptab-menu { width: min(330px, calc(100vw - 16px)); }
 .s4-menu:not(.tahead-list) .s4-menu-item b { display: block; font-weight: 600; }
 .s4-menu-item:has(.s4-menu-item-supporting) { align-items: flex-start; }
 .s4-menu-item:has(.s4-menu-item-supporting) > .ic { margin-top: 2px; }
-.ptab-menu .s4-menu-item.on b { color: var(--accent-text); }
 .sel-list, .tahead-list { z-index: 140; margin: 0; list-style: none; }
 .sel-list li.act, .tahead-list li.act { background-image: var(--state-hov); }
 .tahead-list { max-height: 320px; }
@@ -316,22 +279,12 @@ dialog.modal.s4-bottom-sheet[open] { display: flex; flex-direction: column; over
 .tahead-list li b { font-weight: 600; color: var(--accent-text); }
 .tahead-list li.none { cursor: default; color: var(--text3); }
 .menu-sec { padding: 0 4px 2px; }
-.hist-menu .hm-h .faint { font-weight: 400; font-size: var(--fs-xs); }
-.hist-menu .hm-list { max-height: min(60vh, 460px); overflow: auto; display: flex; flex-direction: column; gap: 1px; }
-.hist-menu .s4-menu-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text3); font-size: var(--fs-badge); }
-.hist-menu .hm-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--border); }
-.hist-menu .hm-dot.on { background: var(--btn); border-color: var(--btn); }
-.hist-menu .hm-redo { opacity: .62; } .hist-menu .hm-redo b { font-weight: 500; text-decoration: line-through; }
-.hist-menu .hm-now { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent-text); }
-.hist-menu .hm-now::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--acc) 45%, transparent); }
-.hist-menu .hm-f { padding: 4px 10px; font-size: var(--fs-badge); }
 .undobar { display: inline-flex; align-items: center; }
 /* snackbars: Orion's; the Undo pop-up is a snackbar that hangs under the Undo buttons (Follow) */
 .s4-snackbar.undo-pop { position: fixed; z-index: 90; width: max-content; max-width: min(380px, calc(100vw - 16px)); animation: pop var(--s4-motion-reveal-content); }
 .s4-snackbar-host .s4-snackbar { animation: toastin var(--s4-motion-reveal-content); }
 
 /* ========== tables: Orion's data table (.s4-table) – the app adds sticky headers, its sort buttons, row status bars and widths ========== */
-.tbl-wrap { overflow: auto; }
 table.t { width: 100%; }
 table.t th { position: sticky; top: 0; z-index: 1; background: var(--card-bg); }
 table.t tr.r { cursor: pointer; }
@@ -344,9 +297,6 @@ table.t.s4-table tbody > tr + tr > td, table.t.s4-table tbody + tbody > tr:first
 table.t.s4-table tfoot > tr > td { height: 44px; }
 .desc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desc small { display: block; color: var(--text3); font-size: var(--fs-xs); line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
-table.t th.dcol { width: 100%; }
-table.t td.dcol { width: 100%; max-width: 0; min-width: 120px; }
-table.t td.dcol .desc { max-width: 100%; }
 th .th-sort { inline-size: 100%; }
 th.r .th-sort { justify-content: flex-end; }
 th.r .th-sort .sort-ic { order: -1; }
@@ -354,19 +304,12 @@ th .sort-ic { opacity: 0; transition: opacity var(--s4-motion-state); }
 th .th-sort:hover .sort-ic { opacity: .45; }
 th.sorted .sort-ic { opacity: 1; color: var(--accent-text); }
 /* a row's status as a slim bar at its start – no full-row tints */
-tr.st-unsorted { --st: var(--sb-sort); }
-tr.st-suggested, tr.st-near, tr.st-pay_suggested { --st: var(--sb-sug); }
-tr.st-matched, tr.st-netzero { --st: var(--sb-ok); }
-tr.st-diff { --st: var(--sb-bad); }
-tr.st-needs_coding, tr.st-coding_suggested, tr.st-je_ready, tr.st-je_exported, tr.st-je_posted, tr.st-pay_ready, tr.st-pay_posted { --st: var(--sb-je); }
-tr.st-carried, tr.st-ignored, tr.st-theirs { --st: var(--sb-park); }
 table.t tr[class*="st-"] td:first-child { position: relative; padding-inline-start: 16px; }
 table.t tr[class*="st-"] td:first-child::before { content: ""; position: absolute; inset-inline-start: 6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--st); }
-table.t tr.st-matched td, table.t tr.st-netzero td, table.t tr.st-ignored td, table.t tr.st-carried td, table.t tr.entered > td { color: var(--text2); }
-td.own-col, td.act-col, td.row-acts { white-space: nowrap; }
+table.t tr.entered > td { color: var(--text2); }
+td.row-acts { white-space: nowrap; }
 td.row-acts { text-align: end; }
 table.t tfoot td { font-weight: 600; }
-th.ln, td.ln { width: 2.2em; text-align: right; padding-inline-end: 8px; font-variant-numeric: tabular-nums; }
 /* #246: a copy box in a cell is pulled out by its own padding, so its text sits on the column header's edge */
 table.t td .copycell:not(.block):not(.icon-only) { position: relative; left: -8px; }
 table.t td .date-cc, table.t td .date-cc:not(.block) { left: -7px; }
@@ -420,14 +363,9 @@ table.t tr > td.r:last-child > .copycell:not(.block):not(.icon-only) { left: 0; 
 .date-cc, .date-cc.block { --_px: 7px; padding: 1px var(--_px); }
 .date-cc.block { display: inline-flex; width: auto; align-items: center; } .date-cc.block > svg { margin-top: 0; }
 td.r .amt { margin: -3px -8px -3px 0; top: -1px; }   /* on the row's text line: the box's own line height sat it 1px low */
-.bigamt { font-size: var(--fs-big); font-weight: 600; letter-spacing: -.5px; }
-.bigamt .amt { --_px: 10px; padding: 2px 12px 2px var(--_px); border-radius: var(--r-ctl); gap: 9px; }
-.bigamt .amt .ci { width: .6em; height: .6em; } .bigamt .amt .psp { margin-left: -9px; }
-.bigamt > .amt, .stat b > .amt, .co-diff > .amt, b > .amt { margin-left: calc(-1px - var(--_px)); }   /* QA #14: digits line up with the label above */
-b > .amt { margin-right: -9px; } .stat b > .amt { margin-right: 0; }   /* QA #15: an amount in a sentence is followed like a word */
+b > .amt { margin-left: calc(-1px - var(--_px)); }   /* QA #14: digits line up with the label above */
+b > .amt { margin-right: -9px; }   /* QA #15: an amount in a sentence is followed like a word */
 b > .amt .psp { display: none; }
-.amt-empty { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 3px 10px; border-radius: var(--r-sm); background: var(--well); color: var(--text3); font-size: var(--fs-ui); line-height: 1.4; }
-.num > .amt-empty, td > .amt-empty { display: flex; width: fit-content; margin-left: auto; }
 .part-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
 .part-copy .k { font-size: var(--fs-badge); color: var(--text2); }
 .part-copy .part-pick { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text2); }
@@ -439,58 +377,31 @@ b > .amt .psp { display: none; }
 .in-copy.inset > .copycell.icon-only { position: absolute; top: 50%; right: 3px; translate: 0 -50%; padding: 4px; border-radius: var(--r-ctl); z-index: 1; }
 /* data tags: a SAP Document or GL number in a row (mono, the well) */
 .chip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: var(--fs-badge); padding: 1px 7px; border-radius: var(--r-pill); background: var(--well); }
-.chip-bad { background: var(--bad-tint); }
-.sug-fill { background: var(--well); }
-.kw-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-/* Long keywords wrap inside their cell; a wrapped chip keeps a medium corner, never a squashed pill. */
-.kw-chips { max-width: 100%; }
-.kw-chips .chip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; min-width: 0; border-radius: var(--r-md); }   /* v11: one line, the whole keyword in its tooltip */
+/* Long keywords wrap inside their cell; a wrapped chip keeps a medium corner, never a squashed pill. */   /* v11: one line, the whole keyword in its tooltip */
 /* key caps */
 .kbd { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 20px; height: 20px; padding: 0 6px; vertical-align: middle; border-radius: var(--r-xs); background: var(--mute-bg); color: var(--text); }
 .kbd .ret { font-size: var(--fs-cap); color: var(--text2); font-weight: 500; }
 .s4-button .kbd { height: 18px; min-width: 18px; font-size: var(--fs-cap); line-height: 1; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 .keys { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; font-size: var(--fs-xs); color: var(--text3); flex-wrap: wrap; }
-.keys .kh { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* the Rule chip (#268): the one sign that a value comes from a rule or a suggestion */
 .rule-chip { display: inline-grid; vertical-align: middle; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-ctl); background: var(--info-bg); color: var(--info); cursor: pointer; }
 .rule-chip:hover, .rule-chip:focus-visible { background-image: var(--state-hov); }
 span.rule-chip { cursor: help; }
-.txt-cell .rule-chip { margin-left: var(--s-2); }
-.txt-cell:has(.rule-chip) { white-space: nowrap; }
 /* progress bars, Debit / Credit marks, dots */
 .bar:not(.s4-meter) { height: 8px; border-radius: var(--r-pill); background: var(--mute-bg); overflow: hidden; display: flex; }
 .bar:not(.s4-meter) > i { display: block; height: 100%; }
-.seg-ok { background: var(--sb-ok); } .seg-pur { background: var(--sb-je); } .seg-bad { background: var(--sb-bad); } .seg-warn { background: var(--sb-sort); } .seg-mute { background: var(--mute-bg); }
 /* Orion's segmented meter (StackBar): each fill takes its part's status colour */
-.s4-meter-fill.seg-ok { --_fill: var(--sb-ok); } .s4-meter-fill.seg-pur { --_fill: var(--sb-je); } .s4-meter-fill.seg-bad { --_fill: var(--sb-bad); } .s4-meter-fill.seg-warn { --_fill: var(--sb-sort); }
 .drcr { display: inline-block; min-width: 46px; text-align: center; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-badge); font-weight: 600; }
 .drcr.dr { background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--accent-ink); }
 .drcr.cr { background: color-mix(in srgb, var(--text3) 20%, transparent); color: var(--text2); }
-.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--border); } .dot.dot-part { background: var(--warn); }
-/* sections, figures */
-.sect { display: flex; flex-direction: column; gap: 10px; padding: var(--s-3) 14px; background: var(--card-bg); border-radius: var(--r); }
-.panel .sect h4 { margin: 0; font-size: var(--fs-xs); color: var(--text2); font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.sect.carry { box-shadow: inset 3px 0 0 var(--acc); }   /* an edge mark, like the rows' status bar – not a shadow */
-.sec-head { align-items: flex-start; } .sec-head h3 { line-height: 1.3; }
-.sec-sub { font-size: var(--fs-sm); font-weight: 400; color: var(--text3); }
-.stat { display: flex; flex-direction: column; } .stat b { font-size: var(--fs-stat); font-weight: 600; letter-spacing: -.4px; } .stat > span { font-size: var(--fs-xs); color: var(--text2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--border); }
+/* sections, figures */   /* an edge mark, like the rows' status bar – not a shadow */
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: var(--fs-ui); } .kv .k { color: var(--text2); }
 .kv .sum { border-top: 1px solid var(--border); padding-top: 6px; font-weight: 600; }
 .cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 18px; font-size: var(--fs-ui); align-items: baseline; } .cmp .k { color: var(--text2); } .cmp .num { text-align: left; } .cmp-row { display: contents; }
 .sug { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--acc); }
-.sug .sug-amt { margin: -2px 0; } .sug .bigamt > .amt { margin-left: -7px; }
-.hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-md); background: var(--hov); font-size: var(--fs-ui); }
 /* folding cards (#88) */
-.fold-head { display: flex; align-items: center; gap: 10px; padding: var(--s-3) 14px; }
-.fold.open .fold-head { padding-bottom: var(--s-2); }
-.fold-tog { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 5px 10px 5px 6px; border: 0; border-radius: var(--r-ctl); background: var(--clear); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fold-tog:hover { background-image: var(--state-hov); }
-.fold-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fold-title { font-size: var(--fs-title); font-weight: 600; line-height: 1.3; }
-.fold-chev, .tie-chev, .acc-chev { display: grid; place-items: center; color: var(--text3); transition: transform var(--s4-motion-bend); flex: none; }
-.fold-chev:not(.up), .tie-chev:not(.up) { transform: rotate(-90deg); }
-.fold-chev { width: var(--s4-size-icon); height: calc(var(--fs-title) * 1.3); color: var(--text2); }
-.fold-chev svg { width: var(--s4-size-icon); height: var(--s4-size-icon); }   /* QA #26: Orion's icon size, on the title's line */
+.acc-chev { display: grid; place-items: center; color: var(--text3); transition: transform var(--s4-motion-bend); flex: none; }   /* QA #26: Orion's icon size, on the title's line */
 .acc-chev.up { transform: rotate(180deg); }
 
 /* ========== screens ========== */
@@ -501,157 +412,42 @@ span.rule-chip { cursor: help; }
 .split .desc { max-width: 230px; }
 .filters { display: flex; gap: 6px; padding: 10px 14px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); overflow-x: clip; }
 .filters.sub { padding-top: 0; }
-.filters:has(+ :is(.filters.sub, .quick)) { border-bottom: 0; }
-.filters + .quick { padding-top: 0; }
-@media (max-width: 1500px) { .quick:has(button) .keys { display: none; } }   /* the key hints never wrap onto a line of their own */
-.quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--border); }
-.gm-rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-ui); }
-.gm-rows li { display: flex; align-items: center; gap: var(--s-2); min-width: 0; } .gm-rows .gm-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm-var { white-space: nowrap; }
+.filters:has(+ :is(.filters.sub, .quick)) { border-bottom: 0; }   /* the key hints never wrap onto a line of their own */
 /* decision (a), Orion 0083: fixed columns; Description takes the remaining width; the low-priority columns fold when the list's own box
    is too narrow (th[data-priority]: SAP Documents first, then Owner – the review panel shows both for the open row). Container queries
    stand in for Orion's table.js, which does this folding in script. */
-.split .tbl-wrap { container: rec / inline-size; }
-table.rec-tbl { table-layout: fixed; }
-table.rec-tbl .desc { max-width: none; }
 /* Kept departure: the Transactions list sits beside the review panel and Payments shows eight columns of values to copy, so at 1280 their
-   cells keep an 8px inline padding instead of the data table's 16 (with 16, Description gets under 100px and dates and amounts are cut). */
-table.rec-tbl :is(th, td), table.paytbl :is(th, td) { padding-inline: var(--s-2); }
-table.rec-tbl tr[class*="st-"] td:first-child { padding-inline-start: 16px; }
-.rec-tbl th.tick-col { width: 44px; } .rec-tbl th.date-col { width: 72px; } .rec-tbl th.amt-col { width: 116px; }
-.rec-tbl th.own-col { width: var(--own-w, 160px); } .rec-tbl th.st-col { width: 134px; } .rec-tbl th.act-col { width: 182px; } .rec-tbl th.docs-col { width: 180px; }
-.rec-tbl td.st-col { white-space: nowrap; }   /* v11: one status, one line – anything else about the row is in words under its description (RowNotes) */
-table.rec-tbl .st-col { padding-inline-start: var(--s-4); }
-.rec-tbl td.st-col .s4-status { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rec-tbl td.st-col .pm-var { display: none; }   /* the amount it is off by is under the description */
+   cells keep an 8px inline padding instead of the data table's 16 (with 16, Description gets under 100px and dates and amounts are cut). */   /* v11: one status, one line – anything else about the row is in words under its description (RowNotes) */   /* the amount it is off by is under the description */
 .row-flag { color: var(--text2); font-weight: 600; } .row-flag.warn { color: var(--warn); }
-@container rec (max-width: 1080px) { .rec-tbl [data-priority="1"], .rec-tbl td.docs-col { display: none; } }
-@container rec (max-width: 760px) { .rec-tbl [data-priority="2"], .rec-tbl td.own-col { display: none; } .rec-tbl .pm-var { display: none; } }
 .panel { display: flex; flex-direction: column; gap: 14px; padding: var(--s-4); overflow: auto; overflow-x: hidden; }
-.rside { padding: 0; gap: 0; }
 .ph { display: flex; flex-direction: column; gap: 4px; padding: 14px var(--s-4) var(--s-3); border-bottom: 1px solid var(--border); }
-.ph-desc { font-weight: 500; overflow-wrap: anywhere; }
 .ph > .row.jc-between { flex-wrap: wrap; row-gap: var(--s-2); }
-.ph-meta { grid-template-columns: 1fr 180px; gap: 10px; margin-top: 8px; }
-.pbody { display: flex; flex-direction: column; gap: var(--s-3); padding: 14px var(--s-4) var(--s-6); }
-.seg-help { font-size: var(--fs-sm); margin-top: -4px; }
-.sapline { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-ui); }
-.sapline:last-child { border-bottom: 0; }
-.sapline > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
-.rside .pbody > .sect:not(.carry):not(.dup-box), .rside .pbody > * > .sect:not(.carry):not(.dup-box) { padding-left: 0; padding-right: 0; }
 .dup-box { box-shadow: inset 3px 0 0 var(--warn); }
 .pick { max-height: 200px; overflow: auto; border-radius: var(--r-md); background: var(--well); }
 .pick label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: var(--fs-ui); }
 .pick label:hover { background: var(--hov); }
 /* how to resolve this transaction (an app element: four ways, each a flag): drawn as Orion's connected group, the Ink Track – one filled
    track, the segments on it, the open one the neutral selection (0082) with its icon in the accent; a flag dot marks a flagged way */
-.ptabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: var(--s4-space-1); border-radius: var(--s4-shape-control); background: var(--md-sys-color-surface-container-high); }
-.ptabs .ptab { --_o: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 6px 7px;
-  border: 0; border-radius: calc(var(--s4-shape-control) - var(--s4-space-1)); color: var(--text2); cursor: pointer; font-size: var(--fs-sm); line-height: 1.2; text-align: center;
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--_o) * 100%), var(--clear));
-  transition: color var(--s4-motion-state), background-color var(--s4-motion-state); }
-@media (hover: hover) { .ptabs .ptab:hover:not(:disabled) { --_o: var(--md-sys-state-hover-state-layer-opacity); color: var(--text); } }
-.ptabs .ptab:disabled { color: var(--dis-fg); cursor: default; }
-.ptabs .ptab.on, .ptabs .ptab.on:hover { --_o: calc(var(--s4-selection-neutral-opacity) * 1.5); color: var(--text); font-weight: 600; }
-.ptabs .ptab.on svg { color: var(--accent-text); }
-.ptabs .ptab.flag::after { content: ""; position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--btn); }
-.ptab-wrap { position: relative; display: flex; } .ptab-wrap > .ptab { flex: 1; }
-.ptab-other .caret { display: inline-block; font-size: var(--fs-sm); line-height: 1; transition: transform var(--s4-motion-bend); }
-.ptab-other.open .caret { transform: rotate(180deg); }
-.ptabs .ptab-other.open:not(.on) { --_o: var(--md-sys-state-pressed-state-layer-opacity); color: var(--text); }
 /* the SAP Document list (#81): Orion's segmented list – each row its own filled, rounded box, 2px apart */
-.gl-pane { display: flex; flex-direction: column; gap: 14px; }
-.gl-top { display: flex; flex-direction: column; gap: 10px; }
 .gl-list { display: flex; flex-direction: column; gap: 2px; }
-.gl-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; padding: 9px var(--s-3); border-radius: var(--r-sm); background: var(--well); cursor: pointer; transition: background-color var(--s4-motion-state); }
-.gl-row:first-child { border-top-left-radius: var(--r-md); border-top-right-radius: var(--r-md); } .gl-row:last-child { border-bottom-left-radius: var(--r-md); border-bottom-right-radius: var(--r-md); }
-.gl-row:hover { background-image: var(--state-hov); }
-.gl-row.mine { background: var(--ok-bg); } .gl-row.sugg { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--acc); }
-.gl-row.other { opacity: .55; cursor: default; }
-.gl-ck { color: var(--ok); display: grid; place-items: center; width: 20px; }
-.gl-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.gl-l1 { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
 .gl-text { flex: 1; min-width: 0; overflow-wrap: break-word; }
-.gl-l1 .amt, .gl-l1 > :last-child { flex: none; font-variant-numeric: tabular-nums; }
-.gl-l2 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; font-size: var(--fs-xs); color: var(--text3); }
 .gl-meta { min-width: 0; } .gl-meta .mono { white-space: nowrap; color: var(--text2); }
-.gl-l2 .s4-status { flex: none; }
 
 /* Journal Entries: the list | one panel with the steps as an accordion (#97) */
-.je-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 33vw, 640px); gap: 14px; align-items: start; }
-.je-split > .je-panel { position: sticky; top: 0; padding: 0; display: flex; flex-direction: column; }
-.je-tbl td.dcol { min-width: 220px; }
-table.je-tbl :is(th, td) { padding-inline: var(--s-3); } table.je-tbl th:first-child { padding-inline-start: var(--s-4); }
 /* v9.32 calm pass: the list's headers stay on one line */
-.je-tbl th { white-space: nowrap; }
-.je-tbl .doc-box { width: 176px; }
-.txt-cell .copycell { max-width: 220px; }
 /* QA #3, Orion 0083: the list folds its low-priority columns when its own box is too narrow (Text, then GL, then SAP Entry) */
-.je-list { container: je / inline-size; }
-@container je (max-width: 980px) { .je-tbl .lo-text { display: none; } }
-@container je (max-width: 820px) { .je-tbl .lo-gl { display: none; } }
-@container je (max-width: 680px) { .je-tbl .lo-entry { display: none; } }
-.je-head { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-.je-head .grow { flex: 1; }
-.je-head-l2 { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.je-head-l2 .bigamt { flex: none; }
 .je-head-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.je-warns { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 4px; }
-.acc + .acc { border-top: 1px solid var(--border); }
-.acc-h { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); padding: 15px var(--s-5); border: 0; background: var(--clear); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.acc-h:hover:not(:disabled) { background: var(--hov); }
-.acc-h:disabled { cursor: default; opacity: .55; }
-.acc-n { grid-row: 1 / span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: var(--fs-ui); font-weight: 700; background: var(--mute-bg); color: var(--text2); }
-.acc.open .acc-n { background: var(--btn); color: var(--btn-fg); }
-.acc.done .acc-n { background: var(--ok-bg); color: var(--ok); }
-.acc-t { grid-column: 2; font-weight: 600; font-size: var(--fs-title); white-space: nowrap; }
-.acc-sum { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; gap: 0 var(--s-3); min-width: 0; margin-top: var(--s-1); color: var(--text2); font-size: var(--fs-ui); }
-.acc-sum > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acc-r { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 8px; flex: none; color: var(--text3); font-size: var(--fs-sm); }
-.acc-h:hover .acc-edit { color: var(--accent-text); }
-.acc-b { display: flex; flex-direction: column; gap: 14px; padding: 4px var(--s-5) var(--s-5) 58px; animation: foldin var(--s4-motion-reveal-content); }
-.acc-b.wide { padding-left: var(--s-5); }
-.acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
-.acc-foot .grow { flex: 1; }
-.acc-note { font-size: var(--fs-xs); cursor: help; }
-.je-done { display: flex; align-items: center; gap: 10px; margin: 2px 18px 16px; padding: 10px 14px; border-radius: var(--r-md); background: var(--ok-bg); color: var(--ok-ink); font-size: var(--fs-ui); }
-.je-done .grow { flex: 1; }
 .je-line { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md); background: var(--well); }
-.je-line-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.je-line-h .grow { flex: 1; }
-.je-line-h > b { min-width: 3.4em; font-variant-numeric: tabular-nums; }
-.je-line-h .f-row { width: 140px; }
 .je-alloc { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-size: var(--fs-ui); }
 .je-alloc.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .je-alloc.bad { background: var(--bad-bg); color: var(--bad-ink); }
-.je-doc { border-top: 1px solid var(--border); padding-top: var(--s-3); }
-.je-doc .doc-box { width: 280px; }
-.je-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
-.je-grid .span2 { grid-column: 1 / -1; }
 .je-copy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
 .je-copy > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .je-copy > .full { grid-column: 1 / -1; }
 .je-copy .k { font-size: var(--fs-badge); color: var(--text2); }
 /* v9.32 (owner review): the optional details sit straight on the pane – no filled box round the fields (a box in a box on the same tone),
    and never faded (an empty box read as disabled). Name and ID share a row. */
-.je-opt { display: flex; flex-direction: column; gap: var(--s-2); }
-.je-opt.payee-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 16rem); gap: var(--s-2) var(--s-3); align-items: start; }
-.je-opt.payee-box > :not(.s4-text-field) { grid-column: 1 / -1; }
 /* the SAP entry preview (QA #6): every line one row, drawn as a grid that wraps onto a second band when the panel is narrow */
-.je-prev-wrap { flex: 1; min-width: 0; }
-.je-prev-wrap .je-prev { --_col: 5.4em; display: block; width: 100%; font-size: var(--fs-sm); }
-.je-prev-wrap .je-prev thead, .je-prev-wrap .je-prev tbody { display: block; }
-.je-prev-wrap .je-prev tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--_col), 1fr)); gap: var(--s-1) var(--s-2); align-items: center; padding: var(--s-2) 0; border-bottom: 1px solid var(--border); }
-.je-prev-wrap .je-prev thead tr { align-items: end; padding-top: 0; }
-.je-prev-wrap .je-prev tbody tr:last-child { border-bottom: 0; }
-.je-prev-wrap .je-prev th, .je-prev-wrap .je-prev td { min-width: 0; padding: 0; border: 0; text-align: left; white-space: nowrap; }
-.je-prev-wrap .je-prev th { white-space: normal; font-weight: 600; color: var(--text2); font-size: var(--fs-badge); }
-.je-prev-wrap .je-prev .r { text-align: right; }
-.je-prev-wrap .je-prev .wide2 { grid-column: span 2; }
-.je-prev-wrap .je-prev td.wide2 { white-space: normal; overflow-wrap: break-word; }
-.je-prev-wrap .je-prev th.drcr-h { color: var(--text3); font-weight: 500; }
-.acc-b .je-prev-wrap .je-prev { font-size: var(--fs-xs); }
-.acc-b .je-prev-wrap .je-prev th { font-size: var(--fs-cap); }
 /* the SAP Document box (#272 / #288): an Orion text field; Save appears at its end once something is typed */
 .posted-doc { display: flex; flex-direction: column; gap: 4px; }
 .doc-box.s4-text-field { display: inline-grid; width: 190px; max-width: 100%; }
@@ -664,8 +460,8 @@ table.t td .copycell.doc-cc:not(.block):not(.icon-only), .copycell.doc-cc { left
 .doc-chip .copycell.doc-cc .v { font-family: inherit; font-size: inherit; font-weight: inherit; }
 .doc-pending, .doc-pending .copycell.doc-cc { display: inline-flex; align-items: center; gap: 2px; color: var(--text3); }
 .doc-list { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); max-width: 100%; }
-.doc-n, .fx-link, .badge-btn { border: 0; font-family: inherit; cursor: pointer; }
-.doc-n:hover, .fx-link:hover, .badge-btn:hover { background-image: var(--state-hov); }
+.doc-n, .fx-link { border: 0; font-family: inherit; cursor: pointer; }
+.doc-n:hover, .fx-link:hover { background-image: var(--state-hov); }
 .doc-n .acc-chev { display: inline-flex; }
 .doc-grid { display: flex; flex-wrap: wrap; gap: 0 var(--s-1); max-width: 260px; }
 .doc-grid .copycell.doc-cc { font-size: var(--fs-sm); }
@@ -673,90 +469,34 @@ table.t td .copycell.doc-cc:not(.block):not(.icon-only), .copycell.doc-cc { left
 /* Payments (#285): fixed columns – the five SAP values first, the actions quiet at the end. v9.32 (owner review: the Text cell stacked a
    tinted box and the bank description, squished): the SAP Text is a clean field across its column (copy button inside its end, the Rule
    chip after it – the chip, not a pink fill, says a rule wrote it); the bank description has its own column after the SAP Document
-   (.wide, from a 1440px table: 1080p and 1440p screens), else a quiet line under the Text with room to breathe. */
-table.paytbl { table-layout: fixed; width: 100%; }
-table.paytbl :is(th, td):first-child { padding-inline-start: var(--s-4); }
-.paytbl col.pc-date { width: 120px; } .paytbl col.pc-gl { width: 118px; } .paytbl col.pc-amt { width: 140px; } .paytbl col.pc-id { width: 160px; }
-.paytbl col.pc-doc { width: 226px; } .paytbl col.pc-doc2 { width: 238px; } .paytbl col.pc-act { width: 168px; }
-.paytbl.wide col.pc-text { width: 21%; }   /* a plain percentage: clamp() with a percentage did not hold on this fixed-layout column (Text and Bank Description split the room evenly at 2560) */
-.paytbl td:not(.pay-text) > .copycell { max-width: none; } .paytbl td:not(.pay-text) > .copycell > .v { overflow: visible; text-overflow: clip; }
-.pay-text { min-width: 0; }
-.pay-tx { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.pay-tx > .in-copy.inset { flex: 1 1 auto; width: 100%; }
-.pay-tx .grow { flex: 1; min-width: 0; }
-.in-copy.inset > .tahead.s4-text-field { flex: 1 1 auto; width: 100%; }
-.paytbl .s4-text-field:has(> input.from-rule) { --_bg: var(--md-sys-color-surface-container-highest); }
-@media (hover: hover) { .paytbl .s4-text-field:has(> input.from-rule):hover { --_bg: var(--md-sys-color-surface-container-high); } }
-.paytbl .s4-text-field:has(> input.from-rule:focus) { --_bg: var(--md-sys-color-surface-container-high); }
-.pay-sub { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-2); min-width: 0; margin-top: var(--s-1); color: var(--text2); font-size: var(--fs-sm); line-height: var(--md-sys-typescale-body-small-line-height); }
-.pay-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paytbl td.pay-desc-col .pay-sub { margin-top: 0; font-size: var(--fs-ui); line-height: var(--md-sys-typescale-body-medium-line-height); }
-.paytbl td.pay-desc-col .pay-desc { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.no-payee { display: inline-flex; align-items: center; gap: var(--s-2); flex: none; white-space: nowrap; }
-.no-payee .lnk { color: var(--text2); max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
-.pay-desc-cell .desc-1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pay-desc-cell .s4-status { margin-right: var(--s-1); }
-.pay-id .in-copy.inset { width: 100%; }
-.paytbl .in-copy { vertical-align: middle; }
-table.paytbl > thead > tr > th:is(.th-text, .th-id) { padding-inline-start: calc(var(--s-2) + var(--s-3)); }   /* on the edge of the boxes' text */
-.pay-doc .fx-link { margin-top: var(--s-1); }
-.no-wrap { flex-wrap: nowrap; white-space: nowrap; }
-.icon-acts { display: inline-flex; align-items: center; gap: 2px; }
-.act-gap { display: inline-block; width: var(--s4-size-icon-button); height: var(--s4-size-icon-button); }
-.paytbl tr.flash > td { animation: rowflash var(--s4-loop-cycle) var(--s4-motion-loop); }   /* "here it is": one Loop cycle */
-.batch-row { cursor: pointer; } .batch-row.open > td { border-bottom-color: var(--clear); }
-.paytbl tr.batch-detail > td, .paytbl tr.pay-rem td { padding: var(--s-2) var(--s-4) var(--s-4); background: var(--hov); }
+   (.wide, from a 1440px table: 1080p and 1440p screens), else a quiet line under the Text with room to breathe. */   /* a plain percentage: clamp() with a percentage did not hold on this fixed-layout column (Text and Bank Description split the room evenly at 2560) */
+.in-copy.inset > .tahead.s4-text-field { flex: 1 1 auto; width: 100%; }   /* on the edge of the boxes' text */
+.no-wrap { flex-wrap: nowrap; white-space: nowrap; }   /* "here it is": one Loop cycle */
 .batch-docs { width: 100%; } .batch-docs tr.tot td { border-top: 1px solid var(--border); }
-.batch-extra { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-2); } .pad-s { padding: var(--s-2) 0; }
-.rem-card { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-md); background: var(--well); }
-.rem-head { display: flex; align-items: center; gap: var(--s-2); } .rem-head .ic { color: var(--accent-text); }
-.rem-foot { display: flex; justify-content: flex-end; gap: var(--s-2); }
 .fx-pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: 7px 10px; border-radius: var(--r-sm); background: var(--info-bg); font-size: var(--fs-sm); }
 .fx-pair .ic { color: var(--info); }
-.pad-x { padding: 0 var(--s-4) var(--s-2); }
-.fx-for { margin-left: 2px; }
-.also-for { margin-top: 2px; color: var(--text3); font-size: var(--fs-sm); }
 .tahead.apply-rule { width: 300px; max-width: 100%; }
-.fx-more { font-size: var(--fs-ui); } .fx-more > summary { cursor: pointer; color: var(--text2); padding: 2px 0; } .fx-more[open] > summary { margin-bottom: var(--s-2); }
 
 /* v11: a row that is entered in SAP reads as plain values; its boxes come back when you point at the row or tab into it */
-@media (hover: hover) {
-  .paytbl tr.entered:not(:hover, :focus-within) .s4-text-field { --_bg: var(--clear); }
-  .paytbl tr.entered:not(:hover, :focus-within) :is(.in-copy > .copycell.icon-only, .rule-chip, .icon-acts) { opacity: 0; }
-}
 
 /* Clearing */
 .clr { display: flex; flex-direction: column; gap: 14px; }
 .clr .grow { flex: 1; }
-.clr-grid { display: grid; grid-template-columns: clamp(250px, 20vw, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
-.clr-grid > * { min-width: 0; }
-.clr-step { gap: var(--s-3); }
-.clr-days { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2); max-height: calc(100vh - 230px); overflow: auto; }
 .clr-day { flex: none; display: flex; gap: var(--s-3); align-items: center; padding: 5px 10px 5px 0; border-radius: var(--r-md); overflow: hidden; }
 .clr-day:hover { background: var(--hov); }
 .clr-day.on { background: var(--bg-sel); font-weight: 600; }
 .clr-day.done { color: var(--text2); }
-.clr-pick { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center; padding: 4px 0 4px 10px; border: 0; background: var(--clear); color: inherit; font: inherit; cursor: pointer; text-align: left; border-radius: var(--r-md); }
-.clr-day .cc-btn { flex: none; }
 .clr-day .d { display: flex; flex-direction: column; min-width: 0; } .clr-day .d small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clr-day small { font-weight: 400; color: var(--text3); font-size: var(--fs-badge); }
 .clr-day .st { display: grid; place-items: center; color: var(--ok); }
-.clr-sheet { border-radius: 0; }
 table.sheet { width: 100%; border-collapse: collapse; }
 table.sheet th { padding: 6px 10px; text-align: left; font-size: var(--fs-xs); font-weight: var(--md-sys-typescale-label-medium-weight); color: var(--text3); border-bottom: 1px solid var(--border); white-space: nowrap; }
 table.sheet td { padding: 6px 10px; border-bottom: 1px solid var(--border); }
 table.sheet th.r, table.sheet td.r { text-align: right; }
 table.sheet .gap { display: none; }
-table.sheet .docc { color: var(--text3); white-space: nowrap; }
-.clr-sheet table.sheet td.nowrap { white-space: normal; overflow-wrap: break-word; }
 table.sheet tr.tot td { font-weight: 600; border-bottom: 0; }
-.clr-foot { display: flex; flex-direction: column; gap: var(--s-3); }
 .clr-copy, .clr-enter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .clr-copy { justify-content: space-between; }
 .clr-enter { align-items: flex-end; padding-top: var(--s-3); border-top: 1px solid var(--border); }
-.clr-help { font-size: var(--fs-xs); cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; align-self: flex-start; }
-.clr-doc { width: 200px; flex: none; }
-.clr-docrow { display: flex; align-items: flex-end; gap: 8px; }
-.clr-dt { margin-top: 2px; }
 
 /* a transfer between two of the companies (#255) */
 .xfer { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md); background: var(--well); }
@@ -765,150 +505,34 @@ table.sheet tr.tot td { font-weight: 600; border-bottom: 0; }
 .xfer-o { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s-3); font-size: var(--fs-ui); } .xfer-o .desc { max-width: none; } .xfer-o .faint { grid-column: 1 / -1; font-size: var(--fs-sm); }
 
 /* Month End (tie-out): the app's own sheet */
-.tie-bal { gap: 14px; }
-.tie-bal-h { justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
-.tie-bal-h h3 { margin: 0; }
 .tie-close { align-items: center; font-size: var(--fs-ui); }
-.co-close { margin-top: calc(-1 * var(--s-1)); }
-.tie-cont { gap: var(--s-2); align-items: center; }
 /* v9.32 (owner review: Month End used half of a 1080p screen): the screen fills the window. The balances card and the check cards share
    .tie-top – stacked, the checks three across (1080p); side by side in one row once the screen is wide enough for both (1440p). The
    balance groups are headed columns on the card (no filled box inside the card), their boxes as wide as their hints. */
-.tie { container: tie / inline-size; }
-.tie-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-items: start; }
-@container tie (min-width: 1900px) { .tie-top { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } .tie-top > .tie-checks { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
-.tie-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--s-4) var(--s-8); align-items: start; }
-.tie-grp { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
-.tie-grp > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
-.tie-grp-in { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-5); }
-label.f.tie-in { display: flex; flex-direction: column; gap: 2px; flex: 1 1 13rem; width: auto; max-width: 22rem; min-width: 0; }
-.tie-in .tie-l { font-weight: 500; color: var(--text); font-size: var(--fs-ui); }
-.tie-in .tie-h { font-size: var(--fs-xs); min-width: 0; }
-:root[data-s4-focus="key"] .tie-in input:focus { box-shadow: 0 0 0 var(--s4-focus-ring-width) var(--focus-ring); }   /* the keyboard's ring (Orion's field) */
-.tie-in .bad-t { color: var(--bad); font-weight: 500; }
-.tie-in .tie-feeds { font-size: var(--fs-xs); color: var(--text3); }
+.tie { container: tie / inline-size; }   /* the keyboard's ring (Orion's field) */
 /* the balance box: drawn like Orion's text field from its tokens (the tie-out sheet's label, box, hint and "Used in" line are one element) */
-.tie-in input { width: 100%; min-height: var(--s4-size-touch-target); padding: 0 var(--s-3); border: 0; border-radius: var(--s4-shape-text-field); background: var(--md-sys-color-surface-container-highest);
-  font-variant-numeric: tabular-nums; text-align: right; transition: background-color var(--s4-motion-state); }
-.tie-in input:hover { background-color: var(--md-sys-color-surface-container-high); }
-.tie-in input:focus { outline: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--acc) 45%, var(--md-sys-color-surface-container-highest)); }
-.tie-in input[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1.5px var(--bad); }
-.tie .kv .sgn { flex: none; display: inline-block; width: 14px; color: var(--text3); }
 .tie .kv > .k { display: flex; align-items: baseline; }
 .tie .kv > .num { display: flex; justify-content: flex-end; align-items: flex-start; justify-self: end; }
-.tie .kv > .num > .amt, .tie .kv > .num > .amt-empty { margin-block: -3px; line-height: inherit; }
-.tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; }
-.tie table.t td.nw { white-space: nowrap; }
-.tie-complete { display: flex; flex-direction: column; gap: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
-.tie-complete .chk { align-items: center; }
-.tie .kv > .num > .amt-empty { margin-block: 1px; padding-block: 0; }   /* two empty lines never touch */
-.tie-complete-sub { font-size: var(--fs-sm); padding-inline-start: calc(var(--s4-size-icon-button) + var(--s-1)); }
-.tie-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s-4); align-items: stretch; }
+.tie .kv > .num > .amt { margin-block: -3px; line-height: inherit; }
+.tie .kv > .num.sum { margin-left: -14px; padding-left: 14px; justify-self: stretch; text-align: right; }   /* two empty lines never touch */
 /* the reconciling-item tables (owner review: the list scrolled sideways, Description was cut to ten letters, Amount clipped) */
-table.tie-tbl { table-layout: fixed; }
-.tie-tbl col.tc-date { width: 128px; } .tie-tbl col.tc-doc { width: 136px; } .tie-tbl col.tc-note { width: 34%; } .tie-tbl col.tc-amt { width: 152px; }
-.tie-tbl td.tc-note { white-space: normal; overflow-wrap: break-word; }
-.tie-tbl td.tc-desc .desc { max-width: 100%; }
-.tie-note { font-size: var(--fs-xs); }
-.tie-items { gap: 10px; }
-.tie-items-h { margin: 4px 0 0; font-size: var(--fs-title); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-.tie-items-h .faint { font-size: var(--fs-sm); font-weight: 400; }
-.tie-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: var(--s-4) var(--s-5); border: 0; border-radius: var(--r); background: var(--clear); font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.tie-head[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.tie-head .grow { flex: 1; }
-.tie-head-row { display: flex; align-items: center; gap: 10px; }
-.tie-head .tie-sub { padding: 0; font-size: var(--fs-sm); }
-.tie .tie-head:hover { background: var(--hov); }
 
 /* Dashboard: company cards, four to a row; each card is a subgrid of the dashboard grid so their rows line up (QA #12);
-   container-type: normal because Orion 2.0 makes every card a container, and containment turns the subgrid off */
-.dash-head { display: flex; flex-direction: row; align-items: center; gap: var(--s-3) var(--s-8); flex-wrap: wrap; }   /* row: Orion's card is a column (v9.31 centred the head and lost the bar) */
-.dash-head > div:first-child { flex: none; }
-.dash-head .k { font-size: var(--fs-sm); color: var(--text2); font-weight: 600; }
-.dash-head .big { font-size: var(--fs-stat); font-weight: 700; margin-top: 2px; }
-.dash-head .sub { font-size: var(--fs-sm); margin-top: 2px; }
-.dash-head > .dash-prog { flex: 1 1 320px; min-width: 200px; display: flex; flex-direction: column; gap: var(--s-2); }
-.legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); font-size: var(--fs-sm); color: var(--text2); }
-.legend > span { display: inline-flex; align-items: center; gap: 6px; } .legend i { width: 8px; height: 8px; border-radius: 50%; } .legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.dash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
-.co-card { container-type: normal; display: grid; grid-row: span 8; grid-template-rows: subgrid; row-gap: var(--s-3); align-content: start; padding: var(--s-4); }
-.co-card > .co-top { grid-row: 1; } .co-card > .co-close { grid-row: 2; } .co-card > .co-hero, .co-card > .muted { grid-row: 3; } .co-card > .co-figs { grid-row: 4; }
-.co-card > .co-prog { grid-row: 5; } .co-card > .co-todo { grid-row: 6; } .co-card > .co-toggle { grid-row: 7; } .co-card > .co-more { grid-row: 8; }
-.co-card > * { min-width: 0; align-self: start; } .co-card:not(.more) { padding-bottom: var(--s-1); }
-.co-card.st-none { opacity: .7; }
-.co-top { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.co-name { font-size: var(--fs-h2); font-weight: 700; }
-.co-code { font-size: var(--fs-xs); margin-top: 1px; }
-.co-hero { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.co-hero .k, .co-figs .k { font-size: var(--fs-sm); color: var(--text2); font-weight: 600; }
-.co-hero .sub { font-size: var(--fs-xs); color: var(--text3); }
-.co-diff { font-size: var(--fs-hero); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.co-diff.ok-t, .co-hero .sub.ok-t { color: var(--ok); } .co-diff.bad-t { color: var(--bad); } .co-diff.warn-t { color: var(--warn); } .co-diff.mute-t { color: var(--text2); }
-.co-diff .amt { font-size: var(--fs-big); font-weight: 700; padding: 3px 10px; margin-block: -4px; }
-.co-diff.faint { font-size: var(--fs-big); color: var(--text3); font-weight: 500; }
-.co-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; container: figs / inline-size; }
-.co-figs > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); row-gap: 2px; min-width: 0; }
-.co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: end; }
-.co-figs .sub { grid-column: 1 / -1; margin-top: -2px; font-size: var(--fs-sm); color: var(--text3); }
-@container figs (max-width: 17rem) { .co-figs > div { grid-template-columns: minmax(0, 1fr); } .co-figs > div > .amt, .co-figs > div > .amt-empty { justify-self: start; } .co-figs > div > .amt { --_px: 10px; margin-left: calc(-1px - var(--_px)); } }
-.co-close .s4-status.ws-normal { display: block; width: 100%; border-radius: var(--r-sm); padding: var(--s-1) var(--s-2); line-height: 1.35; }
-.co-figs .amt { font-size: var(--fs-h2); font-weight: 600; padding: 3px 10px; }
-.co-figs .ok-t { color: var(--ok); font-size: var(--fs-h2); font-weight: 600; } .co-figs .bad-t .amt { color: var(--bad); }
-.co-prog { display: flex; flex-direction: column; gap: 6px; }
-.co-todo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+   container-type: normal because Orion 2.0 makes every card a container, and containment turns the subgrid off */   /* row: Orion's card is a column (v9.31 centred the head and lost the bar) */
 .todo { all: unset; box-sizing: border-box; border: 0 solid var(--clear); cursor: pointer; padding: 4px 10px; border-radius: var(--r-ctl); background: var(--well); font-size: var(--fs-sm); color: var(--text2); transition: background-color var(--s4-motion-state); }
 .todo b { color: var(--text); font-weight: 700; }
 .todo:hover { background-image: var(--state-hov); }
 .todo.plain { cursor: default; padding-left: 0; padding-right: 8px; background: var(--clear); } .todo.plain:hover { background-image: none; }
-.co-clear { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; font-size: var(--fs-sm); color: var(--ok); }
-.todo:focus-visible, .co-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.co-toggle { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; margin: 0 -4px -6px; border-radius: var(--r-ctl); font-size: var(--fs-sm); font-weight: 600; color: var(--text2); }
-.co-toggle:hover { background-image: var(--state-hov); color: var(--text); }
-.co-toggle svg { transition: transform var(--s4-motion-bend); } .co-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.co-more { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 10px; }
-.co-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--text2); padding: 4px 0; }
-.co-row > span:first-child { min-width: 0; }
-.co-row > :last-child { text-align: right; flex: none; }
-.co-row .amt { font-size: var(--fs-sm); }
-.co-row .ok-t { color: var(--ok); } .co-row .bad-t { color: var(--bad); }
-.co-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.todo:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* Rules, Export Unmatched Items, Settings */
-.who-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .who { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 12px; overflow: hidden; border: 0; border-radius: var(--r); background: var(--well); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .who:hover { background-image: var(--state-hov); }
 .who span { font-size: var(--fs-sm); color: var(--text2); }
 .who.on { background: var(--bg-sel); }
-table.settings-t th, table.settings-t .th-sort { white-space: normal; }
-/* v10: the boxes keep a width their text fits (no cut "mm/dd/yyyy", company name or currency); the table scrolls in its wrap when narrower */
-table.settings-t td > .box.w-160 { min-width: 9.75rem; } table.settings-t td > .box.w-210 { min-width: 10.5rem; } table.settings-t td > .box.w-130 { min-width: 8.5rem; } table.settings-t td > .sel-field { min-width: 6.75rem; }
-table.settings-t :is(th, td) { padding-inline: var(--s-2); }   /* fits 1366 with the wider boxes */
-table.gl-tbl td.gl-st { white-space: nowrap; } table.gl-tbl .gl-act { width: 56px; }
+/* v10: the boxes keep a width their text fits (no cut "mm/dd/yyyy", company name or currency); the table scrolls in its wrap when narrower */   /* fits 1366 with the wider boxes */
 .row-del { color: var(--text3); }
 @media (hover: hover) { table.t tr:not(:hover, :focus-within) .row-del { opacity: .45; } }
-table.rules-t { table-layout: fixed; min-width: 860px; }
-table.rules-t th { white-space: normal; }
-table.rules-t td { overflow-wrap: anywhere; }
-table.rules-t :is(th, td) { padding-inline: var(--s-3); }
-.rules-t .c-kw { width: 23%; } .rules-t .c-dir { width: 110px; } .rules-t .c-gl { width: 11%; } .rules-t .c-asg { width: 12%; }
-.rules-t .c-cc { width: 9%; } .rules-t .c-wbs { width: 12%; } .rules-t .c-used { width: 6%; } .rules-t .c-del { width: 56px; }
-.g-ent { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); } .g-ent.g-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: var(--s-3); }
-.bk-sec { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r); background: var(--well); }
-.bk-sec h4 { margin: 0; font-size: var(--fs-ui); }
-.bk-sec .row { gap: 8px; }
-.bk-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: var(--fs-ui); }
-.bk-kv dt { color: var(--text2); } .bk-kv dd { margin: 0; overflow-wrap: break-word; }
-.bk-sel { display: grid; grid-template-columns: max-content minmax(0, 150px); gap: var(--s-3) var(--s-4); align-items: center; font-size: var(--fs-ui); color: var(--text2); white-space: nowrap; }
-.bk-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-top: 4px; padding: var(--s-4) 0 0; border-top: 1px solid var(--border); }
-.bk-foot > * { margin: 0; }
-.co-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
-.co-order li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--well); }
-.co-order li.dragging { opacity: .45; }
-.co-order li.over { box-shadow: 0 -2px 0 0 var(--btn); }
-.co-order .grip { cursor: grab; color: var(--text3); display: inline-flex; }
-.co-order .flip { transform: rotate(180deg); }
-.co-order .grow { flex: 1; }
 .word-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .word-chip { font-family: var(--mono); }
 /* the change list (Backup menu, "Time for a Backup") */
@@ -929,19 +553,6 @@ table.rules-t :is(th, td) { padding-inline: var(--s-3); }
 .changes li small { color: var(--text3); }
 .changes li.more { font-size: var(--fs-xs); padding: 4px 8px; }
 /* Import */
-.grow-1 { flex: 1 1 0; min-width: 0; }
-.imp-backup { padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--warn-bg); font-size: var(--fs-ui); }
-.imp-list { margin: var(--s-1) 0 0; padding-left: var(--s-5); font-size: var(--fs-sm); }
-.imp-list li { overflow-wrap: anywhere; }
-.imp-list.plain { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-.imp-go { gap: var(--s-3); font-size: var(--fs-ui); }
-.imp-missing { padding-top: var(--s-2); border-top: 1px solid var(--border); }
-.imp-counts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; }
-.imp-counts div { display: flex; flex-direction: column; }
-.imp-counts dt { font-size: var(--fs-xs); color: var(--text2); }
-.imp-counts dd { margin: 0; font-size: var(--fs-title); font-weight: 600; font-variant-numeric: tabular-nums; }
-.imp-total { gap: var(--s-2) var(--s-5); padding-top: var(--s-2); border-top: 1px solid var(--border); }
-.imp-cutoff { margin-top: var(--s-3); max-width: 420px; }
 
 /* ========== motion (Orion 0046: every transition is one of the ten patterns) ==========
    CSS uses Orion's pattern tokens (State, Ink, Bend, Reveal, Loop). Orion issue #3: Pop, Rise, Follow and Switch have no CSS token
@@ -957,108 +568,51 @@ table.rules-t :is(th, td) { padding-inline: var(--s-3); }
 }
 @keyframes vin { from { opacity: 0; translate: 0 var(--app-travel-pop); } }        /* Pop */
 @keyframes pop { from { opacity: 0; translate: 0 var(--app-travel-follow); } }     /* Follow */
-@keyframes toastin { from { opacity: 0; translate: 0 var(--app-travel-rise); } }   /* Rise */
-@keyframes foldin { from { opacity: 0; translate: 0 var(--app-travel-reveal); } }  /* Reveal's content */
+@keyframes toastin { from { opacity: 0; translate: 0 var(--app-travel-rise); } }   /* Rise */  /* Reveal's content */
 @keyframes app-switch { from { opacity: 0; translate: calc(var(--_sw, 0) * var(--app-travel-switch)) 0; } }   /* Switch */
 @keyframes fadein { from { opacity: 0; } }
-@keyframes rowflash { 0%, 40% { background: var(--accent-soft); } 100% { background: var(--clear); } }
 @keyframes undoflash { 0%, 35% { background-color: color-mix(in srgb, var(--btn) 22%, transparent); } 100% { background-color: var(--clear); } }
 .content { animation: app-switch var(--s4-motion-reveal-content); }
 .content[data-dir="1"] { --_sw: 1; } .content[data-dir="-1"] { --_sw: -1; }
-.panel.rside .ph, .panel.rside .pbody, .ptabs ~ * { animation: fadein var(--s4-motion-reveal-content); }
 .undo-flash > td, div.undo-flash { animation: undoflash calc(var(--s4-loop-cycle) * 1.2) var(--s4-motion-loop); }
 dialog.modal[open] { animation: vin var(--s4-motion-reveal-content); }   /* Orion issue #3: without dialog.js nothing runs Pop, so the app does */
 
 /* ========== utilities (#129): one-purpose classes the screens use instead of inline styles ========== */
-.gap-1 { gap: var(--s-1); } .gap-2 { gap: var(--s-2); } .gap-3 { gap: var(--s-3); } .gap-4 { gap: var(--s-4); }
-.gap-2px { gap: 2px; } .gap-3px { gap: 3px; } .gap-6px { gap: 6px; } .gap-10px { gap: 10px; } .gap-14px { gap: 14px; } .gap-18px { gap: 18px; }
-.m-0 { margin: 0; } .m-1-0-0 { margin: var(--s-1) 0 0; } .m-2 { margin: var(--s-2); } .m-10px-0-0 { margin: 10px 0 0; } .m-2px-0-0 { margin: 2px 0 0; }
-.mb-3 { margin-bottom: var(--s-3); } .mb-6px { margin-bottom: 6px; } .ml-2 { margin-left: var(--s-2); } .ml-6px { margin-left: 6px; } .ml-auto { margin-left: auto; }
-.mr-1 { margin-right: var(--s-1); } .mt-1 { margin-top: var(--s-1); } .mt-3 { margin-top: var(--s-3); } .mt-6px { margin-top: 6px; } .mt-14px { margin-top: 14px; }
-.mt-n1 { margin-top: calc(-1 * var(--s-1)); } .mt-n6px { margin-top: -6px; } .mx-auto { margin-left: auto; margin-right: auto; }
-.p-1-3 { padding: var(--s-1) var(--s-3); } .p-2-3 { padding: var(--s-2) var(--s-3); } .p-30px { padding: 30px; } .p-40px { padding: 40px; } .p-40px-10px { padding: 40px 10px; }
-.p-6px-3 { padding: 6px var(--s-3); } .p-7px-10px { padding: 7px 10px; } .pl-26px { padding-left: 26px; }
-.break-word { word-break: break-word; } .ellipsis { text-overflow: ellipsis; } .nowrap { white-space: nowrap; } .ws-normal { white-space: normal; } .ta-left { text-align: left; }
-.c-accent { color: var(--acc); } .c-bad { color: var(--bad); } .c-ok { color: var(--ok); } .c-text { color: var(--text); } .c-text2 { color: var(--text2); } .c-warn { color: var(--warn); }
-.ff-inherit { font-family: inherit; }
-.fs-11_5 { font-size: var(--fs-badge); } .fs-12 { font-size: var(--fs-xs); } .fs-12_5 { font-size: var(--fs-sm); } .fs-13 { font-size: var(--fs-ui); }
-.fs-15, .fs-16 { font-size: var(--fs-title); } .fs-20 { font-size: var(--fs-h1); } .fs-24 { font-size: var(--fs-big); }
-.fw-400 { font-weight: 400; } .fw-600 { font-weight: 600; } .fw-700 { font-weight: 700; } .lh-1_9 { line-height: 1.9; } .ls-wide { letter-spacing: .05em; }
-.ai-center { align-items: center; } .ai-start { align-items: flex-start; } .as-start { align-self: flex-start; } .bs-dashed { border-style: dashed; }
-.fd-row { flex-direction: row; } .flex-1 { flex: 1; } .fw-wrap { flex-wrap: wrap; } .jc-between { justify-content: space-between; }
-.maxw-1250 { max-width: 1480px; } .maxw-260 { max-width: 260px; } .maxw-320 { max-width: 320px; } .maxw-420 { max-width: 420px; } .maxw-560 { max-width: 560px; } .maxw-640 { max-width: 640px; } .maxw-760 { max-width: 760px; }
-.minh-0 { min-height: 0; } .minw-0 { min-width: 0; } .minw-200 { min-width: 200px; } .minw-80 { min-width: 80px; }
-.o-60 { opacity: 0.6; } .of-auto { overflow: auto; } .of-clip { overflow: clip; } .of-hidden { overflow: hidden; }
-.r-top-inherit { border-top-left-radius: inherit; border-top-right-radius: inherit; }
-.w-130 { width: 130px; } .w-160 { width: 160px; } .w-210 { width: 210px; }
+.gap-1 { gap: var(--s-1); } .gap-2 { gap: var(--s-2); } .gap-3 { gap: var(--s-3); } .mt-14px { margin-top: 14px; } .mx-auto { margin-left: auto; margin-right: auto; } .p-2-3 { padding: var(--s-2) var(--s-3); } .p-7px-10px { padding: 7px 10px; } .pl-26px { padding-left: 26px; } .ws-normal { white-space: normal; } .ta-left { text-align: left; } .c-bad { color: var(--bad); } .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .fs-12 { font-size: var(--fs-xs); } .fs-12_5 { font-size: var(--fs-sm); } .fs-13 { font-size: var(--fs-ui); } .fs-24 { font-size: var(--fs-big); } .fw-600 { font-weight: 600; } .lh-1_9 { line-height: 1.9; } .jc-between { justify-content: space-between; } .maxw-640 { max-width: 640px; }
+.o-60 { opacity: 0.6; }
 
 /* ========== window sizes ========== */
 @media (pointer: coarse) { button.lnk { padding: 11px 0; margin: -11px 0; } }
 @media (min-width: 2000px) { .split { grid-template-columns: minmax(0, 1fr) 520px; } }
-@media (max-width: 1700px) { .split { grid-template-columns: minmax(0, 1fr) 390px; } .rec-tbl .pm-var { display: none; } }
+@media (max-width: 1700px) { .split { grid-template-columns: minmax(0, 1fr) 390px; } }
 @media (max-width: 1500px) {
-  .je-split { grid-template-columns: minmax(0, 1fr) 420px; }
-  .paytbl col.pc-date { width: 112px; } .paytbl col.pc-gl { width: 100px; } .paytbl col.pc-amt { width: 120px; } .paytbl col.pc-id { width: 136px; }
-  .paytbl col.pc-doc { width: 180px; } .paytbl col.pc-doc2 { width: 200px; } .paytbl col.pc-act { width: 152px; } .paytbl .doc-box { width: 160px; }
   .content.flush { padding: var(--s-2); } .split { gap: var(--s-2); grid-template-columns: minmax(0, 1fr) 374px; }
 }
 @media (max-width: 1300px) {
   /* #128 – the owner's laptop: a 1280x800 window */
   .nav.s4-nav-rail { --s4-nav-rail-expanded-width: 200px; }
-  .topbar { gap: var(--s-2); padding-left: var(--s-3); padding-right: var(--s-3); } .ttl { min-width: 96px; }
   .banner { margin-left: var(--s-3); margin-right: var(--s-3); }
   .split { grid-template-columns: minmax(0, 1fr) 326px; }
-  .ph-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 11rem); }
-  .ttl .sub { display: none; }
 }
-@media (max-width: 1200px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .je-split { grid-template-columns: 1fr; } }
 @media (max-width: 980px) {
-  .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; border-radius: 0; background: var(--bg); } .split .panel.hidden { display: none; }
-  .only-narrow { display: inline-flex; }
-  .clr-grid { grid-template-columns: minmax(0, 1fr); } .clr-days { flex-direction: row; overflow-x: auto; max-height: none; } .clr-day { min-width: 220px; }
+  .split { grid-template-columns: 1fr; } .split .panel { position: fixed; inset: 0; z-index: 40; border-radius: 0; background: var(--bg); } .split .panel.hidden { display: none; } .clr-day { min-width: 220px; }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .nav.s4-nav-rail { flex-direction: row; inline-size: auto; height: auto; overflow-x: auto; }
   .nav.s4-nav-rail :is(.s4-nav-rail-header, .s4-nav-rail-footer, .s4-nav-rail-title, .s4-nav-pill) { display: none; }
-  .nav.s4-nav-rail .s4-nav-rail-items { flex-direction: row; }
-  .topbar { padding: max(10px, env(safe-area-inset-top)) 14px 10px; } .content { padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); } .g2 { grid-template-columns: 1fr; }
-  .hide-sm, .filters .faint, .quick .keys { display: none; }
-  .dash-grid { grid-template-columns: minmax(0, 1fr); }
-  .clr-doc { width: 100%; } .clr-enter > .grow { display: none; }
-  .tie-inputs { grid-template-columns: minmax(0, 1fr); } label.f.tie-in { width: 100%; }
+  .nav.s4-nav-rail .s4-nav-rail-items { flex-direction: row; } .content { padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
+  .hide-sm, .filters .faint { display: none; } .clr-enter > .grow { display: none; }
   input[type=text], input[type=search], input[type=number], body select, body textarea { font-size: 16px; }   /* iOS does not zoom into a 16px field */
 }
 /* #55 – phone: a read-only Dashboard overview */
 .phone-note, .phone-only { display: none; }
 .app.phone .phone-only { display: block; }
 .app.phone .desk-only, .app.phone .nav { display: none; }
-.app.phone { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-.app.phone .topbar { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
-.app.phone .topbar .ttl { min-width: 0; flex: 1 1 auto; margin-right: 0; }
-.app.phone .topbar .ttl .sub, .topbar:has(.back-btn) .ttl .sub { display: none; }
-.app.phone .topbar { gap: var(--s-1); } .app.phone .topbar .ttl { min-width: max-content; }   /* v10: "Dashboard" whole beside the month, theme and Backup at 390 */
-.ttl .sub.co-sub, .topbar:has(.back-btn) .ttl .sub.co-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.phone { grid-template-columns: 1fr; grid-template-rows: 1fr; }   /* v10: "Dashboard" whole beside the month, theme and Backup at 390 */
 .app.phone .phone-note { display: flex; margin: 12px 14px 0; }
 .app.phone .banner { margin-left: 14px; margin-right: 14px; }
 .app.phone .content { padding: 14px; }
 .app.phone .test-strip { display: flex; justify-content: center; margin: var(--s-2) 14px 0; white-space: normal; }
 
-/* #308 – Confirm Import: one block per file (the neutral fill of a list segment), its figures as Orion stats, its lines in place */
-.imp-plan { display: flex; flex-direction: column; gap: var(--s4-space-1); margin: 0; padding: 0; list-style: none; }
-.imp-file-plan { display: flex; flex-direction: column; gap: var(--s4-space-2); padding: var(--s4-space-3) var(--s4-space-4); border-radius: var(--s4-shape-list-segment); background: var(--md-sys-color-surface-container-high); }
-.imp-file-plan:first-child { border-start-start-radius: var(--md-sys-shape-corner-large); border-start-end-radius: var(--md-sys-shape-corner-large); }
-.imp-file-plan:last-child { border-end-start-radius: var(--md-sys-shape-corner-large); border-end-end-radius: var(--md-sys-shape-corner-large); }
-.imp-file-plan.off > :not(.imp-plan-h) { opacity: .5; }
-.imp-plan-h { display: flex; align-items: center; gap: var(--s4-space-3); }
-.imp-plan-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.imp-plan-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.imp-stats { display: flex; flex-wrap: wrap; gap: var(--s4-space-2) var(--s4-space-6); margin: 0; padding-inline-start: calc(var(--s4-size-icon-button) + var(--s4-space-1)); }
-.imp-stats dt { color: var(--text2); font-size: var(--md-sys-typescale-label-medium-size); line-height: var(--md-sys-typescale-label-medium-line-height); }
-.imp-stats dd { margin: 0; font-size: var(--md-sys-typescale-title-medium-size); line-height: var(--md-sys-typescale-title-medium-line-height); font-weight: 600; }
-.imp-lines { max-height: 320px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface); animation: foldin var(--s4-motion-reveal-content); }
-.imp-lines table.t th { background: var(--md-sys-color-surface); }
-.imp-lines tr.faded > td { color: var(--text3); }
-.imp-lines td:last-child, .imp-lines th:last-child { white-space: nowrap; } .imp-lines td:last-child .s4-status { white-space: nowrap; }   /* the status pill on one line */
-.tie-known td.nw-since { white-space: nowrap; }
+/* #308 – Confirm Import: one block per file (the neutral fill of a list segment), its figures as Orion stats, its lines in place */   /* the status pill on one line */

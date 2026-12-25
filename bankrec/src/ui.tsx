@@ -39,17 +39,8 @@ const TONE: Record<string, string | undefined> = {
   needs_coding: 'info', coding_suggested: 'info', je_ready: 'info', je_exported: 'info', je_posted: 'info', pay_ready: 'info', pay_posted: 'info',
   ok: 'success', info: 'info', warn: 'warning', bad: 'error', pur: 'secondary',
 };
-export const statusTone = (status: string) => TONE[status];
 export const Badge = ({ status, label, title }: { status: Status | string; label?: string; title?: string }) => (
   <span className={`badge b-${status} s4-status`} data-tone={TONE[status]} title={title}>{SUG_STATUS.includes(status) && <Icon name="spark" />}{label ?? CHIP_LABEL[status as Status] ?? status}</span>
-);
-
-/** #233 – matched but not tying: "Partial Match", with the variance (bank − SAP, the group's total for a group) inline where there is room
- *  (`.pm-var` is hidden on narrow screens) and always in the tooltip. */
-export const PartialBadge = ({ variance, group }: { variance?: number; group?: boolean }) => (
-  <span className="badge b-diff s4-status" data-tone="error" data-testid="partial-badge" title={variance === undefined ? 'Matched, but the amounts do not tie' : `Partial Match – ${group ? "the group's " : ''}bank minus SAP is ${bracketText(fmtMoney(variance))}`}>
-    Partial Match{variance !== undefined && <span className="pm-var"> · {bracketText(fmtMoney(variance))}</span>}
-  </span>
 );
 
 /** Orion's copy answer (decision 0099, round 99): what was copied fills in the stronger neutral for about 1.2 s (`.done`, no hue, never the
@@ -244,29 +235,15 @@ export function Modal({ title, onClose, children, footer, wide, dirty, panel, te
     </Layer>);
 }
 
-export function useToast() {
-  const [msg, setMsg] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+/** `mark` tells what the newest step is: a message about an older one no longer offers its Undo (it would undo something else). */
+export function useToast(mark?: () => unknown) {
+  const [msg, setMsg] = useState<{ text: string; action?: { label: string; run: () => void }; at?: unknown } | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const show = (text: string, action?: { label: string; run: () => void }) => { setMsg({ text, action }); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), action ? 6500 : 3800); };
+  const show = (text: string, action?: { label: string; run: () => void }) => { setMsg({ text, action, at: mark?.() }); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), action ? 6500 : 3800); };
   // Orion's snackbar (glass, rises into place near the bottom); its action is a text button
-  const node = msg ? <div className="s4-snackbar-host"><div className={`toast s4-snackbar ${msg.action ? 'has-act' : ''}`} role="status"><span className="s4-snackbar-text">{msg.text}</span>{msg.action && <button className="toast-act s4-button s4-snackbar-action" data-variant="text" onClick={() => { const a = msg.action!; setMsg(null); a.run(); }}>{msg.action.label}</button>}</div></div> : null;
+  const act = msg?.action && (msg.action.label !== 'Undo' || !mark || mark() === msg.at);
+  const node = msg ? <div className="s4-snackbar-host"><div className={`toast s4-snackbar ${act ? 'has-act' : ''}`} role="status"><span className="s4-snackbar-text">{msg.text}</span>{act && <button className="toast-act s4-button s4-snackbar-action" data-variant="text" onClick={() => { const a = msg.action!; setMsg(null); a.run(); }}>{msg.action!.label}</button>}</div></div> : null;
   return { show, node };
-}
-
-/** A share of a whole as Orion's segmented meter (`.s4-meter[data-segmented]`, decision 0063): one fill per part, one after another; a
- *  "seg-mute" part is the empty track. v9.32: restores the Dashboard's progress bar (v9.31 laid the head out as an Orion card column, which
- *  squeezed the old bar to nothing). Fills take each part's status colour; meter.js isn't loaded, so --from / --value are set here. */
-export function StackBar({ parts, label, testId }: { parts: { n: number; cls: string; title: string }[]; label?: string; testId?: string }) {
-  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
-  const shown = parts.filter(p => p.n > 0 && p.cls !== 'seg-mute');
-  let from = 0;
-  return (
-    <div className="bar s4-meter" data-segmented="" data-testid={testId} role="img" aria-label={(label ? label + ': ' : '') + parts.map(p => `${p.title}: ${p.n}`).join(', ')}>
-      <div className="s4-meter-track">{shown.map((p, i) => {
-        const v = (p.n / total) * 100, f = from; from += v;
-        return <i key={i} className={`s4-meter-fill ${p.cls}`} data-first={i === 0 ? '' : undefined} data-last={i === shown.length - 1 && from >= 99.99 ? '' : undefined} title={`${p.title}: ${p.n}`} style={{ '--from': +f.toFixed(3), '--value': +v.toFixed(3) } as React.CSSProperties} />;
-      })}</div>
-    </div>);
 }
 
 /* ---------- the clipboard (Orion 0073) ----------
@@ -525,21 +502,6 @@ function useHighlight(ref: RefObject<HTMLElement | null>, key: unknown, itemSel:
   }, [ref, key]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Orion's sliding navigation highlight (`.s4-nav-pill`, what nav-bar.js does): placed over the current `.s4-nav-item` in `ref`
- *  as a moving window, carrying the items' copies; `data-animate` only once it has been placed, so nothing slides in from 0 on load. */
-export function useNavPill(ref: RefObject<HTMLElement | null>, key: unknown) {
-  useHighlight(ref, key, ':scope > .s4-nav-item', ':scope > .s4-nav-pill', (el, pill, items, animate) => {
-    const a = items.find(i => i.getAttribute('aria-current') === 'page');
-    const r = el.getBoundingClientRect();
-    inkCopies([winHold(pill)], items, r.left + el.clientLeft - el.scrollLeft, r.top + el.clientTop - el.scrollTop);
-    items.forEach(i => i.style.setProperty('--_hl-h', i.offsetHeight + 'px'));   // the hover layer's round end
-    if (!a) return;
-    pill.toggleAttribute('data-animate', animate && !!pill.dataset.placed);
-    winAt(pill, a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight, Math.max(el.clientWidth, el.scrollHeight));
-    pill.dataset.placed = '1';
-  });
-}
-
 /** Orion's Ink Track (connected button group, decisions 0059 / 0111 / 0112): React does what button-group.js would – one inverted ink
  *  pill (`.s4-button-group-ink`, two copies: calm Ink behind, Ink in front, each with the labels) placed over the pressed option,
  *  `data-s4-ink` on the group, `data-animate` once it has been placed so nothing slides in from 0 on load. */
@@ -582,35 +544,6 @@ export function SegFilter<T extends string>({ value, onChange, options, label = 
       className={`fchip mainf s4-button ${value === o.id ? 'on' : ''}`} onClick={() => onChange(o.id)}
       onMouseEnter={e => show(e.currentTarget, o.tip)} onFocus={e => show(e.currentTarget, o.tip)} onMouseLeave={() => setTip(t => ({ ...t, on: false }))} onBlur={() => setTip(t => ({ ...t, on: false }))}>{o.label}{o.n !== undefined && <span className="n">{o.n}</span>}</button>)}
     {createPortal(<span className={`seg-tip s4-tooltip ${tip.on ? 'on' : ''}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</span>, document.body)}</span>;
-}
-
-/** A company name that changes in place: the leading words it shares with the previous name stay still, only the rest animates in
- *  ("Emovis" stays, "US" → "Tech US"). The new part comes in from the side the switcher's pill is moving from: `idx` is the company's
- *  position in the switcher (a later one slides in from the right, an earlier one from the left). */
-export function MorphName({ name, idx = 0 }: { name: string; idx?: number }) {
-  const [st, setSt] = useState({ name, idx, keep: name, rest: '', k: 0, dir: 1 });
-  if (st.name !== name) {
-    const a = st.name.split(' '), b = name.split(' ');
-    let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
-    setSt({ name, idx, keep: b.slice(0, i).join(' '), rest: b.slice(i).join(' '), k: st.k + 1, dir: idx < st.idx ? -1 : 1 });
-  } else if (st.idx !== idx) setSt({ ...st, idx });
-  return <span className="morph" aria-live="polite" data-testid="company-name">{st.keep}{st.keep && st.rest ? ' ' : ''}<span key={st.k} className={st.k ? (st.dir < 0 ? 'morph-in morph-l' : 'morph-in morph-r') : undefined}>{st.rest}</span></span>;
-}
-
-/** A card whose header folds it open and closed (Payments sections). */
-export function FoldCard({ title, sub, open, onToggle, children, right }: { title: ReactNode; sub?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode; right?: ReactNode }) {
-  return (
-    <div className={`card fold s4-card ${open ? 'open' : ''}`}>
-      <div className="fold-head">
-        <button type="button" className="fold-tog" aria-expanded={open} onClick={onToggle}>
-          <span className={`fold-chev ${open ? 'up' : ''}`}><Icon name="chev" size={16} /></span>
-          <span className="fold-t"><span className="fold-title">{title}</span>{sub && <span className="sec-sub">{sub}</span>}</span>
-        </button>
-        {right}
-      </div>
-      {open && children}
-    </div>
-  );
 }
 
 /** #83 – hover a cut-off description (anything with `.desc` and friends) to see the whole text in a tooltip.
