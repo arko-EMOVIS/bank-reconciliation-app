@@ -67,7 +67,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
         <div className="x-tools-row">
           <SegFilter value={f} onChange={setF} options={chips} />
           <span className="x-grow" /><span className="x-io q" data-testid="gl-total" title={`Not matched ${fmtMoney(sum('open'))}\nMatched, not cleared ${fmtMoney(sum('matched'))}\nNot cleared, the GL export total ${fmtMoney(sum('notcleared'))}\n${ent?.clears ? 'Plus the cleared balance, that is the SAP bank balance' : 'This is the SAP balance on Month End'}`}>{total.t} <b className="num">{fmtMoney(total.c)}</b></span>
-          <Box className="x-search"><input type="search" placeholder="Search document, text or amount" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" /></Box>
+          <Box className="x-search"><input type="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label="Search the General Ledger" /></Box>
           <button type="button" className="s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={openUnmatched} title="An Excel list of what is still open, everyone's or one person's"><Icon name="down" /> Export</button>
         </div>
         <div className="x-scroll">

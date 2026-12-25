@@ -41,7 +41,7 @@ export function Bank({ s, entity, ym, data, find, openTxn, toast }: { s: Store; 
       <div className="x-tools-row">
         <SegFilter value={view} onChange={v => { setF(v); if (find && q === find) setQ(''); }} options={[{ id: 'all', label: 'All', n: n('all') }, { id: 'todo', label: 'To Match', n: n('todo') }, { id: 'wait', label: 'Waiting on SAP', n: n('wait') }, { id: 'done', label: 'Matched', n: n('done') }]} />
         <span className="x-grow" /><span className="x-io q" data-testid="in-out">In <b className="num">{fmtMoney(sum(true))}</b> Out <b className="num">{fmtMoney(Math.abs(sum(false)))}</b></span>
-        <Box className="x-search"><input type="search" placeholder="Search description or amount" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></Box>
+        <Box className="x-search"><input type="search" placeholder="Search" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></Box>
         <Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Transactions"><option value="">Everyone</option>{filterOwners(s, entity, data.rows).map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option></Select>
       </div>
       <div className="x-scroll">

@@ -86,7 +86,7 @@ export function Rules({ s, toast }: { s: Store; toast: ToastFn }) {
     <div className="x-split x-rules">
       <section className="x-pane x-list" aria-label="Rules">
         <div className="x-tools-row"><SegFilter value={show} onChange={setShow} options={[{ id: 'all', label: 'All' }, { id: 'je', label: 'Journal Entries' }, { id: 'pay', label: 'Payments' }]} /><span className="x-grow" />
-          <Box className="x-search"><input type="search" placeholder="Search words, text, GL or ID" aria-label="Search Rules" value={q} onChange={e => setQ(e.target.value)} /></Box><Btn size="sm" icon="plus" data-testid="new-rule" onClick={() => start(blank(show === 'pay' ? 'pay' : 'je'))}>New Rule</Btn></div>
+          <Box className="x-search"><input type="search" placeholder="Search" aria-label="Search Rules" value={q} onChange={e => setQ(e.target.value)} /></Box><Btn size="sm" icon="plus" data-testid="new-rule" onClick={() => start(blank(show === 'pay' ? 'pay' : 'je'))}>New Rule</Btn></div>
         <div className="x-scroll">
           {missing.length > 0 && !n && <div className="x-sg" data-testid="missing-rules"><Icon name="spark" /><span className="tx"><b>{missing.length} description{missing.length === 1 ? ' keeps' : 's keep'} coming back without a rule</b><small>{missing.slice(0, 3).map(m => m.key.split('|').slice(2).join('|')).join(', ')}. Nothing is made until you say so.</small></span><Btn v="tonal" onClick={() => setReview(true)}>Review</Btn></div>}
           <table className="x-tb"><thead><tr>{th('says', 'When the Bank Says')}{th('fill', 'Fill In')}{th('wait', 'Waiting', 'r')}{th('used', 'Used', 'r')}</tr></thead>

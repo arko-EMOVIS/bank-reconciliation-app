@@ -71,11 +71,11 @@ export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: s
           <tbody>{all.map(p => <tr key={p.ent.code} data-co={p.ent.code}>
             <td className="co"><b>{p.ent.name}</b><small>{p.ent.code} · {p.ent.currency}</small>{p.notes.map(n => <small key={n.text} className={n.bad ? 'bad' : ''}>{n.text}</small>)}{p.pending > 0 && <small>{p.pending} waiting on SAP</small>}{p.exported && <small>Exported {day(p.exported.slice(0, 10))}</small>}</td>
             {p.steps.map(x => <td key={x.id}>{(() => {
-              const body = <><Mark s={x} /><span>{x.state === 'bad' ? 'Doesn\'t tie' : x.text}</span></>;
+              const body = <><Mark s={x} /><span>{x.state === 'bad' ? (p.diff ? 'Doesn\'t tie' : 'Bank is off') : x.text}</span></>;
               return phone || p.none || x.id === 'import' || x.state === 'na' ? <span className="x-cell" data-s={x.state}>{body}</span>
                 : <button type="button" className="x-cell" data-s={x.state} aria-label={`${p.ent.name}, ${x.label}: ${x.n ? `${x.n} ` : ''}${x.text}`} onClick={() => open(p.ent.code, x.id)}>{body}</button>;
             })()}</td>)}
-            <td className={`r diff${p.diff ? ' bad' : ''}`}>{p.diff === undefined ? <span className="q">–</span> : <Money c={p.diff} plain />}</td></tr>)}</tbody></table></div>
+            <td className={`r diff${p.diff || p.t?.bankCheck ? ' bad' : ''}`} title={!p.diff && p.t?.bankCheck ? 'Ties to SAP, but the bank transactions don\'t add up to the ending balance' : undefined}>{p.diff === undefined ? <span className="q">–</span> : <Money c={p.diff || p.t?.bankCheck || 0} plain />}</td></tr>)}</tbody></table></div>
       </section>
       <div className="x-duo">{([['Biggest Not in SAP Yet', 'Bank Transactions', m.un, true, 'Everything is in SAP.'], ['Oldest Open in SAP', 'No bank transaction yet', m.open, false, 'Every SAP Document is matched.']] as const).map(([h, sub, l, link, none]) => (
         <section key={h} className="x-pane"><div className="x-head"><h3>{h}</h3><span className="q">{sub}</span></div>

@@ -72,11 +72,11 @@ export function DocCell({ r, toast, noBox, extra, payTab }: { r: Row; toast: Toa
   useEffect(() => { if (wasEdit.current && !edit && (!document.activeElement || document.activeElement === document.body)) pen.current?.focus({ preventScroll: true }); wasEdit.current = edit; }, [edit]);
   const docs = r.docs;
   if (r.status === 'matched') return docs.length > 1 ? <DocList docs={docs} tone="ok" label="Matched" />
-    : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'}<span className="dc-sep">·</span>Matched</span>;
+    : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="doc-matched" title="Matched to this SAP Document in the GL">{docs[0] ? <DocNo doc={docs[0]} /> : 'SAP'} Matched</span>;
   const shown = t.coding?.fx && t.payment && r.sapLines.length ? r.sapLines.map(l => l.doc) : [];
   return (
     <span className="doc-cell">
-      {shown.length > 0 && (shown.length > 1 ? <DocList docs={shown} tone="ok" label={payTab ? 'Matched' : 'Payment'} /> : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="pair-doc" title="The payment's SAP Document">{<DocNo doc={shown[0]} />}<span className="dc-sep">·</span>{payTab ? 'Matched' : 'Payment'}</span>)}
+      {shown.length > 0 && (shown.length > 1 ? <DocList docs={shown} tone="ok" label={payTab ? 'Matched' : 'Payment'} /> : <span className="badge b-ok s4-status doc-chip" data-tone="success" data-testid="pair-doc" title="The payment's SAP Document">{<DocNo doc={shown[0]} />} {payTab ? 'Matched' : 'Payment'}</span>)}
       {r.status === 'diff' && docs.length > 0 && <span className="row gap-1 no-wrap">{docs.length > 2 ? <DocList docs={docs} tone="diff" label="Partial Match" /> : <>{docs.map(d => <span key={d} className="chip doc-chip">{<DocNo doc={d} />}</span>)}<Badge status="diff" label="Partial Match" /></>}</span>}
       {r.status === 'diff' && extra}
       {r.status !== 'diff' && !noBox && !(payTab && shown.length) && (r.pending && !edit

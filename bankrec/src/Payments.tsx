@@ -118,7 +118,7 @@ export function Payments({ s, entity, ym, data, openTxn, toast, focus }: { s: St
   return (
     <section className="x-pane x-list" ref={ref}>
       <div className="x-tools-row">
-        <SegFilter value={f} onChange={setF} options={[{ id: 'open', label: 'To Enter', n: nOpen, hint: 'No SAP number yet' }, { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP number typed, or already matched in SAP' }, { id: 'all', label: 'All', n: all.length }]} />
+        <SegFilter value={f} onChange={setF} options={[{ id: 'open', label: 'To Do', n: nOpen, hint: 'To enter in SAP, or a match to confirm' }, { id: 'done', label: 'Entered', n: all.length - nOpen, hint: 'SAP number typed, or already matched in SAP' }, { id: 'all', label: 'All', n: all.length }]} />
         <span className="x-grow" /><Box className="x-search"><input type="search" placeholder="Search payments" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></Box>
         <Select value={who} onChange={e => setWho(e.target.value)} aria-label="Whose Payments"><option value="">Everyone</option>{filterOwners(s, entity, every).map(p => <option key={p} value={p}>{p === me ? `${p} (me)` : p}</option>)}<option value="-">Unassigned</option></Select>
       </div>
