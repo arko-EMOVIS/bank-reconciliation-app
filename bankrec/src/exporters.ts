@@ -16,14 +16,14 @@ const fileBase = (store: Store, entity: string, ym: string) => {
 };
 
 /* ===================================================================================================== */
-/* v12.1 look, shared by both files: white sheets, small grey headings, the total above the list (it follows the filter), pink only for   */
-/* what still needs someone and for the cells to fill in, red only for a difference.                                                      */
+/* v12.1 look, shared by both files: white sheets, small grey headings, the total above the list (it follows the filter), black headings */
+/* on the columns to fill in, darker shading on what still needs a match or is off. Black, white and grey only.                          */
 /* ===================================================================================================== */
 
 const MONEY = '#,##0.00_);(#,##0.00)';
 const QUIET = '#,##0.00_);(#,##0.00);"–"_)';   // a difference of nothing stays out of the way
 const DATE = 'm/d/yyyy';
-const PINK = 'FFCE0058', PINK_FILL = 'FFFBE6EE', INPUT = 'FFFDF1F5', DARK = 'FF1F1F1F', MUTED = 'FF6E6E6E', SOFT = 'FFF4F4F4', LINE = 'FFE6E6E6', RED_TXT = 'FFB3261E', RED_FILL = 'FFFBE4E2';
+const DARK = 'FF1F1F1F', MUTED = 'FF6E6E6E', WHITE = 'FFFFFFFF', SOFT = 'FFF4F4F4', INPUT = 'FFF7F7F7', MID = 'FFDEDEDE', LINE = 'FFE6E6E6';   // monochrome only (owner's request)
 const utc = (iso: string) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
 const num = (s: string) => (/^\d{1,15}$/.test(s) ? Number(s) : s);
 const fill = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
@@ -35,7 +35,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const formula = (f: string, result?: number | string) => ({ formula: f, result: result ?? '' }) as ExcelJS.CellFormulaValue;
 /** a link to a place in the same file */
 const go = (to: string, text: string, live?: string) => formula(`HYPERLINK(${to.startsWith('"') ? to : `"#${to}"`},${live ?? `"${text.replace(/"/g, '""')}"`})`, text);
-const LINK = { color: { argb: PINK }, underline: true } as const;
+const LINK = { color: { argb: DARK }, underline: true } as const;
 
 /** Merges one row's cells from..to into its first cell. Text that isn't a table value (titles, notes, section headings) sits in a merged
  *  cell across the table, so it never sets the width of the column it starts in (Excel's AutoFit skips merged cells). */
@@ -49,12 +49,6 @@ function titleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, cols
   ws.getRow(1).height = 36; ws.getRow(2).height = 22;
 }
 
-type Tone = 'todo' | 'done' | 'bad';
-/** A status cell: a tinted cell with a word, like the chips in the app. */
-function tint(c: ExcelJS.Cell, tone: Tone) {
-  c.fill = fill(tone === 'todo' ? PINK_FILL : tone === 'bad' ? RED_FILL : SOFT); c.font = { color: { argb: tone === 'todo' ? PINK : tone === 'bad' ? RED_TXT : MUTED }, bold: tone !== 'done' };
-}
-
 interface Col { h: string; w: number; fmt?: string; right?: boolean; /** a cell to fill in */ input?: boolean; /** background detail, in grey */ quiet?: boolean; bold?: boolean }
 const HEAD = 4, FIRST = 5, SPARE = 200;   // lists: title, line under it, totals, headings (frozen), then the lines; formulas also cover 200 lines added below
 interface ListOpts { title: string; subtitle: string; cols: Col[]; rows: ExcelJS.CellValue[][]; /** columns (1-based) with a total above them */ sums: number[]; freezeCols?: number; empty: string }
@@ -66,7 +60,7 @@ function listSheet(ws: ExcelJS.Worksheet, o: ListOpts): number {
   const t = ws.getRow(3), h = ws.getRow(HEAD); t.height = 24; h.height = 30;
   o.cols.forEach((c, i) => {
     ws.getColumn(i + 1).width = c.w;
-    const x = h.getCell(i + 1); x.value = c.h; x.font = { bold: true, size: 10, color: { argb: c.input ? PINK : MUTED } }; x.fill = fill(c.input ? PINK_FILL : SOFT);
+    const x = h.getCell(i + 1); x.value = c.h; x.font = { bold: true, size: 10, color: { argb: c.input ? WHITE : MUTED } }; x.fill = fill(c.input ? DARK : SOFT);
     x.alignment = { ...(c.right ? RIGHT : LEFT), wrapText: true }; x.border = { bottom: line('FFBDBDBD') };
     const y = t.getCell(i + 1); y.alignment = c.right ? RIGHT : LEFT; y.font = { bold: true, color: { argb: DARK } };
   });
@@ -146,7 +140,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   wb.creator = 'Bank Reconciliation'; wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   const who = `${e.code} ${e.name}`;
-  const wsT = wb.addWorksheet('Month End', { properties: { tabColor: { argb: PINK } } });
+  const wsT = wb.addWorksheet('Month End', { properties: { tabColor: { argb: DARK } } });
 
   /* ---------- the matching: a bank line and an SAP line with the same Match number belong together. Everything else is worked out from
      that by formulas, so the file keeps working when someone matches in Excel. A line for next month isn't matched on this rec. ---------- */
@@ -169,10 +163,10 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
 
   const endB = Math.max(bank.length, 1) + FIRST - 1 + SPARE, endS = Math.max(sap.length, 1) + FIRST - 1 + SPARE;
   const B = (c: string) => `Bank!$${c}$${FIRST}:$${c}$${endB}`, P = (c: string) => `SAP!$${c}$${FIRST}:$${c}$${endS}`;
-  /** Not Matched pink, Off red, everything else grey, as the status changes */
+  /** Not Matched grey, Off black, everything else plain, as the status changes */
   const statusLook = (ws: ExcelJS.Worksheet, col: string, n: number, end: number) => {
-    for (let i = 0; i < n; i++) tint(ws.getCell(`${col}${FIRST + i}`), 'done');
-    ws.addConditionalFormatting({ ref: `${col}${FIRST}:${col}${end}`, rules: ([['Not Matched', PINK, PINK_FILL], ['Off', RED_TXT, RED_FILL]] as const).map(([w, ink, bg], i) => ({ type: 'expression', priority: i + 1, formulae: [`$${col}${FIRST}="${w}"`], style: { font: { bold: true, color: { argb: ink } }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: bg } } } })) });
+    for (let i = 0; i < n; i++) ws.getCell(`${col}${FIRST + i}`).font = { color: { argb: MUTED } };
+    ws.addConditionalFormatting({ ref: `${col}${FIRST}:${col}${end}`, rules: ([['Not Matched', DARK, MID], ['Off', WHITE, DARK]] as const).map(([w, ink, bg], i) => ({ type: 'expression', priority: i + 1, formulae: [`$${col}${FIRST}="${w}"`], style: { font: { bold: true, color: { argb: ink } }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: bg } } } })) });
   };
 
   /* ---------- Bank ---------- */
@@ -192,7 +186,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     }) });
   if (bank.length) allow(wsB, `J${FIRST}:J${endB}`, { type: 'list', allowBlank: true, formulae: ['"Next Month,Nets to $0,Ignored,Matched"'], showErrorMessage: true, errorTitle: 'Set Status', error: 'Pick one from the list, or leave it empty.' });
   statusLook(wsB, 'E', bank.length, endB);
-  wsB.addConditionalFormatting({ ref: `G${FIRST}:G${endB}`, rules: [{ type: 'expression', priority: 3, formulae: [`AND(ISNUMBER($G${FIRST}),ROUND($G${FIRST},2)<>0)`], style: { font: { bold: true, color: { argb: RED_TXT } } } }] });
+  wsB.addConditionalFormatting({ ref: `G${FIRST}:G${endB}`, rules: [{ type: 'expression', priority: 3, formulae: [`AND(ISNUMBER($G${FIRST}),ROUND($G${FIRST},2)<>0)`], style: { font: { bold: true, color: { argb: DARK } } } }] });
 
   /* ---------- SAP ---------- */
   const wsS = wb.addWorksheet('SAP');
@@ -237,7 +231,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
   const calc = S('Adds Up To', F(`IF(${begin}="","",${begin}+${act})`, t.calcEnd), { bold: true });
   const end = S('Ending Balance per Statement', v(t.bankEnd), { input: true, note: t.endNote ?? (t.complete ? 'From the bank statement' : 'Statement not confirmed complete') });
   const dStm = S('Difference', F(`IF(OR(${begin}="",${end}=""),"",ROUND(${calc}-${end},2))`, t.bankCheck), { check: true, note: 'Should be 0.00' });
-  if (t.contDiff) { const c = wsT.getCell(`B${row}`); c.value = `The beginning balance is ${fmtMoney(t.contDiff)} away from last month's ending balance (${fmtMoney(t.prevEnd)})`; c.font = { bold: true, color: { argb: RED_TXT } }; c.alignment = LEFT; wsT.getRow(row).height = 22; across(wsT, row, 2, 8); row++; }
+  if (t.contDiff) { const c = wsT.getCell(`B${row}`); c.value = `The beginning balance is ${fmtMoney(t.contDiff)} away from last month's ending balance (${fmtMoney(t.prevEnd)})`; c.font = { bold: true, color: { argb: DARK } }; c.alignment = LEFT; wsT.getRow(row).height = 22; across(wsT, row, 2, 8); row++; }
 
   // the open amounts, straight from the Status columns
   const open = (sum: string, tab: 'Bank' | 'SAP', n: number, count: string, word: string) => ({ sum, from: { tab, n, count, word } });
@@ -288,14 +282,11 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     const off = (x: string) => `TEXT(${x},"#,##0.00;(#,##0.00)")`, d = leadV, c = t.bankCheck;
     say.value = formula(`"Period Ending ${fmtLongDate(t.close)} · "&IF(${lead}="",IF(${dStm}="","Balances to Add",IF(${dStm}=0,"Bank Statement Ties, SAP Balance to Add","Bank Statement Off by "&${off(dStm)})),IF(${lead}<>0,"Off by "&${off(lead)},IF(${dStm}="","Ties to SAP, Bank Balance to Add",IF(${dStm}<>0,"Ties to SAP, Bank Statement Off by "&${off(dStm)},"Ties Out"))))`,
       `Period Ending ${fmtLongDate(t.close)} · ${d === undefined ? (c === undefined ? 'Balances to Add' : c ? `Bank Statement Off by ${fmtMoney(c)}` : 'Bank Statement Ties, SAP Balance to Add') : d ? `Off by ${fmtMoney(d)}` : c === undefined ? 'Ties to SAP, Bank Balance to Add' : c ? `Ties to SAP, Bank Statement Off by ${fmtMoney(c)}` : 'Ties Out'}`);
-    wsT.addConditionalFormatting({ ref: 'A3', rules: [{ type: 'expression', priority: 8, formulae: ['ISNUMBER(SEARCH("Off by",$A$3))'], style: { font: { bold: true, color: { argb: RED_TXT } } } }] });
   }
-  wsT.addConditionalFormatting({ ref: 'B5', rules: [{ type: 'expression', priority: 9, formulae: ['AND(ISNUMBER(B5),ROUND(B5,2)<>0)'], style: { font: { color: { argb: RED_TXT } } } }] });
   checks.forEach((c, i) => wsT.addConditionalFormatting({ ref: c, rules: [
-    { type: 'expression', priority: i * 2 + 10, formulae: [`AND(ISNUMBER(${c}),ROUND(${c},2)<>0)`], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: RED_FILL } }, font: { color: { argb: RED_TXT } } } },
-    { type: 'expression', priority: i * 2 + 11, formulae: [`AND(ISNUMBER(${c}),ROUND(${c},2)=0)`], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: SOFT } } } }] }));
+    { type: 'expression', priority: i * 2 + 10, formulae: [`AND(ISNUMBER(${c}),ROUND(${c},2)<>0)`], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: DARK } }, font: { color: { argb: WHITE } } } }] }));
 
-  if (t.netZeroCents !== 0) { row++; const c = wsT.getCell(`B${row}`); c.value = `The transactions marked Nets to $0 add up to ${fmtMoney(t.netZeroCents)}, not 0.00. One is in another month, was matched, or is missing.`; c.font = { bold: true, color: { argb: RED_TXT } }; c.alignment = { vertical: 'middle', wrapText: true, indent: 1 }; wsT.getRow(row).height = 34; across(wsT, row, 2, 8); row++; }
+  if (t.netZeroCents !== 0) { row++; const c = wsT.getCell(`B${row}`); c.value = `The transactions marked Nets to $0 add up to ${fmtMoney(t.netZeroCents)}, not 0.00. One is in another month, was matched, or is missing.`; c.font = { bold: true, color: { argb: DARK } }; c.alignment = { vertical: 'middle', wrapText: true, indent: 1 }; wsT.getRow(row).height = 34; across(wsT, row, 2, 8); row++; }
   section('Sign-Off');
   for (const w of ['Prepared By', 'Reviewed By']) {
     wsT.getRow(row).height = 32;
@@ -303,7 +294,7 @@ export function buildRecWorkbook(store: Store, entity: string, ym: string, rows:
     for (const c of 'DH') wsT.getCell(`${c}${row}`).border = { bottom: line(MUTED) };
     row++;
   }
-  row++; const f = wsT.getCell(`B${row}`); f.value = 'Tinted cells are typed in. Everything else follows from them and from the Match numbers on the Bank and SAP tabs.'; f.font = { size: 10, color: { argb: MUTED } }; f.alignment = LEFT; across(wsT, row, 2, 8);
+  row++; const f = wsT.getCell(`B${row}`); f.value = 'Shaded cells are typed in. Everything else follows from them and from the Match numbers on the Bank and SAP tabs.'; f.font = { size: 10, color: { argb: MUTED } }; f.alignment = LEFT; across(wsT, row, 2, 8);
 
   printSetup(wb, `${who}, ${monthLabel(ym)}`, ['Month End']);
   wb.views = [{ activeTab: 0, firstSheet: 0, visibility: 'visible', x: 0, y: 0, width: 28000, height: 18000 }];
@@ -330,7 +321,7 @@ export function buildUnmatchedWorkbook(store: Store, ym: string, entities: strin
   const when = opts.every ? 'every month' : monthLabel(ym), empty = 'Nothing is open.';
   for (const code of entities) {
     const bank = u.bank.filter(b => b.entity === code), sap = u.sap.filter(x => x.entity === code).map(x => x.item);
-    const who = `${code} ${store.entities.find(e => e.code === code)?.name ?? ''}`.trim(), sub = (n: number) => `${plural(n, 'item')}, ${when}. Type the details in the pink columns`;
+    const who = `${code} ${store.entities.find(e => e.code === code)?.name ?? ''}`.trim(), sub = (n: number) => `${plural(n, 'item')}, ${when}. Type the details in the columns with black headings`;
     // a side with nothing open gets no tab, unless the company has nothing at all
     if (bank.length || !sap.length) listSheet(wb.addWorksheet(`${code} Bank`), { title: `${who}: Open Bank Transactions`, subtitle: sub(bank.length), sums: [3], freezeCols: 2, empty,
       cols: [{ h: 'Date', w: 12, fmt: DATE }, { h: 'Description', w: 60 }, { h: 'Amount', w: 16, fmt: MONEY, right: true }, { h: 'GL', w: 14, input: true }, { h: 'Cost Center / WBS', w: 21, input: true }, { h: 'Assignment', w: 21, input: true }, { h: 'Notes', w: 44, input: true }],

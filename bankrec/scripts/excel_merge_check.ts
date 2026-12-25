@@ -31,6 +31,13 @@ for (const ws of [...rec.worksheets, ...un.worksheets, ...none.worksheets]) {
   if (ws.autoFilter) { const h = 4; ok(!merges.some(m => { const [a, b] = m.split(':').map(x => +x.replace(/\D/g, '')); return b >= h && a <= h; }), `${ws.name}: the table header is not merged (sort and filter keep working)`); }
 }
 
+/* v12.1 – the exports are black, white and grey only (owner's request) */
+{
+  const seen = new Set<string>();
+  for (const w of [rec, un, none]) for (const ws of w.worksheets) for (const m of JSON.stringify(ws.model).matchAll(/"argb":"(?:..)?(..)(..)(..)"/g)) if (m[1] !== m[2] || m[2] !== m[3]) seen.add(m.slice(1).join(''));
+  ok(!seen.size, `no colors in the Excel files ${[...seen].join(', ')}`);
+}
+
 /* v12.1 – the file reads back into the app the same way it went out */
 {
   const src = buildRecWorkbook(s, entity, ym, buildRows(s, entity, ym, new Map())), back = parseRecWorkbook(await xlsxBuffer(src)), rows = buildRows(s, entity, ym, new Map());
