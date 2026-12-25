@@ -404,7 +404,7 @@ export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
     if (hi >= 0) {
       const h = bankG[hi];
       const iD = colIndex(h, 'Date'), iT = colIndex(h, 'Transaction'), iDs = colIndex(h, 'Description'), iA = colIndex(h, 'Amount'),
-        iDocs = colIndex(h, 'SAP Documents'), iO = colIndex(h, 'Match Override'), iN = colIndex(h, 'Notes'), iR = colIndex(h, 'Responsible');
+        iDocs = colIndex(h, 'SAP Documents'), iO = colIndex(h, 'Match Override'), iN = colIndex(h, 'Notes'), iR = colIndex(h, 'Owner') >= 0 ? colIndex(h, 'Owner') : colIndex(h, 'Responsible');   // v12.1 files say Owner
       for (const r of bankG.slice(hi + 1)) {
         const date = toIsoDate(r[iD]); const cents = parseMoney(r[iA]);
         if (!date || cents === null) continue;
