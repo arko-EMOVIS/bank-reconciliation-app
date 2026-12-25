@@ -4,7 +4,7 @@
    - The window draws its own top strip (Windows puts its buttons over it) in the app's light or dark colour.
    - Updates: updates.cjs.
    - Closing the window or ending the Windows session first asks the page to finish its last save. */
-const { app, BrowserWindow, ipcMain, shell, Menu, session, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, session, screen, safeStorage, net } = require('electron');
 const path = require('node:path');
 const backups = require('./backups.cjs');
 const { startUpdates } = require('./updates.cjs');
@@ -97,6 +97,7 @@ function wireIpc() {
   ipcMain.handle('bankrec:updateState', () => updates.state());
   ipcMain.handle('bankrec:checkUpdate', () => updates.check());
   ipcMain.handle('bankrec:autoUpdate', (_ev, on) => updates.setAuto(on));
+  ipcMain.handle('bankrec:updateKey', (_ev, key) => updates.setKey(key));
   ipcMain.handle('bankrec:installUpdate', async () => { if (updates.state().status !== 'ready') return; await requestFlush(win); flushedAll = true; updates.install(); });
 }
 
@@ -106,7 +107,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(['fileSystem', 'clipboard-sanitized-write', 'persistent-storage'].includes(permission)));
-    updates = startUpdates({ app, settings, updater: app.isPackaged ? require('electron-updater').autoUpdater : null, send: st => { if (win && !win.isDestroyed()) win.webContents.send('bankrec:update', st); } });
+    updates = startUpdates({ app, settings, secret: safeStorage, fetch: (u, o) => net.fetch(u, o), updater: app.isPackaged ? require('electron-updater').autoUpdater : null, send: st => { if (win && !win.isDestroyed()) win.webContents.send('bankrec:update', st); } });
     wireIpc(); buildMenu(); createWindow();
   });
   app.on('window-all-closed', () => app.quit());

@@ -169,8 +169,9 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
 }
 
 /** Windows app: a new version is downloaded and waits. It goes in by itself when the app closes; this does it now. */
-export function UpdateButton() {
+export function UpdateButton({ openSettings }: { openSettings: () => void }) {
   const u = useUpdate(), [going, setGoing] = useState(false);
+  if (desktop && u.needKey) return <button type="button" className="x-foot" data-testid="update-needs-key" onClick={openSettings}><Icon name="down" /><span className="x-two"><b>Updates Have Stopped</b><small>Paste a new key in Settings</small></span></button>;
   if (!desktop || u.status !== 'ready') return null;
   return <button type="button" className="x-foot" data-testid="update-ready" disabled={going} onClick={() => { setGoing(true); void desktop!.installUpdate().finally(() => setGoing(false)); }}>
     <Icon name="down" /><span className="x-two"><b>{going ? 'Updating' : 'Restart to Update'}</b><small>Version {u.version} is ready</small></span></button>;

@@ -4,7 +4,7 @@ import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { fmtStamp, orderedEntities } from './core/util';
+import { fmtLongDate, fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Box, Field, Icon, InkGroup, Modal, Select } from './ui';
 import { setTestMode, useTestMode } from './testMode';
@@ -84,13 +84,28 @@ function Data({ s, toast, askRestore }: { s: Store; toast: ToastFn; askRestore: 
 /** Windows app only: which version this is, and how it gets new ones */
 function AppVersion() {
   const u = useUpdate(), v = `Version ${desktop!.version}`, busy = u.status === 'checking' || u.status === 'downloading';
-  const says = { off: '', idle: '', checking: '. Looking for a new version', downloading: `. Downloading ${u.version}${u.percent ? `, ${u.percent}%` : ''}`, ready: `. ${u.version} is ready${u.auto ? ' and goes in when you close the app' : ''}`, current: '. This is the newest version', error: ". Couldn't look for a new version. It tries again later" }[u.status];
+  const says = { off: '', idle: '', checking: '. Looking for a new version', downloading: `. Downloading ${u.version}${u.percent ? `, ${u.percent}%` : ''}`, ready: `. ${u.version} is ready${u.auto ? ' and goes in when you close the app' : ''}`, current: '. This is the newest version', error: u.needKey ? '. Updates have stopped' : ". Couldn't look for a new version. It tries again later" }[u.status];
   return (
     <section className="x-pane" aria-label="App Updates" data-testid="app-updates"><div className="x-head"><h3>App Updates</h3></div>
       <R a="Bank Reconciliation" b={v + says} testId="app-version">{u.status === 'ready' ? <Btn v="tonal" onClick={() => void desktop!.installUpdate()}>Restart to Update</Btn> : <Btn disabled={busy || u.status === 'off'} onClick={() => void desktop!.checkForUpdate()}>Check Now</Btn>}</R>
+      <UpdateKey u={u} />
       <R a="Automatic Updates" b={u.auto ? 'New versions download by themselves and go in when you close the app' : 'Off. This version stays until you update'} testId="auto-updates"><Btn aria-pressed={u.auto} onClick={() => void desktop!.setAutoUpdate(!u.auto)}>{u.auto ? 'Turn Off' : 'Turn On'}</Btn></R>
       <R a="Earlier Versions" b="To go back: turn Automatic Updates off, then install the version you want"><Btn onClick={() => void desktop!.openReleases()}>Open the List</Btn></R>
     </section>);
+}
+
+/** the read-only GitHub key that lets the app see new versions while its repository is private; kept by desktop/updates.cjs */
+function UpdateKey({ u }: { u: AppUpdate }) {
+  const [open, setOpen] = useState(false), [key, setKey] = useState(''), [bad, setBad] = useState(''), [busy, setBusy] = useState(false);
+  const done = () => { setOpen(false); setKey(''); setBad(''); };
+  const save = async () => { if (!key.trim() || busy) return; setBusy(true); const r = await desktop!.setUpdateKey(key).catch(() => ({ ok: false, error: "Couldn't save the key" })); setBusy(false); if (r.ok) done(); else setBad(r.error ?? "Couldn't save the key"); };
+  const says = u.needKey ? (u.key ? "GitHub doesn't take this key any more. Paste a new one" : 'New versions need a key now. Paste yours')
+    : u.key ? `Saved on this computer${u.keyUntil ? `. Works until ${fmtLongDate(u.keyUntil)}` : ''}` : 'Not needed while GitHub shows the versions to everyone';
+  return (<>
+    <R a="Update Key" b={says} bad={u.needKey} testId="update-key">{!open && <><Btn v={u.needKey ? 'tonal' : undefined} disabled={u.status === 'off'} onClick={() => setOpen(true)}>{u.key ? 'Replace' : 'Add'}</Btn>{u.key && <Btn onClick={() => void desktop!.setUpdateKey('')}>Remove</Btn>}</>}</R>
+    {open && <form className="x-form x-in" onSubmit={e => { e.preventDefault(); void save(); }}><Field label="Paste the Key" error={bad || undefined}><input type="password" autoFocus autoComplete="off" spellCheck={false} value={key} onChange={e => { setKey(e.target.value); setBad(''); }} aria-label="Paste the Key" /></Field>
+      <div className="x-acts"><Btn onClick={done}>Cancel</Btn><Btn v="filled" type="submit" disabled={busy || !key.trim()}>{busy ? 'Checking' : 'Save'}</Btn></div></form>}
+  </>);
 }
 
 function Companies({ s }: { s: Store }) {

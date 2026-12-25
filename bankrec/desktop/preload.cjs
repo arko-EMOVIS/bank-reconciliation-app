@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('bankrecDesktop', {
   onUpdate: cb => { ipcRenderer.on('bankrec:update', (_e, st) => cb(st)); },
   checkForUpdate: () => ipcRenderer.invoke('bankrec:checkUpdate'),
   setAutoUpdate: on => ipcRenderer.invoke('bankrec:autoUpdate', !!on),
+  setUpdateKey: key => ipcRenderer.invoke('bankrec:updateKey', String(key ?? '')),
   installUpdate: () => ipcRenderer.invoke('bankrec:installUpdate'),
   onFlushRequest: cb => { flushCb = cb; },
   flushed: () => ipcRenderer.send('bankrec:flushed'),

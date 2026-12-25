@@ -42,6 +42,23 @@ const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail+
     const b2 = make({ autoUpdate: false }); ok(!b2.u.autoInstallOnAppQuit && !b2.api.state().auto, 'turned off: does not install by itself');
     b2.u.checkForUpdates = async () => { throw new Error('offline'); }; await b2.api.check(); ok(b2.api.state().status === 'error', 'no network: says so and carries on');
   }
+  {
+    // a private repository: each person's own read-only key
+    const { EventEmitter } = require('node:events'), { startUpdates } = require('./updates.cjs'), KEY = 'github_pat_' + 'k'.repeat(40);
+    const secret = { isEncryptionAvailable: () => true, encryptString: x => Buffer.from([...x].reverse().join('')), decryptString: x => [...x.toString()].reverse().join('') };
+    const make = (kept, answer) => { const u = new EventEmitter(), feeds = [], asked = [], sent = []; let checks = 0; u.setFeedURL = f => feeds.push(f); u.checkForUpdates = async () => { checks++; return {}; };
+      const api = startUpdates({ app: { isPackaged: true }, updater: u, settings: { get: k => kept[k], set: (k, v) => { kept[k] = v; } }, send: x => sent.push(x), secret, fetch: async (url, o) => { asked.push([url, o]); if (!answer) throw new Error('offline'); return { status: answer, ok: answer === 200, headers: new Map([['github-authentication-token-expiration', '2031-05-04 00:00:00 UTC']]) }; } });
+      return { u, feeds, asked, sent, api, kept, checks: () => checks }; };
+    const a = make({}, 200), r = await a.api.setKey(`  ${KEY}\n`); await new Promise(f => setTimeout(f, 20));
+    ok(r.ok && a.asked[0][0] === 'https://api.github.com/repos/arko-EMOVIS/bank-reconciliation-app/releases/latest' && a.feeds[0].token === KEY && a.checks() === 1, 'a key is tried on GitHub, saved, and used at once');
+    ok(a.api.state().key === true && a.api.state().keyUntil === '2031-05-04' && !JSON.stringify([a.kept, a.sent, a.api.state()]).includes(KEY), 'kept encrypted; the page only hears that there is one and its last day');
+    const again = make(a.kept, 200); await new Promise(f => setTimeout(f, 20)); ok(again.feeds[0]?.token === KEY, 'and used again at the next start');
+    await a.api.setKey(''); ok(!a.api.state().key && !a.kept.updateKey && a.feeds.at(-1).token === undefined, 'Remove takes it out');
+    const said = []; for (const [k, st] of [['hello', 200], ['ghp_' + 'x'.repeat(36), 200], [KEY, 401], [KEY, 404], [KEY, 0]]) { const t = make({}, st), x = await t.api.setKey(k); said.push(x.error); if (x.ok || t.kept.updateKey) said.push('SAVED'); }
+    ok(!said.includes('SAVED') && new Set(said).size === 5 && said.every(Boolean), `a wrong, too powerful, expired or untested key is not saved, each with its reason`);
+    const n = make({}, 200), err = (m, p) => { n.u.emit('error', Object.assign(new Error(m), p)); return n.api.state().needKey; };
+    ok(err('404 "method: GET url: https://github.com/…/releases.atom"', { statusCode: 404 }) && err('Unable to find latest version on GitHub: HttpError: 401', {}) && !err('net::ERR_INTERNET_DISCONNECTED', {}) && !err('Cannot find latest.yml: 404', { code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }), 'private without a key, or an expired one: says a key is needed; being offline does not');
+  }
   ok(b.publish[0].provider === 'github' && `${b.publish[0].owner}/${b.publish[0].repo}` === 'arko-EMOVIS/bank-reconciliation-app', 'updates come from this repository\'s releases');
 
   let electron; try { electron = require('electron'); } catch { /* no binary */ }
@@ -96,6 +113,16 @@ const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail+
   ok(pr && pr.backupEvery === 25, `the change made just before closing is there after reopening (backupEvery ${pr && pr.backupEvery})`);
   ok(await page.locator('h1').innerText() === 'Settings', 'it opens on the screen it was closed on');
   ok(fs.existsSync(path.join(data, 'IndexedDB')), 'the data is stored under …/BankRec/IndexedDB');
+
+  // GitHub wants a key: the side menu says so and leads to Settings, where it is pasted
+  await page.locator('.x-nav.co').first().click();
+  await app.evaluate(({ BrowserWindow, ipcMain }) => { const say = x => BrowserWindow.getAllWindows()[0].webContents.send('bankrec:update', { auto: true, ...x }); say({ status: 'error', needKey: true });
+    ipcMain.removeHandler('bankrec:updateKey'); ipcMain.handle('bankrec:updateKey', (_e, k) => { if (k !== 'good') return { ok: false, error: 'No good' }; say({ status: 'current', key: true, keyUntil: '2031-05-04' }); return { ok: true }; }); });
+  await page.getByTestId('update-needs-key').click(); const keyRow = page.getByTestId('update-key'); await keyRow.getByRole('button', { name: 'Add' }).click();
+  if (process.env.SHOTS) await page.getByTestId('app-updates').screenshot({ path: path.join(process.env.SHOTS, 'key-add.png') });
+  const keyBox = page.getByLabel('Paste the Key'); await keyBox.fill('bad'); await keyBox.press('Enter'); await page.getByText('No good').waitFor(); ok(await keyBox.getAttribute('type') === 'password', 'a refused key says why; what is typed stays hidden');
+  await keyBox.fill('good'); await keyBox.press('Enter'); await keyRow.getByText('Works until May 4, 2031').waitFor(); ok(await keyBox.count() === 0 && await page.getByTestId('update-needs-key').count() === 0, 'a good key is saved and the notice goes away');
+  if (process.env.SHOTS) await page.getByTestId('app-updates').screenshot({ path: path.join(process.env.SHOTS, 'key-saved.png') });
 
   // an update that is ready: the notice in the side menu asks the main process to save and install
   await app.evaluate(({ BrowserWindow, ipcMain }) => { ipcMain.removeHandler('bankrec:installUpdate'); ipcMain.handle('bankrec:installUpdate', () => { globalThis.asked = true; }); BrowserWindow.getAllWindows()[0].webContents.send('bankrec:update', { status: 'ready', auto: true, version: '99.1.0' }); });

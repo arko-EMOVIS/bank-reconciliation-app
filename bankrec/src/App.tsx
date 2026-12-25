@@ -243,7 +243,7 @@ export default function App() {
       {/* Orion 0084: the first Tab stop skips the menu; Enter focuses main and leaves the address alone */}
       <a className="s4-skip-link" href="#main" data-testid="skip-link" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus({ preventScroll: true }); }}>Skip to Content</a>
       {!phone && <Rail all={all} view={view} entity={entity} perEntity={PER_ENTITY.includes(view)} go={v => goNav(v as View)} openCompany={openCompany} openImport={() => openImport()}
-        foot={<><UpdateButton /><BackupButton rail every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} /></>} />}
+        foot={<><UpdateButton openSettings={() => jump('settings')} /><BackupButton rail every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} /></>} />}
       <main id="main" className="main" tabIndex={-1}>
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => location.reload()}>Reload</button></div>}
