@@ -238,3 +238,4 @@ dialog.modal.x-pal { margin-block: 11vh auto; inset-block: 0 auto; translate: no
 @media (max-width: 1180px) { .x-set { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1500px) { .x-app .x-cos :is(th, td) { padding-inline: 6px; } }
 @media (min-width: 1501px) { .x-rules .x-tb th:nth-child(4) { width: 84px; } }
+.x-app .x-sr .x-wide { width: 256px; flex: none; }
