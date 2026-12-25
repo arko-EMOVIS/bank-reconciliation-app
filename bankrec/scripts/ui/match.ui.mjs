@@ -76,10 +76,10 @@ export const flows = {
     ok(await p.getByTestId('sum-diff').innerText() === '0.00', 'two and two add up'); await p.getByTestId('sum-match').click();
     await t.until(async () => { const l = await Promise.all(m.slice(0, 2).map(b => t.find(x => x.id === b.id))); return l.every(b => b.sapIds.length === 2); }, 'many to many: both have both documents');
     await p.getByTestId('show-done').click(); await t.until(async () => /2 to 2/.test(await p.locator('.x-one', { has: row(t, m[0].id) }).innerText()), 'the line says 2 to 2');
-    await t.undo(); await p.waitForTimeout(100); await p.keyboard.press('Escape');
+    await t.undo(); await p.getByTestId('opened').waitFor(); await p.keyboard.press('Escape'); await p.getByTestId('opened').waitFor({ state: 'detached' });
     await tick(m[2]).check({ force: true }); for (const b of m) await doc(b).check({ force: true }); await p.getByTestId('sum-match').click();
     await t.until(async () => (await t.find(x => x.id === m[2].id)).sapIds.length === 3, 'one to many: three documents on one transaction');
-    await t.undo(); await p.waitForTimeout(100); await p.keyboard.press('Escape'); for (const b of m) await tick(b).check({ force: true }); await doc(m[0]).check({ force: true }); await p.getByTestId('sum-match').click();
+    await t.undo(); await p.getByTestId('opened').waitFor(); await p.keyboard.press('Escape'); await p.getByTestId('opened').waitFor({ state: 'detached' }); for (const b of m) await tick(b).check({ force: true }); await doc(m[0]).check({ force: true }); await p.getByTestId('sum-match').click();
     await t.until(async () => { const st = await t.state(); return m.every(b => st.bank.find(x => x.id === b.id).sapIds[0] === m[0].sapIds[0]); }, 'many to one: three transactions on one document');
   } },
   'find in SAP inside the line, sharing a document': async t => {
@@ -106,8 +106,8 @@ export const flows = {
     ok(/Journal Entry/.test(await m.innerText()) && /Make a Rule From This/.test(await m.innerText()), 'the menu has the things to do'); const b = await m.boundingBox(); ok(b.y + b.height <= 800 && b.x + b.width <= 1280, 'inside the window');
     await p.keyboard.press('Escape'); ok(await m.count() === 0, 'Esc closes the menu');
     await row(t, i).click({ button: 'right' }); await t.menu(/^Copy Amount/); ok(await t.clip() === '3688.74', 'Copy Amount');
-    await row(t, i).click({ button: 'right' }); await t.menu(/^Record It in/); await t.until(async () => (await t.find(x => x.id === i)).carryTo === '2026-10', 'Record It in October from the menu'); await t.undo(); await p.waitForTimeout(100); await p.keyboard.press('Escape');
-    await row(t, i).locator('input').check({ force: true }); await t.btn('Payment', p.getByTestId('sum-bar')).click(); await t.until(async () => !!(await t.find(x => x.id === i)).payment, 'a ticked line goes to Payments'); await t.undo(); await p.waitForTimeout(100); await p.keyboard.press('Escape');
+    await row(t, i).click({ button: 'right' }); await t.menu(/^Record It in/); await t.until(async () => (await t.find(x => x.id === i)).carryTo === '2026-10', 'Record It in October from the menu'); await t.undo(); await p.getByTestId('opened').waitFor(); await p.keyboard.press('Escape'); await p.getByTestId('opened').waitFor({ state: 'detached' });
+    await row(t, i).locator('input').check({ force: true }); await t.btn('Payment', p.getByTestId('sum-bar')).click(); await t.until(async () => !!(await t.find(x => x.id === i)).payment, 'a ticked line goes to Payments'); await t.undo(); await p.getByTestId('opened').waitFor(); await p.keyboard.press('Escape'); await p.getByTestId('opened').waitFor({ state: 'detached' });
     await row(t, i).locator('input').check({ force: true }); await t.btn('Journal Entry', p.getByTestId('sum-bar')).click(); await t.until(async () => (await t.find(x => x.id === i)).route === 'je', 'or to Journal Entries');
   },
   'search, owner filter, folded sections': async t => {
