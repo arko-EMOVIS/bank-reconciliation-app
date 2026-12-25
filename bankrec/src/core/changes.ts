@@ -38,7 +38,7 @@ const work = (b: BankTxn) => { const w: Record<string, unknown> = { ...b, jeStat
 const imported = (a: BankTxn, b: BankTxn) => IMPORT_FIELDS.some(k => a[k] !== b[k]);
 
 /** Preferences that only change how the app looks or nags: never a change. */
-export const VIEW_PREFS: (keyof Prefs)[] = ['theme', 'backupEvery', 'backupRequired', 'companyOrder'];
+export const VIEW_PREFS: (keyof Prefs)[] = ['theme', 'color', 'backupEvery', 'backupRequired', 'companyOrder'];
 const PREF_NAME: Partial<Record<keyof Prefs, string>> = { clearingText: 'Clearing line text', sapUserOwner: 'SAP user owners', me: "Who's using this copy" };
 const ruleName = (r: Rule) => short(r.name || (r.keywords?.length ? r.keywords.join(', ') : r.pattern) || 'Rule');
 const ruleData = (r: Rule) => ({ ...r, uses: 0, lastUsed: undefined });

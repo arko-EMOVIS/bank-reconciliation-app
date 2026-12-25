@@ -31,5 +31,5 @@ const SANDBOX_CHROME = (fs.existsSync(PW) ? fs.readdirSync(PW).filter(d => /^chr
 export function launchOpts(extra = {}) {
   const exe = process.env.CHROME_PATH || SANDBOX_CHROME;
   const how = exe ? { executablePath: exe } : { channel: process.platform === 'win32' ? 'msedge' : 'chrome' };
-  return { ...how, args: ['--no-sandbox'], ...extra };
+  return { ...how, args: ['--no-sandbox'], ignoreDefaultArgs: ['--hide-scrollbars'], ...extra }; // scrollbars take room on Windows: the checks must see them
 }

@@ -3,6 +3,7 @@ import type { KnownItem, PeriodMeta, Store } from './core/types';
 import type { EntityData } from './compute';
 import { store } from './store';
 import { closingMoves, periodKey } from './core/derive';
+import { bankCauses, sapCauses, type Cause } from './core/causes';
 import { activeKnown, closingAlert, tieOut, todayIso, type TieItem, type TieOut } from './core/tieout';
 import { closingRange, nextYm, fmtDate, fmtLongDate, fmtMoney, monthEnd, monthLabel, parseMoney, prevYm } from './core/util';
 import { Icon, Modal, Money, bracketText, Box, Field } from './ui';
@@ -52,12 +53,18 @@ function MoneyInput({ value, onCommit, label, hint, id, warn }: { value?: number
   );
 }
 
+/** What explains a difference to the cent, next to the difference it is about. */
+function Why({ list, openTxn, id }: { list: Cause[]; openTxn: (id: string) => void; id: string }) {
+  return list.length ? <div className="x-why" data-testid={id}><h4>Worth Checking</h4><ul>{list.map(c => <li key={c.id}><span className="tx"><b title={c.text}>{c.text}</b><small>{c.note}</small></span>{c.txn && <Btn v="text" aria-label={`Open ${c.text}`} onClick={() => openTxn(c.txn!)}>Open</Btn>}</li>)}</ul></div> : null;
+}
+
 /** which lists are open, per company and month – kept while you jump to a transaction and come back */
 const openMem = new Map<string, Set<string>>();
 
 /** v12 – Month End reads like the rec itself: the bank statement, then SAP, down to one difference. Next to it, what is left before the month can close. */
 export function TieOutView({ s, entity, ym, data, p, openTxn, go, onExport, exporting }: { s: Store; entity: string; ym: string; data: EntityData; p: Progress; openTxn: (id: string) => void; go: (v: string) => void; onExport: () => void; exporting: boolean }) {
   const t = useMemo(() => tieOut(s, entity, ym, data.rows), [s, entity, ym, data.rows]);
+  const whyBank = useMemo(() => bankCauses(s, t), [s, t]), whySap = useMemo(() => sapCauses(s, t, data), [s, t, data]);
   const key = periodKey(entity, ym), set = (m: PeriodMeta) => store.setMeta(key, m);
   const [open, setOpen] = useState(() => new Set(openMem.get(key) ?? ['unrec'])), [adding, setAdding] = useState(false);
   const toggle = (k: string) => setOpen(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); openMem.set(key, n); return n; });
@@ -95,6 +102,7 @@ export function TieOutView({ s, entity, ym, data, p, openTxn, go, onExport, expo
       <section className="x-pane x-doc" aria-label="Reconciliation" data-testid="tie-doc">
         <div className="x-big" data-testid="tie-diff" data-state={t.state}><small>Difference</small><strong className={diff ? 'bad' : undefined}>{diff === undefined ? '–' : <Money c={diff} />}</strong>
           <p>{diff === undefined ? `Enter ${[t.begin === undefined && 'the beginning balance', t.bankEnd === undefined && 'the ending balance', (t.clears ? t.sapCleared : t.sapBank) === undefined && 'the SAP balance'].filter(Boolean).join(' and ') || 'the balances'} to see it.` : diff ? `SAP is ${fmtMoney(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'} than the bank explains.` : t.known.length ? `Ties, with known variances of ${fmtMoney(t.knownCents)}.` : 'Bank and SAP agree.'}</p></div>
+        <Why list={whySap} openTxn={openTxn} id="why-sap" />
 
         <h3>Bank Statement</h3>
         <MoneyInput key={key + 'tie-begin'} id="tie-begin" label="Beginning Balance" value={t.begin} onCommit={c => set({ beginCents: c })} warn={!!t.contDiff}
@@ -102,6 +110,7 @@ export function TieOutView({ s, entity, ym, data, p, openTxn, go, onExport, expo
         {line('Transactions This Month', t.activity, { sub: `${t.activityItems} transaction${t.activityItems === 1 ? '' : 's'}${last ? `, the last on ${last}` : ''}` })}
         <MoneyInput key={key + 'tie-end'} id="tie-end" label="Ending Balance" value={t.bankEndRaw} warn={t.endStale || !!t.endNote || !!t.bankCheck} onCommit={c => set({ bankEndCents: c, bankEndDate: c === undefined ? undefined : stmtEnd })}
           hint={t.endNote ?? (t.endStale ? `Entered as of ${fmtDate(t.bankEndDate!)}. Newer transactions came in, so enter it as of ${last}` : t.bankCheck ? `${fmtMoney(t.bankCheck)} off what the transactions add up to, ${fmtMoney(t.calcEnd!)}` : t.bankCheck === 0 ? `Adds up, as of ${asOf}` : `As of ${asOf}`)} />
+        <Why list={whyBank} openTxn={openTxn} id="why-bank" />
 
         <h3>SAP</h3>
         {t.bankEnd !== t.bankEndRaw && line(`Bank Balance on ${asOf}`, t.bankEnd)}

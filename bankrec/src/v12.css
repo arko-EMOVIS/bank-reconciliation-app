@@ -12,14 +12,23 @@
   --s4-color-warning: var(--md-sys-color-primary); --s4-color-warning-container: var(--md-sys-color-secondary-container); --s4-color-on-warning-container: var(--md-sys-color-on-secondary-container);
 }
 :root[data-theme="dark"] { --x-card: var(--md-sys-color-surface-container); }
+/* Settings → Color → Monochrome (src/color.ts): without the pink, what still needs the person is told apart by a darker grey and weight. Red stays for real problems. */
+:root[data-mono] { --x-pink: color-mix(in oklab, var(--x-c) 14%, transparent); --s4-color-warning-container: color-mix(in oklab, var(--x-c) 22%, var(--x-card)); --s4-color-on-warning-container: var(--x-c);
+  --s4-color-nav-selected: var(--md-sys-color-primary); --s4-color-on-nav-selected: var(--md-sys-color-on-primary); }
+:root[data-mono] :not([aria-current="page"]) > .x-mark[data-s="open"]:not(:empty) { background: var(--x-p); color: var(--md-sys-color-on-primary); }
 
 /* ---- shell ---- */
+/* Windows keeps scrollbars in view: thin, grey, and never a sideways one by accident */
+.x-app, .x-app * { scrollbar-color: var(--x-f2) transparent; } .x-app :is(.x-rail-scroll, .x-set, .x-doc, .x-scroll, .x-scroll-x, .content, .x-pane) { scrollbar-width: thin; }
+/* the Windows app: a strip to drag the window by, with Windows' own buttons over its right end */
+.x-strip { position: fixed; inset: 0 0 auto; height: 32px; z-index: 1; app-region: drag; } .x-app[data-desk] { padding-top: 32px; box-sizing: border-box; }
+.x-app[data-desk] .x-rail { padding-top: 4px; } .x-app[data-desk] .x-bar { padding-top: 4px; }
 .x-app { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100vh; height: 100dvh; background: var(--bg); color: var(--x-c); font-size: 14px; line-height: 20px; }
 .x-app.phone { grid-template-columns: minmax(0, 1fr); }
 .x-app b { font-weight: 550; } .x-app small { font-size: 12px; line-height: 16px; }
 .x-grow { flex: 1; }
 .x-rail { display: flex; flex-direction: column; min-height: 0; padding: 20px 0 12px; }
-.x-rail-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 12px; scrollbar-width: thin; }
+.x-rail-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 2px 0 12px; scrollbar-gutter: stable; }
 .x-rail h2 { font-size: 12px; line-height: 16px; font-weight: 550; color: var(--x-q); padding: 20px 12px 6px; margin: 0; }
 .x-brand { display: flex; align-items: center; gap: 10px; padding: 0 22px 18px; font-size: 15px; } .x-brand img { width: 28px; height: 28px; }
 .x-app button.x-nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; flex: none; }
@@ -55,11 +64,25 @@
 .dt { color: var(--x-q); font-variant-numeric: tabular-nums; width: 38px; flex: none; } .tx { min-width: 0; flex: 1; } .tx > :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tx > b { font-weight: 500; }
 
 /* ---- Overview ---- */
+/* the numbers open what they are made of, in place (src/Figures.tsx) */
+.x-app .x-cash > button, .x-app .x-stats > button { border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; } .x-app .x-stats > button { background: none; border-radius: 10px; padding-block: 6px; }
+.x-app .x-cash > button { display: flex; flex-direction: column; align-items: stretch; } .x-app .x-cash > button.x-tot { justify-content: center; } .x-app .x-cash > button.x-pane { border-radius: var(--x-r); }
+.x-app [data-figure] > small:first-child { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .x-app [data-figure] .ic { color: var(--x-q); opacity: 0; transition: opacity var(--s4-motion-fade); } .x-app [data-figure][aria-expanded="true"] .ic { opacity: 1; rotate: 180deg; }
+@media (hover: hover) { .x-app [data-figure]:hover .ic { opacity: 1; } .x-app .x-stats > button:hover { background: var(--x-f1); } .x-app .x-cash > button:hover { background: color-mix(in oklab, var(--x-c) 4%, var(--x-card)); } } @media (hover: none) { .x-app [data-figure] .ic { opacity: 1; } }
+.x-app .x-stats > button[aria-expanded="true"] { background: var(--x-f1); } .x-app .x-cash > button[aria-expanded="true"] { background: color-mix(in oklab, var(--x-c) 7%, var(--x-card)); }
+.x-app [data-figure]:focus-visible, .x-app .x-fco:focus-visible, .x-chart:focus-visible { outline: var(--s4-focus-ring-width) solid var(--focus-ring); outline-offset: -2px; }
+.x-figure { flex: none; opacity: 1; transition: opacity var(--s4-motion-fade); } @starting-style { .x-figure { opacity: 0; } } .x-app .x-figure .x-head { padding-right: 14px; }
+.x-fig { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 8px; padding: 4px 8px 12px; } .x-app.phone .x-fig { grid-template-columns: minmax(0, 1fr); }
+.x-fcos { display: grid; align-content: start; gap: 2px; } .x-app .x-fco { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 16px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; } .x-app .x-fco[aria-pressed="true"] { background: var(--x-f2); } .x-fco .num { font-weight: 600; } @media (hover: hover) { .x-app .x-fco:hover:not([aria-pressed="true"]) { background: var(--x-f1); } }
+.x-flist { max-height: 344px; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; } .x-app .x-flist .x-li { width: 100%; margin: 0; padding: 6px 12px; }
+.x-sums { margin: 0; padding: 4px 16px; } .x-sums > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; } .x-sums > div + div { border-top: 1px solid var(--x-ln); } .x-sums dt { color: var(--x-q); } .x-sums dd { margin: 0; } .x-sums .sum :is(dt, dd) { font-weight: 600; color: var(--x-c); } .x-app .x-sums .bad :is(dt, dd, .num) { color: var(--bad); }
+.x-later { margin: 4px 16px 8px; font-size: 13px; line-height: 18px; color: var(--x-q); }
+.x-chart { min-width: 0; border-radius: 10px; padding: 4px 16px 4px 8px; touch-action: pan-y; } .x-chart svg { display: block; } .x-read { margin: 0; font-variant-numeric: tabular-nums; } .x-chart path { fill: none; } .x-chart .ln { stroke: color-mix(in oklab, var(--x-c) 60%, transparent); stroke-width: 2; stroke-linejoin: round; } .x-chart :is(.lim, .cur) { stroke: var(--x-ln); } .x-chart .cur { stroke: var(--x-q); } .x-chart circle { fill: var(--x-p); stroke: var(--x-card); stroke-width: 2; } .x-chart circle.pt { fill: color-mix(in oklab, var(--x-c) 60%, var(--x-card)); stroke: none; } .x-chart text { fill: var(--x-q); font-size: 12px; }
 .x-cash { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1.25fr); grid-auto-columns: minmax(0, 1fr); gap: 16px; }
-.x-cash section { padding: 18px 20px; } .x-cash strong { display: block; font-size: 20px; line-height: 28px; font-weight: 630; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .x-cash strong i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--x-q); margin-left: 6px; letter-spacing: 0; }
+.x-app .x-cash > button { padding: 18px 20px; } .x-cash strong { display: block; font-size: 20px; line-height: 28px; font-weight: 630; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .x-cash strong i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--x-q); margin-left: 6px; letter-spacing: 0; }
 .x-app .x-cash .nm { font-size: 13px; color: var(--x-c); font-weight: 500; } .x-tot { display: flex; flex-direction: column; justify-content: center; gap: 4px; } .x-cash .x-tot strong { font-size: 34px; line-height: 44px; letter-spacing: -.025em; }
-.x-spark { display: block; width: 100%; height: 50px; margin: 6px 0; } .x-spark polyline { fill: none; stroke: color-mix(in oklab, var(--x-c) 45%, transparent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .x-spark circle { fill: var(--x-p); }
-.x-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 16px 4px; } .x-stats > div { padding: 0 20px; min-width: 0; } .x-stats > div + div { border-left: 1px solid var(--x-ln); } .x-stats strong { display: block; font-size: 22px; line-height: 32px; font-weight: 620; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .x-stats small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-spark { overflow: visible; display: block; width: 100%; height: 50px; margin: 6px 0; } .x-spark polyline { fill: none; stroke: color-mix(in oklab, var(--x-c) 45%, transparent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .x-spark circle { fill: var(--x-p); }
+.x-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 16px 4px; } .x-stats > button { padding: 0 20px; min-width: 0; } .x-stats > button { position: relative; } .x-stats > button + button::before { content: ''; position: absolute; inset: 6px auto 6px -1px; width: 1px; background: var(--x-ln); } .x-stats strong { display: block; font-size: 22px; line-height: 32px; font-weight: 620; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .x-stats small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .x-scroll-x { overflow-x: auto; }
 .x-grid { width: 100%; border-collapse: collapse; } .x-grid th { text-align: left; font-size: 12px; font-weight: 550; color: var(--x-q); padding: 14px 4px 8px; white-space: nowrap; } .x-grid td { padding: 8px 4px; border-top: 1px solid var(--x-ln); vertical-align: middle; } .x-grid :is(th, td):first-child { padding-left: 24px; } .x-grid :is(th, td):last-child { padding-right: 24px; } .x-grid .r { text-align: right; } .x-grid th:not(:first-child, .r) { padding-left: 12px; }
 .x-grid small.bad, .x-app .x-grid .bad small.bad, .x-app .x-pane .x-grid small.bad { color: var(--bad); }
@@ -71,12 +94,12 @@
 
 @media (max-width: 1500px) {
   .x-app:not(.phone) { grid-template-columns: 236px minmax(0, 1fr); } .x-bar { padding: 14px 8px 10px; gap: 12px; } .x-app .content, .x-app .content.flush { padding-inline: 8px; } .x-app .main { padding-right: 8px; } .x-page, .x-duo { gap: 12px; }
-  .x-cash { gap: 10px; } .x-cash section { padding: 14px; } .x-cash strong { font-size: 16px; } .x-cash .x-tot strong { font-size: 25px; line-height: 34px; } .x-stats > div { padding: 0 12px; } .x-stats strong { font-size: 18px; }
+  .x-cash { gap: 10px; } .x-app .x-cash > button { padding: 14px; } .x-cash strong { font-size: 16px; } .x-cash .x-tot strong { font-size: 25px; line-height: 34px; } .x-stats > button { padding: 0 12px; } .x-stats strong { font-size: 18px; }
 }
 @media (max-height: 820px) { .x-rail { padding-top: 14px; } .x-brand { padding-bottom: 8px; } .x-rail h2 { padding: 10px 12px 2px; } .x-app button.x-nav { min-height: 34px; } .x-app button.x-nav.co { min-height: 42px; } .x-app button.x-nav.sub { min-height: 32px; } .x-steps { margin-bottom: 4px; } }
 /* phone: the Overview only */
 .x-app.phone .main { padding: 0; } .x-app.phone .x-bar { padding: max(10px, env(safe-area-inset-top)) 14px 10px; gap: 8px; } .x-app.phone .x-ttl p { display: none; } .x-app.phone .x-ttl h1 { font-size: 20px; line-height: 28px; } .x-app.phone .content { padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
-.x-app.phone .x-cash { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } .x-app.phone .x-tot { grid-column: 1 / -1; } .x-app.phone .x-stats { grid-template-columns: 1fr 1fr; gap: 16px 0; } .x-app.phone .x-stats > div { border: 0; } .x-app.phone .x-duo { grid-template-columns: minmax(0, 1fr); } .x-app.phone .x-head { flex-wrap: wrap; gap: 2px 12px; padding-inline: 16px; }
+.x-app.phone .x-cash { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } .x-app.phone .x-tot { grid-column: 1 / -1; } .x-app.phone .x-stats { grid-template-columns: 1fr 1fr; gap: 16px 0; } .x-app.phone .x-stats > button::before { display: none; } .x-app.phone .x-duo { grid-template-columns: minmax(0, 1fr); } .x-app.phone .x-head { flex-wrap: wrap; gap: 2px 12px; padding-inline: 16px; }
 .x-app.phone .phone-only { display: block; } .x-app.phone .desk-only { display: none; } .x-app.phone .phone-note { display: flex; margin: 0 14px; } .x-app.phone .test-strip { display: flex; justify-content: center; margin: 0 14px 8px; }
 
 /* ---- shared by the working screens ---- */
@@ -229,3 +252,29 @@ dialog.modal.x-pal { margin-block: 11vh auto; inset-block: 0 auto; translate: no
 .x-copies .copycell .v, .x-copies .s4-copy-value { white-space: nowrap; } .doc-chip { white-space: nowrap; }
 .x-app .x-cos :is(th, td):last-child { padding-right: 18px; }
 @media (max-width: 1500px) { .x-app .x-cell { gap: 7px; padding: 0 4px; font-size: 12.5px; } .x-grid[data-testid="stands"] :is(th, td) { padding-inline: 2px; } .x-grid[data-testid="stands"] th:not(:first-child, .r) { padding-left: 6px; } .x-grid[data-testid="stands"] :is(th, td):first-child { padding-left: 20px; } .x-grid[data-testid="stands"] :is(th, td):last-child { padding-right: 20px; } .x-copies[data-page] { grid-template-columns: auto minmax(0, 1fr) auto; } .x-app .x-copies[data-page] .s4-copy { padding-inline: 12px; } .x-app .x-cos .s4-button { padding-inline: 0; } }
+
+@media (max-width: 1180px) { .x-set { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1500px) { .x-app .x-cos :is(th, td) { padding-inline: 6px; } }
+@media (min-width: 1501px) { .x-rules .x-tb th:nth-child(4) { width: 84px; } }
+.x-app .x-sr .x-wide { width: 256px; flex: none; }
+/* what is typed in a Journal Entry line shows whole (visual: checks it): the box has its own margins, so the input adds none */
+.x-app .x-form .x-je .s4-text-field > input { padding-inline: 0; }
+@media (max-width: 1500px) { .x-app .x-form .x-je .gl { width: 106px; } .x-app .x-form .x-je .as { width: 98px; } }
+/* Month End: what explains a difference to the cent */
+.x-why { margin: 12px 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--x-f1); } .x-app .x-why h4 { margin: 0 0 2px; font-size: 13px; line-height: 18px; font-weight: 600; } .x-why ul { list-style: none; margin: 0; padding: 0; } .x-why li { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .x-why li + li { border-top: 1px solid var(--x-ln); } .x-app .x-why .tx > :is(b, small) { white-space: normal; }
+/* Import, nothing dropped yet */
+.x-app .x-imp .x-drop .tx > small { white-space: normal; }
+.x-next { padding: 4px 16px 16px; } .x-app .x-next h3 { margin: 0 8px 4px; font-size: 15px; line-height: 20px; font-weight: 600; } .x-app .x-next .x-tb :is(th, td) { position: static; padding-inline: 8px; } .x-next td > b { display: block; font-weight: 500; } .x-next td > small { display: block; }
+/* a split Journal Entry on a laptop: the text gets a line of its own, so it is never squeezed */
+@media (max-width: 1500px) {
+  .x-app .x-form .x-je[data-split] :is(thead, tbody) { display: block; } .x-app .x-form .x-je[data-split] { display: block; }
+  .x-app .x-form .x-je[data-split] tr { display: grid; grid-template-columns: 24px 78px minmax(100px, 1fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 124px 34px; align-items: center; } .x-app .x-form .x-je[data-split] tbody tr { border-top: 1px solid var(--x-ln); padding-block: 4px; }
+  .x-app .x-form .x-je[data-split] :is(th, td, .gl, .co, .as, .am, .ac) { width: auto; min-width: 0; height: auto; border: 0; grid-row: 1; } .x-app .x-form .x-je[data-split] tbody :is(td:nth-child(-n+2), .ac) { grid-row: 1 / 3; align-self: start; }
+  .x-app .x-form .x-je[data-split] th:nth-child(4) { display: none; } .x-app .x-form .x-je[data-split] tbody td:nth-child(4) { grid-area: 2 / 3 / 3 / 6; }
+}
+/* Overview, month by month: the number, and a bar on the scale the column shares (Money In and Money Out share one) */
+.x-app .x-months tbody tr { cursor: pointer; } @media (hover: hover) { .x-app .x-months tbody tr:hover > td { background: var(--x-f1); } } .x-app .x-months tr[data-on] > td { background: var(--x-f1); } .x-app .x-months tr[data-on] .x-link { font-weight: 650; }
+.x-app .x-months :is(th, td) { padding-inline: 14px; } .x-app .x-months :is(th, td):first-child { padding-left: 24px; } .x-app .x-months :is(th, td):last-child { padding-right: 24px; } .x-months td { font-variant-numeric: tabular-nums; } .x-months .x-link { text-decoration: none; white-space: nowrap; }
+.x-tbar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: linear-gradient(var(--x-bar), var(--x-bar)) left / var(--w) 100% no-repeat var(--x-f1); overflow: hidden; --x-bar: color-mix(in oklab, var(--x-c) 62%, var(--x-card)); } .x-tbar[data-k="out"] { --x-bar: color-mix(in oklab, var(--x-c) 34%, var(--x-card)); }
+.x-app.phone .x-months .net { display: none; } .x-app.phone .x-months :is(th, td) { padding-inline: 5px; font-size: 11.5px; letter-spacing: -.01em; } .x-app.phone .x-months .num { font-size: 11.5px; } .x-app.phone .x-months :is(th, td):first-child { padding-left: 16px; } .x-app.phone .x-months :is(th, td):last-child { padding-right: 12px; }
+.x-trends { overflow: hidden; }

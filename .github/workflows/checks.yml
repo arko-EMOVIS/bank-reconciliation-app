@@ -55,11 +55,84 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The Windows app: the wrapper in a real window on Linux, then the installer on Windows, installed and updated for real.
+  desktop-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            bankrec/package-lock.json
+            bankrec/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci --prefix desktop
+      - run: node desktop/prepare.cjs
+      - name: Wrapper checks (window, close-time save, backups, updates, installer config)
+        run: xvfb-run -a -s "-screen 0 1280x800x24" npm run desktop:check
+
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: bankrec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            bankrec/package-lock.json
+            bankrec/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci --prefix desktop
+      - name: Build the installer
+        run: npm run desktop:build && ls -l desktop/release
+      # a second build with a higher number, only for the update check below; it is never uploaded
+      - name: Build a newer version to update to
+        working-directory: bankrec/desktop
+        run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=release-next
+      - name: Install it, update it, and check the data is kept
+        env:
+          SHOTS: out/windows
+        run: node desktop/check_update.cjs 99.0.0
+      # Unsigned: Windows SmartScreen shows "Windows protected your PC" the first time (More info, Run anyway).
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BankRec-Windows-${{ github.sha }}
+          path: |
+            bankrec/desktop/release/BankRec-Setup-*.exe
+            bankrec/desktop/release/BankRec-Setup-*.exe.blockmap
+            bankrec/desktop/release/latest.yml
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload the picture of the app on Windows
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-picture
+          path: bankrec/out/windows/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # After every green push to main (each merged batch): a GitHub Release with the built app, to download from the repo's Releases page.
   # Release files don't count against the Actions artifact storage and don't expire. Tag: v<package.json version>, or
   # v<version>-<short sha> when that version already has a release (a fix merged without a version bump).
   release:
-    needs: checks
+    needs: [checks, desktop-check, windows-installer]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,6 +150,11 @@ jobs:
           cache-dependency-path: bankrec/package-lock.json
       - run: npm ci
       - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: BankRec-Windows-${{ github.sha }}
+          path: bankrec/windows
+      # latest.yml is what the installed app reads to find a new version: it must be on every release, together with the installer
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,5 +164,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then tag="v$v-${GITHUB_SHA::7}"; fi
           cp dist/index.html "BankRec-$tag.html"
           title=$(git log -1 --format=%s)
-          printf 'Built from %s.\n\nDownload **BankRec-%s.html** below and open it in a desktop browser (on a phone it shows a blank page).\nWhat changed: bankrec/CHANGELOG.md.\n' "${GITHUB_SHA::7}" "$tag" > notes.md
-          gh release create "$tag" "BankRec-$tag.html" --target "$GITHUB_SHA" --title "$tag – $title" --notes-file notes.md
+          printf 'Built from %s.\n\n**Windows app: BankRec-Setup-%s.exe** (it updates itself; the other files with it are for that).\nWithout installing: download **BankRec-%s.html** and open it in a desktop browser (on a phone it shows a blank page).\nWhat changed: bankrec/CHANGELOG.md.\n' "${GITHUB_SHA::7}" "$v" "$tag" > notes.md
+          gh release create "$tag" "BankRec-$tag.html" windows/BankRec-Setup-*.exe windows/BankRec-Setup-*.exe.blockmap windows/latest.yml --target "$GITHUB_SHA" --title "$tag – $title" --notes-file notes.md

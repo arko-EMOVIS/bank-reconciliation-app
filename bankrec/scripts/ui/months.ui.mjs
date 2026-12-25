@@ -29,6 +29,32 @@ export const flows = {
     const n = p.getByTestId('next-up'); ok(await n.count() === 1, 'what comes next'); await t.btn('Continue').click(); await t.until(async () => await p.locator('.x-nav.co[aria-expanded=true]').count() === 1, 'goes to that company and step'); await p.getByTestId('back').click(); await t.until(async () => await o.count() === 1, 'Back returns to the Overview');
     await p.getByTestId('stands').locator('[data-co="1391"]').first().getByRole('button').first().click(); await t.until(async () => /1391/.test(await p.locator('.x-nav.co[aria-expanded=true]').innerText()), 'a company opens from its line');
   },
+  'overview: a number opens what it is made of': async t => {
+    const { p, ok } = t, fig = p.getByTestId('figure'), num = id => p.locator(`.x-page [data-figure="${id}"]`), rows = () => p.getByTestId('figure-list').locator('.x-li').count(), val = async id => (await num(id).locator('strong').innerText()).trim();
+    ok(await fig.count() === 0, 'closed to begin with');
+    for (const id of ['un', 'open']) { await num(id).click(); ok(await rows() === +(await val(id)), `${id}: the list is as long as the number`); }
+    await num('matched').click(); const [d, of] = (await num('matched').innerText()).match(/(\d+) of (\d+)/).slice(1).map(Number); ok(await rows() === of - d, 'Matched lists what is not matched yet');
+    const cents = l => l.reduce((a, x) => a + Math.round(Math.abs(+x.replace(/[^\d.]/g, '')) * 100), 0);
+    for (const id of ['in', 'out']) { await num(id).click(); ok(cents(await p.getByTestId('figure-list').locator('.x-li .num').allInnerTexts()) === cents([await val(id)]), `${id}: the transactions add up to the number`); }
+    const n = await rows(); await fig.locator('.x-fco').nth(1).click(); ok(await rows() < n && await rows() > 0, 'a company narrows the list'); await fig.locator('.x-li').first().click(); await t.until(async () => await p.getByTestId('opened').count() === 1, 'a transaction opens on Match'); await p.getByTestId('back').click(); await fig.waitFor(); ok(await rows() < n, 'Back: still open, on the same company');
+    await num('open').click(); await fig.locator('.x-li').first().click(); await t.until(async () => await p.locator('.x-loose input:checked, .x-one input:checked, [data-sap] input:checked').count() === 1, 'an SAP Document opens on Match, ticked'); await p.getByTestId('back').click(); await fig.waitFor();
+    await num('cash').click(); ok(await fig.locator('.x-sums .sum .num').innerText().then(x => cents([x])) === cents([await val('cash')]), 'cash: the balance is worked out down to the number'); ok(await fig.locator('.x-sums .bad').count() === 0, 'with nothing left unexplained');
+    const read = p.getByTestId('chart-read'), last = await read.innerText(); await fig.locator('.x-chart').focus(); await p.keyboard.press('ArrowLeft'); ok(await read.innerText() !== last, 'the arrow keys read out a day'); await p.keyboard.press('Escape'); ok(await fig.count() === 0 && await num('cash').evaluate(e => e === document.activeElement), 'Escape closes it and goes back to the number');
+    await num('co:1320').click(); ok(/CAD/.test(await fig.innerText()), 'a company card opens its own'); await num('co:1320').click(); ok(await fig.count() === 0, 'a second click closes it');
+  },
+  'month end: worth checking; import: what to export next': async t => {
+    const { p, ok } = t; await t.co('1391', 'Month End'); ok(await p.getByTestId('why-bank').count() + await p.getByTestId('why-sap').count() === 0, 'nothing to say about a month that ties');
+    const box = p.locator('#tie-begin'), was = await box.inputValue(), x = +was.replace(/,/g, ''), txn = (await t.state()).bank.find(b => b.entity === '1391' && b.date.startsWith('2026-09')); await box.fill((x + txn.cents / 100).toFixed(2)); await box.press('Enter');
+    const why = p.getByTestId('why-bank'); await why.waitFor(); await box.blur(); await t.undo(); await t.until(async () => await why.count() === 0, 'it comes with the difference and goes with it');
+    await p.getByTestId('import').click(); const n = p.getByTestId('next-files'); await n.waitFor(); ok(await n.locator('tbody tr').count() === 4 && /Bank file from 9\/28/.test(await n.locator('[data-co="1391"]').innerText()), 'every company, with what to export');
+  },
+  'overview: month by month': async t => {
+    const { p, ok } = t, box = p.getByTestId('trends'), row = ym => box.locator(`tr[data-ym="${ym}"]`), big = async id => (await p.locator(`.x-page [data-figure="${id}"] strong`).innerText()).trim();
+    const same = async (ym, what) => { const r = await row(ym).innerText(); ok(r.includes(await big('in')) && r.includes(await big('out')) && r.includes(await big('cash')), what); };
+    await box.waitFor(); ok(await box.locator('tbody tr').count() === 3 && await row('2026-09').getAttribute('data-on') === 'true', 'every month, this one marked'); await same('2026-09', 'the same numbers as above');
+    ok(/2 of 3/.test(await row('2026-08').innerText()), 'a month without every company says so'); await row('2026-08').click(); await t.until(async () => await row('2026-08').getAttribute('data-on') === 'true', 'a click goes to that month'); await same('2026-08', 'and its numbers are the same too');
+    await box.getByRole('combobox').click(); await p.getByRole('option', { name: 'Corvan Quebec' }).click(); ok(/CAD/.test(await box.innerText()) && !/ of 3/.test(await box.innerText()), 'one company, in its own currency');
+  },
   'months: the picker, wheel, no data': async t => {
     const { p, ok } = t; await t.co('1279', 'Match'); const m = p.getByRole('combobox', { name: 'Month' }); await m.click(); const l = await p.getByRole('option').allInnerTexts(); ok(l.length >= 3 && /2026/.test(l[0]), `months listed: ${l.join(', ')}`); await p.getByRole('option', { name: /Aug 2026/ }).click();
     await t.until(async () => /Aug 2026/.test(await m.innerText()), 'August'); await t.co('1391'); ok(/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'another company keeps the month'); await t.co('1279', 'Match'); await p.getByRole('combobox', { name: 'Month' }).hover(); await p.mouse.wheel(0, 120); await t.until(async () => !/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'the wheel turns the month');

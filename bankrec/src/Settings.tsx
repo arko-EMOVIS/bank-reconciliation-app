@@ -4,13 +4,15 @@ import { meOf } from './core/derive';
 import { costObj, glProblem } from './core/je';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
 import { DEFAULT_CLEARING_TEXT } from './core/clearing';
-import { fmtStamp, orderedEntities } from './core/util';
+import { fmtLongDate, fmtStamp, orderedEntities } from './core/util';
 import { sapUserOwners, sapUsers, UNASSIGNED } from './core/unmatched';
 import { Box, Field, Icon, InkGroup, Modal, Select } from './ui';
 import { setTestMode, useTestMode } from './testMode';
 import { undoToast, type ToastFn } from './UndoBar';
 import { MoreButton } from './Shell';
+import { desktop, useUpdate } from './desktop';
 import { Btn, initialsOf } from './parts';
+import type { Color } from './color';
 
 const R = ({ a, b, bad, children, testId }: { a: string; b?: ReactNode; bad?: boolean; children?: ReactNode; testId?: string }) => <div className="x-sr" data-testid={testId}><span className="tx"><b>{a}</b>{b && <small className={bad ? 'bad' : undefined}>{b}</small>}</span>{children}</div>;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -24,8 +26,8 @@ function Txt({ label, value, save, gl, place, off, norm = v => v.trim() }: { lab
 }
 
 /** v12 – people, backups, companies and preferences, side by side. Everything saves as it changes. */
-export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: ToastFn; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
-  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} /></div></div>;
+export function Settings({ s, toast, theme, setTheme, color, askRestore }: { s: Store; toast: ToastFn; color: Color; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
+  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} color={color} />{desktop && <AppVersion />}</div></div>;
 }
 
 function People({ s, toast }: { s: Store; toast: ToastFn }) {
@@ -68,7 +70,9 @@ function Data({ s, toast, askRestore }: { s: Store; toast: ToastFn; askRestore: 
         {canFile && <MoreButton label="Data File" items={() => [{ icon: 'save', label: 'Save to a New File', run: () => void store.linkNewFile().then(r => r === 'done' && toast('Saving to your data file from now on')).catch(() => undefined) },
           { icon: 'upload', label: 'Open a Data File', sub: 'Replaces what is open now', run: () => void store.openDataFile().then(r => r === 'done' && toast('Data file opened')).catch(e => { if (e?.name !== 'AbortError') toast(String(e.message || e)); }) },
           ...(sv.mode === 'file' ? [{ icon: 'x', label: 'Stop Using the File', run: () => void store.unlinkFile() }] : [])]} />}</R>
-      <R a="Kept in This Browser" testId="storage-protected" bad={sv.persisted === false || !!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : sv.persisted === undefined ? 'Nothing leaves this computer' : sv.persisted ? "Nothing leaves this computer, and the browser won't clear it" : 'The browser may clear it if the computer runs low on space. Keep backups'} />
+      {desktop ? <><R a="Kept on This Computer" testId="data-folder" bad={!!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : desktop.dataDir}><Btn onClick={() => void desktop!.openDataFolder()}>Open Folder</Btn></R>
+        <R a="Automatic Backups" testId="auto-backups" b="One copy a day, the last 30 kept. Restore opens them too"><Btn onClick={() => void desktop!.openBackupFolder()}>Open Folder</Btn></R></> :
+        <R a="Kept in This Browser" testId="storage-protected" bad={sv.persisted === false || !!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : sv.persisted === undefined ? 'Nothing leaves this computer' : sv.persisted ? "Nothing leaves this computer, and the browser won't clear it" : 'The browser may clear it if the computer runs low on space. Keep backups'} />}
       <R a="Remind Me to Back Up" b="The app waits for a backup at the second number"><Select value={every} aria-label="Remind Me After" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...(must <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
         <Select value={must} aria-label="Require a Backup After" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[...new Set([30, 50, 75, 100, 150, 250, must])].sort((a, b) => a - b).filter(n => n > every).map(n => <option key={n} value={n}>{n} changes</option>)}</Select></R>
       <R a="Test Mode" b="No backup reminders while you try things. Your data still changes" testId="test-mode-row"><Btn aria-pressed={test} onClick={() => setTestMode(!test)}>{test ? 'Turn Off' : 'Turn On'}</Btn></R>
@@ -76,6 +80,33 @@ function Data({ s, toast, askRestore }: { s: Store; toast: ToastFn; askRestore: 
       {ask && <Modal title="Delete All Data?" onClose={() => setAsk(false)} footer={<><Btn size="sm" onClick={() => setAsk(false)}>Cancel</Btn><Btn size="sm" onClick={() => void backup()}>Save a Backup First</Btn><Btn v="filled" size="sm" onClick={() => { store.reset(); setAsk(false); undoToast(toast)('All data deleted'); }}>Delete Everything</Btn></>}>
         <p>This removes every bank transaction, SAP document, rule, match, Journal Entry, payment and note. You can undo it right after, but save a backup first.</p></Modal>}
     </section>);
+}
+
+/** Windows app only: which version this is, and how it gets new ones */
+function AppVersion() {
+  const u = useUpdate(), v = `Version ${desktop!.version}`, busy = u.status === 'checking' || u.status === 'downloading';
+  const says = { off: '', idle: '', checking: '. Looking for a new version', downloading: `. Downloading ${u.version}${u.percent ? `, ${u.percent}%` : ''}`, ready: `. ${u.version} is ready${u.auto ? ' and goes in when you close the app' : ''}`, current: '. This is the newest version', error: u.needKey ? '. Updates have stopped' : ". Couldn't look for a new version. It tries again later" }[u.status];
+  return (
+    <section className="x-pane" aria-label="App Updates" data-testid="app-updates"><div className="x-head"><h3>App Updates</h3></div>
+      <R a="Bank Reconciliation" b={v + says} testId="app-version">{u.status === 'ready' ? <Btn v="tonal" onClick={() => void desktop!.installUpdate()}>Restart to Update</Btn> : <Btn disabled={busy || u.status === 'off'} onClick={() => void desktop!.checkForUpdate()}>Check Now</Btn>}</R>
+      <UpdateKey u={u} />
+      <R a="Automatic Updates" b={u.auto ? 'New versions download by themselves and go in when you close the app' : 'Off. This version stays until you update'} testId="auto-updates"><Btn aria-pressed={u.auto} onClick={() => void desktop!.setAutoUpdate(!u.auto)}>{u.auto ? 'Turn Off' : 'Turn On'}</Btn></R>
+      <R a="Earlier Versions" b="To go back: turn Automatic Updates off, then install the version you want"><Btn onClick={() => void desktop!.openReleases()}>Open the List</Btn></R>
+    </section>);
+}
+
+/** the read-only GitHub key that lets the app see new versions while its repository is private; kept by desktop/updates.cjs */
+function UpdateKey({ u }: { u: AppUpdate }) {
+  const [open, setOpen] = useState(false), [key, setKey] = useState(''), [bad, setBad] = useState(''), [busy, setBusy] = useState(false);
+  const done = () => { setOpen(false); setKey(''); setBad(''); };
+  const save = async () => { if (!key.trim() || busy) return; setBusy(true); const r = await desktop!.setUpdateKey(key).catch(() => ({ ok: false, error: "Couldn't save the key" })); setBusy(false); if (r.ok) done(); else setBad(r.error ?? "Couldn't save the key"); };
+  const says = u.needKey ? (u.key ? "GitHub doesn't take this key any more. Paste a new one" : 'New versions need a key now. Paste yours')
+    : u.key ? `Saved on this computer${u.keyUntil ? `. Works until ${fmtLongDate(u.keyUntil)}` : ''}` : 'Not needed while GitHub shows the versions to everyone';
+  return (<>
+    <R a="Update Key" b={says} bad={u.needKey} testId="update-key">{!open && <><Btn v={u.needKey ? 'tonal' : undefined} disabled={u.status === 'off'} onClick={() => setOpen(true)}>{u.key ? 'Replace' : 'Add'}</Btn>{u.key && <Btn onClick={() => void desktop!.setUpdateKey('')}>Remove</Btn>}</>}</R>
+    {open && <form className="x-form x-in" onSubmit={e => { e.preventDefault(); void save(); }}><Field label="Paste the Key" error={bad || undefined}><input type="password" autoFocus autoComplete="off" spellCheck={false} value={key} onChange={e => { setKey(e.target.value); setBad(''); }} aria-label="Paste the Key" /></Field>
+      <div className="x-acts"><Btn onClick={done}>Cancel</Btn><Btn v="filled" type="submit" disabled={busy || !key.trim()}>{busy ? 'Checking' : 'Save'}</Btn></div></form>}
+  </>);
 }
 
 function Companies({ s }: { s: Store }) {
@@ -104,12 +135,13 @@ function Company({ e, off }: { e: Entity; off: boolean }) {
       <Txt label="Assignment" value={e.fxAssignment} off={off} save={v => set({ fxAssignment: or(v) })} /><Txt label="Cost Center" value={e.fxCostCenter} off={off} norm={costObj} save={v => set({ fxCostCenter: or(v) })} /><Txt label="WBS Element" value={e.fxWbs} off={off} norm={costObj} save={v => set({ fxWbs: or(v) })} /></div></div>);
 }
 
-function Prefs({ s, theme, setTheme }: { s: Store; theme: string; setTheme: (t: string) => void }) {
+function Prefs({ s, theme, setTheme, color }: { s: Store; color: Color; theme: string; setTheme: (t: string) => void }) {
   const list = orderedEntities(s.entities, s.prefs.companyOrder), [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState<string | null>(null);
   const move = (code: string, to: number) => { const c = list.map(e => e.code), from = c.indexOf(code); if (from < 0 || to < 0 || to >= c.length || from === to) return; c.splice(to, 0, c.splice(from, 1)[0]); store.setPrefs({ companyOrder: c }); };
   return (
     <section className="x-pane" aria-label="Preferences" data-testid="preferences"><div className="x-head"><h3>Preferences</h3></div>
       <R a="Theme"><InkGroup label="Theme" value={theme} onChange={setTheme} options={[{ id: 'auto', label: 'Automatic' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} /></R>
+      <R a="Color"><InkGroup label="Color" value={color} onChange={c => store.setPrefs({ color: c })} options={[{ id: 'pink', label: 'Emovis Pink' }, { id: 'mono', label: 'Monochrome' }]} /></R>
       <R a="Text on Clearing Lines"><Box className="x-wide"><input type="text" key={s.prefs.clearingText ?? ''} aria-label="Text on Clearing Lines" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={e => { const v = e.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></Box></R>
       <R a="Company Order" b="How they are listed everywhere. Drag, or use the arrows">{s.prefs.companyOrder && <Btn onClick={() => store.setPrefs({ companyOrder: undefined })}>Reset</Btn>}</R>
       <ul className="x-order" data-testid="company-order">{list.map((e, i) => <li key={e.code} draggable data-drag={drag === e.code || undefined} data-over={(over === e.code && drag && drag !== e.code) || undefined}

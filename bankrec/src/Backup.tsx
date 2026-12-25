@@ -1,3 +1,4 @@
+import { desktop, useUpdate } from './desktop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
@@ -60,11 +61,11 @@ export function BackupButton({ every, toast, onRestore, rail }: { /** v12: the f
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); if (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement)) btn.current?.focus({ preventScroll: true }); };
   }, [open]);
   const sv = useSaveState();
-  const where = sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser only';
+  const where = sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : desktop ? 'Saved on this computer' : 'Saved in this browser only';
   const last = b.lastAt ? `Last saved ${when(b.lastAt)} · ${b.changes} change${b.changes === 1 ? '' : 's'} since` : 'No backup saved yet';
   return (<>
     {rail ? <button ref={btn} type="button" className="x-foot" data-due={due ? '' : undefined} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} title={last} onClick={() => setOpen(o => !o)}>
-      <Icon name="save" /><span className="x-two"><b>{due ? 'Time to Back Up' : b.lastAt ? `Backed up ${soon(b.lastAt)}` : 'No backup yet'}</b><small>{b.changes ? `${b.changes} change${b.changes === 1 ? '' : 's'} since. ` : ''}{where}</small></span></button> :
+      <Icon name="save" /><span className="x-two"><b>{due ? 'Time to Back Up' : b.lastAt ? `Backed up ${soon(b.lastAt)}` : 'No backup yet'}</b><small>{b.changes && !sv.failed && !sv.conflict ? `${b.changes} change${b.changes === 1 ? '' : 's'} since` : where}</small></span></button> :
     <button ref={btn} className={`btn s4-button ${due ? 'due' : ''}`} data-variant={due ? 'filled' : 'elevated'} data-color={due ? undefined : 'neutral'} title={last} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
       <Icon name="save" /> <span className="hide-sm tb-lbl">Backup</span>{b.changes > 0 && <span className="pill">{b.changes > 99 ? '99+' : b.changes}</span>}
       <svg className="o-60" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -165,4 +166,13 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
       
     </Layer>
   );
+}
+
+/** Windows app: a new version is downloaded and waits. It goes in by itself when the app closes; this does it now. */
+export function UpdateButton({ openSettings }: { openSettings: () => void }) {
+  const u = useUpdate(), [going, setGoing] = useState(false);
+  if (desktop && u.needKey) return <button type="button" className="x-foot" data-testid="update-needs-key" onClick={openSettings}><Icon name="down" /><span className="x-two"><b>Updates Have Stopped</b><small>Paste a new key in Settings</small></span></button>;
+  if (!desktop || u.status !== 'ready') return null;
+  return <button type="button" className="x-foot" data-testid="update-ready" disabled={going} onClick={() => { setGoing(true); void desktop!.installUpdate().finally(() => setGoing(false)); }}>
+    <Icon name="down" /><span className="x-two"><b>{going ? 'Updating' : 'Restart to Update'}</b><small>Version {u.version} is ready</small></span></button>;
 }
