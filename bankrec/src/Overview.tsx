@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import type { Store } from './core/types';
 import { dailyBalances, type Progress, type Step } from './core/progress';
-import { daysBetween, fmtDate, fmtMoney, monthEnd, monthLabel } from './core/util';
+import { fmtDate, fmtMoney, monthLabel } from './core/util';
 import { Icon, Money } from './ui';
 import { Mark } from './Shell';
 
@@ -39,11 +39,11 @@ export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: s
       in: flow.filter(c => c > 0).reduce((a, c) => a + c, 0), out: -flow.filter(c => c < 0).reduce((a, c) => a + c, 0),
       total: rows.length, done: rows.filter(({ r }) => ['matched', 'netzero', 'ignored'].includes(r.status)).length,
       un: cos.flatMap(p => p.t!.unrecorded.map(x => ({ ...x, p }))).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)),
-      open: cos.flatMap(p => p.t!.sapOpen.map(x => ({ ...x, p }))).sort((a, b) => (a.date < b.date ? -1 : 1)),
+      open: cos.flatMap(p => p.t!.sapOpen.map(x => ({ ...x, p }))).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)),
     };
   }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cos.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">Nothing in {monthLabel(ym)}</h2><div className="s4-empty-text">Pick another month at the top, or import this month's bank export.</div></div>;
-  const next = nextUp(all), old = m.open[0], age = old ? Math.max(0, daysBetween(old.date, monthEnd(ym))) : 0;
+  const next = nextUp(all);
   const Stat = ({ a, b, c }: { a: string; b: string; c: string }) => <div><small>{a}</small><strong>{b}</strong><small title={c}>{c}</small></div>;
   const closed = cos.filter(p => p.closed).length;
   return (
@@ -61,7 +61,7 @@ export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: s
         <Stat a={`Money In, ${m.cur}`} b={fmtMoney(m.in)} c="This month" /><Stat a={`Money Out, ${m.cur}`} b={fmtMoney(m.out)} c="This month" />
         <Stat a="Matched" b={`${m.total ? Math.floor((m.done / m.total) * 100) : 0}%`} c={`${m.done} of ${n1(m.total, 'transaction')}`} />
         <Stat a="Not in SAP Yet" b={String(m.un.length)} c={m.un.length === 1 ? 'Transaction' : 'Transactions'} />
-        <Stat a="Oldest Open SAP Document" b={old ? n1(age, 'day') : 'None'} c={old ? `${old.desc}, ${old.p.ent.name}` : 'Everything is matched'} />
+        <Stat a="Open in SAP" b={String(m.open.length)} c={m.open.length === 1 ? 'SAP Document' : 'SAP Documents'} />
       </section>
       <section className="x-pane">
         <div className="x-head mid"><h3>Where Each Company Stands</h3><span className="q">{closed} of {cos.length} closed</span><span className="x-grow" />
@@ -77,7 +77,7 @@ export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: s
             })()}</td>)}
             <td className={`r diff${p.diff || p.t?.bankCheck ? ' bad' : ''}`} title={!p.diff && p.t?.bankCheck ? 'Ties to SAP, but the bank transactions don\'t add up to the ending balance' : undefined}>{p.diff === undefined ? <span className="q">–</span> : <Money c={p.diff || p.t?.bankCheck || 0} plain />}</td></tr>)}</tbody></table></div>
       </section>
-      <div className="x-duo">{([['Biggest Not in SAP Yet', 'Bank Transactions', m.un, true, 'Everything is in SAP.'], ['Oldest Open in SAP', 'No bank transaction yet', m.open, false, 'Every SAP Document is matched.']] as const).map(([h, sub, l, link, none]) => (
+      <div className="x-duo">{([['Biggest Not in SAP Yet', 'Bank Transactions', m.un, true, 'Everything is in SAP.'], ['Biggest Open in SAP', 'No bank transaction yet', m.open, false, 'Every SAP Document is matched.']] as const).map(([h, sub, l, link, none]) => (
         <section key={h} className="x-pane"><div className="x-head"><h3>{h}</h3><span className="q">{sub}</span></div>
           {!l.length && <p className="x-none">{none}</p>}
           {l.slice(0, 5).map(x => {

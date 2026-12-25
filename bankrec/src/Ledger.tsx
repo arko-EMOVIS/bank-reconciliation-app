@@ -3,7 +3,7 @@ import type { Store } from './core/types';
 import { Icon, Modal, Money, copyText, useSort, DateCopy, SegFilter, useRememberedFilter, Box } from './ui';
 import { MoreButton } from './Shell';
 import { matchGroups } from './core/derive';
-import { daysBetween, fmtDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
+import { fmtDate, fmtMoney, monthEnd, monthLabel, parseMoney } from './core/util';
 import { sameText } from './core/normalize';
 import { store } from './store';
 import { doUndo } from './UndoBar';
@@ -32,12 +32,12 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
       const bank = bankBy.get(x.id);
       // a clearing entered from the app for a line that is no longer matched to anything is still Unmatched (#146)
       const kind: Kind = x.reversed ? 'reversed' : x.cleared || (x.clearedInApp && bank) ? 'cleared' : bank && !partial.has(x.id) ? 'matched' : 'open';
-      return { x, bank, kind, partial: partial.get(x.id), age: Math.max(0, daysBetween(x.date, end)) };
+      return { x, bank, kind, partial: partial.get(x.id) };
     });
   }, [s.sap, s.bank, entity, end]);
 
   // #317 – lines taken out by hand: listed only under Removed, where they can be put back
-  const removed = useMemo(() => (s.removedSap ?? []).map(r => r.line).filter(x => x.entity === entity && x.date <= end).map(x => ({ x, bank: undefined, kind: 'removed' as Kind, partial: undefined, age: Math.max(0, daysBetween(x.date, end)) })), [s.removedSap, entity, end]);
+  const removed = useMemo(() => (s.removedSap ?? []).map(r => r.line).filter(x => x.entity === entity && x.date <= end).map(x => ({ x, bank: undefined, kind: 'removed' as Kind, partial: undefined })), [s.removedSap, entity, end]);
   const f: F = picked === 'removed' && !removed.length ? 'all' : picked;
   const [ask, setAsk] = useState<string | null>(null);
   const undo = { label: 'Undo', run: () => doUndo(toast) };
@@ -50,7 +50,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
     return (f === 'removed' ? removed : lines).filter(l => (f === 'all' || l.kind === f) &&
       (!needle || (cents !== null && Math.abs(l.x.cents) === Math.abs(cents)) || `${l.x.doc} ${l.x.text} ${l.x.header} ${l.x.assignment} ${l.x.user} ${l.bank?.desc ?? ''}`.toLowerCase().includes(needle)));
   }, [lines, removed, f, q]);
-  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' || l.kind === 'reversed' ? undefined : l.age), as: l => l.x.assignment, bank: l => (l.bank?.desc ?? '').toLowerCase() || undefined, st: l => l.kind }, { k: 'date', dir: -1 });
+  const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, as: l => l.x.assignment, bank: l => (l.bank?.desc ?? '').toLowerCase() || undefined, st: l => l.kind }, { k: 'date', dir: -1 });
 
   if (!lines.length && !removed.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">No SAP Documents for {ent?.name ?? entity}</h2><div className="s4-empty-text">Import the SAP GL export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;
   const chips: { id: F; label: string; hint: string; n: number }[] = [
@@ -74,7 +74,7 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
           <table className="x-tb" data-testid="gl-list">
             <thead><tr>{th('date', 'Date')}{th('text', 'Text')}{th('doc', 'SAP Document')}{th('as', 'Assignment', 'x-wide')}{th('user', 'Entered By')}{th('cents', 'Amount', 'r')}{th('bank', 'Bank Transaction')}{th('st', 'Status')}<th aria-label="Actions" /></tr></thead>
             <tbody>
-              {sorted.map(({ x, bank, kind, age, partial }) => { const st = status(x, kind, partial, age); return (
+              {sorted.map(({ x, bank, kind, partial }) => { const st = status(x, kind, partial); return (
                 <tr key={x.id} data-sap={x.id} onClick={bank ? () => openTxn(bank.id) : undefined} tabIndex={bank ? 0 : undefined} title={bank ? 'Open the Matched Bank Transaction' : undefined}
                   onKeyDown={bank ? e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTxn(bank.id); } } : undefined}>
                   <td><DateCopy iso={x.date} short /></td>
@@ -99,9 +99,9 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
 }
 
 /** where a line stands: one word, and the detail when you point at it */
-function status(x: Store['sap'][number], kind: Kind, partial: number | undefined, age: number): { t: string; tone?: 'warning' | 'error'; hint?: string } {
+function status(x: Store['sap'][number], kind: Kind, partial: number | undefined): { t: string; tone?: 'warning' | 'error'; hint?: string } {
   if (kind === 'open') return x.clearedInApp ? { t: 'Clearing Entered', tone: 'error', hint: `Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? ` (SAP Document ${x.clearedInApp.doc})` : ''} but no Bank Transaction is matched to it` }
-    : partial !== undefined ? { t: `Off by ${fmtMoney(partial)}`, tone: 'error', hint: "On a match that doesn't add up" } : { t: 'Not Matched', tone: 'warning', hint: `${age} days before month end` };
+    : partial !== undefined ? { t: `Off by ${fmtMoney(partial)}`, tone: 'error', hint: "On a match that doesn't add up" } : { t: 'Not Matched', tone: 'warning', hint: 'On the books, not matched to a Bank Transaction yet' };
   return kind === 'matched' ? { t: 'Matched', hint: 'Not cleared yet' } : kind === 'removed' ? { t: 'Removed', hint: 'Taken out of the app by hand' } : kind === 'reversed' ? { t: 'Reversed', hint: `Marked reversed in SAP ${fmtDate(x.reversed!.at.slice(0, 10))}, out of matching and balances` }
     : { t: 'Cleared', hint: x.clearedInApp ? `Clearing entered ${fmtDate(x.clearedInApp.at.slice(0, 10))}${x.clearedInApp.doc ? `, SAP Document ${x.clearedInApp.doc}` : ''}` : x.clearedInSap ? `Marked cleared in SAP ${fmtDate(x.clearedInSap.at.slice(0, 10))}` : undefined };
 }

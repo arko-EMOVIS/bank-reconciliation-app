@@ -51,7 +51,7 @@ void tie;
 const wb = buildRecWorkbook(store.state, '1279', '2026-09', buildRows(store.state, '1279', '2026-09', new Map()));
 const ws = wb.getWorksheet('Bank')!;
 const cells: Record<string, string> = {};
-ws.eachRow(r => { const d = String(r.getCell(2).value ?? ''); if (d) cells[d] = `${r.getCell(5).value}|${r.getCell(10).value}`; });
+ws.eachRow(r => { const d = String(r.getCell(2).value ?? ''); if (d) cells[d] = `${r.getCell(6).result}|${r.getCell(5).result}`; });
 ok(cells['FEDEX 1'] === '1500000374|Matched', `Excel: the matched payment shows its document and "Matched" (${cells['FEDEX 1']})`);
 
 console.log('#258 Pending Match');

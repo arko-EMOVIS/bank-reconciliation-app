@@ -404,14 +404,14 @@ export function parseRecWorkbook(buf: ArrayBuffer | Uint8Array): RecWorkbook {
     if (hi >= 0) {
       const h = bankG[hi];
       const iD = colIndex(h, 'Date'), iT = colIndex(h, 'Transaction'), iDs = colIndex(h, 'Description'), iA = colIndex(h, 'Amount'),
-        iDocs = colIndex(h, 'SAP Documents'), iO = colIndex(h, 'Match Override'), iN = colIndex(h, 'Notes'), iR = colIndex(h, 'Owner') >= 0 ? colIndex(h, 'Owner') : colIndex(h, 'Responsible');   // v12.1 files say Owner
+        iDocs = colIndex(h, 'SAP Documents'), iO = colIndex(h, 'Set Status') >= 0 ? colIndex(h, 'Set Status') : colIndex(h, 'Match Override'), iN = colIndex(h, 'Notes'), iR = colIndex(h, 'Owner') >= 0 ? colIndex(h, 'Owner') : colIndex(h, 'Responsible');   // v12.1 files say Owner
       for (const r of bankG.slice(hi + 1)) {
         const date = toIsoDate(r[iD]); const cents = parseMoney(r[iA]);
         if (!date || cents === null) continue;
         out.bank.push({
           date, type: str(r[iT]), desc: str(r[iDs]).replace(/\s+/g, ' '), cents,
-          docs: str(r[iDocs]).split(/[,\s;]+/).map(x => x.replace(/\.0$/, '')).filter(x => /^\d{6,}$/.test(x)),
-          override: /^y/i.test(str(r[iO])), note: str(r[iN]), responsible: str(r[iR]),
+          docs: [...new Set(str(r[iDocs]).split(/[,\s;]+/).map(x => x.replace(/\.0$/, '')).filter(x => /^\d{6,}$/.test(x)))],
+          override: /^(y|matched|nets|ignored)/i.test(str(r[iO])), note: str(r[iN]), responsible: str(r[iR]),
         });
       }
     }

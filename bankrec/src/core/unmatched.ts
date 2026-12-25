@@ -2,7 +2,7 @@ import type { SapItem, Store } from './types';
 import { computeEntity } from '../compute';
 import { tieOut } from './tieout';
 import { carriedLabel } from './derive';
-import { daysBetween, monthEnd, recMonth } from './util';
+import { recMonth } from './util';
 
 export const UNASSIGNED = 'Unassigned';
 
@@ -28,7 +28,7 @@ export function sapUserOwners(store: Store): Record<string, string> {
 export const sapUsers = (store: Store) => [...new Set(store.sap.map(s => s.user).filter(Boolean))].sort();
 
 export interface UnmatchedBank { id: string; entity: string; date: string; type: string; desc: string; cents: number; status: string; note: string; responsible: string; suggestion: string; carried: string }
-export interface UnmatchedSap { entity: string; item: SapItem; owner: string; daysOpen: number; /** #233 "Partial Match · variance" when attached to a Bank Transaction that doesn't tie */ partial?: string }
+export interface UnmatchedSap { entity: string; item: SapItem; owner: string; /** #233 "Partial Match · variance" when attached to a Bank Transaction that doesn't tie */ partial?: string }
 
 const STATUS: Record<string, string> = {
   needs_coding: 'Needs a JE', coding_suggested: 'Needs a JE (your rule fits)', je_ready: 'JE drafted', je_exported: 'JE exported', je_posted: 'Pending Match – JE posted, not in the SAP data yet', pay_suggested: 'Payment (your rule)', unsorted: 'Not sorted yet (match, JE or payment?)', pay_ready: 'Payment not entered yet', pay_posted: 'Pending Match – payment posted, not in the SAP data yet',
@@ -74,14 +74,14 @@ export function unmatchedFor(store: Store, ym: string, entities: string[], perso
       const item = sapById.get(x.id)!;
       const owner = owners[item.user] ?? UNASSIGNED;
       if (sapWho && owner !== sapWho) continue;
-      sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))) });
+      sap.push({ entity: ent, item, owner });
     }
     // #233 – attached to a Bank Transaction that doesn't tie = not matched yet
     for (const x of t.sapPartial) {
       const item = sapById.get(x.id)!;
       const owner = owners[item.user] ?? UNASSIGNED;
       if (sapWho && owner !== sapWho) continue;
-      sap.push({ entity: ent, item, owner, daysOpen: Math.max(0, daysBetween(item.date, monthEnd(ym))), partial: x.extra });
+      sap.push({ entity: ent, item, owner, partial: x.extra });
     }
   }
   bank.sort((a, b) => a.entity.localeCompare(b.entity) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
