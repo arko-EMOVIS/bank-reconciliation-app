@@ -42,6 +42,12 @@ export const flows = {
     const read = p.getByTestId('chart-read'), last = await read.innerText(); await fig.locator('.x-chart').focus(); await p.keyboard.press('ArrowLeft'); ok(await read.innerText() !== last, 'the arrow keys read out a day'); await p.keyboard.press('Escape'); ok(await fig.count() === 0 && await num('cash').evaluate(e => e === document.activeElement), 'Escape closes it and goes back to the number');
     await num('co:1320').click(); ok(/CAD/.test(await fig.innerText()), 'a company card opens its own'); await num('co:1320').click(); ok(await fig.count() === 0, 'a second click closes it');
   },
+  'month end: worth checking; import: what to export next': async t => {
+    const { p, ok } = t; await t.co('1391', 'Month End'); ok(await p.getByTestId('why-bank').count() + await p.getByTestId('why-sap').count() === 0, 'nothing to say about a month that ties');
+    const box = p.locator('#tie-begin'), was = await box.inputValue(), x = +was.replace(/,/g, ''), txn = (await t.state()).bank.find(b => b.entity === '1391' && b.date.startsWith('2026-09')); await box.fill((x + txn.cents / 100).toFixed(2)); await box.press('Enter');
+    const why = p.getByTestId('why-bank'); await why.waitFor(); await t.undo(); await t.until(async () => await why.count() === 0, 'it comes with the difference and goes with it');
+    await p.getByTestId('import').click(); const n = p.getByTestId('next-files'); await n.waitFor(); ok(await n.locator('tbody tr').count() === 4 && /Bank file from 9\/28/.test(await n.locator('[data-co="1391"]').innerText()), 'every company, with what to export');
+  },
   'months: the picker, wheel, no data': async t => {
     const { p, ok } = t; await t.co('1279', 'Match'); const m = p.getByRole('combobox', { name: 'Month' }); await m.click(); const l = await p.getByRole('option').allInnerTexts(); ok(l.length >= 3 && /2026/.test(l[0]), `months listed: ${l.join(', ')}`); await p.getByRole('option', { name: /Aug 2026/ }).click();
     await t.until(async () => /Aug 2026/.test(await m.innerText()), 'August'); await t.co('1391'); ok(/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'another company keeps the month'); await t.co('1279', 'Match'); await p.getByRole('combobox', { name: 'Month' }).hover(); await p.mouse.wheel(0, 120); await t.until(async () => !/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'the wheel turns the month');

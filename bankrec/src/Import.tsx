@@ -9,6 +9,8 @@ import type { RuleProposal } from './core/rules';
 import { fmtDate, fmtMoney, monthLabel, orderedEntities } from './core/util';
 import { applyCutoff, isBankKind, validCutoff } from './core/cutoff';
 import { cloneStore, previewFile, TAKES, withoutLines, type FilePreview, type LineFate } from './core/preview';
+import { coverageOf, type Coverage } from './core/coverage';
+import { todayIso } from './core/tieout';
 import { costBox } from './JeForm';
 import { Btn, day } from './parts';
 
@@ -132,6 +134,7 @@ export function Import({ s, onDone, onGoTo, askRestore, cancel }: { s: Store; on
                 {f && f.counts.before > 0 && <tr className="nt"><td /><td colSpan={7} className="q" data-testid="plan-before">{plural(f.counts.before, 'line is', 'lines are')} from before {fmtDate(s.entities.find(e => e.code === i.entity)?.glImportStart ?? '')}, the start date in Settings, and won't come in</td></tr>}
                 {f && open === i.id && <tr className="nt"><td /><td colSpan={7}><Lines f={f} skip={skip} off={off} set={m => set(x => ({ ...x, pick: { ...x.pick, [i.id]: { ...x.pick[i.id], ...m } } }))} /></td></tr>}
               </tbody>); })}</table>}
+          {!p.items.length && !p.backups.length && s.bank.length > 0 && <Next s={s} cos={cos} />}
           {!p.items.length && !p.backups.length && <div className="x-pad x-in q x-imp-help"><p>Santander for the US companies and Puerto Rico, RBC for Quebec, and the SAP General Ledger export of each company. What is already here is skipped.</p><p>A finished month's rec workbook fills in that month with its matches. Any rules it suggests are only made if you tick them.</p></div>}
         </div>
       </section>
@@ -144,6 +147,16 @@ export function Import({ s, onDone, onGoTo, askRestore, cancel }: { s: Store; on
         <div className="x-acts end"><Btn v="filled" size="sm" data-testid="do-import" disabled={!on.length || need.length > 0} onClick={go}>{total ? `Import ${plural(total, 'Line')}` : books.length ? `Import ${plural(books.length, 'Month')}` : on.length ? 'Import, Nothing New' : 'Import'}</Btn><Btn size="sm" onClick={() => { mem = empty(); setRaw(mem); cancel(); }}>Cancel</Btn></div>
       </aside>
     </div>);
+}
+
+/** Nothing dropped yet: how far each company's data goes, so it is clear which files to export. */
+function Next({ s, cos }: { s: Store; cos: Store['entities'] }) {
+  const rows = useMemo(() => cos.map(e => coverageOf(s, e.code, todayIso())), [s, cos]);
+  const get = (c: Coverage) => [c.needBank && (c.bank ? `Bank file from ${day(c.bank)}` : 'Bank file'), c.needSap && 'SAP export'].filter(Boolean) as string[];
+  return (<div className="x-next" data-testid="next-files"><h3>What to Export Next</h3>
+    <table className="x-tb"><thead><tr><th>Company</th><th>Bank Through</th><th>SAP Through</th><th>Waiting on SAP</th><th>Export</th></tr></thead>
+      <tbody>{rows.map(c => { const g = get(c); return <tr key={c.code} data-co={c.code}><td><b>{c.name}</b><small className="q">{c.code}</small></td><td className="num">{c.bank ? day(c.bank) : <span className="q">None yet</span>}</td><td className="num">{c.sap ? day(c.sap) : <span className="q">None yet</span>}</td>
+        <td>{c.waiting ? plural(c.waiting, 'entry', 'entries') : <span className="q">–</span>}</td><td>{g.length ? g.map(x => <b key={x}>{x}</b>) : <span className="q">Up to date</span>}</td></tr>; })}</tbody></table></div>);
 }
 
 function Lines({ f, skip, off, set }: { f: FilePreview; skip: Set<number>; off: boolean; set: (m: Record<number, boolean>) => void }) {
