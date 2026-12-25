@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BankTxn, SapItem, Store } from './core/types';
 import type { Progress } from './core/progress';
 import { fmtDate, fmtMoney } from './core/util';
@@ -10,9 +10,9 @@ const MAX = 6;
 
 /** v12 – Ctrl+K: an amount, a text or an SAP number in any company and month, or a screen to go to. Arrows move, Enter opens. */
 export function Find({ s, all, onClose, go, txn, sap, run }: { s: Store; all: Progress[]; onClose: () => void; go: (view: string, code?: string) => void; txn: (t: BankTxn) => void; sap: (x: SapItem) => void; run: { rec?: () => void; open: () => void; backup: () => void } }) {
-  const [q, setQ] = useState(''), [at, setAt] = useState(0), id = useId(), list = useRef<HTMLDivElement>(null), dq = useDeferredValue(q);
+  const [q, setQ] = useState(''), [at, setAt] = useState(0), id = useId(), list = useRef<HTMLDivElement>(null);
   const groups = useMemo(() => {
-    const n = dq.trim().toLowerCase(), w = n.split(/\s+/).filter(Boolean), co = new Map(all.map(p => [p.ent.code, p.ent.name]));
+    const n = q.trim().toLowerCase(), w = n.split(/\s+/).filter(Boolean), co = new Map(all.map(p => [p.ent.code, p.ent.name]));
     // an amount is found with or without its comma, sign or cents
     const num = n.replace(/[$,()\s-]/g, ''), money = /^\d+(\.\d{0,2})?$/.test(num) ? num : '';
     const amt = (c: number) => { const x = (Math.abs(c) / 100).toFixed(2); return !!money && (money.includes('.') ? x.startsWith(money) : x.startsWith(`${money}.`)); };
@@ -33,9 +33,9 @@ export function Find({ s, all, onClose, go, txn, sap, run }: { s: Store; all: Pr
     const p = n ? places.filter(x => fits(`${x.a} ${x.b}`.toLowerCase())) : places;
     out.push({ name: 'Go To or Do', more: 0, hits: n ? p.slice(0, MAX) : p.slice(0, 9) });
     return out.filter(g => g.hits.length);
-  }, [dq, s, all]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, s, all]); // eslint-disable-line react-hooks/exhaustive-deps
   const flat = groups.flatMap(g => g.hits), cur = Math.min(at, flat.length - 1);
-  useEffect(() => { setAt(0); }, [dq]);
+  useEffect(() => { setAt(0); }, [q]);
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [cur]);
   const open = (h?: Hit) => { if (!h) return; onClose(); h.run(); };
   let i = -1;
