@@ -1,9 +1,11 @@
 import { useMemo, useRef } from 'react';
 import type { Store } from './core/types';
-import { dailyBalances, type Progress, type Step } from './core/progress';
+import type { Progress, Step } from './core/progress';
+import { balancePoints, figures } from './core/figures';
 import { fmtDate, fmtMoney, monthLabel } from './core/util';
 import { Icon, Money } from './ui';
 import { Mark } from './Shell';
+import { FigurePanel, usePicked, type Picked } from './Figures';
 
 const day = (iso: string) => fmtDate(iso).replace(/\/\d{4}$/, '');
 const n1 = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -27,42 +29,34 @@ function nextUp(all: Progress[]): { p: Progress; s: Step; text: string } | undef
   }
 }
 
-export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: string; all: Progress[]; phone?: boolean; open: (code: string, view: string) => void; openTxn: (entity: string, id: string) => void }) {
+export function Overview({ s, ym, all, phone, open, openTxn, openSap }: { s: Store; ym: string; all: Progress[]; phone?: boolean; open: (code: string, view: string) => void; openTxn: (entity: string, id: string) => void; openSap: (entity: string, id: string) => void }) {
   const cos = all.filter(p => !p.none);
-  const m = useMemo(() => {
-    const by = new Map<string, Progress[]>(); for (const p of cos) (by.get(p.ent.currency) ?? by.set(p.ent.currency, []).get(p.ent.currency)!).push(p);
-    const cur = [...by].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? 'USD', main = by.get(cur) ?? [];
-    const rows = cos.flatMap(p => p.data!.rows.filter(r => r.carried !== 'out').map(r => ({ r, p })));
-    const flow = main.flatMap(p => p.data!.rows.filter(r => r.carried !== 'in').map(r => r.txn.cents));
-    return {
-      cur, main, others: [...by.keys()].filter(c => c !== cur), cash: main.reduce((a, p) => a + (p.bank ?? 0), 0),
-      in: flow.filter(c => c > 0).reduce((a, c) => a + c, 0), out: -flow.filter(c => c < 0).reduce((a, c) => a + c, 0),
-      total: rows.length, done: rows.filter(({ r }) => ['matched', 'netzero', 'ignored'].includes(r.status)).length,
-      un: cos.flatMap(p => p.t!.unrecorded.map(x => ({ ...x, p }))).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)),
-      open: cos.flatMap(p => p.t!.sapOpen.map(x => ({ ...x, p }))).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)),
-    };
-  }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = useMemo(() => figures(all), [all]), [picked, pick] = usePicked(ym);
   if (!cos.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">Nothing in {monthLabel(ym)}</h2><div className="s4-empty-text">Pick another month at the top, or import this month's bank export.</div></div>;
   const next = nextUp(all);
-  const Stat = ({ a, b, c }: { a: string; b: string; c: string }) => <div><small>{a}</small><strong>{b}</strong><small title={c}>{c}</small></div>;
+  const at = (id: Picked) => ({ type: 'button' as const, 'aria-expanded': picked === id, 'aria-controls': picked === id ? 'figure' : undefined, onClick: () => pick(id) }), go = <Icon name="chev" size={14} />;
+  const stat = (id: Picked, a: string, b: string, c: string) => <button {...at(id)} data-figure={id}><small>{a}{go}</small><strong>{b}</strong><small title={c}>{c}</small></button>;
+  const panel = picked && <FigurePanel f={m} all={cos} id={picked} phone={phone} close={() => { const el = document.querySelector<HTMLElement>('.x-page [aria-expanded=true]'); pick(undefined); el?.focus(); }} openTxn={openTxn} openSap={openSap} />, top = picked === 'cash' || picked?.startsWith('co:');
   const closed = cos.filter(p => p.closed).length;
   return (
     <div className="x-page" data-testid="overview">
       <div className="x-cash">
-        <section className="x-pane x-tot" aria-label={`Cash in Bank, ${m.cur}`}><small>Cash in Bank, {m.cur}</small><strong data-testid="cash-total">{fmtMoney(m.cash)}</strong>
-          <small>{n1(m.main.length, 'company', 'companies')}{m.others.length ? `. ${m.others.join(' and ')} is kept apart.` : ''}</small></section>
+        <button {...at('cash')} className="x-pane x-tot" data-figure="cash"><small>Cash in Bank, {m.cur}{go}</small><strong data-testid="cash-total">{fmtMoney(m.cash)}</strong>
+          <small>{n1(m.main.length, 'company', 'companies')}{m.others.length ? `. ${m.others.join(' and ')} is kept apart.` : ''}</small></button>
         {cos.map(p => {
           const ch = p.bank !== undefined && p.t!.begin !== undefined ? p.bank - p.t!.begin : undefined;
-          return <section key={p.ent.code} className="x-pane" data-co={p.ent.code}><small className="nm">{p.ent.name}</small><strong>{p.bank === undefined ? '–' : fmtMoney(p.bank)}<i>{p.ent.currency}</i></strong><Spark v={p.bank === undefined ? [] : dailyBalances(p)} />
-            <small>{ch === undefined ? '' : `${ch < 0 ? 'Down' : 'Up'} ${fmtMoney(Math.abs(ch))} this month, `}{p.bankAsOf ? `as of ${day(p.bankAsOf)}` : 'No balance yet'}</small></section>;
+          return <button {...at(`co:${p.ent.code}`)} key={p.ent.code} className="x-pane" data-co={p.ent.code} data-figure={`co:${p.ent.code}`}><small className="nm">{p.ent.name}{go}</small><strong>{p.bank === undefined ? '–' : fmtMoney(p.bank)}<i>{p.ent.currency}</i></strong><Spark v={balancePoints(p).map(x => x.cents)} />
+            <small>{ch === undefined ? '' : `${ch < 0 ? 'Down' : 'Up'} ${fmtMoney(Math.abs(ch))} this month, `}{p.bankAsOf ? `as of ${day(p.bankAsOf)}` : 'No balance yet'}</small></button>;
         })}
       </div>
+      {top && panel}
       <section className="x-pane x-stats" aria-label={`${monthLabel(ym)} in numbers`}>
-        <Stat a={`Money In, ${m.cur}`} b={fmtMoney(m.in)} c="This month" /><Stat a={`Money Out, ${m.cur}`} b={fmtMoney(m.out)} c="This month" />
-        <Stat a="Matched" b={`${m.total ? Math.floor((m.done / m.total) * 100) : 0}%`} c={`${m.done} of ${n1(m.total, 'transaction')}`} />
-        <Stat a="Not in SAP Yet" b={String(m.un.length)} c={m.un.length === 1 ? 'Transaction' : 'Transactions'} />
-        <Stat a="Open in SAP" b={String(m.open.length)} c={m.open.length === 1 ? 'SAP Document' : 'SAP Documents'} />
+        {stat('in', `Money In, ${m.cur}`, fmtMoney(m.in), 'This month')}{stat('out', `Money Out, ${m.cur}`, fmtMoney(m.out), 'This month')}
+        {stat('matched', 'Matched', `${m.total ? Math.floor((m.done / m.total) * 100) : 0}%`, `${m.done} of ${n1(m.total, 'transaction')}`)}
+        {stat('un', 'Not in SAP Yet', String(m.un.length), m.un.length === 1 ? 'Transaction' : 'Transactions')}
+        {stat('open', 'Open in SAP', String(m.open.length), m.open.length === 1 ? 'SAP Document' : 'SAP Documents')}
       </section>
+      {!top && panel}
       <section className="x-pane">
         <div className="x-head mid"><h3>Where Each Company Stands</h3><span className="q">{closed} of {cos.length} closed</span><span className="x-grow" />
           {next ? <><span className="q" data-testid="next-up">Next up: {next.p.ent.name}, {next.text}</span>{!phone && <button type="button" className="s4-button" data-variant="filled" data-size="sm" onClick={() => open(next.p.ent.code, next.s.id)}>Continue</button>}</> : <span className="q">Every company is closed for {monthLabel(ym)}</span>}</div>
@@ -81,8 +75,8 @@ export function Overview({ s, ym, all, phone, open, openTxn }: { s: Store; ym: s
         <section key={h} className="x-pane"><div className="x-head"><h3>{h}</h3><span className="q">{sub}</span></div>
           {!l.length && <p className="x-none">{none}</p>}
           {l.slice(0, 5).map(x => {
-            const body = <><span className="dt">{day(x.date)}</span><span className="tx"><b>{x.desc}</b><small>{x.p.ent.name}{x.doc ? ` · ${x.doc}` : ''}</small></span><Money c={x.cents} plain copy={false} /></>;
-            return phone ? <div key={x.id} className="x-li">{body}</div> : <button type="button" key={x.id} className="x-li" onClick={() => (link ? openTxn(x.p.ent.code, x.id) : open(x.p.ent.code, 'ledger'))}>{body}<Icon name="next" size={16} /></button>;
+            const body = <><span className="dt">{day(x.date)}</span><span className="tx"><b>{x.desc}</b><small>{cos.find(p => p.ent.code === x.code)!.ent.name}{x.doc ? ` · ${x.doc}` : ''}</small></span><Money c={x.cents} plain copy={false} /></>;
+            return phone ? <div key={x.id} className="x-li">{body}</div> : <button type="button" key={x.id} className="x-li" onClick={() => (link ? openTxn : openSap)(x.code, x.id)}>{body}<Icon name="next" size={16} /></button>;
           })}</section>))}</div>
     </div>
   );

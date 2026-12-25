@@ -58,13 +58,3 @@ export function progressOf(s: Store, ent: Entity, ym: string, today: string): Pr
     ],
   };
 }
-
-/** The bank balance at the end of each day of the month so far (the Overview's line). */
-export function dailyBalances(p: Progress): number[] {
-  const t = p.t, d = p.data; if (!t || !d || !p.last) return [];
-  const by = new Map<string, number>();
-  for (const r of d.rows) if (r.carried !== 'in' && r.txn.date >= t.start && r.txn.date <= t.close) by.set(r.txn.date, (by.get(r.txn.date) ?? 0) + r.txn.cents);
-  // worked back from the balance shown on the tile, so the line always ends on it
-  const days = [...by.keys()].sort(); let b = (p.bank ?? 0) - days.reduce((a, k) => a + by.get(k)!, 0);
-  return [b, ...days.map(k => (b += by.get(k)!))];
-}
