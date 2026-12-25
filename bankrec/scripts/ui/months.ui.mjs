@@ -45,7 +45,7 @@ export const flows = {
   'month end: worth checking; import: what to export next': async t => {
     const { p, ok } = t; await t.co('1391', 'Month End'); ok(await p.getByTestId('why-bank').count() + await p.getByTestId('why-sap').count() === 0, 'nothing to say about a month that ties');
     const box = p.locator('#tie-begin'), was = await box.inputValue(), x = +was.replace(/,/g, ''), txn = (await t.state()).bank.find(b => b.entity === '1391' && b.date.startsWith('2026-09')); await box.fill((x + txn.cents / 100).toFixed(2)); await box.press('Enter');
-    const why = p.getByTestId('why-bank'); await why.waitFor(); await t.undo(); await t.until(async () => await why.count() === 0, 'it comes with the difference and goes with it');
+    const why = p.getByTestId('why-bank'); await why.waitFor(); await box.blur(); await t.undo(); await t.until(async () => await why.count() === 0, 'it comes with the difference and goes with it');
     await p.getByTestId('import').click(); const n = p.getByTestId('next-files'); await n.waitFor(); ok(await n.locator('tbody tr').count() === 4 && /Bank file from 9\/28/.test(await n.locator('[data-co="1391"]').innerText()), 'every company, with what to export');
   },
   'months: the picker, wheel, no data': async t => {
