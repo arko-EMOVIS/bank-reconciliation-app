@@ -12,6 +12,7 @@ import { undoToast, type ToastFn } from './UndoBar';
 import { MoreButton } from './Shell';
 import { desktop, useUpdate } from './desktop';
 import { Btn, initialsOf } from './parts';
+import type { Color } from './color';
 
 const R = ({ a, b, bad, children, testId }: { a: string; b?: ReactNode; bad?: boolean; children?: ReactNode; testId?: string }) => <div className="x-sr" data-testid={testId}><span className="tx"><b>{a}</b>{b && <small className={bad ? 'bad' : undefined}>{b}</small>}</span>{children}</div>;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -25,8 +26,8 @@ function Txt({ label, value, save, gl, place, off, norm = v => v.trim() }: { lab
 }
 
 /** v12 – people, backups, companies and preferences, side by side. Everything saves as it changes. */
-export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: ToastFn; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
-  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} />{desktop && <AppVersion />}</div></div>;
+export function Settings({ s, toast, theme, setTheme, color, askRestore }: { s: Store; toast: ToastFn; color: Color; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
+  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} color={color} />{desktop && <AppVersion />}</div></div>;
 }
 
 function People({ s, toast }: { s: Store; toast: ToastFn }) {
@@ -134,12 +135,13 @@ function Company({ e, off }: { e: Entity; off: boolean }) {
       <Txt label="Assignment" value={e.fxAssignment} off={off} save={v => set({ fxAssignment: or(v) })} /><Txt label="Cost Center" value={e.fxCostCenter} off={off} norm={costObj} save={v => set({ fxCostCenter: or(v) })} /><Txt label="WBS Element" value={e.fxWbs} off={off} norm={costObj} save={v => set({ fxWbs: or(v) })} /></div></div>);
 }
 
-function Prefs({ s, theme, setTheme }: { s: Store; theme: string; setTheme: (t: string) => void }) {
+function Prefs({ s, theme, setTheme, color }: { s: Store; color: Color; theme: string; setTheme: (t: string) => void }) {
   const list = orderedEntities(s.entities, s.prefs.companyOrder), [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState<string | null>(null);
   const move = (code: string, to: number) => { const c = list.map(e => e.code), from = c.indexOf(code); if (from < 0 || to < 0 || to >= c.length || from === to) return; c.splice(to, 0, c.splice(from, 1)[0]); store.setPrefs({ companyOrder: c }); };
   return (
     <section className="x-pane" aria-label="Preferences" data-testid="preferences"><div className="x-head"><h3>Preferences</h3></div>
       <R a="Theme"><InkGroup label="Theme" value={theme} onChange={setTheme} options={[{ id: 'auto', label: 'Automatic' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} /></R>
+      <R a="Color"><InkGroup label="Color" value={color} onChange={c => store.setPrefs({ color: c })} options={[{ id: 'pink', label: 'Emovis Pink' }, { id: 'mono', label: 'Monochrome' }]} /></R>
       <R a="Text on Clearing Lines"><Box className="x-wide"><input type="text" key={s.prefs.clearingText ?? ''} aria-label="Text on Clearing Lines" defaultValue={s.prefs.clearingText || DEFAULT_CLEARING_TEXT} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={e => { const v = e.target.value.trim(); if (v !== (s.prefs.clearingText || DEFAULT_CLEARING_TEXT)) store.setPrefs({ clearingText: v || undefined }); }} /></Box></R>
       <R a="Company Order" b="How they are listed everywhere. Drag, or use the arrows">{s.prefs.companyOrder && <Btn onClick={() => store.setPrefs({ companyOrder: undefined })}>Reset</Btn>}</R>
       <ul className="x-order" data-testid="company-order">{list.map((e, i) => <li key={e.code} draggable data-drag={drag === e.code || undefined} data-over={(over === e.code && drag && drag !== e.code) || undefined}

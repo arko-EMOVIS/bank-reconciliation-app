@@ -29,6 +29,7 @@ import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
 import { OpenItems } from './OpenItems';
 import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
+import { useColor } from './color';
 
 type View = 'dashboard' | 'import' | 'reconcile' | 'bank' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
 const TITLES: Record<View, string> = { dashboard: 'Overview', import: 'Import', reconcile: 'Match', bank: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
@@ -89,7 +90,7 @@ export default function App() {
   // Orion's top app bar: solid at rest, docked glass while the content is scrolled under it (data-scrolled; Orion's glass.css draws it)
   const [barScrolled, setBarScrolled] = useState(false);
   const pendingScroll = useRef<number | null>(null);
-  const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
+  const [theme, setTheme, isDark] = useTheme(s.prefs.theme), color = useColor(s.prefs.color);
   useEffect(() => { desktop?.setDark(isDark); }, [isDark]);
   useEffect(() => { if (ready) keepPlace({ view: viewRaw, entity, ym }); }, [viewRaw, entity, ym, ready]);
   const toast = useToast(() => store.undoSteps[0]);
@@ -304,7 +305,7 @@ export default function App() {
             onGoTo={(e, id) => { const t = store.state.bank.find(b => b.id === id); if (t) setYm(recMonth(t, store.state.meta)); openTxn(e, id); }} />}
           {view === 'rules' && <Rules s={s} toast={toast.show} />}
           {view === 'vendors' && <Payees s={s} toast={toast.show} />}
-          {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} askRestore={f => void askRestore(f)} />}
+          {view === 'settings' && <Settings s={s} toast={toast.show} theme={theme} setTheme={setTheme} color={color} askRestore={f => void askRestore(f)} />}
         </div>
       </main>
       <UnmatchConfirm toast={toast.show} />

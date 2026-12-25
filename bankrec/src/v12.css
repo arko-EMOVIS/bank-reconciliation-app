@@ -12,6 +12,11 @@
   --s4-color-warning: var(--md-sys-color-primary); --s4-color-warning-container: var(--md-sys-color-secondary-container); --s4-color-on-warning-container: var(--md-sys-color-on-secondary-container);
 }
 :root[data-theme="dark"] { --x-card: var(--md-sys-color-surface-container); }
+/* Settings → Color → Monochrome (src/color.ts): without the pink, what still needs the person is told apart by a darker grey and weight. Red stays for real problems. */
+:root[data-mono] { --x-pink: color-mix(in oklab, var(--x-c) 14%, transparent); --s4-color-warning-container: color-mix(in oklab, var(--x-c) 22%, var(--x-card)); --s4-color-on-warning-container: var(--x-c);
+  --s4-color-nav-selected: var(--md-sys-color-primary); --s4-color-on-nav-selected: var(--md-sys-color-on-primary); }
+:root[data-mono] .x-brand img { filter: grayscale(1) contrast(1.25); } :root[data-mono][data-theme="dark"] .x-brand img { filter: grayscale(1) contrast(1.25) invert(1); }
+:root[data-mono] :not([aria-current="page"]) > .x-mark[data-s="open"]:not(:empty) { background: var(--x-p); color: var(--md-sys-color-on-primary); }
 
 /* ---- shell ---- */
 /* Windows keeps scrollbars in view: thin, grey, and never a sideways one by accident */

@@ -194,6 +194,8 @@ export interface KnownItem { id: string; label: string; cents: number; note?: st
 
 export interface Prefs {
   theme?: 'auto' | 'light' | 'dark';
+  /** the accent: Emovis pink (default) or monochrome */
+  color?: 'pink' | 'mono';
   backupEvery?: number;      // remind to download a backup after this many changes
   backupRequired?: number;   // after this many changes the app stops until you save a backup (a forced checkpoint)
   clearingText?: string;     // text on clearing lines
