@@ -461,3 +461,8 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - Files dropped on any screen go to Import. A message about an older change no longer offers an Undo that would undo something else.
 - Checks: 37 one-after-another browser scripts replaced by `scripts/ui/` (side by side, about a minute); data checks run side by side (`scripts/data.mjs`).
 - Removed: `ImportDialog.tsx`, `RulesSettings.tsx`, `Unmatched.tsx`, `Vendors.tsx`, the old parts of `JeSection.tsx` and `ui.tsx`.
+
+## v12.1.0 (2026-12-25) – the Windows app, which updates itself
+- `bankrec/desktop/` brought over from the `windows-app` branch and onto v12: own top strip in the app's light or dark colour, opens at the size and place it was closed at (first time: full screen) and on the last screen, company and month; right-click menu in text boxes. New: `updates.cjs` (electron-updater on this repo's GitHub Releases), "Restart to Update" in the side menu, Settings → App Updates (version, Check Now, Automatic Updates on or off, Earlier Versions), Open Folder for the data and the automatic backups. Details in `NOTES.md`.
+- `checks.yml`: `desktop-check` (Linux, real window) and `windows-installer` (builds, installs, updates for real, checks the data); the release carries the installer, its blockmap and `latest.yml` beside the HTML file.
+- Fixed: with scrollbars that take room (Windows), Settings had a sideways scrollbar at 1280 wide and Rules at 1920. Scrollbars are thin and grey everywhere. The browser checks now run with scrollbars showing and fail on a sideways one.

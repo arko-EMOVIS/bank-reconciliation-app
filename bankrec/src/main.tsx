@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { Layer } from './ui';
 import { store } from './store';
+import { startDesktop } from './desktop';
 import { askHandOver, onHandOverRequest, takeLock } from './single';
 import './orion/orion.core.min.css'; // Orion 2.2.1 (vendored, see src/orion/README.md): layered, so styles.css wins
 import './orion/orion.data.min.css'; // Orion's data pack: the data table (.s4-table), its sort buttons, figures and hero amounts (.s4-amount)
@@ -36,7 +37,7 @@ addEventListener('click', e => {
 }, true);   // capture: rows and the SAP Document box stop the click's bubbling (so a click in them doesn't select the row), which hid it from a bubbling listener
 
 const root = createRoot(document.getElementById('root')!);
-const start = () => { onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
+const start = () => { startDesktop(); onHandOverRequest(() => store.handOver()); root.render(<StrictMode><App /></StrictMode>); };
 
 /** Shown instead of the app when another tab already has it open (#138). */
 function OtherTab() {

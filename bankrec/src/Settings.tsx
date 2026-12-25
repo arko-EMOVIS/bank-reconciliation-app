@@ -10,6 +10,7 @@ import { Box, Field, Icon, InkGroup, Modal, Select } from './ui';
 import { setTestMode, useTestMode } from './testMode';
 import { undoToast, type ToastFn } from './UndoBar';
 import { MoreButton } from './Shell';
+import { desktop, useUpdate } from './desktop';
 import { Btn, initialsOf } from './parts';
 
 const R = ({ a, b, bad, children, testId }: { a: string; b?: ReactNode; bad?: boolean; children?: ReactNode; testId?: string }) => <div className="x-sr" data-testid={testId}><span className="tx"><b>{a}</b>{b && <small className={bad ? 'bad' : undefined}>{b}</small>}</span>{children}</div>;
@@ -25,7 +26,7 @@ function Txt({ label, value, save, gl, place, off, norm = v => v.trim() }: { lab
 
 /** v12 – people, backups, companies and preferences, side by side. Everything saves as it changes. */
 export function Settings({ s, toast, theme, setTheme, askRestore }: { s: Store; toast: ToastFn; theme: string; setTheme: (t: string) => void; askRestore: (f: File) => void }) {
-  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} /></div></div>;
+  return <div className="x-set"><div><People s={s} toast={toast} /><Data s={s} toast={toast} askRestore={askRestore} /></div><div><Companies s={s} /><Prefs s={s} theme={theme} setTheme={setTheme} />{desktop && <AppVersion />}</div></div>;
 }
 
 function People({ s, toast }: { s: Store; toast: ToastFn }) {
@@ -68,13 +69,27 @@ function Data({ s, toast, askRestore }: { s: Store; toast: ToastFn; askRestore: 
         {canFile && <MoreButton label="Data File" items={() => [{ icon: 'save', label: 'Save to a New File', run: () => void store.linkNewFile().then(r => r === 'done' && toast('Saving to your data file from now on')).catch(() => undefined) },
           { icon: 'upload', label: 'Open a Data File', sub: 'Replaces what is open now', run: () => void store.openDataFile().then(r => r === 'done' && toast('Data file opened')).catch(e => { if (e?.name !== 'AbortError') toast(String(e.message || e)); }) },
           ...(sv.mode === 'file' ? [{ icon: 'x', label: 'Stop Using the File', run: () => void store.unlinkFile() }] : [])]} />}</R>
-      <R a="Kept in This Browser" testId="storage-protected" bad={sv.persisted === false || !!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : sv.persisted === undefined ? 'Nothing leaves this computer' : sv.persisted ? "Nothing leaves this computer, and the browser won't clear it" : 'The browser may clear it if the computer runs low on space. Keep backups'} />
+      {desktop ? <><R a="Kept on This Computer" testId="data-folder" bad={!!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : desktop.dataDir}><Btn onClick={() => void desktop!.openDataFolder()}>Open Folder</Btn></R>
+        <R a="Automatic Backups" testId="auto-backups" b="One copy a day, the last 30 kept. Restore opens them too"><Btn onClick={() => void desktop!.openBackupFolder()}>Open Folder</Btn></R></> :
+        <R a="Kept in This Browser" testId="storage-protected" bad={sv.persisted === false || !!sv.failed} b={sv.failed ? 'The last save failed. Save a backup now' : sv.persisted === undefined ? 'Nothing leaves this computer' : sv.persisted ? "Nothing leaves this computer, and the browser won't clear it" : 'The browser may clear it if the computer runs low on space. Keep backups'} />}
       <R a="Remind Me to Back Up" b="The app waits for a backup at the second number"><Select value={every} aria-label="Remind Me After" onChange={e => { const v = +e.target.value; store.setPrefs({ backupEvery: v, ...(must <= v ? { backupRequired: v * 2 } : {}) }); }}>{[10, 15, 20, 25, 40, 60].map(n => <option key={n} value={n}>{n} changes</option>)}</Select>
         <Select value={must} aria-label="Require a Backup After" onChange={e => store.setPrefs({ backupRequired: +e.target.value })}>{[...new Set([30, 50, 75, 100, 150, 250, must])].sort((a, b) => a - b).filter(n => n > every).map(n => <option key={n} value={n}>{n} changes</option>)}</Select></R>
       <R a="Test Mode" b="No backup reminders while you try things. Your data still changes" testId="test-mode-row"><Btn aria-pressed={test} onClick={() => setTestMode(!test)}>{test ? 'Turn Off' : 'Turn On'}</Btn></R>
       <R a="Delete All Data" b={`${plural(s.bank.length, 'bank transaction')}, ${plural(s.sap.length, 'SAP document')}, ${plural(s.rules.length + (s.payRules?.length ?? 0), 'rule')}`}><Btn data-testid="delete-all" onClick={() => setAsk(true)}>Delete</Btn></R>
       {ask && <Modal title="Delete All Data?" onClose={() => setAsk(false)} footer={<><Btn size="sm" onClick={() => setAsk(false)}>Cancel</Btn><Btn size="sm" onClick={() => void backup()}>Save a Backup First</Btn><Btn v="filled" size="sm" onClick={() => { store.reset(); setAsk(false); undoToast(toast)('All data deleted'); }}>Delete Everything</Btn></>}>
         <p>This removes every bank transaction, SAP document, rule, match, Journal Entry, payment and note. You can undo it right after, but save a backup first.</p></Modal>}
+    </section>);
+}
+
+/** Windows app only: which version this is, and how it gets new ones */
+function AppVersion() {
+  const u = useUpdate(), v = `Version ${desktop!.version}`, busy = u.status === 'checking' || u.status === 'downloading';
+  const says = { off: '', idle: '', checking: '. Looking for a new version', downloading: `. Downloading ${u.version}${u.percent ? `, ${u.percent}%` : ''}`, ready: `. ${u.version} is ready${u.auto ? ' and goes in when you close the app' : ''}`, current: '. This is the newest version', error: ". Couldn't look for a new version. It tries again later" }[u.status];
+  return (
+    <section className="x-pane" aria-label="App Updates" data-testid="app-updates"><div className="x-head"><h3>App Updates</h3></div>
+      <R a="Bank Reconciliation" b={v + says} testId="app-version">{u.status === 'ready' ? <Btn v="tonal" onClick={() => void desktop!.installUpdate()}>Restart to Update</Btn> : <Btn disabled={busy || u.status === 'off'} onClick={() => void desktop!.checkForUpdate()}>Check Now</Btn>}</R>
+      <R a="Automatic Updates" b={u.auto ? 'New versions download by themselves and go in when you close the app' : 'Off. This version stays until you update'} testId="auto-updates"><Btn aria-pressed={u.auto} onClick={() => void desktop!.setAutoUpdate(!u.auto)}>{u.auto ? 'Turn Off' : 'Turn On'}</Btn></R>
+      <R a="Earlier Versions" b="To go back: turn Automatic Updates off, then install the version you want"><Btn onClick={() => void desktop!.openReleases()}>Open the List</Btn></R>
     </section>);
 }
 

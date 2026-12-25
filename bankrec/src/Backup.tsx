@@ -1,3 +1,4 @@
+import { desktop, useUpdate } from './desktop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_BACKUP_EVERY, DEFAULT_BACKUP_REQUIRED, store, useBackupState, useSaveState } from './store';
@@ -60,7 +61,7 @@ export function BackupButton({ every, toast, onRestore, rail }: { /** v12: the f
     return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key); if (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement)) btn.current?.focus({ preventScroll: true }); };
   }, [open]);
   const sv = useSaveState();
-  const where = sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : 'Saved in this browser only';
+  const where = sv.failed || sv.conflict ? 'Last changes NOT saved' : sv.mode === 'file' ? `Saving to ${sv.fileName}` : desktop ? 'Saved on this computer' : 'Saved in this browser only';
   const last = b.lastAt ? `Last saved ${when(b.lastAt)} · ${b.changes} change${b.changes === 1 ? '' : 's'} since` : 'No backup saved yet';
   return (<>
     {rail ? <button ref={btn} type="button" className="x-foot" data-due={due ? '' : undefined} aria-label={b.changes > 0 ? `Backup, ${b.changes} ${b.changes === 1 ? 'change' : 'changes'} since the last backup` : 'Backup'} aria-haspopup="menu" aria-expanded={open} title={last} onClick={() => setOpen(o => !o)}>
@@ -165,4 +166,12 @@ export function BackupRequired({ hasData, required = DEFAULT_BACKUP_REQUIRED, to
       
     </Layer>
   );
+}
+
+/** Windows app: a new version is downloaded and waits. It goes in by itself when the app closes; this does it now. */
+export function UpdateButton() {
+  const u = useUpdate(), [going, setGoing] = useState(false);
+  if (!desktop || u.status !== 'ready') return null;
+  return <button type="button" className="x-foot" data-testid="update-ready" disabled={going} onClick={() => { setGoing(true); void desktop!.installUpdate().finally(() => setGoing(false)); }}>
+    <Icon name="down" /><span className="x-two"><b>{going ? 'Updating' : 'Restart to Update'}</b><small>Version {u.version} is ready</small></span></button>;
 }

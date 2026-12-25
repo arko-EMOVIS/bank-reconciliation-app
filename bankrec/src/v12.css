@@ -14,12 +14,17 @@
 :root[data-theme="dark"] { --x-card: var(--md-sys-color-surface-container); }
 
 /* ---- shell ---- */
+/* Windows keeps scrollbars in view: thin, grey, and never a sideways one by accident */
+.x-app, .x-app * { scrollbar-color: var(--x-f2) transparent; } .x-app :is(.x-rail-scroll, .x-set, .x-doc, .x-scroll, .x-scroll-x, .content, .x-pane) { scrollbar-width: thin; }
+/* the Windows app: a strip to drag the window by, with Windows' own buttons over its right end */
+.x-strip { position: fixed; inset: 0 0 auto; height: 32px; z-index: 1; app-region: drag; } .x-app[data-desk] { padding-top: 32px; box-sizing: border-box; }
+.x-app[data-desk] .x-rail { padding-top: 4px; } .x-app[data-desk] .x-bar { padding-top: 4px; }
 .x-app { display: grid; grid-template-columns: 256px minmax(0, 1fr); height: 100vh; height: 100dvh; background: var(--bg); color: var(--x-c); font-size: 14px; line-height: 20px; }
 .x-app.phone { grid-template-columns: minmax(0, 1fr); }
 .x-app b { font-weight: 550; } .x-app small { font-size: 12px; line-height: 16px; }
 .x-grow { flex: 1; }
 .x-rail { display: flex; flex-direction: column; min-height: 0; padding: 20px 0 12px; }
-.x-rail-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 12px; scrollbar-width: thin; }
+.x-rail-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 2px 0 12px; scrollbar-gutter: stable; }
 .x-rail h2 { font-size: 12px; line-height: 16px; font-weight: 550; color: var(--x-q); padding: 20px 12px 6px; margin: 0; }
 .x-brand { display: flex; align-items: center; gap: 10px; padding: 0 22px 18px; font-size: 15px; } .x-brand img { width: 28px; height: 28px; }
 .x-app button.x-nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; flex: none; }
@@ -229,3 +234,7 @@ dialog.modal.x-pal { margin-block: 11vh auto; inset-block: 0 auto; translate: no
 .x-copies .copycell .v, .x-copies .s4-copy-value { white-space: nowrap; } .doc-chip { white-space: nowrap; }
 .x-app .x-cos :is(th, td):last-child { padding-right: 18px; }
 @media (max-width: 1500px) { .x-app .x-cell { gap: 7px; padding: 0 4px; font-size: 12.5px; } .x-grid[data-testid="stands"] :is(th, td) { padding-inline: 2px; } .x-grid[data-testid="stands"] th:not(:first-child, .r) { padding-left: 6px; } .x-grid[data-testid="stands"] :is(th, td):first-child { padding-left: 20px; } .x-grid[data-testid="stands"] :is(th, td):last-child { padding-right: 20px; } .x-copies[data-page] { grid-template-columns: auto minmax(0, 1fr) auto; } .x-app .x-copies[data-page] .s4-copy { padding-inline: 12px; } .x-app .x-cos .s4-button { padding-inline: 0; } }
+
+@media (max-width: 1180px) { .x-set { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1500px) { .x-app .x-cos :is(th, td) { padding-inline: 6px; } }
+@media (min-width: 1501px) { .x-rules .x-tb th:nth-child(4) { width: 84px; } }

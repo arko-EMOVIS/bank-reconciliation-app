@@ -476,7 +476,7 @@ class AppStore {
     // #171 – never overwrite or replace by clock order: read the file, and when it differs the user chooses
     let f: File, txt: string;
     try { f = await this.handle.getFile(); txt = await f.text(); }
-    catch (e) { this.save = { ...this.save, error: `The data file couldn't be read (${String((e as Error)?.message || e)}) – changes are saved in this browser only` }; this.emit(); return; }
+    catch (e) { this.save = { ...this.save, error: `The data file couldn't be read (${String((e as Error)?.message || e)}) – changes are saved on this computer only` }; this.emit(); return; }
     this.fileStamp = f.lastModified;
     if (txt.trim()) {
       let file: Store | null = null, fileError: string | undefined;

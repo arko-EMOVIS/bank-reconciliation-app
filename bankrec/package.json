@@ -1,7 +1,7 @@
 {
   "name": "bankrec",
   "private": true,
-  "version": "12.0.0",
+  "version": "12.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,9 @@
     "answer-key": "tsx scripts/answer_key.ts",
     "check:data": "node scripts/data.mjs",
     "check:ui": "node scripts/ui/run.mjs",
-    "icons": "node scripts/mkicons.cjs"
+    "icons": "node scripts/mkicons.cjs",
+    "desktop:check": "npm --prefix desktop run check",
+    "desktop:build": "node desktop/prepare.cjs && npm --prefix desktop run dist"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

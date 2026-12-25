@@ -2,6 +2,7 @@
 import { P_OUT } from '../paths.mjs';
 const LOOK = () => { const bad = [], vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const de = document.documentElement; if (de.scrollWidth > innerWidth + 1) bad.push(`page scrolls sideways ${de.scrollWidth}`);
+  for (const e of document.querySelectorAll('.x-app *')) if (!(innerWidth < 1200 && e.matches('.x-scroll-x')) && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.clientWidth && e.scrollWidth > e.clientWidth + 1) bad.push(`sideways scrollbar: ${e.className} ${e.scrollWidth}>${e.clientWidth}`);
   // amounts and SAP numbers are never shortened
   for (const e of document.querySelectorAll('.num, td.r, .x-app h2, .x-app h3, th, button')) { if (!vis(e) || e.closest('[aria-hidden=true]')) continue; const c = getComputedStyle(e); if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && c.overflowX !== 'visible') bad.push(`cut off: ${e.className || e.tagName} "${(e.innerText || '').slice(0, 30)}" ${e.scrollWidth}>${e.clientWidth}`); }
   for (const e of document.querySelectorAll('.x-app .x-pane, .x-app .x-list')) { const r = e.getBoundingClientRect(); if (r.right > innerWidth + 1) bad.push(`outside the window: ${e.className}`); }

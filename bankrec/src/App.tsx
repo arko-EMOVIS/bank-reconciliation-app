@@ -1,3 +1,4 @@
+import { desktop, HERE, keepPlace, lastPlace } from './desktop';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { store, useSaveState, useStore } from './store';
 import { computeEntity } from './compute';
@@ -23,7 +24,7 @@ import { Import, dropFiles } from './Import';
 import { Find } from './Find';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
-import { BackupBanner, BackupButton, BackupRequired, RestoreModal } from './Backup';
+import { BackupBanner, BackupButton, UpdateButton, BackupRequired, RestoreModal } from './Backup';
 import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
 import { OpenItems } from './OpenItems';
 import { UnmatchConfirm } from './Unmatch';
@@ -53,7 +54,8 @@ export default function App() {
   useFocusGuard(); // Orion 0065 / 0076: no flow leaves focus on <body>
   const s = useStore();
   const sv = useSaveState();
-  const [viewRaw, setView] = useState<View>('dashboard');
+  const last = useRef(lastPlace()).current;
+  const [viewRaw, setView] = useState<View>(last.view && last.view !== 'import' && last.view in TITLES ? last.view as View : 'dashboard');
   // #55 – phones get a read-only Dashboard overview; everything else needs a computer
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
   useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
@@ -61,10 +63,10 @@ export default function App() {
   // Orion's Switch: a screen comes in from the side of the menu you moved to (down the menu = from the right); the first screen only fades
   const lastView = useRef(view), switchDir = useRef(0);
   if (lastView.current !== view) { switchDir.current = Math.sign(NAV_ORDER.indexOf(view) - NAV_ORDER.indexOf(lastView.current)); lastView.current = view; }
-  const [entity, setEntity] = useState<string>('');
+  const [entity, setEntity] = useState<string>(last.entity ?? '');
   const wheelLock = useRef(false);
   const [wheeling, setWheeling] = useState(false); const wheelOff = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [ym, setYm] = useState<string>('');
+  const [ym, setYm] = useState<string>(last.ym ?? '');
   const [find, setFind] = useState(false);
   const [restore, setRestore] = useState<{ text: string; name: string } | null>(null);
   const [unmatched, setUnmatched] = useState<{ person?: string } | null>(null);
@@ -88,6 +90,8 @@ export default function App() {
   const [barScrolled, setBarScrolled] = useState(false);
   const pendingScroll = useRef<number | null>(null);
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
+  useEffect(() => { desktop?.setDark(isDark); }, [isDark]);
+  useEffect(() => { if (ready) keepPlace({ view: viewRaw, entity, ym }); }, [viewRaw, entity, ym, ready]);
   const toast = useToast(() => store.undoSteps[0]);
   useEffect(() => onCopyFail(m => toast.show(m)), []); // eslint-disable-line react-hooks/exhaustive-deps -- Orion 0073: a refused copy is said
   const testMode = useTestMode();
@@ -234,18 +238,19 @@ export default function App() {
   const canExport = !!data && data.rows.length > 0 && ['reconcile', 'bank', 'dashboard', 'tieout', 'clearing', 'jes', 'payments', 'ledger'].includes(view);
 
   return (
-    <div className={`x-app${phone ? ' phone' : ''}`}>
+    <div className={`x-app${phone ? ' phone' : ''}`} data-desk={desktop ? '' : undefined}>
+      {desktop && <div className="x-strip" aria-hidden />}
       {/* Orion 0084: the first Tab stop skips the menu; Enter focuses main and leaves the address alone */}
       <a className="s4-skip-link" href="#main" data-testid="skip-link" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus({ preventScroll: true }); }}>Skip to Content</a>
       {!phone && <Rail all={all} view={view} entity={entity} perEntity={PER_ENTITY.includes(view)} go={v => goNav(v as View)} openCompany={openCompany} openImport={() => openImport()}
-        foot={<BackupButton rail every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} />} />}
+        foot={<><UpdateButton /><BackupButton rail every={s.prefs.backupEvery} toast={toast.show} onRestore={f => void askRestore(f)} /></>} />}
       <main id="main" className="main" tabIndex={-1}>
         <BackupBanner hasData={s.bank.length > 0} every={s.prefs.backupEvery} required={s.prefs.backupRequired} />
         {sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data was changed somewhere else – reload to see the latest.</b> Your last change was not saved.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => location.reload()}>Reload</button></div>}
-        {sv.failed && !sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your last changes are NOT saved – save a backup now.</b> The browser refused to save ({sv.failed}).</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
-        {sv.needsPermission && !sv.error && <div className="banner s4-banner" data-tone="warning"><span className="banner-text">Your data file needs permission again this session. Changes are saved in this browser only until you reconnect.</span> <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
-        {sv.needsPermission && sv.error && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved in this browser only.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
-        {sv.backupFailed && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>The backup count could not be saved</b> – the browser's storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</span></div>}
+        {sv.failed && !sv.conflict && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your last changes are NOT saved – save a backup now.</b> {desktop ? 'The computer' : 'The browser'} refused to save ({sv.failed}).</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.downloadBackup()}>Save a Backup</button></div>}
+        {sv.needsPermission && !sv.error && <div className="banner s4-banner" data-tone="warning"><span className="banner-text">Your data file needs permission again this session. Changes are saved {HERE} only until you reconnect.</span> <button className="btn sm s4-button" data-variant="elevated" data-color="neutral" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.needsPermission && sv.error && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>Your data file is not being updated.</b> {sv.error}. Changes are saved {HERE} only.</span> <button className="btn sm primary s4-button" data-variant="filled" data-size="xs" onClick={() => void store.reconnect()}>Reconnect</button></div>}
+        {sv.backupFailed && <div className="banner bad s4-banner" data-tone="error" role="alert"><span className="banner-text"><b>The backup count could not be saved</b> – the storage is full or blocked, so the "changes since your last backup" number may be wrong after a reload. Save a backup to be safe.</span></div>}
         <header className="x-bar" data-scrolled={barScrolled ? '' : undefined}>
           {back.length > 0 && !phone && <button className="s4-icon-button" onClick={goBack} aria-label={`Back to ${TITLES[back[back.length - 1].view]}`} title={`Back to ${TITLES[back[back.length - 1].view]} (Alt+←)`} data-testid="back"><Icon name="back" /></button>}
           <div className="x-ttl"><h1>{TITLES[view]}</h1><p>{PER_ENTITY.includes(view) ? `${ent?.name ?? ''} · ${entity} · ${ent?.currency ?? ''}` : SUB[view]}</p></div>

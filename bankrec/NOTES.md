@@ -12,10 +12,14 @@ How the app works now and how to check it. Per-version detail (file/function/CSS
 - Stack: React 19, TypeScript, Vite 8 + vite-plugin-singlefile, ExcelJS (export), SheetJS `xlsx` 0.20.3 from cdn.sheetjs.com (import), tsx for scripts, playwright-core for browser checks.
 
 ## What exists
-Single-file offline web app (React + TypeScript + Vite), named **Bank Reconciliation** (~2 MB incl. ExcelJS and the embedded Inter font, no network calls). Data lives in the browser (IndexedDB), in downloaded backup files (`Bank-Reconciliation-backup-….json`), and optionally in a linked JSON data file. A Windows (Electron) wrapper exists but is parked on the `windows-app` branch. emovis theme: logo, buttons #ce0057 with a solid darker border and pink glow, plain light / monochrome dark background, themed dropdowns. App font: Inter (embedded, SIL OFL) with open digits (ss01) + flat-top 3 (cv09) and tabular figures on all numbers. All Excel output in Aptos Narrow.
+Single-file offline web app (React + TypeScript + Vite), named **Bank Reconciliation** (~2 MB incl. ExcelJS and the embedded Inter font, no network calls). Data lives in the browser (IndexedDB), in downloaded backup files (`Bank-Reconciliation-backup-….json`), and optionally in a linked JSON data file. The same file also ships as a Windows app (next section). emovis theme: logo, buttons #ce0057 with a solid darker border and pink glow, plain light / monochrome dark background, themed dropdowns. App font: Inter (embedded, SIL OFL) with open digits (ss01) + flat-top 3 (cv09) and tabular figures on all numbers. All Excel output in Aptos Narrow.
 
-## Windows app (v9.14, #211; wanted again since 2026-12-24)
-The owner asked for a desktop app that updates itself. The finished Electron wrapper is on branch `windows-app` (`bankrec/desktop/`, `src/desktop.ts`); it is next after v12.
+## Windows app (v12.1, first built in v9.14 #211)
+`bankrec/desktop/` wraps the single file in Electron: `main.cjs` (window, data folder, saving before it closes), `updates.cjs`, `settings.cjs` (window size, theme colour, automatic updates: `window.json`), `backups.cjs`, `preload.cjs` (`window.bankrecDesktop`); `src/desktop.ts` is the page's side. In a browser none of it runs.
+- **Data**: `%APPDATA%\BankRec` (IndexedDB), apart from the browser's: moving over is Save a Backup in the browser, Restore in the app. One automatic backup a day in `Backups\`, the last 30 kept. Uninstalling keeps the data.
+- **Updates**: electron-updater reads `latest.yml` on this repo's newest GitHub Release (no key needed, so **it works only while the repo is public**; if it goes private the app keeps working but stops updating). It looks at start and every 4 hours, downloads, and installs when the app closes, or at once from "Restart to Update" (side menu, Settings → App Updates). Automatic Updates can be turned off there, which is how to stay on an older version. A new version number is what makes an update: bump `package.json` in every batch.
+- **Installer**: per user, no admin rights, unsigned (Windows shows "Windows protected your PC" on the first install: More Info, Run Anyway).
+- **Checks**: `npm run desktop:check` (after `node desktop/prepare.cjs`; needs `npm ci --prefix desktop` and a display, `xvfb-run -a`). On Windows, CI also installs the installer, updates it to a test build and checks that the data is kept (`desktop/check_update.cjs`). The release waits for both.
 
 ## The month-end workflow (v4, matches how the user works)
 1. **Import** bank + SAP GL exports.

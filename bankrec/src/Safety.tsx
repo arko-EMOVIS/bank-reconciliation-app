@@ -1,3 +1,4 @@
+import { desktop } from './desktop';
 import { useState } from 'react';
 import { store, useBackupAsk, useBackupState, useChoice, useSaveState, type DataChoice } from './store';
 import { summarize, type StoreSummary } from './core/compare';
@@ -34,8 +35,8 @@ const ROWS: { label: string; get: (s: StoreSummary) => string | number }[] = [
 ];
 
 const HEAD: Record<DataChoice['kind'], string> = {
-  startup: 'Your Browser and Your Data File Differ',
-  reconnect: 'Your Browser and Your Data File Differ',
+  startup: desktop ? 'This App and Your Data File Differ' : 'Your Browser and Your Data File Differ',
+  reconnect: desktop ? 'This App and Your Data File Differ' : 'Your Browser and Your Data File Differ',
   open: 'Open a Data File',
   link: 'This File Already Has Data',
 };
@@ -77,16 +78,16 @@ function ChoiceBody({ c, toast }: { c: DataChoice; toast: (m: string) => void })
   return (
     <Modal panel title={HEAD[c.kind]} wide onClose={() => void done('cancel')}
       footer={<>
-        <button className="btn s4-button" data-variant="elevated" data-color="neutral" disabled={busy} onClick={() => void done('cancel')}>{c.kind === 'open' || c.kind === 'link' ? 'Cancel' : 'Keep Working in the Browser for Now'}</button>
+        <button className="btn s4-button" data-variant="elevated" data-color="neutral" disabled={busy} onClick={() => void done('cancel')}>{c.kind === 'open' || c.kind === 'link' ? 'Cancel' : desktop ? 'Keep Working Without the File for Now' : 'Keep Working in the Browser for Now'}</button>
         {c.kind !== 'open' && <button className="btn s4-button" data-variant="elevated" data-color="neutral" disabled={busy || blockedFile} data-testid="use-browser" title={blockedFile ? 'Save a backup of both first, or tick that you don\'t need the file\'s data' : undefined} onClick={() => void done('browser')}>Use My Browser Copy (Replaces the File)</button>}
         {c.file && <button className="btn primary s4-button" data-variant="filled" disabled={busy || blocked} data-testid="use-file" title={blocked ? 'Save a backup first, or tick that you don\'t need your current data' : undefined} onClick={() => void done('file')}>{c.kind === 'open' ? 'Replace My Current Data With This File' : 'Use the File\'s Copy (Replaces My Browser Copy)'}</button>}
       </>}>
       {c.kind === 'open' && <div className="muted">Opening <b>{c.fileName}</b> replaces everything in the app with what is in the file, and saves to that file from then on.</div>}
       {c.kind === 'link' && <div className="muted"><b>{c.fileName}</b> already holds data. Saving to it from now on would overwrite it with what is in the app.</div>}
-      {(c.kind === 'startup' || c.kind === 'reconnect') && <div className="muted">What this browser has saved is different from <b>{c.fileName}</b> – someone may have saved the file from another computer, or you worked here while it was disconnected. Pick the copy to keep; the other one is replaced.</div>}
+      {(c.kind === 'startup' || c.kind === 'reconnect') && <div className="muted">What {desktop ? 'this app' : 'this browser'} has saved is different from <b>{c.fileName}</b> – someone may have saved the file from another computer, or you worked here while it was disconnected. Pick the copy to keep; the other one is replaced.</div>}
       {c.fileError && <div className="badge b-bad s4-banner ws-normal p-2-3" data-tone="error">The file couldn't be read as a data file: {c.fileError}</div>}
       <div className="cmp" data-testid="choice-compare">
-        <span /><b>In This Browser</b><b>{c.fileName}</b>
+        <span /><b>{desktop ? 'In This App' : 'In This Browser'}</b><b>{c.fileName}</b>
         {ROWS.map(r => (<span key={r.label} className="cmp-row">
           <span className="k">{r.label}</span>
           <span className={`num ${diff(r.get, r.label) ? 'c-warn' : ''}`}>{r.get(cur)}</span>
@@ -124,8 +125,8 @@ export function UnreadableScreen({ toast }: { toast: (m: string) => void }) {
       {!restore && <Layer kind="dialog" alert labelledBy="unr-t" describedBy="unr-d" className="block-modal">
           <h2 className="s4-dialog-headline" id="unr-t">Your Saved Data Couldn't Be Read</h2>
           <div className="body s4-dialog-content">
-            <p id="unr-d">This browser has data saved for the app, but it could not be opened ({u.reason}). Nothing has been changed or deleted, and <b>nothing will be saved until you choose</b> – if you start with new data now, it would replace the unreadable copy for good.</p>
-            <p>Best option: restore your latest backup (or your data file – it is the same kind of file). {u.kept ? 'A copy of the unreadable data was kept under a separate name in this browser.' : ''}</p>
+            <p id="unr-d">{desktop ? 'This computer' : 'This browser'} has data saved for the app, but it could not be opened ({u.reason}). Nothing has been changed or deleted, and <b>nothing will be saved until you choose</b> – if you start with new data now, it would replace the unreadable copy for good.</p>
+            <p>Best option: restore your latest backup (or your data file – it is the same kind of file). {u.kept ? 'A copy of the unreadable data was kept under a separate name.' : ''}</p>
             {confirmEmpty && <div className="badge b-warn s4-banner ws-normal p-2-3" data-tone="warning">The unreadable copy is replaced as soon as you import or change anything. Download the raw data first if you might still need it.</div>}
           </div>
           <footer className="wrap s4-dialog-actions">
