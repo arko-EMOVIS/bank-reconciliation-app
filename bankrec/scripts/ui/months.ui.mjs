@@ -48,6 +48,13 @@ export const flows = {
     const why = p.getByTestId('why-bank'); await why.waitFor(); await box.blur(); await t.undo(); await t.until(async () => await why.count() === 0, 'it comes with the difference and goes with it');
     await p.getByTestId('import').click(); const n = p.getByTestId('next-files'); await n.waitFor(); ok(await n.locator('tbody tr').count() === 4 && /Bank file from 9\/28/.test(await n.locator('[data-co="1391"]').innerText()), 'every company, with what to export');
   },
+  'overview: month by month': async t => {
+    const { p, ok } = t, box = p.getByTestId('trends'), row = ym => box.locator(`tr[data-ym="${ym}"]`), big = async id => (await p.locator(`.x-page [data-figure="${id}"] strong`).innerText()).trim();
+    const same = async (ym, what) => { const r = await row(ym).innerText(); ok(r.includes(await big('in')) && r.includes(await big('out')) && r.includes(await big('cash')), what); };
+    await box.waitFor(); ok(await box.locator('tbody tr').count() === 3 && await row('2026-09').getAttribute('data-on') === 'true', 'every month, this one marked'); await same('2026-09', 'the same numbers as above');
+    ok(/2 of 3/.test(await row('2026-08').innerText()), 'a month without every company says so'); await row('2026-08').click(); await t.until(async () => await row('2026-08').getAttribute('data-on') === 'true', 'a click goes to that month'); await same('2026-08', 'and its numbers are the same too');
+    await box.getByRole('combobox').click(); await p.getByRole('option', { name: 'Corvan Quebec' }).click(); ok(/CAD/.test(await box.innerText()) && !/ of 3/.test(await box.innerText()), 'one company, in its own currency');
+  },
   'months: the picker, wheel, no data': async t => {
     const { p, ok } = t; await t.co('1279', 'Match'); const m = p.getByRole('combobox', { name: 'Month' }); await m.click(); const l = await p.getByRole('option').allInnerTexts(); ok(l.length >= 3 && /2026/.test(l[0]), `months listed: ${l.join(', ')}`); await p.getByRole('option', { name: /Aug 2026/ }).click();
     await t.until(async () => /Aug 2026/.test(await m.innerText()), 'August'); await t.co('1391'); ok(/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'another company keeps the month'); await t.co('1279', 'Match'); await p.getByRole('combobox', { name: 'Month' }).hover(); await p.mouse.wheel(0, 120); await t.until(async () => !/Aug 2026/.test(await p.getByRole('combobox', { name: 'Month' }).innerText()), 'the wheel turns the month');

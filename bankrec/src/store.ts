@@ -526,7 +526,10 @@ class AppStore {
   }
   snoozeBackup() { this.backup = { ...this.backup, snoozeAt: this.backup.changes }; this.keep('backup', this.backup); this.emit(); }
   /** Read a backup without applying it (for the confirmation screen). */
-  peekBackup(txt: string) { return loadAny(txt); }
+  peekBackup(txt: string) {
+    if (this.diffTimer) { clearTimeout(this.diffTimer); this.recount(true); } // an edit just made counts at once: replacing the data must ask first
+    return loadAny(txt);
+  }
   /** Replace everything with a backup (any version). Undo-able. */
   importJson(txt: string): string[] {
     const r = loadAny(txt);

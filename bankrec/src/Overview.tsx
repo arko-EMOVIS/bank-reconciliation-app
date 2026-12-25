@@ -5,6 +5,7 @@ import { balancePoints, figures } from './core/figures';
 import { fmtDate, fmtMoney, monthLabel } from './core/util';
 import { Icon, Money } from './ui';
 import { Mark } from './Shell';
+import { Trends } from './Trends';
 import { FigurePanel, usePicked, type Picked } from './Figures';
 
 const day = (iso: string) => fmtDate(iso).replace(/\/\d{4}$/, '');
@@ -29,7 +30,7 @@ function nextUp(all: Progress[]): { p: Progress; s: Step; text: string } | undef
   }
 }
 
-export function Overview({ s, ym, all, phone, open, openTxn, openSap }: { s: Store; ym: string; all: Progress[]; phone?: boolean; open: (code: string, view: string) => void; openTxn: (entity: string, id: string) => void; openSap: (entity: string, id: string) => void }) {
+export function Overview({ s, ym, all, phone, open, openTxn, openSap, setYm }: { s: Store; ym: string; all: Progress[]; phone?: boolean; open: (code: string, view: string) => void; openTxn: (entity: string, id: string) => void; openSap: (entity: string, id: string) => void; setYm: (ym: string) => void }) {
   const cos = all.filter(p => !p.none);
   const m = useMemo(() => figures(all), [all]), [picked, pick] = usePicked(ym);
   if (!cos.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">Nothing in {monthLabel(ym)}</h2><div className="s4-empty-text">Pick another month at the top, or import this month's bank export.</div></div>;
@@ -71,6 +72,7 @@ export function Overview({ s, ym, all, phone, open, openTxn, openSap }: { s: Sto
             })()}</td>)}
             <td className={`r diff${p.diff || p.t?.bankCheck ? ' bad' : ''}`} title={!p.diff && p.t?.bankCheck ? 'Ties to SAP, but the bank transactions don\'t add up to the ending balance' : undefined}>{p.diff === undefined ? <span className="q">–</span> : <Money c={p.diff || p.t?.bankCheck || 0} plain />}</td></tr>)}</tbody></table></div>
       </section>
+      <Trends s={s} f={m} ym={ym} setYm={setYm} />
       <div className="x-duo">{([['Biggest Not in SAP Yet', 'Bank Transactions', m.un, true, 'Everything is in SAP.'], ['Biggest Open in SAP', 'No bank transaction yet', m.open, false, 'Every SAP Document is matched.']] as const).map(([h, sub, l, link, none]) => (
         <section key={h} className="x-pane"><div className="x-head"><h3>{h}</h3><span className="q">{sub}</span></div>
           {!l.length && <p className="x-none">{none}</p>}

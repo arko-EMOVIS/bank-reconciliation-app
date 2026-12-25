@@ -272,3 +272,9 @@ dialog.modal.x-pal { margin-block: 11vh auto; inset-block: 0 auto; translate: no
   .x-app .x-form .x-je[data-split] :is(th, td, .gl, .co, .as, .am, .ac) { width: auto; min-width: 0; height: auto; border: 0; grid-row: 1; } .x-app .x-form .x-je[data-split] tbody :is(td:nth-child(-n+2), .ac) { grid-row: 1 / 3; align-self: start; }
   .x-app .x-form .x-je[data-split] th:nth-child(4) { display: none; } .x-app .x-form .x-je[data-split] tbody td:nth-child(4) { grid-area: 2 / 3 / 3 / 6; }
 }
+/* Overview, month by month: the number, and a bar on the scale the column shares (Money In and Money Out share one) */
+.x-app .x-months tbody tr { cursor: pointer; } @media (hover: hover) { .x-app .x-months tbody tr:hover > td { background: var(--x-f1); } } .x-app .x-months tr[data-on] > td { background: var(--x-f1); } .x-app .x-months tr[data-on] .x-link { font-weight: 650; }
+.x-app .x-months :is(th, td) { padding-inline: 14px; } .x-app .x-months :is(th, td):first-child { padding-left: 24px; } .x-app .x-months :is(th, td):last-child { padding-right: 24px; } .x-months td { font-variant-numeric: tabular-nums; } .x-months .x-link { text-decoration: none; white-space: nowrap; }
+.x-tbar { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: linear-gradient(var(--x-bar), var(--x-bar)) left / var(--w) 100% no-repeat var(--x-f1); overflow: hidden; --x-bar: color-mix(in oklab, var(--x-c) 62%, var(--x-card)); } .x-tbar[data-k="out"] { --x-bar: color-mix(in oklab, var(--x-c) 34%, var(--x-card)); }
+.x-app.phone .x-months .net { display: none; } .x-app.phone .x-months :is(th, td) { padding-inline: 5px; font-size: 11.5px; letter-spacing: -.01em; } .x-app.phone .x-months .num { font-size: 11.5px; } .x-app.phone .x-months :is(th, td):first-child { padding-left: 16px; } .x-app.phone .x-months :is(th, td):last-child { padding-right: 12px; }
+.x-trends { overflow: hidden; }

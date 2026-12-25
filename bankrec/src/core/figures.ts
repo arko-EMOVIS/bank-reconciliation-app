@@ -1,5 +1,8 @@
 import { STATUS_LABEL } from './derive';
 import type { Progress } from './progress';
+import { closingBalance } from './tieout';
+import type { Store } from './types';
+import { monthOf } from './util';
 
 /** The Overview's numbers and what makes each of them up: the strip and the panel a click opens read the same lists, so they always agree. */
 export type FigureId = 'in' | 'out' | 'matched' | 'un' | 'open';
@@ -64,4 +67,15 @@ export function cashOf(ps: Progress[]): Cash {
   const c = { begin: add('begin'), in: add('in'), out: add('out'), end: add('end') };
   const later = ps.filter(p => p.bank !== undefined && p.bankAsOf).flatMap(p => { const r = p.data!.rows.filter(x => x.carried !== 'in' && x.txn.date > p.bankAsOf!); return r.length ? [{ name: p.ent.name, to: p.bankAsOf!, n: r.length, cents: r.reduce((a, x) => a + x.txn.cents, 0) }] : []; });
   return { points, ...c, off: c.end - c.begin - c.in + c.out, later };
+}
+
+export interface MonthLine { ym: string; in: number; out: number; /** balance at the end, missing when no company has one */ cash?: number; /** companies with anything in the month, and with a balance */ cos: number; withCash: number; /** the last transaction day */ to: string }
+/** Month by month for some companies in one currency, newest first. The same numbers as the Overview shows for that month, without working out every match. */
+export function monthLines(s: Store, codes: string[], max = 12): MonthLine[] {
+  const by = new Map<string, Map<string, Store['bank']>>();
+  for (const b of s.bank) if (codes.includes(b.entity)) { const ym = monthOf(b.date), m = by.get(ym) ?? new Map<string, Store['bank']>(); by.set(ym, m); const l = m.get(b.entity); if (l) l.push(b); else m.set(b.entity, [b]); }
+  return [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, max).map(([ym, m]) => {
+    const all = [...m.values()].flat(), cash = [...m].map(([code, l]) => closingBalance(s, code, ym)?.cents ?? l.filter(b => b.balanceCents !== undefined).sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.balanceCents).filter(c => c !== undefined);
+    return { ym, in: sum(all.filter(b => b.cents > 0)), out: -sum(all.filter(b => b.cents < 0)), cash: cash.length ? cash.reduce((a, c) => a + c, 0) : undefined, cos: m.size, withCash: cash.length, to: all.reduce((a, b) => (b.date > a ? b.date : a), '') };
+  });
 }

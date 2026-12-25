@@ -476,3 +476,5 @@ Phase 4 was cut short to save usage (owner, 2026-12-08); this version does the J
 - **Overview: every number opens what it is made of**, in place (`Figures.tsx`, `core/figures.ts`, `figures_check.ts`). "Biggest Open in SAP" now opens the SAP Document on Match, ticked, instead of the General Ledger.
 - Journal Entries: the GL account and the assignment show whole in their boxes (they were cut off); `visual:` now also looks inside the boxes.
 - **Month End: Worth Checking**, what explains a difference to the cent (`core/causes.ts`). **Import: What to Export Next** (`core/coverage.ts`). Both in `causes_check.ts`. A split Journal Entry on a laptop gives the text its own line.
+- **Overview: Month by Month**, money in, out, net and cash at the end, for all companies or one (`Trends.tsx`); `figures_check.ts` holds it to the Overview's own numbers.
+- Restore counts an edit made a moment before, so Replace never unlocks for an instant.
