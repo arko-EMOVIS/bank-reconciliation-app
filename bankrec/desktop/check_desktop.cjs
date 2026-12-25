@@ -121,7 +121,8 @@ const ok = (x, m) => { console.log((x ? '  ✓ ' : '  ✗ ') + m); if (!x) fail+
   await page.getByTestId('update-needs-key').click(); const keyRow = page.getByTestId('update-key'); await keyRow.getByRole('button', { name: 'Add' }).click();
   if (process.env.SHOTS) await page.getByTestId('app-updates').screenshot({ path: path.join(process.env.SHOTS, 'key-add.png') });
   const keyBox = page.getByLabel('Paste the Key'); await keyBox.fill('bad'); await keyBox.press('Enter'); await page.getByText('No good').waitFor(); ok(await keyBox.getAttribute('type') === 'password', 'a refused key says why; what is typed stays hidden');
-  await keyBox.fill('good'); await keyBox.press('Enter'); await keyRow.getByText('Works until May 4, 2031').waitFor(); ok(await keyBox.count() === 0 && await page.getByTestId('update-needs-key').count() === 0, 'a good key is saved and the notice goes away');
+  await keyBox.fill('good'); await keyBox.press('Enter'); await keyRow.getByText('Works until May 4, 2031').waitFor(); const gone = l => l.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);   // the box closes on the answer, just after the notice
+  ok(await gone(keyBox) && await gone(page.getByTestId('update-needs-key')), 'a good key is saved and the notice goes away');
   if (process.env.SHOTS) await page.getByTestId('app-updates').screenshot({ path: path.join(process.env.SHOTS, 'key-saved.png') });
 
   // an update that is ready: the notice in the side menu asks the main process to save and install
