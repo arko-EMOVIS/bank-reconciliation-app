@@ -1,4 +1,4 @@
-import type { Party, PayRule, Payment, Store } from './types';
+import type { Party, PayRule, Payment } from './types';
 import { hash } from './util';
 
 /** #239 – saved Vendors & Customers. A payment rule points to one (`PayRule.partyRef`) and keeps a copy of its name / ID / type, so

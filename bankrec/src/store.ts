@@ -5,7 +5,7 @@ import type { BankTxn, Coding, Entity, ImportResult, Party, PayRule, Payment, Pe
 import { linkTransfer, transferCoding, unlinkTransfer } from './core/transfers';
 import { withoutSap } from './core/removeSap';
 import { applyImport, findSapLines, newSapId, removedSapLines, type ImportReport } from './core/apply';
-import { saveFile, saveFileChecked } from './saveFile';
+import { saveFileChecked } from './saveFile';
 import { findParty, syncRules, upsertParty } from './core/parties';
 import { codingFromRule, newPayRule, newRuleFromCoding, payeeFor, proposeRulesFromRecWorkbook, ruleCompanies, ruleFor } from './core/rules';
 import type { RuleOpts, RuleProposal } from './core/rules';

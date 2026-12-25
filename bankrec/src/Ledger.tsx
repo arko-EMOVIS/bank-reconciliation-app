@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Store } from './core/types';
 import { Icon, Modal, Money, copyText, useSort, DateCopy, SegFilter, useRememberedFilter, Box } from './ui';
 import { MoreButton } from './Shell';
@@ -50,7 +50,6 @@ export function Ledger({ s, entity, ym, openTxn, openUnmatched, matchIt, toast }
     return (f === 'removed' ? removed : lines).filter(l => (f === 'all' || l.kind === f) &&
       (!needle || (cents !== null && Math.abs(l.x.cents) === Math.abs(cents)) || `${l.x.doc} ${l.x.text} ${l.x.header} ${l.x.assignment} ${l.x.user} ${l.bank?.desc ?? ''}`.toLowerCase().includes(needle)));
   }, [lines, removed, f, q]);
-  const shownTotal = filtered.reduce((a, l) => a + l.x.cents, 0);
   const { sorted, th } = useSort(filtered, { date: l => l.x.date, doc: l => l.x.doc, text: l => (l.x.text || l.x.header).toLowerCase(), user: l => l.x.user, cents: l => l.x.cents, age: l => (l.kind === 'cleared' || l.kind === 'reversed' ? undefined : l.age), as: l => l.x.assignment, bank: l => (l.bank?.desc ?? '').toLowerCase() || undefined, st: l => l.kind }, { k: 'date', dir: -1 });
 
   if (!lines.length && !removed.length) return <div className="empty s4-empty"><h2 className="s4-empty-title">No SAP Documents for {ent?.name ?? entity}</h2><div className="s4-empty-text">Import the SAP GL export for {ent?.outstandingGL || ent?.bankGL || 'the bank GL'}.</div></div>;

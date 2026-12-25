@@ -4,7 +4,7 @@ import type { EntityData } from './compute';
 import { filterOwners, meOf, ownersFor, type Row } from './core/derive';
 import { store } from './store';
 import { doUndo, undoToast, type ToastFn } from './UndoBar';
-import { Box, CopyCell, Icon, Money, SegFilter, Select, Suggest, useRememberedFilter, openOn, useSort, fmtSapDate, type SuggestItem } from './ui';
+import { Box, CopyCell, Money, SegFilter, Select, Suggest, useRememberedFilter, openOn, useSort, fmtSapDate, type SuggestItem } from './ui';
 import { MoreButton } from './Shell';
 import { Btn, Owner } from './parts';
 import { fxCoding, fxOffered, fxSetup, postingGL } from './core/je';

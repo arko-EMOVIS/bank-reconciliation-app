@@ -193,8 +193,6 @@ export function dayBalance(store: Store, entity: string, day: string): number | 
   return val + store.bank.filter(b => b.entity === entity && b.date > best! && b.date <= day).reduce((a, b) => a + b.cents, 0);
 }
 
-export const nextMonthLabel = (t: TieOut) => monthLabel(t.carriedOutTo);
-
 /** Closing-day reminder (#186): from 5 days before the closing day, and in red once it has passed until Month End ties out. */
 export function closingAlert(t: TieOut, today: string): { text: string; bad: boolean } | undefined {
   if (t.state === 'ok') return undefined;

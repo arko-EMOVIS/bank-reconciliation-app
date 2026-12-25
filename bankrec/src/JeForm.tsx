@@ -4,7 +4,7 @@ import type { Row } from './core/derive';
 import { store, useStore } from './store';
 import { CopyCell, Field, FromRule, Icon, Money, PartCopy, fmtSapDate } from './ui';
 import { codingFromRule, ruleFor } from './core/rules';
-import { allocLeft, buildJe, codingComplete, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, lineSide, needsCostObject, postingGL, sameFor, sapDoc, withLines } from './core/je';
+import { allocLeft, buildJe, codingIssue, codingLines, codingProblems, costObj, glProblem, isSplit, isTaxGL, jeCopyRows, jeTotal, lineSide, needsCostObject, postingGL, sameFor, sapDoc, withLines } from './core/je';
 import { undoToast, type ToastFn } from './UndoBar';
 import { useRemember } from './Remember';
 import { fmtDate, fmtMoney, postingDate } from './core/util';

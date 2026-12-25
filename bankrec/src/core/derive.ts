@@ -1,4 +1,4 @@
-import type { BankTxn, Entity, PayRule, SapItem, Store } from './types';
+import type { BankTxn, PayRule, SapItem, Store } from './types';
 import type { Suggestion } from './match';
 import { payeeFor, ruleHit } from './rules';
 import { codingComplete } from './je';
@@ -246,8 +246,6 @@ export function summarize(store: Store, entity: string, ym: string, rows: Row[])
     jeCents, jeCount, sapUnmatched, sapUnmatchedCents: sapUnmatched.reduce((a, s) => a + s.cents, 0), unrecordedCents: unrecorded, byPerson,
   };
 }
-
-export function entityOf(store: Store, code: string): Entity | undefined { return store.entities.find(e => e.code === code); }
 
 /** What changing a closing day would move (#186): Bank Transactions of this company whose rec month changes, and where to. */
 export function closingMoves(store: Store, entity: string, ym: string, day: string | undefined): { moved: number; to: Map<string, number> } {

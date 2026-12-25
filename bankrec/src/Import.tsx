@@ -19,6 +19,9 @@ interface Done { reps: ImportReport[]; books: Book[]; left: Item[]; entity?: str
 interface Page { items: Item[]; backups: File[]; off: number[]; pick: Record<number, Record<number, boolean>>; cutoff: string; done?: Done }
 const empty = (): Page => ({ items: [], backups: [], off: [], pick: {}, cutoff: '' });
 let mem = empty(), seq = 1;
+/** files dropped on another screen wait here until this page is on screen */
+let dropped: File[] = [];
+export const dropFiles = (l: File[]) => { dropped = l; };
 const KIND: Record<string, string> = { santander: 'Bank, Santander', rbc: 'Bank, RBC', bai: 'Bank, Santander PR', table: 'Bank, Pasted Rows', sap: 'General Ledger', recbook: 'Finished Rec Workbook', unknown: 'Not Recognized' };
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const named = (s: Store, code?: string) => s.entities.find(x => x.code === code)?.name ?? code ?? '';
@@ -52,6 +55,7 @@ export function Import({ s, onDone, onGoTo, askRestore, cancel }: { s: Store; on
     if (i.entity || ['unknown', 'sap', 'recbook'].includes(i.result.kind) || i.result.accountName) return i;
     const same = new Set(l.filter(o => o !== i && o.result.kind === i.result.kind && o.entity).map(o => o.entity)); return same.size === 1 ? { ...i, entity: [...same][0] } : i;
   });
+  useEffect(() => { const l = dropped; dropped = []; if (l.length) void add(l); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   async function add(files: FileList | File[]) {
     const all = [...files], json = all.filter(f => /\.json$/i.test(f.name));
     // a backup on its own is restored; dropped with exports, the exports stay and the restore is offered separately (#142)
@@ -119,7 +123,7 @@ export function Import({ s, onDone, onGoTo, askRestore, cancel }: { s: Store; on
               const r = i.result, off = p.off.includes(i.id), bad = r.kind === 'unknown', dates = (r.kind === 'sap' ? r.sap : r.kind === 'recbook' ? r.rec?.bank ?? [] : r.txns).map(x => x.date).sort(), notes = [...r.warnings, ...problems(s, i)], lost = r.skipped ?? [];
               return (<tbody key={i.id} data-testid="import-item" data-off={off || undefined}><tr>
                 <td>{!bad && <label className="s4-checkbox"><input type="checkbox" checked={!off} aria-label={`Import ${i.name}`} onChange={() => up({ off: off ? p.off.filter(x => x !== i.id) : [...p.off, i.id] })} /><span className="s4-checkbox-box" /></label>}</td>
-                <td>{!bad && <Select value={i.entity ?? ''} aria-label={`Company of ${i.name}`} aria-invalid={!i.entity || undefined} onChange={e => { const v = e.target.value || undefined; set(x => ({ ...x, items: x.items.map(y => (y.id === i.id ? { ...y, entity: v } : y)) })); }}><option value="">Pick One</option>{cos.map(e => <option key={e.code} value={e.code}>{e.name}</option>)}</Select>}</td>
+                <td>{!bad && <Select value={i.entity ?? ''} aria-label={`Company of ${i.name}`} aria-invalid={!i.entity || undefined} onChange={e => { const v = e.target.value || undefined; set(x => ({ ...x, items: x.items.map(y => (y.id === i.id ? { ...y, entity: v } : y)) })); }}><option value="">Pick One</option>{cos.map(e => <option key={e.code} value={e.code}>{e.code} {e.name}</option>)}</Select>}</td>
                 <td className="gr"><b>{KIND[r.kind]}</b><small className="q" title={i.name}>{dates.length ? `${day(dates[0])} to ${day(dates[dates.length - 1])}, ` : ''}{i.name}</small></td>
                 {f ? <><td className="r num"><b data-testid="new">{f.lines.filter(l => l.fate === 'new' && !skip.has(l.i)).length}</b></td><td className="r num">{f.counts.reworded + f.counts.updated}</td><td className="r num q" data-testid="here">{f.counts.dup + f.counts.removed}</td><td className="r"><Money c={f.lines.filter(l => TAKES.includes(l.fate) && !skip.has(l.i)).reduce((a, l) => a + l.cents, 0)} /></td></>
                   : <td className="q" colSpan={4}>{r.kind === 'recbook' ? `${r.rec?.bank.length ?? 0} transactions, loaded as history with their matches` : bad ? '' : 'Pick the company to see what is new'}</td>}

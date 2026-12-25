@@ -79,7 +79,7 @@ export function FloatMenu({ at, items, onClose, label, children, testId }: { at:
     };
   }, []);
   return createPortal(
-    <div ref={ref} className="menu s4-menu x-menu" data-open="" role="menu" aria-label={label} data-testid={testId} style={at} onContextMenu={e => e.preventDefault()}>
+    <div ref={ref} className="menu s4-menu x-menu" data-open="" role="menu" aria-label={label} data-testid={testId} style={at} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
       {children}
       {items.map((it, i) => it ? (
         <button key={i} type="button" role="menuitem" className="s4-menu-item" disabled={it.disabled} data-danger={it.danger ? '' : undefined} onClick={() => { onClose(); back.current?.focus({ preventScroll: true }); it.run(); }}>

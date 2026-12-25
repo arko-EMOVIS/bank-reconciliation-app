@@ -72,7 +72,7 @@ export function FindSap({ row, ent, toast, onNext }: { row: Row; ent: Entity; to
               <Money c={x.cents} /></label>);
         })}
         {!list.length && <p className="q x-pad">{q ? 'Nothing in SAP matches that search.' : 'Nothing open in SAP. If it should be there, import the latest SAP export.'}</p>}
-        {list.length > limit && <Btn v="text" onClick={() => setLimit(l => l + 25)}>Show {Math.min(25, list.length - limit)} More of {list.length - limit}</Btn>}
+        {list.length > limit && <Btn v="text" onClick={() => setLimit(l => l + 25)}>Show {Math.min(25, list.length - limit)} More{list.length - limit > 25 ? ` of ${list.length - limit}` : ''}</Btn>}
       </div>
       <div className="x-eq" role="status" data-testid="find-sum"><span><small>{sim.n > 1 ? `Bank, ${sim.n} transactions` : 'Bank'}</small><b className="num">{fmtMoney(sim.bank)}</b></span><span><small>{t.sapIds.length ? 'SAP with these' : 'Picked in SAP'}</small><b className="num">{fmtMoney(sim.sap)}</b></span><span data-off={diff !== 0 || undefined}><small>Difference</small><b className="num">{fmtMoney(diff)}</b></span></div>
       {ask ? <div className="x-from" role="alertdialog" aria-label="Share the match" data-testid="share-ask"><span>{shared.length === 1 ? 'This document is' : `${shared.length} of these are`} already matched to {[...new Set(shared.flatMap(id => others.get(id) ?? []))].join(', ')}. Add this transaction to that match? The document then counts once for all of them.</span>

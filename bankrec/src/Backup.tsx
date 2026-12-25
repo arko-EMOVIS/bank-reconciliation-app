@@ -79,7 +79,7 @@ export function BackupButton({ every, toast, onRestore, rail }: { /** v12: the f
         <hr className="s4-menu-divider" />
         <div className="menu-sec" role="group" aria-label="Changes since your last backup">
           <div className="menu-h s4-menu-label">Changes Since {b.lastAt ? 'Your Last Backup' : 'You Started'}</div>
-          <ChangeList onGo={g => { setOpen(false); goTo({ ...g }); }} />
+          <ChangeList onGo={g => { setOpen(false); window.dispatchEvent(new Event('br-back')); goTo({ ...g }); }} />
         </div>
       </div>, document.body)}
   </>);

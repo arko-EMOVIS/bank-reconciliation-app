@@ -1,6 +1,4 @@
 export const toCents = (n: number): number => Math.round(n * 100);
-export const fromCents = (c: number): number => c / 100;
-
 export function fmtMoney(c: number | undefined, opts: { plus?: boolean; sym?: boolean } = {}): string {
   if (c === undefined || c === null || Number.isNaN(c)) return '';
   const neg = c < 0;

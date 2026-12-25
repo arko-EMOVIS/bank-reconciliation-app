@@ -4,7 +4,7 @@ import type { Store } from './core/types';
 import type { Row } from './core/derive';
 import { STATUS_LABEL } from './core/derive';
 import { saveFile } from './saveFile';
-import { clearedGL, clearingDays, DEFAULT_CLEARING_TEXT } from './core/clearing';
+import { clearedGL } from './core/clearing';
 import { tieOut, type TieItem } from './core/tieout';
 import { fmtDate, fmtLongDate, fmtMoney, fmtStamp, monthLabel, monthOf } from './core/util';
 import { unmatchedFor, type OpenOpts } from './core/unmatched';

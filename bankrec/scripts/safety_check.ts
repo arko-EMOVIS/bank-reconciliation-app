@@ -1,5 +1,5 @@
 /* Data safety batch (#171 #172 #173 #174 #175) – the logic parts, run on the store in node.
-   (The screens – unreadable-data page, Open a Data File confirm, backup confirm – are in safety_ui.mjs.) */
+   (The screens – unreadable-data page, Open a Data File confirm, backup confirm – are in ui/safety.ui.mjs.) */
 import { emptyStore, loadAny } from '../src/core/migrate';
 import { sameData, summarize } from '../src/core/compare';
 import type { Store } from '../src/core/types';

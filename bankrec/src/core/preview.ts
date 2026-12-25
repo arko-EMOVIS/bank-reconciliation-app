@@ -20,10 +20,6 @@ export function cloneStore(s: Store): Store {
 export type LineFate = 'new' | 'reworded' | 'updated' | 'dup' | 'removed' | 'cutoff' | 'before' | 'other';
 /** the fates the person can leave out (untick): the lines that would change the app */
 export const TAKES: LineFate[] = ['new', 'reworded', 'updated'];
-export const FATE_LABEL: Record<LineFate, string> = {
-  new: 'New', reworded: 'Re-Worded', updated: 'Updated', dup: 'Already in the App', removed: 'Removed Earlier', cutoff: 'Before the Cutoff', before: 'Before the GL Import Start Date', other: "On Another Company's GL",
-};
-
 export interface PreviewLine { i: number; date: string; cents: number; text: string; sub?: string; doc?: string; fate: LineFate; /** new, but another transaction has the same date and amount in other words */ maybe?: string }
 export interface FilePreview {
   lines: PreviewLine[];

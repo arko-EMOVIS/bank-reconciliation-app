@@ -46,8 +46,6 @@ function pairScore(t: BankTxn, s: SapItem, ctx: MatchContext): number {
   return sc;
 }
 
-interface Pools { bank: BankTxn[]; sap: SapItem[]; }
-
 /** DFS subset-sum on same-signed amounts. Returns up to `max` solutions (index sets). */
 export function subsetSums(amounts: number[], target: number, max = 4, maxSteps = 400000): number[][] {
   const n = amounts.length;

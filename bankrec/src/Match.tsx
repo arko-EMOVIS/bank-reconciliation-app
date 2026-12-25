@@ -114,7 +114,7 @@ export function Match({ entity, ym, data, focusId, focusTick, tickSap, toast, sh
   useEffect(() => {
     if (!focusId) return; const r = rows.find(x => x.txn.id === focusId); if (!r) return;
     if (!hit(r)) { setQ(''); setWho(''); }
-    show(r); setTimeout(() => document.getElementById('row-' + focusId)?.scrollIntoView({ block: 'center' }), 30);
+    show(r); setTimeout(() => { const el = document.getElementById('row-' + focusId); el?.scrollIntoView({ block: 'center' }); if (!document.activeElement || ['BODY', 'MAIN'].includes(document.activeElement.tagName)) el?.focus({ preventScroll: true }); }, 30);
   }, [focusId, focusTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tickSap || Date.now() - tickSap.tick > 3000) return; setQ(''); setLimit(100000); setTs([tickSap.id]); setTimeout(() => document.querySelector(`[data-sap="${CSS.escape(tickSap.id)}"]`)?.scrollIntoView({ block: 'center' }), 60); }, [tickSap?.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { nav.patch({ txnId: open?.id ?? cur, mode: open?.tab }); }, [open?.id, open?.tab, cur]);
@@ -123,7 +123,7 @@ export function Match({ entity, ym, data, focusId, focusTick, tickSap, toast, sh
   /* ---- doing things ---- */
   const undo = { label: 'Undo', run: () => doUndo(toast) };
   const confirm = (r: Row) => { const p = r.sug!.kind === 'net-zero' && r.sug!.pairId ? data.sugg.get(r.sug!.pairId) : undefined; store.acceptSuggestions(p ? [r.sug!, p] : [r.sug!]); toast(r.sug!.kind === 'net-zero' ? 'Both net to $0' : 'Match confirmed', undo); };
-  const sure = list('sug').filter(r => r.sug!.conf === 'high');
+  const sure = list('sug').filter(r => secOf(r) === 'sug' && r.sug?.conf === 'high');
   const confirmAll = () => { store.acceptSuggestions(sure.map(r => r.sug!)); toast(`Confirmed ${sure.length} match${sure.length === 1 ? '' : 'es'}`, undo); setOpen(null); };
   const deny = (r: Row) => {
     if (r.txn.sapIds.length) { unmatch(r.txn, toast); return; }
@@ -138,7 +138,7 @@ export function Match({ entity, ym, data, focusId, focusTick, tickSap, toast, sh
 
   /* ---- ticks on both sides ---- */
   const kb = [...list('sug'), ...list('off'), ...list('open'), ...(isShown('theirs') ? list('theirs') : [])].filter(r => r.txn.id !== open?.id).map(r => r.txn.id), ks = rest.slice(0, limit).map(x => x.id);
-  const lb = useTickList(kb, tb, setTb), ls = useTickList(ks, ts, setTs);
+  const lb = useTickList(kb, tb, setTb, true), ls = useTickList(ks, ts, setTs, true);
   const pb = rows.filter(r => tb.includes(r.txn.id)), ps = ts.map(id => sapBy.get(id)).filter((x): x is SapItem => !!x);
   const sb = pb.reduce((a, r) => a + r.txn.cents, 0), ss = ps.reduce((a, x) => a + x.cents, 0) + [...new Set(pb.flatMap(r => r.txn.sapIds))].filter(id => !ts.includes(id)).reduce((a, id) => a + (sapBy.get(id)?.cents ?? 0), 0);
   const clearTicks = () => { setTb([]); setTs([]); };
@@ -286,7 +286,7 @@ export function Match({ entity, ym, data, focusId, focusTick, tickSap, toast, sh
             {openRow && work(openRow)}
             <div className="x-p x-loose"><div {...lb.list}>{loose.map(r => <div key={r.txn.id}>{bank(r, looseSub(r), true)}</div>)}{!list('open').length && <p className="q x-pad">Nothing here.</p>}</div><div />
               <div {...ls.list}>{rest.slice(0, limit).map(x => <div key={x.id}>{sapLn(x, [off.has(x.id) ? 'on a match that is off' : '', x.date > close ? 'after the closing day' : '', x.clearedInApp ? 'clearing entered' : ''].filter(Boolean).join(', ') || undefined, true)}</div>)}
-                {rest.length > limit && <Btn v="text" onClick={() => setLimit(l => l + 100)}>Show {Math.min(100, rest.length - limit)} More of {rest.length - limit}</Btn>}{!rest.length && <p className="q x-pad">Nothing open in SAP.</p>}</div></div></>}
+                {rest.length > limit && <Btn v="text" onClick={() => setLimit(l => l + 100)}>Show {Math.min(100, rest.length - limit)} More{rest.length - limit > 100 ? ` of ${rest.length - limit}` : ''}</Btn>}{!rest.length && <p className="q x-pad">Nothing open in SAP.</p>}</div></div></>}
           {FOLDED.filter(k => list(k).length > 0).map(k => <div key={k} {...(k === 'theirs' ? lb.list : {})}><H k={k} n={list(k).length} />{isShown(k) && pairs(list(k), k)}</div>)}
           {(needle || who) && !order.length && !rest.length && <div className="x-p"><div className="x-pad q">Nothing matches{needle ? ` “${needle}”` : ''}. <Btn v="text" onClick={() => { setQ(''); setWho(''); }}>Show All</Btn></div><div /><div /></div>}
         </div>

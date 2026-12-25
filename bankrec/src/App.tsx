@@ -19,7 +19,7 @@ import { TieOutView } from './TieOut';
 import { Rules } from './Rules';
 import { Settings } from './Settings';
 import { Payees } from './Payees';
-import { Import } from './Import';
+import { Import, dropFiles } from './Import';
 import { Find } from './Find';
 import { nav, type Loc } from './history';
 import { UndoBar, doRedo, doUndo } from './UndoBar';
@@ -28,7 +28,6 @@ import { BackupConfirm, DataChoiceModal, UnreadableScreen } from './Safety';
 import { OpenItems } from './OpenItems';
 import { UnmatchConfirm } from './Unmatch';
 import { exportRec } from './exporters';
-import { LOGO } from './logo';
 
 type View = 'dashboard' | 'import' | 'reconcile' | 'bank' | 'ledger' | 'jes' | 'payments' | 'clearing' | 'tieout' | 'rules' | 'vendors' | 'settings';
 const TITLES: Record<View, string> = { dashboard: 'Overview', import: 'Import', reconcile: 'Match', bank: 'Bank Transactions', ledger: 'General Ledger', payments: 'Payments', jes: 'Journal Entries', clearing: 'Clearing', tieout: 'Month End', rules: 'Rules', vendors: 'Payees', settings: 'Settings' };
@@ -89,7 +88,7 @@ export default function App() {
   const [barScrolled, setBarScrolled] = useState(false);
   const pendingScroll = useRef<number | null>(null);
   const [theme, setTheme, isDark] = useTheme(s.prefs.theme);
-  const toast = useToast();
+  const toast = useToast(() => store.undoSteps[0]);
   useEffect(() => onCopyFail(m => toast.show(m)), []); // eslint-disable-line react-hooks/exhaustive-deps -- Orion 0073: a refused copy is said
   const testMode = useTestMode();
 
@@ -173,6 +172,16 @@ export default function App() {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // #247 – "Edit Rule" links elsewhere in the app ask for a screen by name (kept above the early returns: hook order)
+  // a file dropped on any screen goes to Import (left alone, the browser would open it and leave the app)
+  const dropRef = useRef<(l: File[]) => void>(() => {});
+  useEffect(() => {
+    const files = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    const over = (e: DragEvent) => { if (files(e) && !e.defaultPrevented) e.preventDefault(); };
+    const drop = (e: DragEvent) => { if (!files(e) || e.defaultPrevented) return; e.preventDefault(); const l = [...e.dataTransfer!.files]; if (l.length) dropRef.current(l); };
+    window.addEventListener('dragover', over); window.addEventListener('drop', drop); return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+  }, []);
+  const pushRef = useRef<() => void>(() => {});
+  useEffect(() => { const h = () => pushRef.current(); window.addEventListener('br-back', h); return () => window.removeEventListener('br-back', h); }, []);
   const jumpRef = useRef<(v: View) => void>(() => {});
   useEffect(() => { const h = (e: Event) => { const v = (e as CustomEvent<string>).detail as View; if (v in TITLES) jumpRef.current(v); }; window.addEventListener('br-view', h); return () => window.removeEventListener('br-view', h); }, []);
   if (!ready) return <div className="empty s4-empty app-loading" role="status">Loading…</div>; // Orion's loading state: a quiet message where the app will be, no spinner
@@ -198,11 +207,13 @@ export default function App() {
   /** a jump from one screen to another (not the left menu): remember where we were */
   const jump = (v: View) => { pushBack(); setView(v); };
   jumpRef.current = jump;
+  pushRef.current = pushBack;
   // #290 – a payment and its FX entry link to each other: one click jumps to the other screen with that transaction picked
   openRef.current = d => { pushBack(); if (d.view === 'jes') { setJeFocus(d.id); setView('jes'); } else { setPayFocus(p => ({ id: d.id, tick: p.tick + 1 })); setView('payments'); } };
   const openTxn = (e: string, id: string) => { pushBack(); setEntity(e); setFocusId(id); setFocusTick(x => x + 1); setView('reconcile'); };
   const goNav = (v: View) => { setBack([]); setFocusId(undefined); if (v === 'jes') setJeFocus(undefined); if (v === 'bank') setBankQ({ q: '', tick: Date.now() }); setView(v); };
   const openImport = () => { if (view !== 'import') { setBack([]); setView('import'); } };
+  dropRef.current = l => { if (phone || layerOpen()) return; dropFiles(l); openImport(); };
   const askRestore = async (f: File) => setRestore({ text: await f.text(), name: f.name });
   const doExport = async (anyway = false) => {
     if (!data) return;
